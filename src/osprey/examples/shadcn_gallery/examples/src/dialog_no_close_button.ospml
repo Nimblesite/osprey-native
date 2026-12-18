@@ -4,16 +4,14 @@ namespace shadcn_examples
 import shadcn_ui::Button
 import shadcn_ui::Dialog
 import shadcn_ui::Elements
+import shadcn_ui::Modals
 
 (** Upstream's `dialog-no-close-button`. *)
 module DialogNoCloseButton
     (** What the example shows. *)
-    export view () = Dialog::root [
-        Dialog::trigger (Button::root ([Button::outline ()], [Elements::said "No Close Button"])),
+    export view () = Modals::root shadcn_ui::ModalDialog [
+        Modals::trigger shadcn_ui::ModalDialog (Button::root ([Button::outline ()], [Elements::said "No Close Button"])),
         Dialog::bare ("", [
-            Dialog::header [
-                Dialog::title [Elements::said "No Close Button"],
-                Dialog::description [Elements::said "This dialog doesn't have a close button in the top-right corner."]
-            ]
+            Modals::headed shadcn_ui::ModalDialog ("No Close Button", "This dialog doesn't have a close button in the top-right corner.")
         ])
     ]

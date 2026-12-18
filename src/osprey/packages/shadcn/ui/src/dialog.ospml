@@ -5,52 +5,7 @@ namespace shadcn_ui
 module Dialog
     keeper () = Nearest(part = ComponentDialog)
 
-    (** `<Dialog>`.
-
-    # Examples
-
-    ```osprey
-    view = shadcn_ui::Dialog::root ([shadcn_ui::Elements::said "Details"])
-    print view.slots
-    ```
-
-    ```output
-    []
-    ```
-    *)
-    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
-
-    (** `<DialogTrigger render={one}>`.
-
-    # Examples
-
-    ```osprey
-    view = shadcn_ui::Dialog::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
-    print view.slots
-    ```
-
-    ```output
-    [SlotButton, SlotDialogTrigger]
-    ```
-    *)
-    export trigger one = Elements::opening (Elements::also (one, SlotDialogTrigger), Press, keeper ())
-
-    (** `<DialogClose render={one}>`.
-
-    # Examples
-
-    ```osprey
-    view = shadcn_ui::Dialog::close (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
-    print view.slots
-    ```
-
-    ```output
-    [SlotButton]
-    ```
-    *)
-    export close one = Elements::pressing (one, keeper (), Clear, On)
-
-    cross () = close (Elements::also (Button::iconed ([Button::ghost (), Button::iconSm ()], IconX, "Close"), SlotDialogClose))
+    cross () = Modals::close ModalDialog (Elements::also (Button::iconed ([Button::ghost (), Button::iconSm ()], IconX, "Close"), SlotDialogClose))
 
     (** `<DialogContent showCloseButton={false} className>`.
 
@@ -84,36 +39,6 @@ module Dialog
     *)
     export content (classes, kids) = bare (classes, listAppend kids (cross ()))
 
-    (** `<DialogHeader>`.
-
-    # Examples
-
-    ```osprey
-    view = shadcn_ui::Dialog::header ([shadcn_ui::Elements::said "Details"])
-    print view.slots
-    ```
-
-    ```output
-    [SlotDialogHeader]
-    ```
-    *)
-    export header kids = Slots::div (SlotDialogHeader, kids)
-
-    (** `<DialogFooter>`.
-
-    # Examples
-
-    ```osprey
-    view = shadcn_ui::Dialog::footer ([shadcn_ui::Elements::said "Details"])
-    print view.slots
-    ```
-
-    ```output
-    [SlotDialogFooter]
-    ```
-    *)
-    export footer kids = Slots::div (SlotDialogFooter, kids)
-
     (** `<DialogFooter showCloseButton>`, with an outline button that closes it.
 
     # Examples
@@ -127,34 +52,4 @@ module Dialog
     [SlotDialogFooter]
     ```
     *)
-    export footerWithClose kids = footer (listAppend kids (close (Elements::also (Button::says ([Button::outline ()], "Close"), SlotDialogClose))))
-
-    (** `<DialogTitle>`.
-
-    # Examples
-
-    ```osprey
-    view = shadcn_ui::Dialog::title ([shadcn_ui::Elements::said "Details"])
-    print view.slots
-    ```
-
-    ```output
-    [SlotDialogTitle]
-    ```
-    *)
-    export title kids = Elements::named (Slots::tagged (TagHeading, SlotDialogTitle, kids), OtherRole, "")
-
-    (** `<DialogDescription>`.
-
-    # Examples
-
-    ```osprey
-    view = shadcn_ui::Dialog::description ([shadcn_ui::Elements::said "Details"])
-    print view.slots
-    ```
-
-    ```output
-    [SlotDialogDescription]
-    ```
-    *)
-    export description kids = Slots::tagged (TagParagraph, SlotDialogDescription, kids)
+    export footerWithClose kids = Modals::footer ModalDialog (listAppend kids (Modals::close ModalDialog (Elements::also (Button::says ([Button::outline ()], "Close"), SlotDialogClose))))

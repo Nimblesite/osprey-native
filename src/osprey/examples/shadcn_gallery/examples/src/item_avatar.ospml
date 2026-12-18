@@ -17,10 +17,7 @@ module ItemAvatar
     (** The person last seen long ago, with a button to invite. *)
     seen () = Item::root ([Item::outline ()], [
         Item::media ([], [face ("https://github.com/evilrabbit.png", "", "ER", "size-10")]),
-        Item::content [
-            Item::title [Elements::said "Evil Rabbit"],
-            Item::description [Elements::said "Last seen 5 months ago"]
-        ],
+        Item::headed ("Evil Rabbit", "Last seen 5 months ago"),
         Item::actions [Elements::called (Elements::styled (Button::root ([Button::iconSm (), Button::outline ()], [Elements::icon (shadcn_ui::IconPlus, "")]), "rounded-full"), "Invite")]
     ])
 
@@ -34,10 +31,7 @@ module ItemAvatar
     (** The team nobody has joined, with a button to invite. *)
     joined () = Item::root ([Item::outline ()], [
         Item::media ([], [stack ()]),
-        Item::content [
-            Item::title [Elements::said "No Team Members"],
-            Item::description [Elements::said "Invite your team to collaborate on this project."]
-        ],
+        Item::headed ("No Team Members", "Invite your team to collaborate on this project."),
         Item::actions [Button::root ([Button::sm (), Button::outline ()], [Elements::said "Invite"])]
     ])
 

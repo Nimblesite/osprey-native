@@ -50,7 +50,18 @@ module Empty
     TagDiv [SlotEmptyIcon] NoRole icon 1
     ```
     *)
-    export media (props, kids) = Elements::part (TagDiv, SlotEmptyIcon, Elements::orElse (props, [PropEmptyMediaVariant(_0 = EmptyMediaVariantDefault)]), kids)
+    export media (props, kids) = Slots::rooted (SlotEmptyIcon, [PropEmptyMediaVariant(_0 = EmptyMediaVariantDefault)], props, kids)
+
+    (** `<EmptyHeader>` holding a plain title and description.
+    # Examples
+    ```osprey
+    print (Elements::heard (Empty::headed ("None", "Try again")))
+    ```
+    ```output
+    NoneTry again
+    ```
+    *)
+    export headed (heading, details) = Slots::divHeaded (SlotEmptyHeader, SlotEmptyTitle, SlotEmptyDescription, heading, details)
 
     (** `<EmptyTitle>`.
     # Examples

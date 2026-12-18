@@ -370,3 +370,11 @@ union MenuKind {
     MenuContext
     MenuBar
 }
+
+# Which of upstream's modal windows a shared modal part is drawn for.
+union ModalKind {
+    ModalDialog
+    ModalSheet
+    ModalAlert
+    ModalDrawer
+}

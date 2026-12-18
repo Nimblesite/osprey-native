@@ -145,7 +145,7 @@ module Popover
     [SlotPopoverTitle]
     ```
     *)
-    export title kids = Elements::named (Slots::tagged (TagHeading, SlotPopoverTitle, kids), OtherRole, "")
+    export title kids = Slots::heading (SlotPopoverTitle, kids)
 
     (** `<PopoverDescription>`.
 
@@ -160,4 +160,18 @@ module Popover
     [SlotPopoverDescription]
     ```
     *)
-    export description kids = Slots::tagged (TagParagraph, SlotPopoverDescription, kids)
+    export description kids = Slots::paragraph (SlotPopoverDescription, kids)
+
+    (** `<PopoverHeader>` holding a plain title and description.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Popover::headed ("Title", "Detail")))
+    ```
+
+    ```output
+    TitleDetail
+    ```
+    *)
+    export headed (heading, details) = Slots::modalHeaded (SlotPopoverHeader, SlotPopoverTitle, SlotPopoverDescription, heading, details)

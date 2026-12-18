@@ -2,18 +2,15 @@
 namespace shadcn_examples
 
 import shadcn_ui::Button
-import shadcn_ui::Elements
+import shadcn_ui::Modals
 import shadcn_ui::Sheet
 
 (** Upstream's `sheet-no-close-button`. *)
 module SheetNoCloseButton
     (** What the example shows. *)
-    export view () = Sheet::root [
-        Sheet::trigger (Button::says ([Button::outline ()], "Open Sheet")),
+    export view () = Modals::root shadcn_ui::ModalSheet [
+        Modals::trigger shadcn_ui::ModalSheet (Button::says ([Button::outline ()], "Open Sheet")),
         Sheet::bare ([], "", [
-            Sheet::header [
-                Sheet::title [Elements::said "No Close Button"],
-                Sheet::description [Elements::said "This sheet doesn't have a close button in the top-right corner. Click outside to close."]
-            ]
+            Modals::headed shadcn_ui::ModalSheet ("No Close Button", "This sheet doesn't have a close button in the top-right corner. Click outside to close.")
         ])
     ]

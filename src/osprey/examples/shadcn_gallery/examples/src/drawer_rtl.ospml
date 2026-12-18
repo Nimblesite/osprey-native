@@ -5,6 +5,7 @@ import shadcn_ui::Button
 import shadcn_ui::Chart
 import shadcn_ui::Drawer
 import shadcn_ui::Elements
+import shadcn_ui::Modals
 
 (** Upstream's `drawer-rtl`. *)
 module DrawerRtl
@@ -23,11 +24,8 @@ module DrawerRtl
 
     (** What the example shows. *)
     export view () =
-        trigger = Drawer::trigger (Button::root ([Button::outline ()], [Elements::said "فتح الدرج"]))
-        header = Drawer::header [
-            Drawer::title [Elements::said "نقل الهدف"],
-            Drawer::description [Elements::said "حدد هدف نشاطك اليومي."]
-        ]
+        trigger = Modals::trigger shadcn_ui::ModalDrawer (Button::root ([Button::outline ()], [Elements::said "فتح الدرج"]))
+        header = Modals::headed shadcn_ui::ModalDrawer ("نقل الهدف", "حدد هدف نشاطك اليومي.")
         body = Elements::box ("p-4 pb-0", [
             Elements::box ("flex items-center justify-center space-x-2", [
                 roundButton (shadcn_ui::IconMinus, "تقليل"),
@@ -39,8 +37,8 @@ module DrawerRtl
             ]),
             Elements::box ("mt-3 h-[120px]", [bars ()])
         ])
-        footer = Drawer::footer [
+        footer = Modals::footer shadcn_ui::ModalDrawer [
             Button::root ([], [Elements::said "إرسال"]),
-            Drawer::close (Button::root ([Button::outline ()], [Elements::said "إلغاء"]))
+            Modals::close shadcn_ui::ModalDrawer (Button::root ([Button::outline ()], [Elements::said "إلغاء"]))
         ]
-        Drawer::root [trigger, Drawer::panel (shadcn_ui::Below, true, true, "", [Elements::box ("mx-auto w-full max-w-sm", [header, body, footer])])]
+        Modals::root shadcn_ui::ModalDrawer [trigger, Drawer::panel (shadcn_ui::Below, true, true, "", [Elements::box ("mx-auto w-full max-w-sm", [header, body, footer])])]

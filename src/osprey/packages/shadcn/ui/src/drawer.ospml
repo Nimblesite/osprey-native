@@ -5,41 +5,6 @@ namespace shadcn_ui
 module Drawer
     keeper () = Nearest(part = ComponentDrawer)
 
-    (** A drawer and the controls which open or close it.
-    # Examples
-    ```osprey
-    print (length (Drawer::root []).keeps)
-    ```
-    ```output
-    1
-    ```
-    *)
-    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
-
-    (** Opens the drawer from its trigger.
-    # Examples
-    ```osprey
-    open = Drawer::trigger (Button::says ([], "Filters"))
-    print "${Elements::heard open} ${open.facts.popup}"
-    ```
-    ```output
-    Filters true
-    ```
-    *)
-    export trigger one = Elements::opening (Elements::also (one, SlotDrawerTrigger), Press, keeper ())
-
-    (** Closes the drawer from within it.
-    # Examples
-    ```osprey
-    close = Drawer::close (Button::says ([], "Done"))
-    print "${Elements::heard close} ${length close.deeds}"
-    ```
-    ```output
-    Done 1
-    ```
-    *)
-    export close one = Elements::pressing (Elements::also (one, SlotDrawerClose), keeper (), Clear, On)
-
     vertical side = side == Above || side == Below
 
     direction side = match side
@@ -80,7 +45,7 @@ module Drawer
     (** Shows the drawer's panel at `side`, with a backdrop when `modal`.
     # Examples
     ```osprey
-    one = Drawer::panel (Below, true, true, "", [Drawer::title [Elements::said "Filters"]])
+    one = Drawer::panel (Below, true, true, "", [Modals::title ModalDrawer [Elements::said "Filters"]])
     print "${length one.kids} ${listContains one.slots SlotDrawerPortal}"
     ```
     ```output
@@ -92,7 +57,7 @@ module Drawer
     (** A drawer whose controls stay open when a person presses outside it.
     # Examples
     ```osprey
-    one = Drawer::persistent (Beyond, false, false, "", [Drawer::title [Elements::said "Tools"]])
+    one = Drawer::persistent (Beyond, false, false, "", [Modals::title ModalDrawer [Elements::said "Tools"]])
     persistent = match one.floats
         Some above => above.place == Insistent
         None => false
@@ -103,49 +68,3 @@ module Drawer
     ```
     *)
     export persistent (side, modal, showGrip, classes, kids) = surface (Insistent, side, modal, showGrip, classes, kids)
-
-    (** The drawer's heading and introduction.
-    # Examples
-    ```osprey
-    one = Drawer::header [Drawer::title [Elements::said "Settings"]]
-    print (listContains one.slots SlotDrawerHeader)
-    ```
-    ```output
-    true
-    ```
-    *)
-    export header kids = Slots::div (SlotDrawerHeader, kids)
-
-    (** The drawer's actions.
-    # Examples
-    ```osprey
-    one = Drawer::footer [Drawer::close (Button::says ([], "Save"))]
-    print (listContains one.slots SlotDrawerFooter)
-    ```
-    ```output
-    true
-    ```
-    *)
-    export footer kids = Slots::div (SlotDrawerFooter, kids)
-
-    (** The title that names the drawer.
-    # Examples
-    ```osprey
-    print (Elements::heard (Drawer::title [Elements::said "Preferences"]))
-    ```
-    ```output
-    Preferences
-    ```
-    *)
-    export title kids = Elements::named (Slots::tagged (TagHeading, SlotDrawerTitle, kids), OtherRole, "")
-
-    (** A description under the title.
-    # Examples
-    ```osprey
-    print (Drawer::description [Elements::said "Update your preferences"]).tag
-    ```
-    ```output
-    TagParagraph
-    ```
-    *)
-    export description kids = Slots::tagged (TagParagraph, SlotDrawerDescription, kids)

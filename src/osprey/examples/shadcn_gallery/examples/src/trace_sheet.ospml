@@ -2,6 +2,7 @@
 namespace shadcn_examples
 
 import shadcn_ui::Elements
+import shadcn_ui::Modals
 import shadcn_ui::Sheet
 import shadcn_ui::Trace
 
@@ -9,13 +10,10 @@ import shadcn_ui::Trace
 module TraceSheet
     (** What the example shows: a step that opens a sheet listing the files it read. *)
     export view () = Elements::styled (Trace::root [
-        Sheet::root [
-            TraceSamples::opener (Sheet::trigger, TraceSamples::chevronStep (shadcn_ui::IconFolderSearch, "Explored 4 files")),
+        Modals::root shadcn_ui::ModalSheet [
+            TraceSamples::opener (Modals::trigger shadcn_ui::ModalSheet, TraceSamples::chevronStep (shadcn_ui::IconFolderSearch, "Explored 4 files")),
             Sheet::content ("", [
-                Sheet::header [
-                    Sheet::title [Elements::said "Explored 4 files"],
-                    Sheet::description [Elements::said "Files read while preparing the response."]
-                ],
+                Modals::headed shadcn_ui::ModalSheet ("Explored 4 files", "Files read while preparing the response."),
                 Elements::plain (shadcn_ui::TagList, "flex flex-col gap-2 px-6 font-mono text-xs", [
                     Elements::box ("", [Elements::said "apps/v4/lib/docs.ts"]),
                     Elements::box ("", [Elements::said "apps/v4/lib/components.ts"]),

@@ -46,7 +46,21 @@ module Marker
     [SlotMarker]
     ```
     *)
-    export root (props, kids) = Elements::part (TagDiv, SlotMarker, Elements::orElse (props, usual ()), kids)
+    export root (props, kids) = Slots::rooted (SlotMarker, usual (), props, kids)
+
+    (** An icon and words pair for a marker body.
+
+    # Examples
+
+    ```osprey
+    print "${length (shadcn_ui::Marker::labeled (shadcn_ui::IconGitBranch, "Branch"))}"
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export labeled (symbol, text) = [icon [Elements::icon (symbol, "")], content [Elements::said text]]
 
     (** `<Marker render={<a href />}>`: the marker is a link.
 

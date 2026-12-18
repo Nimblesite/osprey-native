@@ -9,6 +9,7 @@ import shadcn_ui::Drawer
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 import shadcn_ui::Menus
+import shadcn_ui::Modals
 
 (** Shared AlertDialog, scrollable Dialog, Drawer, and Breadcrumb builders. *)
 module OverlaySamples
@@ -22,19 +23,19 @@ module OverlaySamples
     (** Builds an AlertDialog with an optional media node, size flag, and button props. *)
     export alert (triggerProps, triggerLabel, small, media, title, descKids, cancelProps, cancelLabel, actionProps, actionLabel) =
         head = listConcat media [
-            AlertDialog::title [Elements::said title],
-            AlertDialog::description descKids
+            Modals::title shadcn_ui::ModalAlert [Elements::said title],
+            Modals::description shadcn_ui::ModalAlert descKids
         ]
         body = [
-            AlertDialog::header head,
-            AlertDialog::footer [
+            Modals::header shadcn_ui::ModalAlert head,
+            Modals::footer shadcn_ui::ModalAlert [
                 AlertDialog::cancel (cancelProps, [Elements::said cancelLabel]),
                 AlertDialog::action (actionProps, [Elements::said actionLabel])
             ]
         ]
         panel = if small => AlertDialog::sized ([AlertDialog::sm ()], "", body) else AlertDialog::content ("", body)
-        AlertDialog::root [
-            AlertDialog::trigger (Button::root (triggerProps, [Elements::said triggerLabel])),
+        Modals::root shadcn_ui::ModalAlert [
+            Modals::trigger shadcn_ui::ModalAlert (Button::root (triggerProps, [Elements::said triggerLabel])),
             panel
         ]
 
@@ -45,29 +46,29 @@ module OverlaySamples
     (** Shared scrollable Dialog with 10 lorem paragraphs and optional trailing footer elements. *)
     export scrollableDialog (label, desc, trailing) =
         body = [
-            Dialog::header [
-                Dialog::title [Elements::said label],
-                Dialog::description [Elements::said desc]
+            Modals::header shadcn_ui::ModalDialog [
+                Modals::title shadcn_ui::ModalDialog [Elements::said label],
+                Modals::description shadcn_ui::ModalDialog [Elements::said desc]
             ],
             Elements::box ("-mx-4 no-scrollbar max-h-[50vh] overflow-y-auto px-4", loremParagraphs ())
         ]
-        Dialog::root [
-            Dialog::trigger (Button::root ([Button::outline ()], [Elements::said label])),
+        Modals::root shadcn_ui::ModalDialog [
+            Modals::trigger shadcn_ui::ModalDialog (Button::root ([Button::outline ()], [Elements::said label])),
             Dialog::content ("", listConcat body trailing)
         ]
 
     (** Builds a modal or persistent Drawer with header, body, and footer. *)
     export drawer (triggerProps, triggerLabel, side, modal, withHandle, classes, persistent, title, desc, body, footer) =
-        head = Drawer::header (if desc == "" => [Drawer::title [Elements::said title]] else [Drawer::title [Elements::said title], Drawer::description [Elements::said desc]])
-        kids = [head, body, Drawer::footer footer]
+        head = Modals::header shadcn_ui::ModalDrawer (if desc == "" => [Modals::title shadcn_ui::ModalDrawer [Elements::said title]] else [Modals::title shadcn_ui::ModalDrawer [Elements::said title], Modals::description shadcn_ui::ModalDrawer [Elements::said desc]])
+        kids = [head, body, Modals::footer shadcn_ui::ModalDrawer footer]
         panel = if persistent => Drawer::persistent (side, modal, withHandle, classes, kids) else Drawer::panel (side, modal, withHandle, classes, kids)
-        Drawer::root [Drawer::trigger (Button::root (triggerProps, [Elements::said triggerLabel])), panel]
+        Modals::root shadcn_ui::ModalDrawer [Modals::trigger shadcn_ui::ModalDrawer (Button::root (triggerProps, [Elements::said triggerLabel])), panel]
 
     (** A padded flex-1 body box containing a single muted placeholder block. *)
     export drawerBox boxClasses = Elements::box ("flex-1 p-4", [Elements::box (boxClasses, [])])
 
     (** A standard drawer close button. *)
-    export drawerClose (props, label) = Drawer::close (Button::root (props, [Elements::said label]))
+    export drawerClose (props, label) = Modals::close shadcn_ui::ModalDrawer (Button::root (props, [Elements::said label]))
 
 (** Shared Breadcrumb builders. *)
 module BreadcrumbSamples

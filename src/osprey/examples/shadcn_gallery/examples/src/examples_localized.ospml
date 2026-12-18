@@ -12,11 +12,12 @@ import shadcn_ui::Elements
 import shadcn_ui::Field
 import shadcn_ui::Input
 import shadcn_ui::Label
+import shadcn_ui::Modals
 import shadcn_ui::Resizable
 import shadcn_ui::ScrollArea
 import shadcn_ui::Separator
-import shadcn_ui::Tabs
 import shadcn_ui::Table
+import shadcn_ui::Tabs
 
 translated (rtl, english, arabic) = if rtl => arabic else english
 
@@ -62,10 +63,7 @@ module TabsLocalized
     (** A tab's card. *)
     panel (value, title, description, words) = Tabs::content (value, [
         Card::root ([], [
-            Card::header [
-                Card::title [Elements::said title],
-                Card::description [Elements::said description]
-            ],
+            Card::headed (title, description),
             Elements::styled (Card::content [Elements::said words], "text-sm text-muted-foreground")
         ])
     ])
@@ -169,17 +167,17 @@ module DialogLocalized
     field (word, value) = Field::root ([], [Label::root [Elements::said word], Input::filled (word, value)])
 
     (** What the example shows. *)
-    export view rtl = Dialog::root [
+    export view rtl = Modals::root shadcn_ui::ModalDialog [
         Elements::plain (shadcn_ui::TagForm, "", [
-            Dialog::trigger (Button::root ([Button::outline ()], [Elements::said (translated (rtl, "Open Dialog", "فتح الحوار"))])),
+            Modals::trigger shadcn_ui::ModalDialog (Button::root ([Button::outline ()], [Elements::said (translated (rtl, "Open Dialog", "فتح الحوار"))])),
             Dialog::content ("sm:max-w-sm", [
-                Dialog::header [
-                    Dialog::title [Elements::said (translated (rtl, "Edit profile", "تعديل الملف الشخصي"))],
-                    Dialog::description [Elements::said (translated (rtl, "Make changes to your profile here. Click save when you're done.", "قم بإجراء تغييرات على ملفك الشخصي هنا. انقر فوق حفظ عند الانتهاء."))]
+                Modals::header shadcn_ui::ModalDialog [
+                    Modals::title shadcn_ui::ModalDialog [Elements::said (translated (rtl, "Edit profile", "تعديل الملف الشخصي"))],
+                    Modals::description shadcn_ui::ModalDialog [Elements::said (translated (rtl, "Make changes to your profile here. Click save when you're done.", "قم بإجراء تغييرات على ملفك الشخصي هنا. انقر فوق حفظ عند الانتهاء."))]
                 ],
                 Field::group [field ((translated (rtl, "Name", "الاسم")), "Pedro Duarte"), field ((translated (rtl, "Username", "اسم المستخدم")), "@peduarte")],
-                Dialog::footer [
-                    Dialog::close (Button::root ([Button::outline ()], [Elements::said (translated (rtl, "Cancel", "إلغاء"))])),
+                Modals::footer shadcn_ui::ModalDialog [
+                    Modals::close shadcn_ui::ModalDialog (Button::root ([Button::outline ()], [Elements::said (translated (rtl, "Cancel", "إلغاء"))])),
                     Button::root ([], [Elements::said (translated (rtl, "Save changes", "حفظ التغييرات"))])
                 ]
             ])

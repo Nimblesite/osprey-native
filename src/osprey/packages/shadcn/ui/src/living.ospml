@@ -192,7 +192,7 @@ module Living
 
     questionPart (one, current, part) = match part
         QuestionChoice question choice => Questionnaire::checked (one, QuestionnaireFlow::picked (current.current, question, choice))
-        QuestionCloseDialog => if QuestionnaireFlow::allows (current, QuestionnaireSubmitStep) => Dialog::close one else one
+        QuestionCloseDialog => if QuestionnaireFlow::allows (current, QuestionnaireSubmitStep) => Modals::close ModalDialog one else one
         QuestionActionState action => Elements::disabled (one, one.facts.disabled || !QuestionnaireFlow::allows (current, action))
         QuestionIssue => if one.kind != Said => one else match current.issue
             Some message => one(text = message)

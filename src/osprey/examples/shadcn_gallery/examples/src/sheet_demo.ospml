@@ -5,6 +5,7 @@ import shadcn_ui::Button
 import shadcn_ui::Elements
 import shadcn_ui::Input
 import shadcn_ui::Label
+import shadcn_ui::Modals
 import shadcn_ui::Sheet
 
 (** Upstream's `sheet-demo`. *)
@@ -12,17 +13,14 @@ module SheetDemo
     field (word, value) = Elements::box ("grid gap-3", [Label::root [Elements::said word], Input::filled (word, value)])
 
     (** What the example shows. *)
-    export view () = Sheet::root [
-        Sheet::trigger (Button::says ([Button::outline ()], "Open")),
+    export view () = Modals::root shadcn_ui::ModalSheet [
+        Modals::trigger shadcn_ui::ModalSheet (Button::says ([Button::outline ()], "Open")),
         Sheet::content ("", [
-            Sheet::header [
-                Sheet::title [Elements::said "Edit profile"],
-                Sheet::description [Elements::said "Make changes to your profile here. Click save when you're done."]
-            ],
+            Modals::headed shadcn_ui::ModalSheet ("Edit profile", "Make changes to your profile here. Click save when you're done."),
             Elements::box ("grid flex-1 auto-rows-min gap-6 px-4", [field ("Name", "Pedro Duarte"), field ("Username", "@peduarte")]),
-            Sheet::footer [
+            Modals::footer shadcn_ui::ModalSheet [
                 Button::says ([], "Save changes"),
-                Sheet::close (Button::says ([Button::outline ()], "Close"))
+                Modals::close shadcn_ui::ModalSheet (Button::says ([Button::outline ()], "Close"))
             ]
         ])
     ]

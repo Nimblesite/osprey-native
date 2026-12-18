@@ -44,3 +44,87 @@ module Slots
     ```
     *)
     export tagged (tag, slot, kids) = Elements::part (tag, slot, [], kids)
+
+    (** `<div data-slot>` carrying `props`, or `defaults` when `props` is empty.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slots::rooted (shadcn_ui::SlotCard, [shadcn_ui::Card::sm ()], [], [])).slots
+    ```
+
+    ```output
+    [SlotCard]
+    ```
+    *)
+    export rooted (slot, defaults, props, kids) = Elements::part (TagDiv, slot, Elements::orElse (props, defaults), kids)
+
+    (** `<h* data-slot>` named as a heading for a screen reader.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slots::heading (shadcn_ui::SlotDialogTitle, [shadcn_ui::Elements::said "Edit"])).tag
+    ```
+
+    ```output
+    TagHeading
+    ```
+    *)
+    export heading (slot, kids) = Elements::named (tagged (TagHeading, slot, kids), OtherRole, "")
+
+    (** `<p data-slot>` holding `kids`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slots::paragraph (shadcn_ui::SlotDialogDescription, [shadcn_ui::Elements::said "Note"])).tag
+    ```
+
+    ```output
+    TagParagraph
+    ```
+    *)
+    export paragraph (slot, kids) = tagged (TagParagraph, slot, kids)
+
+    (** A `div` header slot wrapping a `div` title slot and a `div` description slot.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Slots::divHeaded (shadcn_ui::SlotCardHeader, shadcn_ui::SlotCardTitle, shadcn_ui::SlotCardDescription, "Title", "Detail")))
+    ```
+
+    ```output
+    TitleDetail
+    ```
+    *)
+    export divHeaded (outer, titleSlot, descSlot, title, desc) = div (outer, [div (titleSlot, [Elements::said title]), div (descSlot, [Elements::said desc])])
+
+    (** A `div` header slot wrapping a heading title slot and a paragraph description slot.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Slots::modalHeaded (shadcn_ui::SlotDialogHeader, shadcn_ui::SlotDialogTitle, shadcn_ui::SlotDialogDescription, "Title", "Detail")))
+    ```
+
+    ```output
+    TitleDetail
+    ```
+    *)
+    export modalHeaded (outer, titleSlot, descSlot, title, desc) = div (outer, [heading (titleSlot, [Elements::said title]), paragraph (descSlot, [Elements::said desc])])
+
+    (** A `div` container slot wrapping a `span` title slot and a `span` description slot.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Slots::spanHeaded (shadcn_ui::SlotAttachmentContent, shadcn_ui::SlotAttachmentTitle, shadcn_ui::SlotAttachmentDescription, "a.pdf", "12 KB")))
+    ```
+
+    ```output
+    a.pdf12 KB
+    ```
+    *)
+    export spanHeaded (outer, titleSlot, descSlot, title, desc) = div (outer, [span (titleSlot, [Elements::said title]), span (descSlot, [Elements::said desc])])

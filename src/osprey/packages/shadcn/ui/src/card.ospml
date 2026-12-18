@@ -28,7 +28,18 @@ module Card
     TagDiv [SlotCard] NoRole default Login to your account
     ```
     *)
-    export root (props, kids) = Elements::part (TagDiv, SlotCard, Elements::orElse (props, usual ()), kids)
+    export root (props, kids) = Slots::rooted (SlotCard, usual (), props, kids)
+
+    (** `<CardHeader>` holding a plain title and description.
+    # Examples
+    ```osprey
+    print (Elements::heard (Card::headed ("Title", "Detail")))
+    ```
+    ```output
+    TitleDetail
+    ```
+    *)
+    export headed (heading, details) = Slots::divHeaded (SlotCardHeader, SlotCardTitle, SlotCardDescription, heading, details)
 
     (** `<CardHeader>`.
     # Examples

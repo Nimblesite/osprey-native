@@ -144,7 +144,7 @@ module Attachment
     [SlotAttachment]
     ```
     *)
-    export root (props, kids) = Elements::part (TagDiv, SlotAttachment, Elements::orElse (props, usual ()), kids)
+    export root (props, kids) = Slots::rooted (SlotAttachment, usual (), props, kids)
 
     (** `<AttachmentMedia variant>`: the picture or the icon.
 
@@ -159,7 +159,7 @@ module Attachment
     [SlotAttachmentMedia]
     ```
     *)
-    export media (props, kids) = Elements::part (TagDiv, SlotAttachmentMedia, Elements::orElse (props, [PropAttachmentMediaVariant(_0 = AttachmentMediaVariantIcon)]), kids)
+    export media (props, kids) = Slots::rooted (SlotAttachmentMedia, [PropAttachmentMediaVariant(_0 = AttachmentMediaVariantIcon)], props, kids)
 
     (** `<AttachmentContent>`: the name and the description.
 
@@ -205,6 +205,20 @@ module Attachment
     ```
     *)
     export description kids = Slots::span (SlotAttachmentDescription, kids)
+
+    (** `<AttachmentContent>` holding a plain title and description.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Attachment::headed ("a.pdf", "12 KB")))
+    ```
+
+    ```output
+    a.pdf12 KB
+    ```
+    *)
+    export headed (heading, details) = Slots::spanHeaded (SlotAttachmentContent, SlotAttachmentTitle, SlotAttachmentDescription, heading, details)
 
     (** `<AttachmentActions>`: the buttons at the end.
 

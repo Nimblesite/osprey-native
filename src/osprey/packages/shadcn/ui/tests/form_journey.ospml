@@ -4,6 +4,7 @@ namespace shadcnuitests
 import shadcn_ui::Drawer
 import shadcn_ui::Elements
 import shadcn_ui::Living
+import shadcn_ui::Modals
 import shadcn_ui::Questionnaire
 import shadcn_ui::QuestionnaireFlow
 
@@ -74,11 +75,11 @@ module FormJourney
         expect (chosen (root, last, tests), !many)
 
     drawer (side, modal) =
-        trigger = Drawer::trigger (shadcn_ui::Button::root ([], [Elements::said "Show filters"]))
-        close = Drawer::close (shadcn_ui::Button::root ([], [Elements::said "Done"]))
-        content = [Drawer::header [Drawer::title [Elements::said "Filters"]], Drawer::footer [close]]
+        trigger = Modals::trigger shadcn_ui::ModalDrawer (shadcn_ui::Button::root ([], [Elements::said "Show filters"]))
+        close = Modals::close shadcn_ui::ModalDrawer (shadcn_ui::Button::root ([], [Elements::said "Done"]))
+        content = [Modals::header shadcn_ui::ModalDrawer [Modals::title shadcn_ui::ModalDrawer [Elements::said "Filters"]], Modals::footer shadcn_ui::ModalDrawer [close]]
         panel = if modal => Drawer::panel (side, true, false, "", content) else Drawer::persistent (side, false, false, "", content)
-        Living::numbered (Drawer::root [trigger, panel], 0)
+        Living::numbered (Modals::root shadcn_ui::ModalDrawer [trigger, panel], 0)
 
     dismissal (side, modal) =
         root = drawer (side, modal)
@@ -367,12 +368,12 @@ module FormJourney
         trigger = "Open request"
         accept = "Send reply"
         answer = "Only test files"
-        button = shadcn_ui::Dialog::trigger (shadcn_ui::Button::root ([], [Elements::said trigger]))
+        button = shadcn_ui::Modals::trigger shadcn_ui::ModalDialog (shadcn_ui::Button::root ([], [Elements::said trigger]))
         start = Questionnaire::control (button, shadcn_ui::QuestionnaireReset)
         save = Questionnaire::submitDialog (Questionnaire::submit ([], [Elements::said accept]))
         option = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said answer]), 1, 10)
         form = Questionnaire::root [option, Questionnaire::validation (), save]
-        popup = shadcn_ui::Dialog::root [start, shadcn_ui::Dialog::content ("", [form])]
+        popup = shadcn_ui::Modals::root shadcn_ui::ModalDialog [start, shadcn_ui::Dialog::content ("", [form])]
         confirmation = "Clarification accepted"
         notice = Questionnaire::notification (confirmation, [])
         page = Elements::group [popup, notice]

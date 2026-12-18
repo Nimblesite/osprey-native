@@ -3,6 +3,7 @@ namespace shadcn_examples
 
 import shadcn_ui::CodeBlock
 import shadcn_ui::Elements
+import shadcn_ui::Modals
 import shadcn_ui::Sheet
 import shadcn_ui::Trace
 
@@ -18,17 +19,17 @@ module TraceCommit
     file (path, added, additions, deletions, diff) =
         verb = if added => "Added" else "Edited"
         picture = if added => shadcn_ui::IconFilePlus else shadcn_ui::IconFilePen
-        Sheet::root [
-            TraceSamples::opener (Sheet::trigger, Trace::line [
+        Modals::root shadcn_ui::ModalSheet [
+            TraceSamples::opener (Modals::trigger shadcn_ui::ModalSheet, Trace::line [
                 Trace::icon [Elements::icon (picture, "")],
                 Trace::title [Elements::said "${verb} ${path}"],
                 Elements::styled (Trace::description [Elements::said "+${additions} −${deletions}"], "font-mono"),
                 Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
             ]),
             Sheet::content ("", [
-                Sheet::header [
-                    Elements::styled (Sheet::title [Elements::said path], "font-mono"),
-                    Sheet::description [Elements::said "${additions} additions, ${deletions} deletions"]
+                Modals::header shadcn_ui::ModalSheet [
+                    Elements::styled (Modals::title shadcn_ui::ModalSheet [Elements::said path], "font-mono"),
+                    Modals::description shadcn_ui::ModalSheet [Elements::said "${additions} additions, ${deletions} deletions"]
                 ],
                 Elements::styled (CodeBlock::root ([], [CodeBlock::content (mapList (split diff "\n" ?: [], row))]), "mx-6 mb-6 w-auto")
             ])

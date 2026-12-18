@@ -102,7 +102,7 @@ module Item
     [SlotItem]
     ```
     *)
-    export root (props, kids) = Elements::part (TagDiv, SlotItem, Elements::orElse (props, usual ()), kids)
+    export root (props, kids) = Slots::rooted (SlotItem, usual (), props, kids)
 
     (** `<Item render={<a href>}>`: the whole row is a link.
 
@@ -147,7 +147,7 @@ module Item
     [SlotItemMedia]
     ```
     *)
-    export media (props, kids) = Elements::part (TagDiv, SlotItemMedia, Elements::orElse (props, [PropItemMediaVariant(_0 = ItemMediaVariantDefault)]), kids)
+    export media (props, kids) = Slots::rooted (SlotItemMedia, [PropItemMediaVariant(_0 = ItemMediaVariantDefault)], props, kids)
 
     (** `<ItemContent>`.
 
@@ -192,7 +192,21 @@ module Item
     [SlotItemDescription]
     ```
     *)
-    export description kids = Slots::tagged (TagParagraph, SlotItemDescription, kids)
+    export description kids = Slots::paragraph (SlotItemDescription, kids)
+
+    (** `<ItemContent>` holding a plain title and description.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Item::headed ("Title", "Detail")))
+    ```
+
+    ```output
+    TitleDetail
+    ```
+    *)
+    export headed (heading, details) = content [title [Elements::said heading], description [Elements::said details]]
 
     (** `<ItemActions>`.
 

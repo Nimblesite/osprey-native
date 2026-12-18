@@ -3,7 +3,7 @@ namespace exampletests
 
 (** Writes the modules that find an example by upstream's name. *)
 module Registry
-    root = "src/osprey/examples/shadcn_gallery/examples"
+    root = ".."
 
     stem path = replace (replace path "${root}/src/" "" ?: path) ".ospml" "" ?: path
 
@@ -59,7 +59,7 @@ module Registry
 
     (** The module `title` that finds the examples `all`. *)
     export finder (title, says, all) =
-        rows = split (readFile "${root}/tests/upstream/frames.txt" ?: "") "\n" ?: []
+        rows = split (readFile "upstream/frames.txt" ?: "") "\n" ?: []
         frames = foldList (rows, Map (), frame)
         outfits = repeated (frames, all)
         indices = range (0, length outfits) |> toList
@@ -77,10 +77,10 @@ module Registry
     export code all = "${head "The code of every example the gallery shows."}module Code\n    (** The code of the example `name`, or none. *)\n    export find name = match name\n${join (mapList (all, coded)) ""}        _ => \"\"\n"
 
     (** Where each module is kept. *)
-    export everyFile = "src/osprey/examples/shadcn_gallery/examples/tests/every.ospml"
+    export everyFile = "every.ospml"
 
     (** Where the module of the examples the gallery shows is kept. *)
-    export shownFile = "src/osprey/examples/shadcn_gallery/examples/src/examples_shown.ospml"
+    export shownFile = "../src/examples_shown.ospml"
 
     (** Where their code is kept. *)
-    export codeFile = "src/osprey/examples/shadcn_gallery/examples/src/examples_code.ospml"
+    export codeFile = "../src/examples_code.ospml"

@@ -434,7 +434,7 @@ test ("every skin's accessibility tree reads clearly to an agent, and a Percepti
     expect (contains (Semantics::outline (elements ())) "button \"Select Filter\" movable", true))))
 
 // The repository document as a store, not yet settled.
-document () = App::read "src/osprey/packages/signal_flow/signal_flow.machine.json"
+document () = App::read "../signal_flow.machine.json"
 
 // The fault a launch with `--machine path` shows in place of the editor.
 launchFault path =
@@ -473,8 +473,8 @@ test ("undo and redo at the edges of their history, a refused document shown in 
     refused = App::loaded "not json"
     expect ((refused.screen.screenMachine).machineFault, "the machine document is not JSON")
     unreadable ("/no/such/file.json", "No such file or directory")
-    unreadable ("src/osprey/packages/signal_flow/tests", "Is a directory")
-    expect (launchFault "src/osprey/packages/signal_flow/tests/osprey.toml", "the machine document is not JSON")
+    unreadable (".", "Is a directory")
+    expect (launchFault "osprey.toml", "the machine document is not JSON")
     expect (length refused.past, 0)
     forEachList (["", "topology", "paper"], \skin => expect (length (App::theme skin).tokens > 0, true))
     // The repository copy is found from wherever the suite runs; a marker no ancestor holds climbs every level and gives up.

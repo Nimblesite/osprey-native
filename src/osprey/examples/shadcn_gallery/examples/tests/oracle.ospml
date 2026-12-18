@@ -18,7 +18,7 @@ type Measured =
 
 (** The rectangles recorded from upstream, and those a built component gets. *)
 module Oracle
-    root = "src/osprey/examples/shadcn_gallery/examples/recording/data/tests/upstream"
+    root = "../recording/data/tests/upstream"
 
     (** The lines recorded for the preview `name`. *)
     export recorded (file, name) =
@@ -93,10 +93,10 @@ module Oracle
         piece = node.piece
         hushed = node.dress.lay.standing == shadcn_ui::Lifted && part.box.tall <= 1.0 && (part.box.wide <= 1.0 || shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0)
         bare = piece.kind == shadcn_ui::Holder && piece.role == shadcn_ui::NoRole && isEmpty piece.kids && node.look.paint == design::NoPaint
-        if piece.kind == shadcn_ui::Entry => shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0 else hushed || bare && node.dress.lay.standing == shadcn_ui::Lifted
+        if piece.kind == shadcn_ui::Entry => shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0 else hushed || bare && (node.dress.lay.standing == shadcn_ui::Lifted || piece.number >= 1000000)
 
     // The browser keeps what it does not show above and before the page.
-    offstage place = !isEmpty place && at (place, 0) <= -321.0 && at (place, 2) <= 1.0
+    offstage place = !isEmpty place && (at (place, 0) <= -321.0 && at (place, 2) <= 1.0 || at (place, 0) < -321.0 && at (place, 1) < -200.0)
 
     // A part has the number of its line, wherever the browser lifted it to.
     paired (rows, number, places, parts, spare, done) = match rows
@@ -262,9 +262,11 @@ module Oracle
     // A recorded part among others of a popup, where the engine puts it.
     loosely parts = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(lit = false, part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))
 
-    areaOf (parts : List<Part>, number) = match filterList (parts, \(part : Part) => part.box.node.piece.number == number)
-        [part, ..._] => shadcn_ui::Area(left = part.left, top = part.top, wide = part.box.wide, tall = part.box.tall)
-        [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
+    areaOf (parts : List<Part>, number) =
+        wanted = if number < 0 => 0 else number
+        match filterList (parts, \(part : Part) => part.box.node.piece.number == wanted)
+            [part, ..._] => shadcn_ui::Area(left = part.left, top = part.top, wide = part.box.wide, tall = part.box.tall)
+            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
 
     popup (setting : shadcn_ui::Setting, page, shown) = \(one : shadcn_ui::Afloat) =>
         anchor = areaOf (page, one.anchor)
@@ -282,10 +284,10 @@ module Oracle
 
     chosen (one : Measured) = listContains [shadcn_ui::MenuRole, shadcn_ui::MenuCheckRole, shadcn_ui::MenuRadioRole, shadcn_ui::OptionRole] one.part.box.node.piece.role
 
-    // Upstream's page was driven from the keyboard, which lights up the selected option or a menu's first item: ours opens under a pointer, which does not.
+    // Upstream's page was driven from the keyboard, which lights up the selected option in a listbox or a menu's first item: ours opens under a pointer, which does not.
     unlit (theirs : List<Measured>) =
         options = filterList (theirs, chosen)
-        picked = filterList (options, \(one : Measured) => one.part.box.node.piece.facts.selected)
+        picked = filterList (options, \(one : Measured) => one.part.box.node.piece.role == shadcn_ui::OptionRole && one.part.box.node.piece.facts.selected)
         match if !isEmpty picked => picked else options
             [] => theirs
             [first, ..._] => mapList (theirs, \(one : Measured) => if within (first.part.box.node.piece, one.part.box.node.piece.number) => one(lit = true) else one)

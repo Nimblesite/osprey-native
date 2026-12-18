@@ -14,17 +14,21 @@ module SyncGen
 
     updating () = (env "UPDATE" ?: "") == "1"
 
+    repository () = "../../../.."
+
+    full relPath = "${repository ()}/${relPath}"
+
     // Writes to both `.split/<path>` (the git checkout inside a workspace) and `<path>` when updating.
     writeTarget (relPath, content) =
-        use _ <- then (writeFile (relPath, content))
-        splitPath = ".split/${relPath}"
-        match fileSize ".split/.git"
+        use _ <- then (writeFile (full relPath, content))
+        splitPath = full ".split/${relPath}"
+        match fileSize (full ".split/.git")
             Success _ => writeFile (splitPath, content)
             Error _ => Success(value = 0)
 
     checkOne (file : GeneratedFile) =
         _written = if updating () => writeTarget (file.relPath, file.content) else Success(value = 0)
-        match readFile file.relPath
+        match readFile (full file.relPath)
             Error why => "${file.relPath}: ${why}"
             Success current => if current == file.content => "" else "${file.relPath} is out of date with pinned upstream: run UPDATE=1 osprey test src/osprey/packages/shadcn/tests"
 

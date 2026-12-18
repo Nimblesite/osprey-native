@@ -26,7 +26,7 @@ chosen all =
     filterList (all, \name => only == "" || startsWith (name, only))
 
 // The examples whose parts the engine itself misplaces: fewer is better, and a new one fails.
-missesFile = "src/osprey/examples/shadcn_gallery/examples/tests/upstream/engine_misses.txt"
+missesFile = "upstream/engine_misses.txt"
 
 ported theme = \name => isEmpty (filterList (faults theme name, \line => !Oracle::blamesEngine line))
 
@@ -38,6 +38,21 @@ faults theme = \name => match Every::find name
 each work = match Oracle::theme false
     Error message => expect (message, "")
     Success theme => work theme
+
+mounted theme = \name =>
+    match Every::find name
+        None => expect (name, "an authored example")
+        Some one =>
+            setting = Oracle::setting (theme, one.preset, one.mirrored)
+            shown = shadcn_ui::Mounting::begun (setting, name, one.view, 0.0, 0.0, 638.0)
+            shapes = shadcn_ui::Mounting::drawn (shown, 0.0)
+            names = mapList (shadcn_ui::Mounting::controls shown, \(control : ui::Accessible) => trim control.accessLabel)
+            unique = foldList (names, Map (), \(all, name) => mapSet all name true)
+            expect (if shown.place.tall > 0.0 && !isEmpty shapes => "" else name, "")
+            expect (if !listContains names "" && length (mapKeys unique) == length names => "" else name, "")
+
+test ("every authored example mounts in the package scene with named controls", \() => ui::Runtime::checked (\() => each (\theme =>
+    forEachList (chosen (Every::names ())) (mounted theme))))
 
 test ("an example the gallery shows stands, reads, looks and reacts as upstream's does", \() => ui::Runtime::checked (\() => each (\theme =>
     all = if (env "EVERY" ?: "") == "1" => Every::names () else Shown::names ()

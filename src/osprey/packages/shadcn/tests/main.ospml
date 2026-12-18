@@ -78,7 +78,7 @@ judge text = match split text "\t" ?: []
 
 joined lists = foldList (lists, [], \(all, some) => listConcat all some)
 
-fixture () = filterList (lines (readFile "src/osprey/packages/shadcn/tests/shadcn.tsv" ?: ""), \one => one != "")
+fixture () = filterList (lines (readFile "shadcn.tsv" ?: ""), \one => one != "")
 
 columns text = split text "\t" ?: []
 
@@ -155,7 +155,7 @@ test ("classes upstream may write next are read too, and nonsense in any of them
             expect (join (Cascade::unknown (theme, "animate-spin items-stretch max-h-4 leading-snug ease-linear ease-in ease-out ease-in-out grid-cols-3 grid-cols-12 grid-rows-1 grid-cols-none")) "; ", "")
             expect (join (Cascade::unknown (theme, strange ())) "; ", join (mapList (split (strange ()) " " ?: [], \class => "unknown class `${class}`")) "; "))
 
-ospreyBin () = env "OSPREY_BIN" ?: "osprey"
+ospreyBin () = env "OSPREY_TEST_COMPILER" ?: "osprey"
 
 compileCheck (dir, expr) =
     root = env "PWD" ?: "."

@@ -292,3 +292,12 @@ module InvoicesLocalized
         Table::body (invoices (rtl, short)),
         Table::footer [total rtl]
     ]
+
+(** Shared Accordion builders. *)
+module AccordionSamples
+    (** Accordion built from `[value, heading, body]` rows. *)
+    export ofRows (open, classes, multi, itemClasses, rows) =
+        items = mapList (rows, \row =>
+            one = shadcn_ui::Accordion::textItem (listGet row 0 ?: "", listGet row 1 ?: "", listGet row 2 ?: "")
+            if itemClasses == "" => one else Elements::styled (one, itemClasses))
+        if multi => shadcn_ui::Accordion::multiple (open, classes, items) else shadcn_ui::Accordion::root (open, classes, items)

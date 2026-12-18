@@ -1,0 +1,78 @@
+// [SHADCN-COMPONENTS] [SHADCN-GALLERY-MOTION] The package Accordion keeps its own groups and reverses moving panels.
+namespace shadcnuitests
+
+import shadcn_ui::Accordion
+import shadcn_ui::Elements
+import shadcn_ui::Living
+import shadcn_ui::Unfolds
+
+module AccordionJourney
+    entry (item, value, label) = item (value, [
+        Accordion::question [Elements::said label],
+        Accordion::answer [Elements::said "Details"]
+    ])
+
+    branch (one : shadcn_ui::Element, slot) =
+        self = if listContains one.slots slot => [one] else []
+        foldList (one.kids, self, \(all, kid) => listConcat all (branch (kid, slot)))
+
+    press (root, memory, name) =
+        triggers = branch (root, shadcn_ui::SlotAccordionTrigger)
+        match filterList (triggers, \one => Elements::heard one == name)
+            [one] => Living::pressed (memory, root, one.number)
+            _ =>
+                expect (name, "a unique Accordion trigger")
+                memory
+
+    opened (root, memory) =
+        page = Living::page (Living::shown (memory, root))
+        mapList (branch (page, shadcn_ui::SlotAccordionContent), \one => one.label)
+
+    groups () =
+        one = Accordion::root ([], "", [
+            entry (Accordion::item, "first", "Account"), entry (Accordion::item, "second", "Billing"),
+            entry (Accordion::disabled, "locked", "Locked")
+        ])
+        many = Accordion::multiple ([], "", [
+            entry (Accordion::item, "first", "Privacy"), entry (Accordion::item, "second", "Notifications")
+        ])
+        root = Living::numbered (Elements::group [one, many], 0)
+        first = press (root, [], "Account")
+        separate = press (root, first, "Privacy")
+        together = press (root, separate, "Notifications")
+        expect (opened (root, together), ["Account", "Privacy", "Notifications"])
+        changed = press (root, together, "Billing")
+        expect (opened (root, changed), ["Billing", "Privacy", "Notifications"])
+        expect (structuralEquals (press (root, changed, "Locked"), changed), true)
+        expect (structuralEquals (Living::pressed (changed, root, -1), changed), true)
+        closed = press (root, changed, "Privacy")
+        expect (opened (root, closed), ["Billing", "Notifications"])
+
+    motion () =
+        moving = Unfolds::played (Unfolds::turning ([], 10.0, [1, 3, 4], [2, 3, 4]), 15.0)
+        expect (length moving, 2)
+        fading = Unfolds::share (moving, 65.0, 1, false)
+        rising = Unfolds::share (moving, 65.0, 2, true)
+        expect (abs (rising - 0.378138) < 0.000002, true)
+        expect (abs (fading + rising - 1.0) < 0.000002, true)
+        expect (Unfolds::share (moving, 65.0, 4, true), 1.0)
+        reversed = Unfolds::turning (moving, 65.0, [2, 3, 4], [1, 3, 4])
+        expect (Unfolds::share (reversed, 65.0, 1, true), fading)
+        expect (Unfolds::share (reversed, 65.0, 2, false), rising)
+        resumed = Unfolds::played (reversed, 70.0)
+        expect (Unfolds::share (resumed, 120.0, 1, true) > fading, true)
+        expect (Unfolds::share (resumed, 120.0, 2, false) < rising, true)
+        last = Unfolds::turning (resumed, 120.0, [1, 3, 4], [1, 3])
+        expect (length last, 3)
+        done = Unfolds::played (Unfolds::played (last, 125.0), 325.0)
+        expect (isEmpty done, true)
+        expect (Unfolds::share (done, 325.0, 1, true), 1.0)
+        expect (Unfolds::share (done, 325.0, 4, false), 0.0)
+        curve = [0.42, 0.0, 0.58, 1.0]
+        expect (Unfolds::eased (curve, 0.0), 0.0)
+        expect (Unfolds::eased (curve, 1.2), 1.0)
+        expect (abs (Unfolds::eased (curve, 0.5) - 0.5) < 0.000002, true)
+
+    export run () =
+        groups ()
+        motion ()

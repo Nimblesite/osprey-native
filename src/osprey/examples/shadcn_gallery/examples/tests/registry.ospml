@@ -84,3 +84,14 @@ module Registry
 
     (** Where their code is kept. *)
     export codeFile = "../src/examples_code.ospml"
+
+    (** The module that names the examples whose pictures still differ from upstream's, in light or dark. *)
+    export unfinished (light, dark) =
+        all = listSort (foldList (listConcat light dark, [], \(sofar, name) => if name == "" || listContains sofar name => sofar else listAppend sofar name))
+        "${head "The examples the gallery shows whose pictures still differ from upstream's."}module Unfinished\n    (** Their names. *)\n    export names () = [${listed all}]\n"
+
+    (** Where the module of unfinished examples is kept. *)
+    export unfinishedFile = "../src/examples_unfinished.ospml"
+
+    (** The examples that still differ from upstream's picture in `scheme`, as the website's goldens test lists them. *)
+    export misses scheme = split (readFile "../../../../../toolchain/osprey-native-website/tests/goldens/upstream/${scheme}-misses.txt" ?: "") "\n" ?: []

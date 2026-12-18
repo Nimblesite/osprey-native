@@ -58,6 +58,18 @@ test ("an example the gallery shows stands, reads, looks and reacts as upstream'
     all = if (env "EVERY" ?: "") == "1" => Every::names () else Shown::names ()
     forEachList (chosen all) (\name => expect (join (filterList (faults theme name, \line => !Oracle::blamesEngine line)) "\n", "")))))
 
+test ("the gallery badges each example whose picture still differs from upstream's", \() =>
+    light = filterList (Registry::misses "light", \name => name != "")
+    expect (listLength light > 100, true)
+    kept (Registry::unfinishedFile, Registry::unfinished (light, Registry::misses "dark"))
+    forEachList light (\name => expect (shadcn_examples::Shortfalls::of name == None, false))
+    // `expect` holds two `Some` of a payload-free variant apart (Nimblesite/osprey#669), so the variant is matched.
+    avatar = match shadcn_examples::Shortfalls::of "avatar-demo"
+        Some shortfall => shadcn_examples::Shortfalls::words shortfall
+        None => ""
+    expect (avatar, "Unfinished: photos are not drawn yet")
+    expect (shadcn_examples::Shortfalls::words shadcn_examples::PicturesDiffer, "Unfinished: still differs from upstream's picture"))
+
 test ("the gallery shows every example that matches upstream's, with its code", \() => ui::Runtime::checked (\() => each (\theme =>
     all = if (env "EVERY" ?: "") == "1" => Shown::names () else filterList (Every::names (), ported theme)
     kept (Registry::shownFile, Registry::finder ("Shown", "Finds an example that the gallery shows.", all))

@@ -1,0 +1,23 @@
+// [SHADCN-GALLERY-GOLDENS] What is not finished in an example the gallery shows, so its frame can say so.
+namespace shadcn_examples
+
+(** Says what keeps an example from looking as upstream's does. *)
+module Shortfalls
+    (** What keeps the example `name` from upstream's picture, or none once it matches.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_examples::Shortfalls::of "no-such-example" == None)
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export of name = if !listContains (Unfinished::names ()) name => None else Some(value = if startsWith (name, "avatar") => PhotosMissing else PicturesDiffer)
+
+    (** The words a frame's badge says for `shortfall`. *)
+    export words shortfall = match shortfall
+        PicturesDiffer => "Unfinished: still differs from upstream's picture"
+        PhotosMissing => "Unfinished: photos are not drawn yet"

@@ -79,7 +79,7 @@ module Accordion
     // The answer of the item `value`, there only while it is open, marked `data-open` then as Base UI's panel is, and named by its question.
     content (value, words, one : Element) =
         chosen = Named(name = value)
-        Elements::shownWhile (Elements::opened (one(label = words), keeper (), chosen, false), keeper (), chosen)
+        Elements::shownWhile (Elements::marked (one(label = words), keeper (), chosen, Unspoken, [Trait(name = TraitDataOpen, value = ValPresent)], [Trait(name = TraitDataClosed, value = ValPresent)]), keeper (), chosen)
 
     (** `<AccordionContent>`: the answer, with 4 points over it as upstream's page has [SHADCN-ACCORDION-ROOM]. *)
     export answer kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotAccordionContent, [], [Elements::dressed (Elements::plain (TagDiv, "pt-1 h-(--accordion-panel-height) data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4", kids), [CnAccordionContentInner])]), [CnAccordionContent]), "overflow-hidden"), OtherRole, "")

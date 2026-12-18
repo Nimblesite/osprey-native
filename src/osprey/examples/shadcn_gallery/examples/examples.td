@@ -9,3 +9,9 @@ type Exhibited {
     preset: Preset
     mirrored: Bool
 }
+
+# What keeps an example the gallery shows from looking as upstream's does [SHADCN-GALLERY-GOLDENS].
+union Shortfall {
+    PicturesDiffer
+    PhotosMissing
+}

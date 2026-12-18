@@ -4,20 +4,11 @@ namespace shadcn_examples
 import shadcn_ui::Button
 import shadcn_ui::Card
 import shadcn_ui::Elements
-import shadcn_ui::Empty
 import shadcn_ui::ToggleGroup
 
 (** Upstream's `message-scroller-anchoring`. *)
 module MessageScrollerAnchoring
     (** What the card shows until the first message is sent. *)
-    empty (name, words) = Elements::styled (Empty::root [
-        Empty::header [
-            Empty::media ([Empty::iconMedia ()], [Elements::icon (shadcn_ui::IconMessageCircleDashed, "")]),
-            Empty::title [Elements::said name],
-            Empty::description [Elements::said words]
-        ]
-    ], "h-full")
-
     (** The choice of which role anchors a turn, with User chosen. *)
     roles () = Elements::called (ToggleGroup::root ([], [shadcn_ui::Named(name = "user")], [
         Elements::called (ToggleGroup::item ("user", [], [Elements::said "User"]), "Anchor user messages"),
@@ -32,7 +23,7 @@ module MessageScrollerAnchoring
                 Card::description [Elements::said "Choose which role settles near the top edge."],
                 Card::action [Elements::disabled (Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconRotateCcw, "")]), "Reset anchored turns"), true)]
             ], "border-b"),
-            Elements::styled (Card::content [empty ("No anchored messages yet", "Send the first message to see the selected role anchor.")], "min-h-0 flex-1 overflow-hidden p-0"),
+            Elements::styled (Card::content [MessageScrollerDemo::empty ("No anchored messages yet", "Send the first message to see the selected role anchor.")], "min-h-0 flex-1 overflow-hidden p-0"),
             Card::footer [
                 roles (),
                 Elements::styled (Elements::called (Button::root ([Button::icon ()], [Elements::icon (shadcn_ui::IconArrowUp, "")]), "Send Message"), "ml-auto")

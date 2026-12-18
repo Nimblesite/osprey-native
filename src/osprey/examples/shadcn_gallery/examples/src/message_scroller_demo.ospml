@@ -13,7 +13,7 @@ import shadcn_ui::Tooltip
 (** Upstream's `message-scroller-demo`. *)
 module MessageScrollerDemo
     (** What the card shows until the first message is sent. *)
-    empty (name, words) = Elements::styled (Empty::root [
+    export empty (name, words) = Elements::styled (Empty::root [
         Empty::header [
             Empty::media ([Empty::iconMedia ()], [Elements::icon (shadcn_ui::IconMessageCircleDashed, "")]),
             Empty::title [Elements::said name],
@@ -22,13 +22,13 @@ module MessageScrollerDemo
     ], "h-full")
 
     (** The button that starts the example over, which a tooltip names. *)
-    reset (name, off) = Tooltip::root [
+    export reset (name, off) = Tooltip::root [
         Tooltip::trigger (Elements::disabled (Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconRotateCcw, "")]), name), off)),
         Tooltip::content ("", [Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Reset"])])
     ]
 
     (** The menu that adds files to the message, from the button beside the composer. *)
-    attachments () = DropdownMenu::root [
+    export attachments () = DropdownMenu::root [
         DropdownMenu::trigger (Elements::called (InputGroup::button ([Button::outline (), InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconPlus, "")]), "Add files")),
         DropdownMenu::beside (shadcn_ui::Above, shadcn_ui::AtStart, 4.0, 0.0, "w-44", [
             DropdownMenu::item ([], [Elements::icon (shadcn_ui::IconPaperclip, ""), Elements::said "Add Photos & Files"]),
@@ -40,34 +40,37 @@ module MessageScrollerDemo
     ]
 
     (** The button that sends the next message, which a screen reader calls Send. *)
-    sendButton () = Elements::styled (Elements::called (InputGroup::button ([InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconArrowUp, "")]), "Send"), "ml-auto")
+    export sendButton () = Elements::styled (Elements::called (InputGroup::button ([InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconArrowUp, "")]), "Send"), "ml-auto")
 
-    (** The composer: the next message's words, with the buttons that add files to it and send it. *)
-    composer (words, off) = Elements::box ("w-full", [
+    (** The composer: the next message's words, with the buttons that add files to it and send it, and any `extra` controls between them. *)
+    export composer (words, extra, off) = Elements::box ("w-full", [
         InputGroup::root [
             Elements::box ("h-14 w-full px-3 py-2.5", [
                 Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said words]), "line-clamp-2 opacity-60 data-[status=ready]:opacity-100")
             ]),
-            Elements::styled (InputGroup::addon ([InputGroup::blockEnd ()], [attachments (), Elements::disabled (sendButton (), off)]), "pt-1")
+            Elements::styled (InputGroup::addon ([InputGroup::blockEnd ()], listConcat (listPrepend extra (attachments ())) [Elements::disabled (sendButton (), off)]), "pt-1")
         ]
     ])
 
-    (** What the example shows: a new chat with nothing in it yet, and the composer with the first message queued. *)
-    export view () = MessageScroller::provider [
+    (** A chat in a card: its title, what it says under that and its reset button, what it shows while empty, and the note below it. *)
+    export chat (title, description, resetting, waiting, prompt, note) = MessageScroller::provider [
         Elements::box ("relative flex flex-col gap-4", [
             Elements::styled (Card::root ([], [
                 Elements::styled (Card::header [
-                    Card::title [Elements::said "New Chat"],
-                    Card::description [Elements::said "How can I help you today?"],
-                    Card::action [reset ("Reset conversation", false)]
+                    Card::title [Elements::said title],
+                    Card::description [Elements::said description],
+                    Card::action [reset (resetting, false)]
                 ], "gap-1 border-b"),
-                Elements::styled (Card::content [empty ("Morning, shadcn!", "What are we working on today? Press send to start a new conversation")], "flex-1 overflow-hidden p-0"),
+                Elements::styled (Card::content [empty (waiting, prompt)], "flex-1 overflow-hidden p-0"),
                 Elements::styled (Card::footer [
-                    composer ("I'm building a chat for our app and the scroll behavior is driving me nuts. Every time the AI streams a reply, the whole thread jumps around.", false)
+                    composer ("I'm building a chat for our app and the scroll behavior is driving me nuts. Every time the AI streams a reply, the whole thread jumps around.", [], false)
                 ], "flex-col gap-2")
             ]), "mx-auto h-140 w-full max-w-sm gap-0"),
             Elements::box ("px-0.5 text-center text-xs text-muted-foreground", [
-                Elements::said "Demo is read only. Press send to send messages."
+                Elements::said note
             ])
         ])
     ]
+
+    (** What the example shows: a new chat with nothing in it yet, and the composer with the first message queued. *)
+    export view () = chat ("New Chat", "How can I help you today?", "Reset conversation", "Morning, shadcn!", "What are we working on today? Press send to start a new conversation", "Demo is read only. Press send to send messages.")

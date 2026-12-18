@@ -2,15 +2,11 @@
 namespace shadcn_examples
 
 import shadcn_ui::Bubble
-import shadcn_ui::Button
 import shadcn_ui::Card
-import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
-import shadcn_ui::InputGroup
 import shadcn_ui::Message
 import shadcn_ui::MessageScroller
 import shadcn_ui::Slider
-import shadcn_ui::Tooltip
 
 (** Upstream's `message-scroller-previous-context`. *)
 module MessageScrollerPreviousContext
@@ -24,41 +20,11 @@ module MessageScrollerPreviousContext
             Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
         ]
 
-    (** The button that starts the example over, which a tooltip names. *)
-    reset (name, off) = Tooltip::root [
-        Tooltip::trigger (Elements::disabled (Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconRotateCcw, "")]), name), off)),
-        Tooltip::content ("", [Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "Reset"])])
-    ]
-
-    (** The menu that adds files to the message, from the button beside the composer. *)
-    attachments () = DropdownMenu::root [
-        DropdownMenu::trigger (Elements::called (InputGroup::button ([Button::outline (), InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconPlus, "")]), "Add files")),
-        DropdownMenu::beside (shadcn_ui::Above, shadcn_ui::AtStart, 4.0, 0.0, "w-44", [
-            DropdownMenu::item ([], [Elements::icon (shadcn_ui::IconPaperclip, ""), Elements::said "Add Photos & Files"]),
-            DropdownMenu::separator (),
-            DropdownMenu::item ([], [Elements::icon (shadcn_ui::IconImage, ""), Elements::said "Create Image"]),
-            DropdownMenu::item ([], [Elements::icon (shadcn_ui::IconTelescope, ""), Elements::said "Deep Research"]),
-            DropdownMenu::item ([], [Elements::icon (shadcn_ui::IconGlobe, ""), Elements::said "Web Search"])
-        ])
-    ]
-
     (** The button that sends the next message, which a screen reader calls Send. *)
-    sendButton () = Elements::styled (Elements::called (InputGroup::button ([InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconArrowUp, "")]), "Send"), "ml-auto")
-
     (** How much of the previous turn stays in view, 64 points of it, which the slider changes. *)
     peek () = Elements::box ("flex w-28 items-center gap-2", [
         Elements::plain (shadcn_ui::TagSpan, "text-xs text-muted-foreground tabular-nums", [Elements::said "64", Elements::said "px"]),
         Elements::called (Slider::disabled ([64.0], 64.0, 128.0), "Previous context peek")
-    ])
-
-    (** The composer: the next message's words, the buttons that add files to it and send it, and the slider of the peek. *)
-    composer () = Elements::box ("w-full", [
-        InputGroup::root [
-            Elements::box ("h-14 w-full px-3 py-2.5", [
-                Elements::styled (Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "Okay, but when someone sends a new message the view still feels jarring — like the whole conversation reloads from the top."]), "line-clamp-2 opacity-60 data-[status=ready]:opacity-100")
-            ]),
-            Elements::styled (InputGroup::addon ([InputGroup::blockEnd ()], [attachments (), peek (), Elements::disabled (sendButton (), true)]), "pt-1")
-        ]
     ])
 
     (** What the example shows: the first exchange of a conversation, and the composer with the next message and the peek. *)
@@ -68,7 +34,7 @@ module MessageScrollerPreviousContext
                 Elements::styled (Card::header [
                     Card::title [Elements::said "Keeping Context Visible"],
                     Card::description [Elements::said "New turns keep part of the previous reply in view."],
-                    Card::action [reset ("Reset context example", false)]
+                    Card::action [MessageScrollerDemo::reset ("Reset context example", false)]
                 ], "gap-1 border-b"),
                 Elements::styled (Card::content [
                     MessageScroller::root [
@@ -86,7 +52,7 @@ module MessageScrollerPreviousContext
                         MessageScroller::scrollButton true
                     ]
                 ], "flex-1 overflow-hidden p-0"),
-                Elements::styled (Card::footer [composer ()], "flex-col gap-2")
+                Elements::styled (Card::footer [MessageScrollerDemo::composer ("Okay, but when someone sends a new message the view still feels jarring — like the whole conversation reloads from the top.", [peek ()], true)], "flex-col gap-2")
             ]), "mx-auto h-140 w-full max-w-sm gap-0"),
             Elements::box ("px-0.5 text-center text-xs text-muted-foreground", [
                 Elements::said "Adjust the slider and send. Observe the previous message peak"

@@ -4,20 +4,11 @@ namespace shadcn_examples
 import shadcn_ui::Button
 import shadcn_ui::Card
 import shadcn_ui::Elements
-import shadcn_ui::Empty
 import shadcn_ui::Select
 
 (** Upstream's `message-scroller-animation`. *)
 module MessageScrollerAnimation
     (** What the card shows until the first message is sent. *)
-    empty (name, words) = Elements::styled (Empty::root [
-        Empty::header [
-            Empty::media ([Empty::iconMedia ()], [Elements::icon (shadcn_ui::IconMessageCircleDashed, "")]),
-            Empty::title [Elements::said name],
-            Empty::description [Elements::said words]
-        ]
-    ], "h-full")
-
     (** The list of animation presets, with Fade chosen. *)
     presets () = Select::chosen ("fade", [
         Elements::called (Select::trigger ([], "", [Select::value [Elements::said "Fade"]]), "Animation preset"),
@@ -42,7 +33,7 @@ module MessageScrollerAnimation
                 Card::description [Elements::said "Choose how user messages are animated when they are added to the conversation."],
                 Elements::styled (Card::action [Elements::disabled (Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (shadcn_ui::IconRotateCcw, "")]), "Reset animated messages"), true)], "flex items-center gap-2")
             ], "border-b"),
-            Elements::styled (Card::content [empty ("No Messages Yet", "Click the button below to send the first message.")], "min-h-0 flex-1 overflow-hidden p-0"),
+            Elements::styled (Card::content [MessageScrollerDemo::empty ("No Messages Yet", "Click the button below to send the first message.")], "min-h-0 flex-1 overflow-hidden p-0"),
             Elements::styled (Card::footer [
                 presets (),
                 Elements::styled (Elements::called (Button::root ([Button::icon ()], [Elements::icon (shadcn_ui::IconArrowUp, "")]), "Send Message"), "ml-auto")

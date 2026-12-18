@@ -4,7 +4,6 @@ namespace shadcn_examples
 import shadcn_ui::AspectRatio
 import shadcn_ui::Attachment
 import shadcn_ui::Avatar
-import shadcn_ui::Badge
 import shadcn_ui::Button
 import shadcn_ui::Checkbox
 import shadcn_ui::Elements
@@ -14,10 +13,7 @@ import shadcn_ui::NativeSelect
 import shadcn_ui::Resizable
 import shadcn_ui::Separator
 import shadcn_ui::Skeleton
-import shadcn_ui::Sonner
 import shadcn_ui::Spinner
-import shadcn_ui::Tabs
-import shadcn_ui::Toast
 
 (** One Unsplash photo entry shared by `attachment-demo` and `attachment-image`. *)
 type SamplePhoto =
@@ -65,25 +61,6 @@ module NativeSelectSamples
         NativeSelect::option ("done", pickText (rtl, "Done", "منجز")),
         NativeSelect::option ("cancelled", pickText (rtl, "Cancelled", "ملغي"))
     ])
-
-(** Shared Tabs, Badge, and Toast/Sonner builders. *)
-module TabsBadgeToastSamples
-    (** `<TabsList>` built from `[value, label]` pairs. *)
-    export tabTriggers (props, pairs) = Tabs::list (props, mapList (pairs, \row => Tabs::trigger (listGet row 0 ?: "", [Elements::said (listGet row 1 ?: "")])))
-
-    (** Four standard badge variants: default, secondary, destructive, outline. *)
-    export standardBadges (first, second, third, fourth) = [
-        Badge::says ([], first),
-        Badge::says ([Badge::secondary ()], second),
-        Badge::says ([Badge::destructive ()], third),
-        Badge::says ([Badge::outline ()], fourth)
-    ]
-
-    (** Single-button Sonner toaster demo. *)
-    export sonnerButton (notice, label, id) = Sonner::toaster ([notice], [Sonner::showing (Button::says ([Button::outline ()], label), id)])
-
-    (** Single-button Toast toaster demo. *)
-    export toastButton (notice, label, id) = Toast::toaster ([notice], [Toast::showing (Button::says ([Button::outline ()], label), id)])
 
 (** Shared Resizable, Separator, Label, Skeleton, AspectRatio, and Avatar builders. *)
 module DisplaySamples

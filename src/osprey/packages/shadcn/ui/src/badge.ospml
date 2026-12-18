@@ -101,3 +101,20 @@ module Badge
     ```
     *)
     export link (props, href, kids) = Elements::asLink (root (props, kids), href)
+
+    (** Text badges for the default, secondary, destructive, and outline variants, in that order.
+
+    # Examples
+    ```osprey
+    print (join (mapList (Badge::standard ("Normal", "Quiet", "Error", "Pending"), Elements::heard)) ", ")
+    ```
+    ```output
+    Normal, Quiet, Error, Pending
+    ```
+    *)
+    export standard (ordinary, quiet, danger, bordered) = [
+        says ([], ordinary),
+        says ([secondary ()], quiet),
+        says ([destructive ()], danger),
+        says ([outline ()], bordered)
+    ]

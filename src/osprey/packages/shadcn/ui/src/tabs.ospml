@@ -100,3 +100,16 @@ module Tabs
     ```
     *)
     export content (value, kids) = Elements::shownWhile (Elements::named (Slots::div (SlotTabsContent, kids), OtherRole, ""), keeper (), Named(name = value))
+
+    (** A trigger for panel `value` with a plain-text label.
+
+    # Examples
+    ```osprey
+    tab = shadcn_ui::Tabs::textTrigger ("details", "Details")
+    print (shadcn_ui::Elements::heard tab)
+    ```
+    ```output
+    Details
+    ```
+    *)
+    export textTrigger (value, label) = trigger (value, [Elements::said label])

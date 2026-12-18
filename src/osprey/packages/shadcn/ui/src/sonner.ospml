@@ -157,3 +157,16 @@ module Sonner
     ```
     *)
     export toaster (notices, kids) = Elements::keeping (Elements::group (listConcat kids notices), keeper (), [])
+
+    (** Place an outline button and the notice it shows together in a toaster.
+
+    # Examples
+    ```osprey
+    one = shadcn_ui::Sonner::buttonTrigger (shadcn_ui::Elements::said "Saved", "Show notice", "saved")
+    print (length one.keeps)
+    ```
+    ```output
+    1
+    ```
+    *)
+    export buttonTrigger (notice, label, id) = toaster ([notice], [showing (Button::says ([Button::outline ()], label), id)])

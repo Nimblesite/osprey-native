@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -242,13 +242,19 @@ web-host:
 	sed 's#^SF:#SF:src/toolchain/hosts/web/#' src/toolchain/hosts/web/coverage/lcov.info > $(NATIVE_COVERAGE_DIR)/web-host.lcov
 
 ## app-suites: The suites of the apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT]:
-##             Storage, the mobile Inbox domain, Talon Bank and the shadcn gallery, with line coverage to $(NATIVE_COVERAGE_DIR),
+##             Storage, the mobile Inbox domain and Talon Bank, with line coverage to $(NATIVE_COVERAGE_DIR),
 ##             then ui-suites.
 app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
 	$(BIN) src/osprey/examples/mobile/inbox/test --run
 	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
+	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
+
+## shadcn-suites: @osprey/shadcn's UI and letters suites, the shadcn gallery's recording, examples and journeys, then
+##                design-suites: a CI job of their own, parallel to the canary's [CI-PHASES].
+shadcn-suites:
+	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) test src/osprey/examples/shadcn_gallery/test --coverage-json $(COVERAGE_OUT)/shadcn-gallery.json
 	$(BIN) test src/osprey/packages/shadcn/letters/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-letters.json
 	$(BIN) test src/osprey/packages/shadcn/ui/tests --coverage-json $(COVERAGE_OUT)/shadcn-ui.json
@@ -256,7 +262,7 @@ app-suites:
 	$(BIN) test src/osprey/examples/shadcn_gallery/examples/recording/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-previews.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/examples/tests --coverage-json $(COVERAGE_OUT)/shadcn-gallery-examples.json
 	$(BIN) test src/osprey/examples/shadcn_gallery/journeys --coverage-json $(COVERAGE_OUT)/shadcn-gallery-journeys.json
-	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
+	$(MAKE) -f scripts/make/osprey-native.mk design-suites
 
 # The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.
 GOLDENS_LAUNCHER = $(CURDIR)/target/launcher/release/osprey-native
@@ -289,7 +295,6 @@ ui-suites:
 	python3 scripts/workbench-package.py --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
-	$(MAKE) -f scripts/make/osprey-native.mk design-suites
 
 ## design-suites: @osprey/design, @osprey/shadcn, Material M3, generic Conformance across all 25 shadcn components,
 ##                C ABI request/JSON suites, doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
@@ -423,7 +428,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-capi-test talon-e2e shadcn-wasm-parity
+native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-suites shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

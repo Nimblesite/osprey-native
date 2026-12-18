@@ -111,11 +111,14 @@ test ("a button is pressed by its name, and only where the pointer went down and
     check "hover shows" "true" (toString (toString before != toString (scene ())))
     check "names stay" "Button,Submit" (join (mapList (tree (), \one => one.accessLabel)) ",")))
 
+onThenOff () = [true, false]
+indexPath () = "/shadcn/components/"
+
 test ("the gallery turns dark and back with the system while it is open", \() => ui::Runtime::checked (\() =>
     preview ()
     viewed (480.0, 320.0)
     light = toString (scene ())
-    forEachList [true, false] (\dark =>
+    forEachList (onThenOff ()) (\dark =>
         step (\d => Drive::appearance (d, dark))
         // The browser measures a canvas again whenever it is redrawn.
         viewed (480.0, 320.0)
@@ -141,7 +144,7 @@ hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
 copiedPage (address, ok) = step (\d => Drive::completed (d, "gallery-page-copied ${address}", ok, "{}"))
 
 test ("Copy Page shares the canvas geometry and follows the current article [SHADCN-GALLERY-COPY-PAGE]", \() => ui::Runtime::checked (\() =>
-    index = "/shadcn/components/"
+    index = indexPath ()
     popover = "${index}base/popover/"
     launchWeb ()
     copiedPage (index, true)
@@ -211,7 +214,7 @@ test ("the desktop gallery opens a packaged Accordion without browser frame requ
     step (\d => Drive::launched (d, "linux", []))
     viewed (1280.0, 900.0)
     tap "Accordion"
-    expect (open [shipping, returns], [true, false])
+    expect (open [shipping, returns], onThenOff ())
     tap returns
     expect (open [shipping, returns], [false, true])
     expect (driven.drivenSeen.renderedRequests, [])
@@ -330,8 +333,8 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     before = (at shipping).accessTop
     pointer ((at shipping).accessLeft + 2.0, before + 2.0, true)
     pointer ((at support).accessLeft + 2.0, (at support).accessTop + 2.0, false)
-    expect (open [shipping, support], [true, false])
-    arrive (historyTicket, "/shadcn/components/")
+    expect (open [shipping, support], onThenOff ())
+    arrive (historyTicket, indexPath ())
     arrive (historyTicket, address)
     expect (open [shipping], [true])
     forEachList ["aria", "radix"] (\family =>
@@ -510,7 +513,7 @@ test ("a page scrolls as canvases no taller than a browser allows, and each cont
     expect (scrolls (shadcn_content::ReactAria, "sidebar") > scrolls (shadcn_content::BaseUI, "label"), true)
     // A tall canvas is the page's doing. The index is also sized by its content.
     viewed (1280.0, 2000.0)
-    opens "/shadcn/components/"
+    opens (indexPath ())
     expect ((store ()).tall, 900.0)
     expect (mapList (sheets (), \one => one.tall >= 320.0 && one.tall <= gallery::Tiles::limit), [true, true])
     expect (Semantics::offered (tree (), "Typography"), true)))

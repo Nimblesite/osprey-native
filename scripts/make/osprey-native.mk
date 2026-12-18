@@ -26,7 +26,7 @@ canary:
 	$(BIN) src/osprey/packages/native --doctests
 	mkdir -p target/canary
 	for memory in gc arc; do \
-	  $(BIN) src/osprey/packages/native/tests --run --quiet --memory=$$memory > target/canary/native-$$memory.txt && \
+	  (cd src/osprey/packages/native/tests && "$(abspath $(BIN))" . --run --quiet --memory=$$memory) > target/canary/native-$$memory.txt && \
 	  diff -u src/osprey/packages/native/tests/expected_output.txt target/canary/native-$$memory.txt || exit 1; \
 	done
 

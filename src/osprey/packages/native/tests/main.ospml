@@ -762,8 +762,9 @@ journeyCase () =
     expect (heardAll lassoed, "stroke increment:2/3/77|lasso typed:0,2")
     expect (length lassoed.surfaceEnclosed, 0)
     expect (refusedBy (enclosed, journeyAt (Hosting::lasso, board, "", false)), "A non-lasso control was sent a value of the wrong kind")
-    expect (refusedBy (enclosed, journeyAt (Hosting::lasso, 40, "", false)), "Unknown control 40")
-    expect (refusedBy (pointed, journeyPlaced (Hosting::stroke, 40, 3.0, 1.0, false)), "Unknown control 40")
+    unknownControl = "Unknown control 40"
+    expect (refusedBy (enclosed, journeyAt (Hosting::lasso, 40, "", false)), unknownControl)
+    expect (refusedBy (pointed, journeyPlaced (Hosting::stroke, 40, 3.0, 1.0, false)), unknownControl)
     // The scene takes keys, the pointer, context clicks and its measured size; a number that is not finite is refused.
     keyed = journeyStep (lassoed, journeyAt (Hosting::key, scene, "space", true))
     pressedScene = journeyStep (keyed, journeyPlaced (Hosting::pointer, scene, 5.0, 5.0, true))
@@ -774,7 +775,7 @@ journeyCase () =
     written = journeyStep (measured, journeyAt (Hosting::written, scene, "Ada, É!", true))
     expect (heardAll written, "${heardAll measured}|text load:Ada, É!")
     expect (refusedBy (measured, journeyAt (Hosting::written, board, "a", true)), "A non-scene control was sent a value of the wrong kind")
-    expect (refusedBy (measured, journeyAt (Hosting::written, 40, "a", true)), "Unknown control 40")
+    expect (refusedBy (measured, journeyAt (Hosting::written, 40, "a", true)), unknownControl)
     blown = journeyStep (measured, journeyPlaced (Hosting::pointer, scene, exp 1000.0, 0.0, false))
     expect (blown.surfaceProblem, "A scene was sent a number that is not finite")
     // Completions, phases and frames reach `update`; an unknown kind and a negative frame are refused.

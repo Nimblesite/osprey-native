@@ -4,6 +4,8 @@ description: Hostile review of this branch (or main HEAD) against the last relea
 ---
 # Release Review 🕵️
 
+🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): plan shows your step, report each step done to the captain, move only on its `GO`.
+
 Assume the release is broken and prove where. A clean verdict needs evidence for every file, not an absence of findings.
 
 1. 📊 `git diff <last tag>...HEAD --stat`. Read **every** changed file beside its old version. ❌ sampling, ❌ "large generated diff, skimmed": generated files are checked against their generator.

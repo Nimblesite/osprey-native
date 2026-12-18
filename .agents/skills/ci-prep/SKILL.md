@@ -4,6 +4,8 @@ description: Runs this repo's CI jobs locally, timed, and fixes what fails. Use 
 ---
 # CI Prep 🚦
 
+🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): plan shows your step, report each step done to the captain, move only on its `GO`.
+
 1. 🔴 `--failing` → `gh run view <id> --log-failed`; read every line, note file, line, error
 2. 📖 Read `.github/workflows/ci.yml` in full. ❌ assume the steps. Each job's `run:` lines are `make -f scripts/make/osprey-native.mk <target>` (`make _<target>` from the repo root)
 3. 🏃 Run the assigned jobs' targets (all of them if alone; `make ci` runs every one), each under `time`. Phase 1 first: `osprey-lints`, `scripts/ci-phases.py`, deslop

@@ -204,10 +204,15 @@ module App
         Viewing _ "/" | Alone _ | Opening | AddressFailed _ => store(wide = wide, tall = tall)
         Local _ | Viewing _ _ => store(wide = wide)
 
+    keyed (store, key, down) =
+        page = store.page
+        if key == "escape" && down => ui::Runtime::step (store(page = page(shows = Showing::escaped (page.shows, visibleWindow store))))
+        else ui::Runtime::step store
+
     touched (store, act, input) =
         above = match act
             Touched tile => Tiles::top tile
-        ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointer (store, x, y + above, down), \(wide, tall) => ui::Runtime::step (measured (store, wide, tall)), \(_, _) => ui::Runtime::step store)
+        ui::Inputs::route (input, \(key, down) => keyed (store, key, down), \(x, y, down, _) => pointer (store, x, y + above, down), \(wide, tall) => ui::Runtime::step (measured (store, wide, tall)), \(_, _) => ui::Runtime::step store)
 
     // The theme follows the host's, which may change while the gallery is open.
     updated (context, held, message) =

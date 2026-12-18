@@ -672,7 +672,13 @@ test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected v
     expect(target).not.toBeNull();
     await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
     await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: afterName }).first()).toBeVisible();
+    const updated = gallery.getByRole("button", { name: afterName }).first();
+    await expect(updated).toBeVisible();
+    await pressGalleryButton(page, gallery, updated);
+    await expect(gallery.getByLabel(hiddenName)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
+    await expect(gallery.getByRole("application")).toHaveAttribute("aria-activedescendant", await updated.getAttribute("id"));
     await expect(page.locator("#osprey-diagnostics")).toHaveText("");
   }
 });

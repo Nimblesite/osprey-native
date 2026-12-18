@@ -62,6 +62,12 @@ module Showing
         next = Mounting::pointed (show.mounted, window, x, y, wasDown, down)
         if structuralEquals (next.touch, show.mounted.touch) && structuralEquals (next.memory, show.mounted.memory) => show else painted next)
 
+    (** The page's examples after Escape closes an open popup. *)
+    export escaped (shows : List<Show>, window) = mapList (shows, \show =>
+        if isEmpty show.mounted.over => show else
+            next = Mounting::escaped (show.mounted, window)
+            if structuralEquals (next.memory, show.mounted.memory) => show else painted next)
+
     (** Whether an example has something open over the page. *)
     export risen (shows : List<Show>) = !isEmpty (filterList (shows, \show => !isEmpty show.mounted.over))
 

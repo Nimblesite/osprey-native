@@ -344,6 +344,22 @@ module Living
     *)
     export dismissed (memory, whole : Element) = foldList (filterList (floating whole, closable), memory, closed)
 
+    (** `memory` after Escape closes the topmost popup when it allows dismissal.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::escaped ([], shadcn_ui::Elements::said "Ready")))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export escaped (memory, whole) = match listReverse (floating whole)
+        [top, ..._] => if closable top => closed (memory, top) else memory
+        [] => memory
+
     closed (all, one : Floats) = match one.home
         Some key => told (all, key, [])
         None => all

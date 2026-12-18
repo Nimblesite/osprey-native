@@ -197,6 +197,31 @@ module Mounting
         told = one(touch = next, memory = memory)
         if structuralEquals (memory, one.memory) => told else settled (told, window)
 
+    (** `one` after Escape dismisses its topmost popup.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 160.0)
+            notice = shadcn_ui::Mounting::begun (setting, "Notice", shadcn_ui::Elements::said "Ready", 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::escaped (notice, window)).title
+        Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Notice
+    ```
+    *)
+    export escaped (one : Mounted, window) =
+        memory = Living::escaped (one.memory, Living::shown (one.memory, one.root))
+        if structuralEquals (memory, one.memory) => one else settled (one(memory = memory), window)
+
     (** `one` at the moment `clock`, in milliseconds, in `window`: its panels go on moving.
 
     # Examples

@@ -188,7 +188,20 @@ module ToggleGroup
     *)
     export item (value, props, kids) = itemFor (Named(name = value), props, kids)
 
-    itemFor (value, props, kids) =
+    (** A toggle item with a typed state value shared with its surrounding view.
+
+    # Examples
+
+    ```osprey
+    view = ToggleGroup::itemFor (On, [], [Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggle, SlotToggleGroupItem]
+    ```
+    *)
+    export itemFor (value, props, kids) =
         one = Elements::named (Elements::also (Elements::part (TagButton, SlotToggle, props, kids), SlotToggleGroupItem), ButtonRole, "")
         clickable = Elements::pressing (one, keeper (), Alternate, value)
         Elements::marked (clickable, keeper (), value, Selected, onTraits (), offTraits ())

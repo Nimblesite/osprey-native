@@ -1,0 +1,31 @@
+// [SHADCN-COMPONENTS] Padding controls for a Card.
+namespace shadcn_ui
+
+(** A Card whose padding can be changed by a group of toggles. *)
+module CardSpacing
+    choice step = CardSpacingChoice(step = step)
+
+    item step = ToggleGroup::itemFor (choice step, [], [Elements::said "${satMul step 4}px"])
+
+    padding (card, step) = Elements::wearing (card, CardSpacingKeeper, choice step, "[--card-spacing:--spacing(${step})]")
+
+    (** Wrap a card with controls for the supplied spacing steps, starting with `initial`.
+
+    # Examples
+
+    ```osprey
+    card = Card::root ([], [Elements::said "Sign in"])
+    view = CardSpacing::view (card, [4, 5, 6, 8], 4)
+    print (length view.kids)
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export view (card, steps, initial) =
+        group = ToggleGroup::controlled ([ToggleGroup::outline (), ToggleGroup::sm ()], CardSpacingKeeper, mapList (steps, item))
+        controls = Elements::styled (group, "justify-center")
+        panel = foldList (steps, card, padding)
+        layout = Elements::box ("mx-auto grid w-full max-w-sm gap-4", [controls, panel])
+        Elements::keeping (layout, CardSpacingKeeper, [choice initial])

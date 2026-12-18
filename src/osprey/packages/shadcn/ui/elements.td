@@ -54,6 +54,8 @@ type Trait {
 union Keeper {
     Nearest { part: BaseComponent }
     Own { index: Int }
+    CardSpacingKeeper
+    TableSortKeeper
 }
 
 # The font weights offered by the four-sample Toggle Group.
@@ -75,6 +77,7 @@ union Value {
     CalendarRangeValue { interval: CalendarInterval }
     ChartPlotChoice { index: Int }
     ToggleFontWeightChoice { weight: ToggleFontWeight }
+    CardSpacingChoice { step: Int }
     TableRowValue { row: Int }
     TableRowsValue { rows: List<Int> }
     QuestionnaireStateValue { session: QuestionnaireSession }

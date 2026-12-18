@@ -7,14 +7,13 @@ import shadcn_ui::Elements
 import shadcn_ui::Input
 import shadcn_ui::Menus
 import shadcn_ui::Table
+import shadcn_ui::TableSort
 
 (** The payment table used by both component examples. *)
 module PaymentTable
     menuKind () = shadcn_ui::MenuDropdown
 
     across rtl = if rtl => shadcn_ui::AtStart else shadcn_ui::AtEnd
-
-    sortKeeper () = shadcn_ui::Own(index = 12)
 
     columnsMenu (rtl, copy) = Menus::root (menuKind ()) [
         DropdownMenu::trigger (Elements::styled (Button::root ([Button::outline ()], [
@@ -55,11 +54,6 @@ module PaymentTable
         Table::cell [actionsMenu (rtl, copy)]
     ])
 
-    emailSort copy = Elements::pressing (Button::root ([Button::ghost ()], [
-        Elements::said (copy ("Email", "البريد الإلكتروني")),
-        Elements::icon (shadcn_ui::IconArrowUpDown, "")
-    ]), sortKeeper (), shadcn_ui::Flip, shadcn_ui::On)
-
     payments (rtl, copy) =
         first = row (rtl, copy, 1, copy ("Success", "ناجح"), "ken99@example.com", copy ("$316.00", "‏٣١٦٫٠٠ US$"))
         second = row (rtl, copy, 2, copy ("Success", "ناجح"), "Abe45@example.com", copy ("$242.00", "‏٢٤٢٫٠٠ US$"))
@@ -84,15 +78,12 @@ module PaymentTable
                         Table::row [
                             Table::head [Table::selectAll ([1, 2, 3, 4, 5], true, copy ("Select all", "تحديد الكل"))],
                             Table::head [Elements::said (copy ("Status", "الحالة"))],
-                            Table::head [emailSort copy],
+                            TableSort::heading (copy ("Email", "البريد الإلكتروني")),
                             Table::head [Elements::box ((copy ("text-right", "text-start")), [Elements::said (copy ("Amount", "المبلغ"))])],
                             Table::head []
                         ]
                     ],
-                    Table::body [
-                        Elements::shownUntil (Elements::group (rows false), sortKeeper (), shadcn_ui::On),
-                        Elements::shownWhile (Elements::group (rows true), sortKeeper (), shadcn_ui::On)
-                    ]
+                    TableSort::body (rows false, rows true)
                 ]
             ]),
             Elements::box ((copy ("flex items-center justify-end space-x-2 py-4", "flex items-center justify-end gap-2 py-4")), [
@@ -106,4 +97,4 @@ module PaymentTable
                 ])
             ])
         ])
-        Table::withSelection (Elements::keeping (body, sortKeeper (), []), [])
+        Table::withSelection (TableSort::view body, [])

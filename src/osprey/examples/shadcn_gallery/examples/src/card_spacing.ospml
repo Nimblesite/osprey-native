@@ -1,24 +1,7 @@
 // Upstream's examples/base/card-spacing.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
-import shadcn_ui::ToggleGroup
-
 (** The login card with a choice of four padding values. *)
 module CardSpacing
-    home () = shadcn_ui::Own(index = 0)
-
-    choice step = shadcn_ui::Named(name = "${step}")
-
-    item step = ToggleGroup::item ("${step}", [], [Elements::said "${satMul step 4}px"])
-
-    spacing (card, step) = Elements::wearing (card, home (), choice step, "[--card-spacing:--spacing(${step})]")
-
     (** What the example shows. *)
-    export view () =
-        steps = [4, 5, 6, 8]
-        size = ToggleGroup::controlled ([ToggleGroup::outline (), ToggleGroup::sm ()], home (), mapList (steps, item))
-        controls = Elements::styled (size, "justify-center")
-        card = foldList (steps, CardDemo::login false, spacing)
-        box = Elements::box ("mx-auto grid w-full max-w-sm gap-4", [controls, card])
-        Elements::keeping (box, home (), [choice 4])
+    export view () = shadcn_ui::CardSpacing::view (CardDemo::login false, [4, 5, 6, 8], 4)

@@ -243,9 +243,16 @@ module Blocks
         "challenge" => Challenges::block (Doc::field (doc, "challenge"), path + ".challenge")
         other => Spoiled (path + ".kind `" + other + "` is not a block kind")
 
-    prose (doc, path) = match isEmpty (Doc::text (doc, "text"))
-        true => Spoiled (path + ".text must be non-empty text")
-        false => Took (Prose (Doc::text (doc, "text")))
+    nonEmptyField (doc, path, field, make) =
+        value = Doc::text (doc, field)
+        if isEmpty value => Spoiled ("${path}.${field} must be non-empty text")
+        else Took (make value)
+
+    checkedBlock (problems, make) = match Lessons::firstOf problems
+        "" => Took (make ())
+        problem => Spoiled problem
+
+    prose (doc, path) = nonEmptyField (doc, path, "text", \t => Prose t)
 
     formula (text, path) = match Formulas::read text
         Read found => Took (Display found)
@@ -255,17 +262,11 @@ module Blocks
         Error problem => Spoiled (path + ".math: " + problem)
         Success tree => spoken (tree, doc, path)
 
-    spoken (tree, doc, path) = match isEmpty (Doc::text (doc, "spoken"))
-        true => Spoiled (path + ".spoken must be non-empty text")
-        false => Took (Mathematics tree (Doc::text (doc, "spoken")))
+    spoken (tree, doc, path) = nonEmptyField (doc, path, "spoken", \t => Mathematics tree t)
 
-    picture (slug, doc, path) = match Lessons::firstOf [Lessons::needMedia (slug, doc, "source", path), Lessons::needText (doc, "alt", path), Lessons::needPositive (doc, "width", path), Lessons::needPositive (doc, "height", path)]
-        "" => Took (Picture (Still(stillSource = Doc::text (doc, "source"), stillAlt = Doc::text (doc, "alt"), stillWidth = Doc::number (doc, "width"), stillHeight = Doc::number (doc, "height"))))
-        problem => Spoiled problem
+    picture (slug, doc, path) = checkedBlock ([Lessons::needMedia (slug, doc, "source", path), Lessons::needText (doc, "alt", path), Lessons::needPositive (doc, "width", path), Lessons::needPositive (doc, "height", path)], \() => Picture (Still(stillSource = Doc::text (doc, "source"), stillAlt = Doc::text (doc, "alt"), stillWidth = Doc::number (doc, "width"), stillHeight = Doc::number (doc, "height"))))
 
-    clip (slug, doc, path) = match Lessons::firstOf [Lessons::needMedia (slug, doc, "source", path), Lessons::needMedia (slug, doc, "poster", path), Lessons::needMedia (slug, doc, "captions", path), Lessons::needText (doc, "alt", path), Lessons::needPositive (doc, "seconds", path)]
-        "" => Took (Clip (Film(filmSource = Doc::text (doc, "source"), filmPoster = Doc::text (doc, "poster"), filmCaptions = Doc::text (doc, "captions"), filmAlt = Doc::text (doc, "alt"), filmSeconds = Doc::number (doc, "seconds"))))
-        problem => Spoiled problem
+    clip (slug, doc, path) = checkedBlock ([Lessons::needMedia (slug, doc, "source", path), Lessons::needMedia (slug, doc, "poster", path), Lessons::needMedia (slug, doc, "captions", path), Lessons::needText (doc, "alt", path), Lessons::needPositive (doc, "seconds", path)], \() => Clip (Film(filmSource = Doc::text (doc, "source"), filmPoster = Doc::text (doc, "poster"), filmCaptions = Doc::text (doc, "captions"), filmAlt = Doc::text (doc, "alt"), filmSeconds = Doc::number (doc, "seconds"))))
 
     (** Every challenge of `blocks`, in order.
     # Examples
@@ -373,21 +374,19 @@ type Catalogue =
 module Catalogues
     stage doc = Stage(stageNumber = Doc::number (doc, "stage"), stageName = Doc::text (doc, "name"))
 
+    stageItems doc = mapList (Doc::fieldItems (doc, "stages"), \item => stage item)
+
     problem doc = Lessons::firstOf [
         format doc,
         slugsProblem (Doc::texts (doc, "lessons")),
-        stagesProblem (mapList (Doc::fieldItems (doc, "stages"), \item => stage item)),
+        stagesProblem (stageItems doc),
     ]
 
     format doc = Lessons::formatProblem "catalogue" doc
 
-    slugsProblem slugs = match isEmpty slugs || Lists::any (slugs, \slug => !Lessons::isSlug slug) || !Lists::distinct slugs
-        true => "lessons must be distinct lesson slugs, at least one"
-        false => ""
+    slugsProblem slugs = if isEmpty slugs || Lists::any (slugs, \slug => !Lessons::isSlug slug) || !Lists::distinct slugs => "lessons must be distinct lesson slugs, at least one" else ""
 
-    stagesProblem stages = match isEmpty stages || Lists::any (stages, \item => isEmpty item.stageName)
-        true => "stages must each have a number and a name"
-        false => ""
+    stagesProblem stages = if isEmpty stages || Lists::any (stages, \item => isEmpty item.stageName) => "stages must each have a number and a name" else ""
 
     (** The catalogue in `source`, or the first rule it breaks.
     # Examples
@@ -405,5 +404,5 @@ module Catalogues
     export read source = match jsonDecode source
         Error _ => Error(message = "the catalogue is not JSON")
         Success doc => match problem doc
-            "" => Success(value = Catalogue(catalogueStages = mapList (Doc::fieldItems (doc, "stages"), \item => stage item), catalogueSlugs = Doc::texts (doc, "lessons")))
+            "" => Success(value = Catalogue(catalogueStages = stageItems doc, catalogueSlugs = Doc::texts (doc, "lessons")))
             found => Error(message = found)

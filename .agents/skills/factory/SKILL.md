@@ -15,7 +15,7 @@ one branch → join the factory (shared deadline) → loop { choose → do → c
 
 ## 🛑 Rules
 
-- 🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): plan shows your step, report each step done to the captain, move only on its `GO`.
+- 🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): joining mid-way → read the captain's plan, claim an `open:` job, start now; plan shows your step, report each step to the captain, move only on its `GO`.
 - **Never stop, never ask.** A failed item is parked; only the deadline ends the loop. Physically blocked → iMessage the user, keep going.
 - **One pusher.** During the loop only the factory captain (holder of `factory:<F>`) pushes; during a PR or release only the holder of `captain:osprey-native`. Held by another agent → ❌ pushes.
 - **No full suite before the release.** ❌ `make ci`, `make test`, whole-repo lint: they run once, in `/submit-pr`, split across agents.

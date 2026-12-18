@@ -4,7 +4,7 @@ description: Takes the push captaincy, pushes the branch, opens or updates its P
 ---
 # Submit PR 🚀
 
-🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): plan shows your step, report each step done to the captain, move only on its `GO`.
+🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): joining mid-way → read the captain's plan, claim an `open:` job, start now; plan shows your step, report each step to the captain, move only on its `GO`.
 
 ## 0. Captain or assist
 

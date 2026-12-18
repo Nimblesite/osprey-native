@@ -20,7 +20,7 @@ description: Drives the current branch to a live osprey-native release — one c
 1. **ONE captain:** whoever holds the TMC lock `captain:osprey-native` (`/submit-pr` step 0). ❌ claiming captain by message, ❌ per-branch release locks.
 2. **ONLY the captain pushes and FREEZE** hold until the tag is out, not just until the PR is green.
 3. **[CI-PHASES] first** ([CI rule](../../rules/ci.md)): a broken phase or a run over 20 minutes is fixed before anything else.
-4. **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): plan shows your step, report each step done to the captain, move only on its `GO`.
+4. **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): joining mid-way → read the captain's plan, claim an `open:` job, start now; plan shows your step, report each step to the captain, move only on its `GO`.
 
 ## 1. `/submit-pr`
 

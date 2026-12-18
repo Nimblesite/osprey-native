@@ -176,10 +176,11 @@ jobs:
           fi
           test -d "$HOME/.cache/wasi-sysroot/lib/wasm32-wasip1"
           echo "OSPREY_WASI_SYSROOT=$HOME/.cache/wasi-sysroot" >> "$GITHUB_ENV"
-          if ! command -v wasm-ld >/dev/null; then
-            bash scripts/ci/apt-update.sh
-            sudo apt-get install -y lld
-          fi
+          # wasm-opt keeps the gallery under the browser's 8 MB limit (Nimblesite/osprey#668).
+          packages=(binaryen)
+          command -v wasm-ld >/dev/null || packages+=(lld)
+          bash scripts/ci/apt-update.sh
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
       - name: Restore the built FerroUI browser module
         id: ferroui-page-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -193,8 +194,6 @@ jobs:
         with:
           path: ~/.cache/osprey-native/ferroui-page/tools
           key: &ferroui-page-tools-key ferroui-page-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}
-      - name: Install binaryen (wasm-opt keeps the gallery under the browser's 8 MB main-thread limit, Nimblesite/osprey#668)
-        run: sudo apt-get install -y --no-install-recommends binaryen
       - name: Website build with the embedded FerroUI WASM gallery
         run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
       - name: Save FerroUI browser tools

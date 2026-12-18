@@ -86,6 +86,11 @@ preview () =
     launchWeb ()
     opens "/"
 
+touchInside (item, down) = pointer (item.accessLeft + 2.0, item.accessTop + 2.0, down)
+gapBetween (a, b) = tenth (b.accessLeft - a.accessLeft - a.accessWidth)
+expectLabels joined = expect (Semantics::labels (tree ()), joined)
+validTile (one : Sheet) = one.tall >= 320.0 && one.tall <= gallery::Tiles::limit
+
 test ("the buttons open with a size a browser can measure, then sit in the middle of any window", \() => ui::Runtime::checked (\() =>
     preview ()
     check "a size before any window, in points" "12800 8000 -1.0" (sheet ())
@@ -97,7 +102,7 @@ test ("the buttons open with a size a browser can measure, then sit in the middl
         second = at "Submit"
         check "${wide} wide: centred" (tenth wide) (tenth (first.accessLeft + second.accessLeft + second.accessWidth))
         check "${wide} wide: middle" (tenth tall) (tenth (first.accessTop * 2.0 + first.accessHeight))
-        check "${wide} wide: 8 apart" "80" (tenth (second.accessLeft - first.accessLeft - first.accessWidth))
+        check "${wide} wide: 8 apart" "80" (gapBetween (first, second))
         check "${wide} wide: icon button" "320 320" "${tenth second.accessWidth} ${tenth second.accessHeight}")))
 
 test ("a button is pressed by its name, and only where the pointer went down and came up", \() => ui::Runtime::checked (\() =>
@@ -109,11 +114,11 @@ test ("a button is pressed by its name, and only where the pointer went down and
     tap "Submit"
     check "Submit" "Submit" (store ()).last
     first = at "Button"
-    pointer (first.accessLeft + 2.0, first.accessTop + 2.0, true)
+    touchInside (first, true)
     pointer (2.0, 2.0, false)
     check "let go elsewhere" "Submit" (store ()).last
     before = scene ()
-    pointer (first.accessLeft + 2.0, first.accessTop + 2.0, false)
+    touchInside (first, false)
     check "hover shows" "true" (toString (toString before != toString (scene ())))
     check "names stay" "Button,Submit" (join (mapList (tree (), \one => one.accessLabel)) ",")))
 
@@ -149,12 +154,15 @@ hostRequested () = expect (driven.drivenSeen.renderedRequests, ["host-call"])
 
 copiedPage (address, ok) = complete ("gallery-page-copied ${address}", ok, "{}")
 
+expectCopied address =
+    copiedPage (address, true)
+    offered ("Page copied", true)
+
 copyStep (address, height) =
     expect (tenth (at "Copy Page").accessHeight, height)
     tap "Copy Page"
     hostRequested ()
-    copiedPage (address, true)
-    offered ("Page copied", true)
+    expectCopied address
 
 test ("Copy Page shares the canvas geometry and follows the current article [SHADCN-GALLERY-COPY-PAGE]", \() => ui::Runtime::checked (\() =>
     index = indexPath ()
@@ -171,8 +179,7 @@ test ("Copy Page shares the canvas geometry and follows the current article [SHA
     hostRequested ()
     copiedPage (index, false)
     offered ("Copy Page", true)
-    copiedPage (index, true)
-    offered ("Page copied", true)
+    expectCopied index
     opens popover
     viewed (1440.0, 900.0)
     copiedPage (index, true)
@@ -186,7 +193,7 @@ test ("Button and Badge frames contain their own styled parts on all three famil
         first = at "Button"
         icon = at "Submit"
         expect (first.accessHeight, icon.accessHeight)
-        expect (tenth (icon.accessLeft - first.accessLeft - first.accessWidth), "80")
+        expect (gapBetween (first, icon), "80")
         pointer (0.0, 0.0, false)
         before = scene ()
         tap "Button"
@@ -257,6 +264,9 @@ viewing (family, address) = gallery::Viewing(location = shadcn_content::Location
 
 failed reason = expect ((store ()).navigation, gallery::AddressFailed(reason = reason))
 
+expectViewing (family, address) = expect ((store ()).navigation, viewing (family, address))
+expectInside (start, size, low, high) = expect (start > low && start + size < high, true)
+
 test ("the canvas app follows the browser's initial address and history", \() => ui::Runtime::checked (\() =>
     launchHost "macos"
     expect ((store ()).navigation, gallery::Local(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index)))
@@ -267,17 +277,17 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     pointer (12.0, 32.0, true)
     initial = "/osprey-native/shadcn/components/base/accordion/"
     opens initial
-    expect ((store ()).navigation, viewing (shadcn_content::BaseUI, initial))
+    expectViewing (shadcn_content::BaseUI, initial)
     hostRequested ()
     tap "Base UI"
     noRequests ()
     tap "React Aria"
     hostRequested ()
     complete ("gallery-visit", true, "")
-    expect ((store ()).navigation, viewing (shadcn_content::BaseUI, initial))
+    expectViewing (shadcn_content::BaseUI, initial)
     aria = "/osprey-native/shadcn/components/aria/accordion/"
     arrive (historyTicket, aria)
-    expect ((store ()).navigation, viewing (shadcn_content::ReactAria, aria))
+    expectViewing (shadcn_content::ReactAria, aria)
     arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
     failed "Unknown aria component"
     hostRequested ()
@@ -285,8 +295,8 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect ((store ()).navigation, gallery::Alone(name = "button-outline"))
     outline = at "Outline"
     // [SHADCN-GALLERY-GOLDENS] Alone, the example fills a 638-point frame at the window's corner, as upstream's preview frame does.
-    expect (outline.accessLeft > 250.0 && outline.accessLeft + outline.accessWidth < 388.0, true)
-    expect (outline.accessTop > 100.0 && outline.accessTop + outline.accessHeight < 190.0, true)
+    expectInside (outline.accessLeft, outline.accessWidth, 250.0, 388.0)
+    expectInside (outline.accessTop, outline.accessHeight, 100.0, 190.0)
     hostRequested ()
     arrive (historyTicket, "/")
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index), address = "/"))
@@ -312,7 +322,7 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
     rtlQuestion, "هل يمكنني تغيير خطة الاشتراك الخاصة بي؟", "ما هي طرق الدفع التي تقبلونها؟", "View Code, accordion-rtl",
     "Previous component, Components, end of article", "Next component, Alert, end of article"]
     joinedLabels = join labels "|"
-    expect (Semantics::labels (tree ()), joinedLabels)
+    expectLabels joinedLabels
     forEachList [390.0, 830.0, 1440.0] (\width =>
         viewed (width, 900.0)
         expectOpen ([shipping], [true])
@@ -329,23 +339,21 @@ test ("Base UI Accordion opens by its pinned question labels", \() => ui::Runtim
         rested 0.0)
     source = "View Code, accordion-demo"
     copy = "Copy code, accordion-demo"
-    upper = at source
-    pointer (upper.accessLeft + 2.0, upper.accessTop + 2.0, false)
+    touchInside (at source, false)
     offered (copy, false)
     tap source
     offered (source, false)
     tap copy
     hostRequested ()
-    before = (at shipping).accessTop
-    pointer ((at shipping).accessLeft + 2.0, before + 2.0, true)
-    pointer ((at support).accessLeft + 2.0, (at support).accessTop + 2.0, false)
+    touchInside (at shipping, true)
+    touchInside (at support, false)
     expectOpen ([shipping, support], onThenOff ())
     arrive (historyTicket, indexPath ())
     arrive (historyTicket, address)
     expectOpen ([shipping], [true])
     forEachList ["aria", "radix"] (\family =>
         arrive (historyTicket, "/shadcn/components/${family}/accordion/")
-        expect (Semantics::labels (tree ()), joinedLabels)
+        expectLabels joinedLabels
         expectOpen ([shipping], [true])
         tap support
         expectOpen ([support], [true]))))
@@ -361,12 +369,15 @@ reaches (now, gaps, moving) =
     displayed (now, false)
     stands (gaps, moving)
 
+resting () = stands (["970", "430"], false)
+settledAt now = reaches (now, ["430", "1170"], false)
+
 test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns back from where it is, and jumps for a person who wants less motion", \() => ui::Runtime::checked (\() =>
     launchWeb ()
     opens accordionPage
     viewed (1280.0, 900.0)
     // At rest: a 42 point trigger, 4 points, two lines of 20 and 10 under them, and the line between items.
-    stands (["970", "430"], false)
+    resting ()
     tap returns
     hostRequested ()
     expect (opened (), ["Base UI", returns, resetQuestion, noticesTitle, billingQuestion, cardQuestion, rtlQuestion])
@@ -376,7 +387,7 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     forEachList [["5000", "970", "430"], ["5050", "766", "710"], ["5100", "600", "937"], ["5150", "480", "1101"]] (\row =>
         displayed (toFloat (parseInt (listGet row 0 ?: "") ?: 0), false)
         stands (listDrop row 1, true))
-    reaches (5200.0, ["430", "1170"], false)
+    settledAt 5200.0
     halfway = ["430", "663"]
     // Turned back halfway, it carries on from there, with no jump, and asks for one frame at a time.
     tap returns
@@ -385,11 +396,11 @@ test ("a panel opens and closes over 200 milliseconds on CSS's ease-out, turns b
     tap returns
     stands (halfway, false)
     reaches (6108.0, halfway, true)
-    reaches (6308.0, ["430", "1170"], false)
+    settledAt 6308.0
     tap shipping
     hostRequested ()
     displayed (7000.0, true)
-    stands (["970", "430"], false)
+    resting ()
     tap returns
     complete (frameTicket, false, "no frames here")
     expect (apart (returns, support), "1170")
@@ -430,12 +441,13 @@ test ("each Accordion example opens its own items: one at a time, several where 
         rtlPlan = "هل يمكنني تغيير خطة الاشتراك الخاصة بي؟"
         cardCancel = "How do I cancel my subscription?"
         rtlPayment = "ما هي طرق الدفع التي تقبلونها؟"
+        samePair = \xs => [xs, xs]
         forEachList [
-            [[cardBilling, rtlPlan], [cardBilling, rtlPlan]],
-            [[cardCancel, rtlPayment], [cardCancel, rtlPayment]],
+            samePair [cardBilling, rtlPlan],
+            samePair [cardCancel, rtlPayment],
             [[cardCancel, rtlPayment], []],
-            [[cardBilling, rtlPlan], [cardBilling, rtlPlan]],
-            [[cardQuestion, rtlQuestion], [cardQuestion, rtlQuestion]]
+            samePair [cardBilling, rtlPlan],
+            samePair [cardQuestion, rtlQuestion]
         ] (\pair => uses (listGet pair 0 ?: [], listConcat baseHead (listGet pair 1 ?: []))))
     expect (tenth ((at bordered).accessLeft - (at reset).accessLeft), "170")
     expect (tenth ((at reset).accessWidth - (at bordered).accessWidth), "340")))
@@ -448,7 +460,7 @@ test ("every component page of every family is laid out, and only the two that s
 scrolls (family, slug) =
     opens "/shadcn/components/${shadcn_content::Paths::key family}/${slug}/"
     pages = sheets ()
-    forEachList pages (\one => expect (one.tall >= 320.0 && one.tall <= gallery::Tiles::limit, true))
+    forEachList pages (\one => expect (validTile one, true))
     forEachList (listDrop (listReverse pages) 1) (\one => expect (one.tall, gallery::Tiles::limit))
     held = foldList (pages, [], \(all, one) => listConcat all one.access)
     expect (held, tree ())
@@ -522,7 +534,7 @@ test ("a page scrolls as canvases no taller than a browser allows, and each cont
     viewed (1280.0, 2000.0)
     opens (indexPath ())
     expect ((store ()).tall, 900.0)
-    expect (mapList (sheets (), \one => one.tall >= 320.0 && one.tall <= gallery::Tiles::limit), [true, true])
+    expect (mapList (sheets (), validTile), [true, true])
     offered ("Typography", true)))
 
 // What one canvas of the page sends the host, or nothing but its ground when it is away from the screen.

@@ -179,7 +179,7 @@ module Panes
             at < 1.0 => 1.0 - 0.5 * eased at
             else => 0.5 + 0.5 * eased (at - 1.0)
 
-    pane (theme, arts, touch, box : Boxed, left, top, share, above, limit, depth) =
+    pane (theme, arts, touch, box : Boxed, left, top, share, above, limit, depth) = if box.node.dress.lay.clipEmpty => [] else
         node = box.node
         edits = live (touch, node)
         look = worn (node, edits, above)

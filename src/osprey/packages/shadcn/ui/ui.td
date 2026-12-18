@@ -191,6 +191,7 @@ type Lay {
     scrollTop: Float
     legend: Bool
     clips: Bool
+    clipEmpty: Bool
     ellipsis: Bool
     clamp: Int
     kept: Bool

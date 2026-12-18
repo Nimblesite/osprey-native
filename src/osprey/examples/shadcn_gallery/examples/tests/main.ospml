@@ -131,6 +131,20 @@ test ("CodeBlock wraps and reveals its content through package controls", \() =>
 
 sceneWords shown = shadcn_ui::Elements::heard (shadcn_ui::Living::shown (shown.memory, shown.root))
 
+renamedRadiusLabels one =
+    kids = if listContains one.slots shadcn_ui::SlotFieldLabel =>
+        mapList (one.kids, \(word : shadcn_ui::Element) => word(text = "Hidden replacement"))
+    else mapList (one.kids, renamedRadiusLabels)
+    one(kids = kids)
+
+test ("screen-reader-only radius labels stay in the scene without painting", \() => ui::Runtime::checked (\() => each (\theme =>
+    exampleWith (theme, "collapsible-settings", \shown =>
+        changed = shadcn_ui::Mounting::begun (shown.setting, shown.title, renamedRadiusLabels shown.root, shown.place.left, shown.place.top, shown.place.wide)
+        expect (contains (sceneWords shown, "Radius X"), true)
+        expect (contains (sceneWords shown, "Radius Y"), true)
+        expect (contains (sceneWords changed, "Hidden replacement"), true)
+        expect (structuralEquals (shadcn_ui::Mounting::drawn (shown, 0.0), shadcn_ui::Mounting::drawn (changed, 0.0)), true)))))
+
 loginInset shown = mapList (controlsNamed (shown, "Login"), \control => control.accessLeft)
 
 test ("the Card spacing toggles change the login card padding and keep one selection", \() => ui::Runtime::checked (\() => each (\theme =>

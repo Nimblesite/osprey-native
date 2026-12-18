@@ -15,16 +15,12 @@ import shadcn_ui::Tooltip
 module MessageScrollerDemo
     (** What the card shows until the first message is sent. *)
     export empty (name, words) = Elements::styled (Empty::root [
-        Empty::header [
-            Empty::media ([Empty::iconMedia ()], [Elements::icon (shadcn_ui::IconMessageCircleDashed, "")]),
-            Empty::title [Elements::said name],
-            Empty::description [Elements::said words]
-        ]
+        DisplaySamples::emptyIconHeader (shadcn_ui::IconMessageCircleDashed, name, words)
     ], "h-full")
 
     (** The button that starts the example over, which a tooltip names. *)
     export reset (name, off) = Tooltip::root [
-        Tooltip::trigger (Elements::disabled (Button::iconed ([Button::outline (), Button::icon ()], shadcn_ui::IconRotateCcw, name), off)),
+        Tooltip::trigger (Elements::disabled (DisplaySamples::outlineIconButton (shadcn_ui::IconRotateCcw, name), off)),
         Tooltip::content ("", [TypographySamples::paraStyled ("", "Reset")])
     ]
 
@@ -32,11 +28,11 @@ module MessageScrollerDemo
     export attachments () = Menus::root shadcn_ui::MenuDropdown [
         DropdownMenu::trigger (Elements::called (InputGroup::button ([Button::outline (), InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconPlus, "")]), "Add files")),
         DropdownMenu::beside (shadcn_ui::Above, shadcn_ui::AtStart, 4.0, 0.0, "w-44", [
-            Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (shadcn_ui::IconPaperclip, ""), Elements::said "Add Photos & Files"]),
+            DropdownMenuSamples::icon (shadcn_ui::IconPaperclip, "Add Photos & Files"),
             Menus::separator shadcn_ui::MenuDropdown,
-            Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (shadcn_ui::IconImage, ""), Elements::said "Create Image"]),
-            Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (shadcn_ui::IconTelescope, ""), Elements::said "Deep Research"]),
-            Menus::item shadcn_ui::MenuDropdown ([], [Elements::icon (shadcn_ui::IconGlobe, ""), Elements::said "Web Search"])
+            DropdownMenuSamples::icon (shadcn_ui::IconImage, "Create Image"),
+            DropdownMenuSamples::icon (shadcn_ui::IconTelescope, "Deep Research"),
+            DropdownMenuSamples::icon (shadcn_ui::IconGlobe, "Web Search")
         ])
     ]
 
@@ -52,6 +48,23 @@ module MessageScrollerDemo
             Elements::styled (InputGroup::addon ([InputGroup::blockEnd ()], listConcat (listPrepend extra (attachments ())) [Elements::disabled (sendButton (), off)]), "pt-1")
         ]
     ])
+
+    (** A card-based message-scroller demo with custom header action, footer, and footnote. *)
+    export cardDemo (title, description, action, waiting, prompt, footer, noteCls, note) = Elements::box ("relative flex flex-col gap-4", [
+        Elements::styled (Card::root ([], [
+            Elements::styled (Card::header [
+                Card::title [Elements::said title],
+                Card::description [Elements::said description],
+                action
+            ], "border-b"),
+            Elements::styled (Card::content [empty (waiting, prompt)], "min-h-0 flex-1 overflow-hidden p-0"),
+            footer
+        ]), "mx-auto h-140 w-full max-w-sm gap-0"),
+        Elements::box (noteCls, [Elements::said note])
+    ])
+
+    (** Trailing icon send button shared by anchoring and animation demos. *)
+    export sendIconButton () = Elements::styled (Button::iconed ([Button::icon ()], shadcn_ui::IconArrowUp, "Send Message"), "ml-auto")
 
     (** A chat in a card: its title, what it says under that and its reset button, what it shows while empty, and the note below it. *)
     export chat (title, description, resetting, waiting, prompt, note) = MessageScroller::provider [

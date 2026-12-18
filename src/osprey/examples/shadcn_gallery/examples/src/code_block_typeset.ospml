@@ -6,27 +6,13 @@ import shadcn_ui::Elements
 
 (** Upstream's `code-block-typeset`. *)
 module CodeBlockTypeset
-    (** A heading, as a screen reader knows it. *)
-    heading text = Elements::named (Elements::plain (shadcn_ui::TagHeading, "", [Elements::said text]), shadcn_ui::OtherRole, "")
-
-    (** A few words in code among prose. *)
-    snippet text = Elements::plain (shadcn_ui::TagCode, "", [Elements::said text])
-
     (** What the example shows: prose set around a block of code. *)
     export view () = Elements::box ("typeset w-full max-w-md", [
-        heading "Stream a response",
-        Elements::plain (shadcn_ui::TagParagraph, "", [
-            Elements::said "Create a route handler that calls ",
-            snippet "streamText",
-            Elements::said " and returns the stream to the client."
-        ]),
+        TypographySamples::heading ("", "Stream a response"),
+        CodeSamples::proseCode ("Create a route handler that calls ", "streamText", " and returns the stream to the client."),
         CodeBlock::root ([], [
             CodeSamples::iconCopyHeader (shadcn_ui::IconFileCode, "app/api/chat/route.ts", CodeSamples::route ()),
             CodeBlock::numbered (CodeSamples::routeLines ())
         ]),
-        Elements::plain (shadcn_ui::TagParagraph, "", [
-            Elements::said "The ",
-            snippet "useChat",
-            Elements::said " hook reads the stream on the client and renders the answer while it is written."
-        ])
+        CodeSamples::proseCode ("The ", "useChat", " hook reads the stream on the client and renders the answer while it is written.")
     ])

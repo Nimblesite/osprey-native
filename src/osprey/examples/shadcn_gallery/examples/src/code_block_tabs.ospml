@@ -13,10 +13,7 @@ module CodeBlockTabs
 
     (** One file's code, line by line, under its title. *)
     file (title, code, lines) = CodeBlock::root ([], [
-        CodeBlock::header [
-            CodeBlock::title [Elements::said title],
-            CodeBlock::actions [CodeBlock::copyButton code]
-        ],
+        CodeSamples::copyHeader (title, code),
         CodeBlock::numbered lines
     ])
 
@@ -25,18 +22,10 @@ module CodeBlockTabs
         TabsBadgeToastSamples::tabTriggers ([], [["route", "route.ts"], ["chat", "chat.tsx"], ["env", ".env.local"]]),
         // The panel is named by its tab, as upstream's aria-labelledby does.
         Elements::called (Tabs::content ("route", [file ("app/api/chat/route.ts", CodeSamples::route (), CodeSamples::routeLines ())]), "route.ts"),
-        Elements::called (Tabs::content ("chat", [file ("components/chat.tsx", chat (), [
-            CodeBlock::line [Elements::said "\"use client\""],
-            CodeBlock::line [Elements::said ""],
-            CodeBlock::line [Elements::said "import { useChat } from \"@ai-sdk/react\""],
-            CodeBlock::line [Elements::said ""],
-            CodeBlock::line [Elements::said "export function Chat() {"],
-            CodeBlock::line [Elements::said "  const { messages } = useChat()"],
-            CodeBlock::line [Elements::said ""],
-            CodeBlock::line [Elements::said "  return <MessageList messages={messages} />"],
-            CodeBlock::line [Elements::said "}"]
+        Elements::called (Tabs::content ("chat", [file ("components/chat.tsx", chat (), CodeSamples::plainLines [
+            "\"use client\"", "", "import { useChat } from \"@ai-sdk/react\"", "",
+            "export function Chat() {", "  const { messages } = useChat()", "",
+            "  return <MessageList messages={messages} />", "}"
         ])]), "chat.tsx"),
-        Elements::called (Tabs::content ("env", [file (".env.local", env, [
-            CodeBlock::line [Elements::said env]
-        ])]), ".env.local")
+        Elements::called (Tabs::content ("env", [file (".env.local", env, CodeSamples::plainLines [env])]), ".env.local")
     ]), "w-full max-w-md")

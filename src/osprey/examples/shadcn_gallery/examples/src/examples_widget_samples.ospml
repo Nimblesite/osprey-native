@@ -9,12 +9,14 @@ import shadcn_ui::Badge
 import shadcn_ui::Button
 import shadcn_ui::Checkbox
 import shadcn_ui::Elements
+import shadcn_ui::Empty
 import shadcn_ui::Label
 import shadcn_ui::NativeSelect
 import shadcn_ui::Resizable
 import shadcn_ui::Separator
 import shadcn_ui::Skeleton
 import shadcn_ui::Sonner
+import shadcn_ui::Spinner
 import shadcn_ui::Tabs
 import shadcn_ui::Toast
 import shadcn_ui::ToggleGroup
@@ -94,17 +96,15 @@ module NativeSelectSamples
 
 (** Shared Accordion item builder. *)
 module AccordionSamples
+    build (disabled, value, asked, answered) =
+        kids = [Accordion::question [Elements::said asked], Accordion::answer [Elements::said answered]]
+        if disabled => Accordion::disabled (value, kids) else Accordion::item (value, kids)
+
     (** Standard `<AccordionItem>` with question and answer text. *)
-    export entry (value, asked, answered) = Accordion::item (value, [
-        Accordion::question [Elements::said asked],
-        Accordion::answer [Elements::said answered]
-    ])
+    export entry (value, asked, answered) = build (false, value, asked, answered)
 
     (** Disabled `<AccordionItem>` with question and answer text. *)
-    export disabledEntry (value, asked, answered) = Accordion::disabled (value, [
-        Accordion::question [Elements::said asked],
-        Accordion::answer [Elements::said answered]
-    ])
+    export disabledEntry (value, asked, answered) = build (true, value, asked, answered)
 
     (** Standard `<Accordion>` built from `[value, question, answer]` triples. *)
     export list (opened, widthCls, rows) = Accordion::root (opened, widthCls, mapList (rows, \r => entry (listGet r 0 ?: "", listGet r 1 ?: "", listGet r 2 ?: "")))
@@ -170,3 +170,24 @@ module DisplaySamples
         avatar ([], "https://github.com/maxleiter.png", "@maxleiter", "LR"),
         avatar ([], "https://github.com/evilrabbit.png", "@evilrabbit", "ER")
     ] trailing), "grayscale")
+
+    (** `<EmptyHeader>` with icon media, title, and description. *)
+    export emptyIconHeader (art, title, desc) = Empty::header [
+        Empty::media ([Empty::iconMedia ()], [Elements::icon (art, "")]),
+        Empty::title [Elements::said title],
+        Empty::description [Elements::said desc]
+    ]
+
+    (** Outline icon-only button (`Button::outline ()`, `Button::icon ()`). *)
+    export outlineIconButton (art, label) = Button::iconed ([Button::outline (), Button::icon ()], art, label)
+
+    (** Icon tagged with `data-icon` (`ValInlineStart` / `ValInlineEnd`). *)
+    export dataIcon (art, cls, side) = Elements::so (Elements::icon (art, cls), shadcn_ui::TraitDataIcon, side)
+
+    (** Disabled button holding a spinner (`data-icon=inline-start`) and text. *)
+    export spinnerButton (props, label, leading) =
+        spin = Elements::so (Spinner::root (), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineStart)
+        Elements::disabled (Button::root (props, if leading => [spin, Elements::said label] else [Elements::said label, spin]), true)
+
+    (** Standard marker demo vertical column. *)
+    export markerColumn kids = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", kids)

@@ -39,6 +39,16 @@ module CodeSamples
         CodeBlock::actions [CodeBlock::copyButton code]
     ]
 
+    (** Plain code lines built from strings. *)
+    export plainLines texts = mapList (texts, \t => CodeBlock::line [Elements::said t])
+
+    (** A prose paragraph containing one inline `<code>` snippet. *)
+    export proseCode (before, code, after) = Elements::plain (shadcn_ui::TagParagraph, "", [
+        Elements::said before,
+        TypographySamples::codeStyled ("", code),
+        Elements::said after
+    ])
+
     (** `app/api/chat/route.ts`, with the stream's options on one line. *)
     export route () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "  const result = streamText({ model: \"anthropic/claude-sonnet-4.5\", messages })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
 

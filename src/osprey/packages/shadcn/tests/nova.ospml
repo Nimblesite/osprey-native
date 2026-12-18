@@ -75,6 +75,14 @@ module NovaTests
         expect ("${t4.text.align} ${t4.text.underline} ${t4.text.underlineOffset} ${t4.text.wrap} ${t4.opacity}", "Center true 4.0 false 0.5")
         t5 = applyAll (theme, "[text-align:left] [text-align:start] [text-align:right] [text-align:end] [text-decoration-line:line-through] [text-decoration-line:none] [white-space:pre] [white-space:normal]")
         expect ("${t5.text.align} ${t5.text.underline} ${t5.text.wrap}", "End false true")
+        forEachList ([
+            { cls = "[text-decoration-line:underline_line-through]", want = "true true" },
+            { cls = "[text-decoration-line:line-through_underline]", want = "true true" },
+            { cls = "line-through", want = "false true" },
+            { cls = "underline no-underline", want = "false false" }
+        ], \row =>
+            box = applyAll (theme, row.cls)
+            expect ("${box.text.underline} ${box.text.strikeThrough}", row.want))
         badList (["[text-align:justify]", "[text-decoration-line:wavy]", "[white-space:break-spaces]", "[box-shadow:bad]"], \item => Utilities::read (theme, item))
         sh = applyAll (theme, "[box-shadow:0,1,2,0,#000000/5|0,0,0,1,#000000/10,i]")
         expect (mapList (sh.shadows, shadowSummary), ["0.0,1.0,2.0,0.0,#0000000D,false", "0.0,0.0,0.0,1.0,#0000001A,true"])
@@ -110,6 +118,7 @@ module NovaTests
         tl = applyAll (theme, "text-xs/tight text-base/snug text-lg/loose text-sm/relaxed text-end")
         expect ([tl.text.size, tl.text.lineHeight], [14.0, 22.75])
         expect ("${tl.text.align}", "End")
+        expect (mapList (["text-4xl", "text-5xl", "text-6xl", "text-7xl", "text-8xl", "text-9xl"], \cls => [(applyAll (theme, cls)).text.size, (applyAll (theme, cls)).text.lineHeight]), [[36.0, 40.0], [48.0, 48.0], [60.0, 60.0], [72.0, 72.0], [96.0, 96.0], [128.0, 128.0]])
         badList (["rounded-[min(var(--radius-sm))]", "shadow-[bad]", "shadow-[bad_0_0_1px_#000]", "ease-[cubic-bezier(a,b,c,d)]", "ease-[cubic-bezier(1,2)]", "text-sm/bogus"], \item => Utilities::read (theme, item))
         expect (Cascade::unknown (theme, "text-pretty max-w-sm max-w-md max-w-xl max-w-2xl max-w-max h-auto h-[calc(--spacing(5.25))] ml-[calc(--spacing(2)-1px)] translate-y-[--spacing(0.45)] gap-(--card-spacing) p-(--card-spacing) px-(--card-spacing) py-(--card-spacing) pb-(--card-spacing) me-1.5 -me-1.5 ms-2 start-1 end-2 border-r border-l border-x border-y border-t-0 border-r-0 border-l-0 border-none border-t-transparent border-l-transparent border-dashed border-inherit flex-wrap flex-none self-end mx-auto hidden no-scrollbar bg-clip-padding object-cover appearance-none tabular-nums isolate fade-in fade-out slide-out-to-right-52 scale-90 font-sans font-mono backdrop-blur-xs backdrop-saturate-150 -z-1 [--card-spacing:--spacing(4)] content-['+']"), [])
         expect ([(applyAll (theme, "font-mono")).text.family, (applyAll (theme, "font-sans")).text.family], ["Geist Mono", "sans"])

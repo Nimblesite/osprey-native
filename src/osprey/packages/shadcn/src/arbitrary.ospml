@@ -164,7 +164,7 @@ module Arbitrary
         "font-family" => fontFamily val
         "font-style" | "text-transform" | "text-overflow" | "-webkit-line-clamp" => none ()
         "text-align" => textAlign val
-        "text-decoration-line" => textDecoration val
+        "text-decoration-line" => textDecoration (replace val "_" " " ?: val)
         "text-underline-offset" => then (pxVal val, \v => one (design::SetUnderlineOffset(_0 = v)))
         "white-space" => whiteSpace val
         "opacity" => then (parseFloat val, \v => one (design::SetOpacity(_0 = v)))

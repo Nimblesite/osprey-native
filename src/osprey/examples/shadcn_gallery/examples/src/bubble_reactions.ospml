@@ -7,30 +7,22 @@ import shadcn_ui::Elements
 
 (** Upstream's `bubble-reactions`. *)
 module BubbleReactions
-    emoji one = Elements::plain (shadcn_ui::TagSpan, "", [Elements::emoji one])
-
-    (** `role="img"` reactions that a screen reader reads as `label`. *)
-    shown (props, label, kids) = Elements::named (Bubble::reactions (props, kids), shadcn_ui::OtherRole, label)
-
-    (** The count of reactions that are not shown. *)
-    more () = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "+2"])
-
-    (** A bubble whose words get `reactions`. *)
-    with (props, words, reactions) = Bubble::root (props, [Bubble::content [Elements::said words], reactions])
-
-    (** The ghost button that answers the destructive bubble. *)
-    runIt () = Button::root ([Button::ghost (), Button::xs ()], [Elements::said "Yes, run it"])
-
     (** What the example shows. *)
-    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-12 py-12", [
-    Bubble::alignEnd ([Bubble::muted ()], [
-        Bubble::content [Elements::said "I don't need tests, I know my code works."],
-        shown ([Bubble::start ()], "Reactions: thumbs up, surprised", [emoji shadcn_ui::EmojiThumbsUp, emoji shadcn_ui::EmojiSurprised])
-    ]),
-    with ([Bubble::muted ()], "Bold. Fine I'll add some tests. I'll let you know when they're done.", shown ([], "Reactions: eyes, rocket, and 2 more", [emoji shadcn_ui::EmojiEyes, emoji shadcn_ui::EmojiRocket, more ()])),
-    Bubble::alignEnd ([], [
-        Bubble::content [Elements::said "Tests passed on the first try. All 142 of them. Looking good!"],
-        shown ([Bubble::top (), Bubble::start ()], "Reactions: party popper, clapping hands", [emoji shadcn_ui::EmojiParty, emoji shadcn_ui::EmojiClapping])
-    ]),
-    with ([Bubble::destructive ()], "Are you sure I can run this command?", Bubble::reactions ([], [runIt ()]))
+    export view () = BubbleSamples::column ("gap-12", [
+        Bubble::alignEnd ([Bubble::muted ()], [
+            Bubble::content [Elements::said "I don't need tests, I know my code works."],
+            BubbleSamples::reactions ([Bubble::start ()], "Reactions: thumbs up, surprised", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp, BubbleSamples::emoji shadcn_ui::EmojiSurprised])
+        ]),
+        Bubble::root ([Bubble::muted ()], [
+            Bubble::content [Elements::said "Bold. Fine I'll add some tests. I'll let you know when they're done."],
+            BubbleSamples::reactions ([], "Reactions: eyes, rocket, and 2 more", [BubbleSamples::emoji shadcn_ui::EmojiEyes, BubbleSamples::emoji shadcn_ui::EmojiRocket, BubbleSamples::more ()])
+        ]),
+        Bubble::alignEnd ([], [
+            Bubble::content [Elements::said "Tests passed on the first try. All 142 of them. Looking good!"],
+            BubbleSamples::reactions ([Bubble::top (), Bubble::start ()], "Reactions: party popper, clapping hands", [BubbleSamples::emoji shadcn_ui::EmojiParty, BubbleSamples::emoji shadcn_ui::EmojiClapping])
+        ]),
+        Bubble::root ([Bubble::destructive ()], [
+            Bubble::content [Elements::said "Are you sure I can run this command?"],
+            Bubble::reactions ([], [Button::root ([Button::ghost (), Button::xs ()], [Elements::said "Yes, run it"])])
+        ])
     ])

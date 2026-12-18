@@ -5,7 +5,8 @@ import shadcn_ui::Elements
 
 (** Upstream's `typography-blockquote`. *)
 module TypographyBlockquote
+    (** A quote in italics set off by a rule on the side `edge` names. *)
+    export quoted (edge, text) = Elements::plain (shadcn_ui::TagQuote, "mt-6 ${edge} italic", [Elements::said text])
+
     (** What the example shows. *)
-    export view () = Elements::plain (shadcn_ui::TagQuote, "mt-6 border-l-2 pl-6 italic", [
-        Elements::said "\"After all,\" he said, \"everyone enjoys a good joke, so it's only fair that they should pay for the privilege.\""
-    ])
+    export view () = quoted ("border-l-2 pl-6", "\"After all,\" he said, \"everyone enjoys a good joke, so it's only fair that they should pay for the privilege.\"")

@@ -8,24 +8,13 @@ import shadcn_ui::InputGroup
 module InputGroupIcon
     (** What the example shows. *)
     export view () = Elements::box ("grid w-full max-w-sm gap-6", [
-        InputGroup::root [
-            InputGroup::input ("Search...", "Search..."),
-            InputGroup::addon ([], [Elements::icon (shadcn_ui::IconSearch, "")])
-        ],
-        InputGroup::root [
-            InputGroup::input ("Enter your email", "Enter your email"),
-            InputGroup::addon ([], [Elements::icon (shadcn_ui::IconMail, "")])
-        ],
-        InputGroup::root [
-            InputGroup::input ("Card number", "Card number"),
-            InputGroup::addon ([], [Elements::icon (shadcn_ui::IconCreditCard, "")]),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [Elements::icon (shadcn_ui::IconCheck, "")])
-        ],
-        InputGroup::root [
-            InputGroup::input ("Card number", "Card number"),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [
-                Elements::icon (shadcn_ui::IconStar, ""),
-                Elements::icon (shadcn_ui::IconInfo, "")
-            ])
-        ]
+        InputGroupSamples::bar ("Search...", "Search...", [InputGroupSamples::iconAddon (false, shadcn_ui::IconSearch, "")]),
+        InputGroupSamples::bar ("Enter your email", "Enter your email", [InputGroupSamples::iconAddon (false, shadcn_ui::IconMail, "")]),
+        InputGroupSamples::bar ("Card number", "Card number", [
+            InputGroupSamples::iconAddon (false, shadcn_ui::IconCreditCard, ""),
+            InputGroupSamples::iconAddon (true, shadcn_ui::IconCheck, "")
+        ]),
+        InputGroupSamples::bar ("Card number", "Card number", [
+            InputGroup::addon ([InputGroup::inlineEnd ()], [Elements::icon (shadcn_ui::IconStar, ""), Elements::icon (shadcn_ui::IconInfo, "")])
+        ])
     ])

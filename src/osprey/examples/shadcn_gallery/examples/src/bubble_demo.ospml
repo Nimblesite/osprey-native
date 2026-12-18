@@ -6,29 +6,19 @@ import shadcn_ui::Elements
 
 (** Upstream's `bubble-demo`. *)
 module BubbleDemo
-    emoji one = Elements::plain (shadcn_ui::TagSpan, "", [Elements::emoji one])
-
-    said (props, words) = Bubble::root (props, [Bubble::content [Elements::said words]])
-
-    (** `role="img"` reactions that a screen reader reads as `label`. *)
-    picture (label, kids) = Elements::named (Bubble::reactions ([], kids), shadcn_ui::OtherRole, label)
-
-    (** The count of reactions that are not shown. *)
-    more () = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "+2"])
-
     (** What the example shows. *)
-    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
-    Bubble::alignEnd ([], [Bubble::content [Elements::said "Hey there! what's up?"]]),
-    Bubble::group [
-        said ([Bubble::muted ()], "Hey! Want to see chat bubbles?"),
+    export view () = BubbleSamples::column ("gap-8", [
+        BubbleSamples::endSaid ([], "Hey there! what's up?"),
+        Bubble::group [
+            BubbleSamples::said ([Bubble::muted ()], "Hey! Want to see chat bubbles?"),
+            Bubble::root ([Bubble::muted ()], [
+                Bubble::content [Elements::said "I can group messages, switch sides, and keep the whole thread easy to scan."],
+                BubbleSamples::reactions ([], "Reaction: thumbs up", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp])
+            ])
+        ],
+        BubbleSamples::endSaid ([], "Sure. Hit me with your best demo."),
         Bubble::root ([Bubble::muted ()], [
-            Bubble::content [Elements::said "I can group messages, switch sides, and keep the whole thread easy to scan."],
-            picture ("Reaction: thumbs up", [emoji shadcn_ui::EmojiThumbsUp])
+            Bubble::content [Elements::said "Yes. You are reading a demo that is demoing itself. Very meta. Very on-brand."],
+            BubbleSamples::reactions ([], "Reactions: thumbs up, fire, eyes, and 2 more", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp, BubbleSamples::emoji shadcn_ui::EmojiFire, BubbleSamples::emoji shadcn_ui::EmojiEyes, BubbleSamples::more ()])
         ])
-    ],
-    Bubble::alignEnd ([], [Bubble::content [Elements::said "Sure. Hit me with your best demo."]]),
-    Bubble::root ([Bubble::muted ()], [
-        Bubble::content [Elements::said "Yes. You are reading a demo that is demoing itself. Very meta. Very on-brand."],
-        picture ("Reactions: thumbs up, fire, eyes, and 2 more", [emoji shadcn_ui::EmojiThumbsUp, emoji shadcn_ui::EmojiFire, emoji shadcn_ui::EmojiEyes, more ()])
-    ])
     ])

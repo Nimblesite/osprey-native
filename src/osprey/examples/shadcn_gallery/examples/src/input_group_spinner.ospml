@@ -9,26 +9,11 @@ import shadcn_ui::Spinner
 module InputGroupSpinner
     (** What the example shows. *)
     export view () = Elements::box ("grid w-full max-w-sm gap-4", [
-        InputGroup::root [
-            InputGroup::input ("Searching...", "Searching..."),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [Spinner::root ()])
-        ],
-        InputGroup::root [
-            InputGroup::input ("Processing...", "Processing..."),
-            InputGroup::addon ([], [Spinner::root ()])
-        ],
-        InputGroup::root [
-            InputGroup::input ("Saving changes...", "Saving changes..."),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [
-                InputGroup::text [Elements::said "Saving..."],
-                Spinner::root ()
-            ])
-        ],
-        InputGroup::root [
-            InputGroup::input ("Refreshing data...", "Refreshing data..."),
-            InputGroup::addon ([], [Elements::icon (shadcn_ui::IconLoader, "animate-spin")]),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [
-                Elements::styled (InputGroup::text [Elements::said "Please wait..."], "text-muted-foreground")
-            ])
-        ]
+        InputGroupSamples::spinnerRow ("Searching...", ""),
+        InputGroupSamples::bar ("Processing...", "Processing...", [InputGroup::addon ([], [Spinner::root ()])]),
+        InputGroupSamples::spinnerRow ("Saving changes...", "Saving..."),
+        InputGroupSamples::bar ("Refreshing data...", "Refreshing data...", [
+            InputGroupSamples::iconAddon (false, shadcn_ui::IconLoader, "animate-spin"),
+            InputGroup::addon ([InputGroup::inlineEnd ()], [Elements::styled (InputGroup::text [Elements::said "Please wait..."], "text-muted-foreground")])
+        ])
     ])

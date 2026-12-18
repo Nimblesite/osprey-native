@@ -6,27 +6,16 @@ import shadcn_ui::Elements
 
 (** Upstream's `bubble-variants`. *)
 module BubbleVariants
-    emoji one = Elements::plain (shadcn_ui::TagSpan, "", [Elements::emoji one])
-
-    said (props, words) = Bubble::root (props, [Bubble::content [Elements::said words]])
-
-    (** `role="img"` reactions that a screen reader reads as `label`. *)
-    reaction (props, label, kids) = Elements::named (Bubble::reactions (props, kids), shadcn_ui::OtherRole, label)
-
     paragraph (before, code, after) = Elements::plain (shadcn_ui::TagParagraph, "", [
         Elements::said before,
         Elements::plain (shadcn_ui::TagCode, "rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]", [Elements::said code]),
         Elements::said after
     ])
 
-    (** A word upstream's markdown sets in bold, as `<strong>` does. *)
-    bold words = Elements::plain (shadcn_ui::TagSpan, "font-bold", [Elements::said words])
-
-    (** Upstream's markdown: a wrapper over three paragraphs, with a bold word and a code word inline, as `Markdown` renders them. *)
     ghost last = Elements::box ("", [
         Elements::plain (shadcn_ui::TagParagraph, "", [
             Elements::said "Ghost bubbles work for assistant text, ",
-            bold "markdown",
+            Elements::plain (shadcn_ui::TagSpan, "font-bold", [Elements::said "markdown"]),
             Elements::said ", and other content that should not be framed."
         ]),
         paragraph ("This is perfect for assistant messages that should not have a frame and can take the full width of the container. You can also render ", "code", " in it."),
@@ -34,20 +23,18 @@ module BubbleVariants
     ])
 
     (** What the example shows. *)
-    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-12 py-12", [
-    said ([], "This is the default primary bubble."),
-    Bubble::alignEnd ([Bubble::secondary ()], [Bubble::content [Elements::said "This is the secondary variant."]]),
-    Bubble::root ([Bubble::muted ()], [
-        Bubble::content [Elements::said "This one is muted. It uses a lower emphasis color for the chat bubble."],
-        reaction ([], "Reaction: thumbs up", [emoji shadcn_ui::EmojiThumbsUp])
-    ]),
-    Bubble::alignEnd ([Bubble::tinted ()], [
-        Bubble::content [Elements::said "This one is tinted. The tint is a softer color derived from the primary color."]
-    ]),
-    said ([Bubble::outline ()], "We can also use an outlined variant."),
-    Bubble::alignEnd ([Bubble::destructive ()], [
-        Bubble::content [Elements::said "Or a destructive variant with a reaction."],
-        reaction ([], "Reaction: fire", [emoji shadcn_ui::EmojiFire])
-    ]),
-    Bubble::root ([Bubble::ghost ()], [Bubble::content [ghost "Ghost bubbles are full width and can take the full width of the container."]])
+    export view () = BubbleSamples::column ("gap-12", [
+        BubbleSamples::said ([], "This is the default primary bubble."),
+        BubbleSamples::endSaid ([Bubble::secondary ()], "This is the secondary variant."),
+        Bubble::root ([Bubble::muted ()], [
+            Bubble::content [Elements::said "This one is muted. It uses a lower emphasis color for the chat bubble."],
+            BubbleSamples::reactions ([], "Reaction: thumbs up", [BubbleSamples::emoji shadcn_ui::EmojiThumbsUp])
+        ]),
+        BubbleSamples::endSaid ([Bubble::tinted ()], "This one is tinted. The tint is a softer color derived from the primary color."),
+        BubbleSamples::said ([Bubble::outline ()], "We can also use an outlined variant."),
+        Bubble::alignEnd ([Bubble::destructive ()], [
+            Bubble::content [Elements::said "Or a destructive variant with a reaction."],
+            BubbleSamples::reactions ([], "Reaction: fire", [BubbleSamples::emoji shadcn_ui::EmojiFire])
+        ]),
+        Bubble::root ([Bubble::ghost ()], [Bubble::content [ghost "Ghost bubbles are full width and can take the full width of the container."]])
     ])

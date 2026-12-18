@@ -6,20 +6,8 @@ import shadcn_ui::ToggleGroup
 
 (** Upstream's `toggle-group-sizes`. *)
 module ToggleGroupSizes
-
-    (** `<ToggleGroupItem value aria-label>` around one word. *)
-    choice (value, name, word) = Elements::called (ToggleGroup::item (value, [], [Elements::said word]), name)
-
-    (** `<ToggleGroup variant size defaultValue={["top"]}>` with the four sides. *)
-    sides props = ToggleGroup::root (props, [shadcn_ui::Named(name = "top")], [
-        choice ("top", "Toggle top", "Top"),
-        choice ("bottom", "Toggle bottom", "Bottom"),
-        choice ("left", "Toggle left", "Left"),
-        choice ("right", "Toggle right", "Right")
-    ])
-
     (** What the example shows. *)
     export view () = Elements::box ("flex flex-col gap-4", [
-        sides ([ToggleGroup::outline (), ToggleGroup::sm ()]),
-        sides ([ToggleGroup::outline ()])
+        ToggleGroupSamples::sides ([ToggleGroup::outline (), ToggleGroup::sm ()]),
+        ToggleGroupSamples::sides ([ToggleGroup::outline ()])
     ])

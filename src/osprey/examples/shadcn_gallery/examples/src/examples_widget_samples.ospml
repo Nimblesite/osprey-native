@@ -1,0 +1,86 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `toggle-group-*`, `attachment-*`, `native-select-*`, and `accordion-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::Accordion
+import shadcn_ui::Attachment
+import shadcn_ui::Elements
+import shadcn_ui::NativeSelect
+import shadcn_ui::ToggleGroup
+
+(** One Unsplash photo entry shared by `attachment-demo` and `attachment-image`. *)
+type SamplePhoto =
+    name : string
+    meta : string
+    address : string
+    alt : string
+
+(** Shared ToggleGroup builders. *)
+module ToggleGroupSamples
+    (** `<ToggleGroupItem value aria-label>` holding one icon. *)
+    export tool (value, name, art) = Elements::called (ToggleGroup::item (value, [], [Elements::icon (art, "")]), name)
+
+    (** `<ToggleGroupItem value aria-label>` holding one word. *)
+    export choice (value, name, word) = Elements::called (ToggleGroup::item (value, [], [Elements::said word]), name)
+
+    (** Bold/Italic/Underline formatting icons (`strikethrough` or `underline` third value). *)
+    export formatting third = [
+        tool ("bold", "Toggle bold", shadcn_ui::IconBold),
+        tool ("italic", "Toggle italic", shadcn_ui::IconItalic),
+        tool (third, "Toggle ${third}", shadcn_ui::IconUnderline)
+    ]
+
+    (** Four-sides toggle group (`toggle-group-sizes` and `toggle-group-spacing`). *)
+    export sides props = ToggleGroup::root (props, [shadcn_ui::Named(name = "top")], [
+        choice ("top", "Toggle top", "Top"),
+        choice ("bottom", "Toggle bottom", "Bottom"),
+        choice ("left", "Toggle left", "Left"),
+        choice ("right", "Toggle right", "Right")
+    ])
+
+(** Shared Attachment builders. *)
+module AttachmentSamples
+    (** The three Unsplash photos shared by `attachment-demo` and `attachment-image`. *)
+    export photos () = [
+        SamplePhoto(name = "workspace.png", meta = "PNG · 820 KB", address = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900&auto=format&fit=crop&q=80", alt = "Workspace"),
+        SamplePhoto(name = "desk-reference.jpg", meta = "JPG · 1.1 MB", address = "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=900&auto=format&fit=crop&q=80", alt = "Desk"),
+        SamplePhoto(name = "office-reference.jpg", meta = "JPG · 940 KB", address = "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900&auto=format&fit=crop&q=80", alt = "Office")
+    ]
+
+    (** Remove button for an attachment named `name`. *)
+    export remove name = Attachment::action ("Remove ${name}", [], [Elements::icon (shadcn_ui::IconX, "")])
+
+    (** Vertical image attachment card, optionally with remove action and overlay link. *)
+    export photoCard (image : SamplePhoto, linked) =
+        base = [
+            Attachment::media ([Attachment::imageMedia ()], [Elements::photo (image.address, image.alt, "")]),
+            Attachment::content [Attachment::title [Elements::said image.name], Attachment::description [Elements::said image.meta]]
+        ]
+        extra = if linked => [Attachment::actions [remove image.name], Attachment::link (image.address, "Open ${image.name}")] else []
+        Attachment::root ([Attachment::vertical ()], listConcat base extra)
+
+(** Shared NativeSelect option lists. *)
+module NativeSelectSamples
+    (** Fruit options with leading placeholder (`native-select-disabled` and `native-select-invalid`). *)
+    export fruitOptions placeholder = [
+        NativeSelect::option ("", placeholder),
+        NativeSelect::option ("apple", "Apple"),
+        NativeSelect::option ("banana", "Banana"),
+        NativeSelect::option ("blueberry", "Blueberry")
+    ]
+
+    (** Status options in English or Arabic (`native-select-demo` and `native-select-rtl`). *)
+    export statusSelect rtl = NativeSelect::root ([], [
+        NativeSelect::option ("", pickText (rtl, "Select status", "اختر الحالة")),
+        NativeSelect::option ("todo", pickText (rtl, "Todo", "مهام")),
+        NativeSelect::option ("in-progress", pickText (rtl, "In Progress", "قيد التنفيذ")),
+        NativeSelect::option ("done", pickText (rtl, "Done", "منجز")),
+        NativeSelect::option ("cancelled", pickText (rtl, "Cancelled", "ملغي"))
+    ])
+
+(** Shared Accordion item builder. *)
+module AccordionSamples
+    (** Standard `<AccordionItem>` with question and answer text. *)
+    export entry (value, asked, answered) = Accordion::item (value, [
+        Accordion::question [Elements::said asked],
+        Accordion::answer [Elements::said answered]
+    ])

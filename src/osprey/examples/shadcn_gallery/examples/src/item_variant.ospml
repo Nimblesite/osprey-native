@@ -6,18 +6,9 @@ import shadcn_ui::Item
 
 (** Upstream's `item-variant`. *)
 module ItemVariant
-    (** An item with an inbox icon, `title` over `description`, in `sizes` and `variants`. *)
-    one (title, description, sizes, variants) = Item::root (listConcat variants sizes, [
-        Item::media ([Item::iconMedia ()], [Elements::icon (shadcn_ui::IconInbox, "")]),
-        Item::content [
-            Item::title [Elements::said title],
-            Item::description [Elements::said description]
-        ]
-    ])
-
     (** What the example shows. *)
     export view () = Elements::box ("flex w-full max-w-md flex-col gap-6", [
-        one ("Default Variant", "Transparent background with no border.", [], []),
-        one ("Outline Variant", "Outlined style with a visible border.", [], [Item::outline ()]),
-        one ("Muted Variant", "Muted background for secondary content.", [], [Item::muted ()])
+        ItemSamples::inbox ("Default Variant", "Transparent background with no border.", [], []),
+        ItemSamples::inbox ("Outline Variant", "Outlined style with a visible border.", [], [Item::outline ()]),
+        ItemSamples::inbox ("Muted Variant", "Muted background for secondary content.", [], [Item::muted ()])
     ])

@@ -9,26 +9,15 @@ import shadcn_ui::InputGroup
 module InputGroupBlockStart
     (** What the example shows. *)
     export view () = Elements::styled (Field::group [
-        Field::root ([], [
-            Field::label [Elements::said "Input"],
-            Elements::styled (InputGroup::root [
-                InputGroup::input ("Input", "Enter your name"),
-                InputGroup::addon ([InputGroup::blockStart ()], [InputGroup::text [Elements::said "Full Name"]])
-            ], "h-auto"),
-            Field::description [Elements::said "Header positioned above the input."]
-        ]),
-        Field::root ([], [
-            Field::label [Elements::said "Textarea"],
-            InputGroup::root [
-                Elements::styled (InputGroup::textarea ("Textarea", "console.log('Hello, world!');"), "font-mono text-sm"),
-                InputGroup::addon ([InputGroup::blockStart ()], [
-                    Elements::icon (shadcn_ui::IconFileCode, "text-muted-foreground"),
-                    Elements::styled (InputGroup::text [Elements::said "script.js"], "font-mono"),
-                    Elements::styled (Elements::called (InputGroup::button ([InputGroup::iconXs ()], [
-                        Elements::icon (shadcn_ui::IconCopy, "")
-                    ]), "Copy"), "ml-auto")
-                ])
-            ],
-            Field::description [Elements::said "Header positioned above the textarea."]
-        ])
+        FieldSamples::labeled ("Input", Elements::styled (InputGroupSamples::bar ("Input", "Enter your name", [
+            InputGroup::addon ([InputGroup::blockStart ()], [InputGroup::text [Elements::said "Full Name"]])
+        ]), "h-auto"), "Header positioned above the input."),
+        FieldSamples::labeled ("Textarea", InputGroup::root [
+            Elements::styled (InputGroup::textarea ("Textarea", "console.log('Hello, world!');"), "font-mono text-sm"),
+            InputGroup::addon ([InputGroup::blockStart ()], [
+                Elements::icon (shadcn_ui::IconFileCode, "text-muted-foreground"),
+                Elements::styled (InputGroup::text [Elements::said "script.js"], "font-mono"),
+                Elements::styled (Elements::called (InputGroup::button ([InputGroup::iconXs ()], [Elements::icon (shadcn_ui::IconCopy, "")]), "Copy"), "ml-auto")
+            ])
+        ], "Header positioned above the textarea.")
     ], "max-w-sm")

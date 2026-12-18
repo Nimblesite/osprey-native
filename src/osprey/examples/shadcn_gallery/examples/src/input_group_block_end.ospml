@@ -9,23 +9,8 @@ import shadcn_ui::InputGroup
 module InputGroupBlockEnd
     (** What the example shows. *)
     export view () = Elements::styled (Field::group [
-        Field::root ([], [
-            Field::label [Elements::said "Input"],
-            Elements::styled (InputGroup::root [
-                InputGroup::input ("Input", "Enter amount"),
-                InputGroup::addon ([InputGroup::blockEnd ()], [InputGroup::text [Elements::said "USD"]])
-            ], "h-auto"),
-            Field::description [Elements::said "Footer positioned below the input."]
-        ]),
-        Field::root ([], [
-            Field::label [Elements::said "Textarea"],
-            InputGroup::root [
-                InputGroup::textarea ("Textarea", "Write a comment..."),
-                InputGroup::addon ([InputGroup::blockEnd ()], [
-                    InputGroup::text [Elements::said "0/280"],
-                    Elements::styled (InputGroup::button ([shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantDefault), InputGroup::sm ()], [Elements::said "Post"]), "ml-auto")
-                ])
-            ],
-            Field::description [Elements::said "Footer positioned below the textarea."]
-        ])
+        FieldSamples::labeled ("Input", Elements::styled (InputGroupSamples::bar ("Input", "Enter amount", [
+            InputGroup::addon ([InputGroup::blockEnd ()], [InputGroup::text [Elements::said "USD"]])
+        ]), "h-auto"), "Footer positioned below the input."),
+        InputGroupSamples::commentField ("Textarea", "Write a comment...", "0/280", "Post", "ml-auto", "Footer positioned below the textarea.")
     ], "max-w-sm")

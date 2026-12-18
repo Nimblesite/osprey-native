@@ -4,29 +4,11 @@ namespace shadcn_examples
 import shadcn_ui::Button
 import shadcn_ui::Elements
 import shadcn_ui::Item
-import shadcn_ui::Avatar
-
-(** Someone to pick. *)
-type Person =
-    username : String
-    avatar : String
-    email : String
 
 (** Upstream's `item-group`. *)
 module ItemGroup
-    (** Upstream's people. *)
-    people () = [
-        Person(username = "shadcn", avatar = "https://github.com/shadcn.png", email = "shadcn@vercel.com"),
-        Person(username = "maxleiter", avatar = "https://github.com/maxleiter.png", email = "maxleiter@vercel.com"),
-        Person(username = "evilrabbit", avatar = "https://github.com/evilrabbit.png", email = "evilrabbit@vercel.com")
-    ]
-
-    (** One person as a row with a button to add them. *)
-    one (person : Person) = Item::root ([Item::outline ()], [
-        Item::media ([], [Avatar::root ([], [
-            Avatar::image (person.avatar, "", "grayscale"),
-            Avatar::fallback [Elements::said (substring (person.username, 0, 1) ?: "")]
-        ])]),
+    one (person : SampleMember) = Item::root ([Item::outline ()], [
+        Item::media ([], [ItemSamples::memberAvatar (person, "")]),
         Elements::styled (Item::content [
             Item::title [Elements::said person.username],
             Item::description [Elements::said person.email]
@@ -35,4 +17,4 @@ module ItemGroup
     ])
 
     (** What the example shows. *)
-    export view () = Elements::styled (Item::group (mapList (people (), one)), "max-w-sm")
+    export view () = Elements::styled (Item::group (mapList (ItemSamples::members (), one)), "max-w-sm")

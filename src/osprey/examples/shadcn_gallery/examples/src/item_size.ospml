@@ -6,18 +6,9 @@ import shadcn_ui::Item
 
 (** Upstream's `item-size`. *)
 module ItemSize
-    (** An item with an inbox icon, `title` over `description`, in `sizes` and `variants`. *)
-    one (title, description, sizes, variants) = Item::root (listConcat variants sizes, [
-        Item::media ([Item::iconMedia ()], [Elements::icon (shadcn_ui::IconInbox, "")]),
-        Item::content [
-            Item::title [Elements::said title],
-            Item::description [Elements::said description]
-        ]
-    ])
-
     (** What the example shows. *)
     export view () = Elements::box ("flex w-full max-w-md flex-col gap-6", [
-        one ("Default Size", "The standard size for most use cases.", [], [Item::outline ()]),
-        one ("Small Size", "A compact size for dense layouts.", [Item::sm ()], [Item::outline ()]),
-        one ("Extra Small Size", "The most compact size available.", [Item::xs ()], [Item::outline ()])
+        ItemSamples::inbox ("Default Size", "The standard size for most use cases.", [], [Item::outline ()]),
+        ItemSamples::inbox ("Small Size", "A compact size for dense layouts.", [Item::sm ()], [Item::outline ()]),
+        ItemSamples::inbox ("Extra Small Size", "The most compact size available.", [Item::xs ()], [Item::outline ()])
     ])

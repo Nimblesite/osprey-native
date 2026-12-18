@@ -1,0 +1,49 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `field-*`, `input-*`, and `input-group-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+import shadcn_ui::InputGroup
+import shadcn_ui::Spinner
+
+(** Shared Field + Input builders. *)
+module FieldSamples
+    (** A `<Field>` with a plain text label, a control, and an optional description. *)
+    export labeled (label, control, desc) =
+        kids = if desc == "" => [Field::label [Elements::said label], control] else [Field::label [Elements::said label], control, Field::description [Elements::said desc]]
+        Field::root ([], kids)
+
+    (** A `<Field>` holding a plain `<Input>` with label, placeholder, and optional description. *)
+    export text (label, placeholder, desc) = labeled (label, Input::root (label, placeholder), desc)
+
+(** Shared InputGroup builders. *)
+module InputGroupSamples
+    (** `<InputGroup>` starting with an input followed by `addons`. *)
+    export bar (label, placeholder, addons) = InputGroup::root (listConcat [InputGroup::input (label, placeholder)] addons)
+
+    (** `<InputGroupAddon>` holding a single icon at inline-start or inline-end. *)
+    export iconAddon (endSide, art, cls) = InputGroup::addon (if endSide => [InputGroup::inlineEnd ()] else [], [Elements::icon (art, cls)])
+
+    (** `<InputGroupAddon>` holding `<InputGroupText>` at inline-start or inline-end. *)
+    export textAddon (endSide, text) = InputGroup::addon (if endSide => [InputGroup::inlineEnd ()] else [], [InputGroup::text [Elements::said text]])
+
+    (** Search input group with leading search icon and trailing count (`input-group-demo` and `input-group-rtl`). *)
+    export searchCount (placeholder, count) = Elements::styled (bar (placeholder, placeholder, [
+        iconAddon (false, shadcn_ui::IconSearch, ""),
+        InputGroup::addon ([InputGroup::inlineEnd ()], [Elements::said count])
+    ]), "max-w-xs")
+
+    (** Input group with trailing spinner and optional status text (`input-group-spinner` and `input-group-rtl`). *)
+    export spinnerRow (placeholder, saving) = bar (placeholder, placeholder, [
+        InputGroup::addon ([InputGroup::inlineEnd ()], if saving == "" => [Spinner::root ()] else [InputGroup::text [Elements::said saving], Spinner::root ()])
+    ])
+
+    (** Comment textarea with counter and post button footer (`input-group-block-end` and `input-group-rtl`). *)
+    export commentField (label, placeholder, count, postLabel, marginCls, desc) = FieldSamples::labeled (label, InputGroup::root [
+        InputGroup::textarea (label, placeholder),
+        InputGroup::addon ([InputGroup::blockEnd ()], [
+            InputGroup::text [Elements::said count],
+            Elements::styled (InputGroup::button ([shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantDefault), InputGroup::sm ()], [Elements::said postLabel]), marginCls)
+        ])
+    ], desc)

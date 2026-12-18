@@ -9,23 +9,18 @@ module InputGroupText
     (** What the example shows. *)
     export view () = Elements::box ("grid w-full max-w-sm gap-6", [
         InputGroup::root [
-            InputGroup::addon ([], [InputGroup::text [Elements::said "$"]]),
+            InputGroupSamples::textAddon (false, "$"),
             InputGroup::input ("0.00", "0.00"),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [InputGroup::text [Elements::said "USD"]])
+            InputGroupSamples::textAddon (true, "USD")
         ],
         InputGroup::root [
-            InputGroup::addon ([], [InputGroup::text [Elements::said "https://"]]),
+            InputGroupSamples::textAddon (false, "https://"),
             Elements::styled (InputGroup::input ("example.com", "example.com"), "pl-0.5!"),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [InputGroup::text [Elements::said ".com"]])
+            InputGroupSamples::textAddon (true, ".com")
         ],
-        InputGroup::root [
-            InputGroup::input ("Enter your username", "Enter your username"),
-            InputGroup::addon ([InputGroup::inlineEnd ()], [InputGroup::text [Elements::said "@company.com"]])
-        ],
+        InputGroupSamples::bar ("Enter your username", "Enter your username", [InputGroupSamples::textAddon (true, "@company.com")]),
         InputGroup::root [
             InputGroup::textarea ("Enter your message", "Enter your message"),
-            InputGroup::addon ([InputGroup::blockEnd ()], [
-                Elements::styled (InputGroup::text [Elements::said "120 characters left"], "text-xs text-muted-foreground")
-            ])
+            InputGroup::addon ([InputGroup::blockEnd ()], [Elements::styled (InputGroup::text [Elements::said "120 characters left"], "text-xs text-muted-foreground")])
         ]
     ])

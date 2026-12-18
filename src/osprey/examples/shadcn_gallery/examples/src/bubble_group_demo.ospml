@@ -6,23 +6,16 @@ import shadcn_ui::Elements
 
 (** Upstream's `bubble-group-demo`. *)
 module BubbleGroupDemo
-    emoji one = Elements::plain (shadcn_ui::TagSpan, "", [Elements::emoji one])
-
-    said (props, words) = Bubble::root (props, [Bubble::content [Elements::said words]])
-
-    (** A bubble at the end whose words are `words`. *)
-    mine words = Bubble::alignEnd ([], [Bubble::content [Elements::said words]])
-
     (** What the example shows. *)
-    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
-    said ([Bubble::muted ()], "Can you tell me what's the issue?"),
-    Bubble::group [
-        mine "You tell me!",
-        mine "It worked yesterday. You broke it!",
-        Bubble::alignEnd ([], [
-            Bubble::content [Elements::said "Find the bug and fix it."],
-            Elements::called (Bubble::reactions ([Bubble::start ()], [emoji shadcn_ui::EmojiEyes]), "Reactions: eyes")
-        ])
-    ],
-    said ([Bubble::muted ()], "Want me to diff yesterday's you against today's you? It's a bit embarrassing.")
+    export view () = BubbleSamples::column ("gap-8", [
+        BubbleSamples::said ([Bubble::muted ()], "Can you tell me what's the issue?"),
+        Bubble::group [
+            BubbleSamples::endSaid ([], "You tell me!"),
+            BubbleSamples::endSaid ([], "It worked yesterday. You broke it!"),
+            Bubble::alignEnd ([], [
+                Bubble::content [Elements::said "Find the bug and fix it."],
+                Elements::called (Bubble::reactions ([Bubble::start ()], [BubbleSamples::emoji shadcn_ui::EmojiEyes]), "Reactions: eyes")
+            ])
+        ],
+        BubbleSamples::said ([Bubble::muted ()], "Want me to diff yesterday's you against today's you? It's a bit embarrassing.")
     ])

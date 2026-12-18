@@ -3,6 +3,8 @@ namespace shadcn_ui
 
 (** The steps of a run: lines with an icon, a title and how long each took, some opening onto their output. *)
 module Trace
+    disclosure () = Nearest(part = ComponentCollapsible)
+
     (** `<Trace>`.
 
     # Examples
@@ -152,6 +154,42 @@ module Trace
     ```
     *)
     export lifted kids = Slots::div (SlotTraceCollapsible, kids)
+
+    (** Place controlled trace steps and their disclosure button in one scope.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::controlled ("flex flex-col", [shadcn_ui::Elements::said "Details"])
+    print view.classes
+    ```
+
+    ```output
+    flex flex-col
+    ```
+    *)
+    export controlled (classes, kids) = Elements::keeping (Elements::box (classes, kids), disclosure (), [])
+
+    (** A button for the controlled steps. The first two labels alternate before the shared suffix.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::opener ("Show", "Hide", " the build output")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export opener (closed, opened, suffix) =
+        button = Button::root ([Button::outline (), Button::sm ()], [
+            Collapsible::untilOpen (Elements::said closed),
+            Collapsible::whenOpen (Elements::said opened),
+            Elements::said suffix
+        ])
+        Elements::pressing (button, disclosure (), Flip, On)
 
     (** `<TraceCollapsible defaultOpen>`: a step whose output shows from the start.
 

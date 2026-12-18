@@ -129,6 +129,24 @@ test ("CodeBlock wraps and reveals its content through package controls", \() =>
     wrapping (theme, "code-block-actions", true)
     forEachList ["code-block-show-more", "code-block-show-more-scroll"] (revealing theme))))
 
+expectTrace (shown, pnpmVisible) =
+    words = shadcn_ui::Elements::heard (shadcn_ui::Living::shown (shown.memory, shown.root))
+    expect (contains (words, "v24.18.0"), true)
+    expect (contains (words, "10.33.4"), pnpmVisible)
+
+test ("the Trace control opens and closes only its own output", \() => ui::Runtime::checked (\() => each (\theme =>
+    exampleWith (theme, "trace-open", \shown =>
+        show = "Show the pnpm output"
+        hide = "Hide the pnpm output"
+        expectTrace (shown, false)
+        expect (controlsNamed (shown, hide), [])
+        opened = pressed (shown, show)
+        expectTrace (opened, true)
+        expect (controlsNamed (opened, show), [])
+        closed = pressed (opened, hide)
+        expectTrace (closed, false)
+        expect (length (controlsNamed (closed, show)), 1)))))
+
 test ("the searchable Select closes on a choice and reopens from the selected value", \() => ui::Runtime::checked (\() => each (\theme =>
     exampleWith (theme, "select-autocomplete", \shown =>
         country = "Australia"

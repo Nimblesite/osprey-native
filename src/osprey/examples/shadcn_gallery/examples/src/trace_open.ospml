@@ -1,23 +1,13 @@
 // Upstream's examples/base/trace-open.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
-import shadcn_ui::Elements
 import shadcn_ui::Trace
 
 (** Upstream's `trace-open`. *)
 module TraceOpen
-    kept () = shadcn_ui::Nearest(part = shadcn_ui::ComponentCollapsible)
-
-    toggle () = Elements::pressing (Button::root ([Button::outline (), Button::sm ()], [
-        Elements::shownUntil (Elements::said "Show", kept (), shadcn_ui::On),
-        Elements::shownWhile (Elements::said "Hide", kept (), shadcn_ui::On),
-        Elements::said " the pnpm output"
-    ]), kept (), shadcn_ui::Flip, shadcn_ui::On)
-
     (** What the example shows: a step open from the start, and one the button opens. *)
     export view () =
-        page = Elements::box ("flex w-full max-w-sm flex-col items-start gap-4", [
+        Trace::controlled ("flex w-full max-w-sm flex-col items-start gap-4", [
             Trace::openCollapsible [
                 Trace::trigger [TraceSamples::step (shadcn_ui::IconTerminal, "Ran node --version")],
                 Trace::content ("", [TraceSamples::small ([], "$ node --version\nv24.18.0")])
@@ -26,6 +16,5 @@ module TraceOpen
                 Trace::trigger [TraceSamples::step (shadcn_ui::IconTerminal, "Ran pnpm --version")],
                 Trace::content ("", [TraceSamples::small ([], "$ pnpm --version\n10.33.4")])
             ],
-            toggle ()
+            Trace::opener ("Show", "Hide", " the pnpm output")
         ])
-        Elements::keeping (page, kept (), [])

@@ -603,7 +603,7 @@ test("The component index and Popover copy their own pinned pages from the Ferro
     const application = gallery.getByRole("application");
     const copy = gallery.getByRole("button", { name: "Copy Page", exact: true });
     await expect(copy).toBeVisible();
-    await page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Get started", exact: true }).focus();
+    await page.getByRole("complementary", { name: "Drawn by FerroUI" }).getByRole("link", { name: "FerroUI on GitHub", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(application).toBeFocused();
     await expect.poll(async () => {
@@ -699,7 +699,7 @@ test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A1
   await expect(gallery.getByRole("button", { name: "What are your shipping options?", exact: true })).toBeVisible();
   const peers = await controls.all();
   const ids = await Promise.all(peers.map((peer) => peer.getAttribute("id")));
-  const previous = page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Get started", exact: true });
+  const previous = page.getByRole("complementary", { name: "Drawn by FerroUI" }).getByRole("link", { name: "FerroUI on GitHub", exact: true });
   const following = page.getByRole("region", { name: "Credit where it belongs" }).getByRole("link", { name: "shadcn/ui", exact: true });
   await previous.focus();
   for (const [index, id] of ids.entries()) {

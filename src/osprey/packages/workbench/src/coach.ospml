@@ -211,13 +211,13 @@ module Completions
 
     refused (bench, said) = Runtime::step (bench(shelf = problem (bench.shelf, said)))
 
-    catalogued bench = match Shelves::slugs (perform ui::Slices.fetch Shelves::catalogueKey)
+    withSlugs (bench, onOk) = match Shelves::slugs (perform ui::Slices.fetch Shelves::catalogueKey)
         Error said => refused (bench, said)
-        Success slugs => Runtime::asking (bench, [Shelves::lessons slugs])
+        Success slugs => onOk slugs
 
-    gathered bench = match Shelves::slugs (perform ui::Slices.fetch Shelves::catalogueKey)
-        Error said => refused (bench, said)
-        Success slugs => Runtime::step (bench(shelf = listed (bench.shelf, Shelves::entries (slugs, perform ui::Slices.fetch Shelves::textsKey))))
+    catalogued bench = withSlugs (bench, \slugs => Runtime::asking (bench, [Shelves::lessons slugs]))
+
+    gathered bench = withSlugs (bench, \slugs => Runtime::step (bench(shelf = listed (bench.shelf, Shelves::entries (slugs, perform ui::Slices.fetch Shelves::textsKey)))))
 
     progressed bench = Runtime::step (bench(tutor = merged (bench.tutor, Shelves::completed (perform ui::Slices.fetch Shelves::progressKey))))
 

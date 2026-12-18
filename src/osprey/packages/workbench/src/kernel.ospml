@@ -126,32 +126,51 @@ module Propositions
 
     to3 (a, b, c) = arrow (a, arrow (b, c))
 
-    definitions () = [
-        Constant(title = "True", statement = NProp, value = props (["r"], arrow (v "r", v "r")), unfolds = true),
-        Constant(title = "False", statement = NProp, value = props (["r"], v "r"), unfolds = true),
-        Constant(title = "Not", statement = arrow (NProp, NProp), value = lambdas (["p"], arrow (v "p", NConst "False")), unfolds = true),
-        Constant(title = "And", statement = to3 (NProp, NProp, NProp), value = lambdas (["p", "q"], props (["r"], arrow (to3 (v "p", v "q", v "r"), v "r"))), unfolds = true),
-        Constant(title = "Or", statement = to3 (NProp, NProp, NProp), value = lambdas (["p", "q"], props (["r"], to3 (arrow (v "p", v "r"), arrow (v "q", v "r"), v "r"))), unfolds = true),
-        Constant(title = "Iff", statement = to3 (NProp, NProp, NProp), value = lambdas (["p", "q"], conj (arrow (v "p", v "q"), arrow (v "q", v "p"))), unfolds = true),
-    ]
+    def (title, statement, value) = Constant(title = title, statement = statement, value = value, unfolds = true)
+
+    thm (title, names, statement, value) = Constant(title = title, statement = props (names, statement), value = lambdas (names, value), unfolds = false)
 
     pq () = ["p", "q"]
 
     pqr () = ["p", "q", "r"]
 
-    orBranch body = NLam "r" NProp (NLam "f" (arrow (v "p", v "r")) (NLam "g" (arrow (v "q", v "r")) body))
+    pr () = ["p", "r"]
 
-    orIntro (name, arg, argType, fn) = Constant(title = name, statement = props (pq (), arrow (argType, disj (v "p", v "q"))), value = lambdas (pq (), NLam arg argType (orBranch (NApp (v fn) (v arg)))), unfolds = false)
+    pToR () = arrow (v "p", v "r")
 
-    theorems () = [
-        Constant(title = "and_intro", statement = props (pq (), to3 (v "p", v "q", conj (v "p", v "q"))), value = lambdas (pq (), NLam "a" (v "p") (NLam "b" (v "q") (NLam "r" NProp (NLam "k" (to3 (v "p", v "q", v "r")) (apply (v "k", [v "a", v "b"])))))), unfolds = false),
-        Constant(title = "and_cases", statement = props (pqr (), to3 (conj (v "p", v "q"), to3 (v "p", v "q", v "r"), v "r")), value = lambdas (pqr (), NLam "h" (conj (v "p", v "q")) (NLam "k" (to3 (v "p", v "q", v "r")) (apply (v "h", [v "r", v "k"])))), unfolds = false),
+    qToR () = arrow (v "q", v "r")
+
+    pqToR () = to3 (v "p", v "q", v "r")
+
+    pAndQ () = conj (v "p", v "q")
+
+    pOrQ () = disj (v "p", v "q")
+
+    definitions () = [
+        def ("True", NProp, props (["r"], arrow (v "r", v "r"))),
+        def ("False", NProp, props (["r"], v "r")),
+        def ("Not", arrow (NProp, NProp), lambdas (["p"], arrow (v "p", NConst "False"))),
+        def ("And", to3 (NProp, NProp, NProp), lambdas (pq (), props (["r"], arrow (pqToR (), v "r")))),
+        def ("Or", to3 (NProp, NProp, NProp), lambdas (pq (), props (["r"], to3 (pToR (), qToR (), v "r")))),
+        def ("Iff", to3 (NProp, NProp, NProp), lambdas (pq (), conj (arrow (v "p", v "q"), arrow (v "q", v "p")))),
+    ]
+
+    orBranch body = NLam "r" NProp (NLam "f" (pToR ()) (NLam "g" (qToR ()) body))
+
+    orIntro (name, arg, argType, fn) = thm (name, pq (), arrow (argType, pOrQ ()), NLam arg argType (orBranch (NApp (v fn) (v arg))))
+
+    theorems () =
+        pqArr = arrow (v "p", v "q")
+        qpArr = arrow (v "q", v "p")
+        [
+        thm ("and_intro", pq (), to3 (v "p", v "q", pAndQ ()), NLam "a" (v "p") (NLam "b" (v "q") (NLam "r" NProp (NLam "k" (pqToR ()) (apply (v "k", [v "a", v "b"])))))),
+        thm ("and_cases", pqr (), to3 (pAndQ (), pqToR (), v "r"), NLam "h" (pAndQ ()) (NLam "k" (pqToR ()) (apply (v "h", [v "r", v "k"])))),
         orIntro ("or_inl", "a", v "p", "f"),
         orIntro ("or_inr", "b", v "q", "g"),
-        Constant(title = "or_cases", statement = props (pqr (), to3 (disj (v "p", v "q"), arrow (v "p", v "r"), arrow (arrow (v "q", v "r"), v "r"))), value = lambdas (pqr (), NLam "h" (disj (v "p", v "q")) (NLam "f" (arrow (v "p", v "r")) (NLam "g" (arrow (v "q", v "r")) (apply (v "h", [v "r", v "f", v "g"]))))), unfolds = false),
-        Constant(title = "iff_intro", statement = props (pq (), to3 (arrow (v "p", v "q"), arrow (v "q", v "p"), iff (v "p", v "q"))), value = lambdas (pq (), NLam "a" (arrow (v "p", v "q")) (NLam "b" (arrow (v "q", v "p")) (apply (NConst "and_intro", [arrow (v "p", v "q"), arrow (v "q", v "p"), v "a", v "b"])))), unfolds = false),
-        Constant(title = "absurd", statement = props (["p", "r"], to3 (v "p", neg (v "p"), v "r")), value = lambdas (["p", "r"], NLam "a" (v "p") (NLam "n" (neg (v "p")) (apply (v "n", [v "a", v "r"])))), unfolds = false),
-    ]
+        thm ("or_cases", pqr (), to3 (pOrQ (), pToR (), arrow (qToR (), v "r")), NLam "h" (pOrQ ()) (NLam "f" (pToR ()) (NLam "g" (qToR ()) (apply (v "h", [v "r", v "f", v "g"]))))),
+        thm ("iff_intro", pq (), to3 (pqArr, qpArr, iff (v "p", v "q")), NLam "a" pqArr (NLam "b" qpArr (apply (NConst "and_intro", [pqArr, qpArr, v "a", v "b"])))),
+        thm ("absurd", pr (), to3 (v "p", neg (v "p"), v "r"), NLam "a" (v "p") (NLam "n" (neg (v "p")) (apply (v "n", [v "a", v "r"])))),
+        ]
 
     (** Every prelude constant in the order the kernel admits them: the connectives, then their rules.
     # Examples

@@ -312,17 +312,21 @@ module ImportedFlowCases
         failed = Drive::failed (requested, proofOpened, permissionDenied)
         AppCases::present (Doc::text (Drive::stored failed, "notice"), [permissionDenied])
 
+    withPad (ch, label, onOk) = match repeat (ch, 1048577)
+        Error problem => expect (problem, label)
+        Success padding => onOk padding
+
+    keptIdImp after =
+        shows (after, [checkedTheorem])
+        readsSource (after, Fixtures::idImp ())
+
     pendingFile () =
         previous = askLoaded (Fixtures::idImp ())
         requested = Drive::press (previous, libraryActions, openProofLibrary)
         shows (requested, ["Reading the selected proof library…"])
         hides (requested, [checkedTheorem])
-        cancelled = Drive::cancelled (requested, proofOpened)
-        shows (cancelled, [checkedTheorem])
-        readsSource (cancelled, Fixtures::idImp ())
-        failed = Drive::failed (requested, proofOpened, permissionDenied)
-        shows (failed, [checkedTheorem])
-        readsSource (failed, Fixtures::idImp ())
+        keptIdImp (Drive::cancelled (requested, proofOpened))
+        keptIdImp (Drive::failed (requested, proofOpened, permissionDenied))
 
     withUsed () = "${Fixtures::idImp ()}{\"in\":16,\"str\":{\"pre\":0,\"str\":\"trusted_assumption\"}}\n{\"axiom\":{\"levelParams\":[],\"name\":16,\"type\":4}}\n{\"ie\":7,\"const\":{\"name\":16,\"us\":[]}}\n{\"in\":17,\"str\":{\"pre\":0,\"str\":\"uses_assumption\"}}\n{\"thm\":{\"levelParams\":[],\"name\":17,\"type\":4,\"value\":7}}\n"
 
@@ -336,17 +340,15 @@ module ImportedFlowCases
         readsSelection (assumed, "uses_assumption")
 
     (** Expects an import over the 1 MiB inline limit to be kept as a host slice, to check while the slice is held, and to be refused once the host drops it. *)
-    export largeSource () = match repeat ("\n", 1048577)
-        Error problem => expect (problem, "allocated fixture padding")
-        Success padding =>
-            source = Fixtures::idImp () + padding
-            after = askLoaded source
-            AppCases::flagged (current after, ["large"])
-            readsSource (after, "")
-            shows (after, [checkedTheorem])
-            lost = picked (Drive::forgetting (after, proofImport), "id_imp")
-            hides (lost, [checkedTheorem])
-            shows (lost, [importRefused, "The imported source is unavailable. Open the proof export again."])
+    export largeSource () = withPad ("\n", "allocated fixture padding", \padding =>
+        source = Fixtures::idImp () + padding
+        after = askLoaded source
+        AppCases::flagged (current after, ["large"])
+        readsSource (after, "")
+        shows (after, [checkedTheorem])
+        lost = picked (Drive::forgetting (after, proofImport), "id_imp")
+        hides (lost, [checkedTheorem])
+        shows (lost, [importRefused, "The imported source is unavailable. Open the proof export again."]))
 
     bundled () =
         requested = Drive::started ()
@@ -364,9 +366,7 @@ module ImportedFlowCases
         catalogueRefusals requested
         forgedCatalogue ()
 
-    bundledLarge selected = match repeat (" ", 1048577)
-        Error message => expect (message, "allocated large valid JSON fixture")
-        Success padding => retainedBundled (selected, padding + Fixtures::idImp (), padding + Fixtures::idImpBad ())
+    bundledLarge selected = withPad (" ", "allocated large valid JSON fixture", \padding => retainedBundled (selected, padding + Fixtures::idImp (), padding + Fixtures::idImpBad ()))
 
     retainedBundled (selected, source, corrupted) =
         large = bundledAt (selected, proofBundled2, source)

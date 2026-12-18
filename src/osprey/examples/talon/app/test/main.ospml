@@ -178,10 +178,17 @@ choices (label, expected) = match Lists::find (Views::labelled (driven.drivenSee
 loadsIs count = expect ((store ()).bankLoads, count)
 busyIs flag = expect ((store ()).bankBusy, flag)
 openingIs flag = expect ((store ()).bankOpening, flag)
-noticeDetail text = expect ((store ()).bankNotice.noticeDetail, text)
-noticeHeading text = expect ((store ()).bankNotice.noticeHeading, text)
-noticeTone tone = expect ((store ()).bankNotice.noticeTone, tone)
+expectNotice (read, want) = expect (read (store ()).bankNotice, want)
+noticeDetail text = expectNotice (\n => n.noticeDetail, text)
+noticeHeading text = expectNotice (\n => n.noticeHeading, text)
+noticeTone tone = expectNotice (\n => n.noticeTone, tone)
 centsCase (text, cents) = { text = text, cents = cents }
+searchEmpty term =
+    typed ("Search", term)
+    shows noMatchingActivity
+transferAmount amt =
+    typed ("Amount", amt)
+    press confirmTransfer
 
 // Both listings answered again, as every mutation's reply asks for them.
 reloaded () =
@@ -232,8 +239,7 @@ test ("the first launch argument names the server", \() => journey (\() =>
 test ("both listings fill the overview with the total, the accounts and the journal", \() => journey (\() =>
     loaded ()
     loadsIs 0
-    expect (length (store ()).bankAccounts, 3)
-    expect (length (store ()).bankJournal, 3)
+    expect ("${length (store ()).bankAccounts},${length (store ()).bankJournal}", "3,3")
     showsAll (["$7,980.25", "Across 3 protected client accounts", vintageSynthesizer, "−$1,850.00", "+$4,250.00", "$9,999.00"])
     wordsIn "Marcus Webb · Account #2"
     expect (Drive::shows (driven, "Contacting the ledger"), false)))
@@ -259,8 +265,8 @@ test ("choosing an account opens it in detail and every form starts from it", \(
     picked ("rows", "3")
     expect ((store ()).bankPage, "accounts")
     expect ((store ()).bankChosen, "3")
-    expect ((store ()).bankDraft.draftAccount, "3")
-    expect ((store ()).bankDraft.draftFrom, "3")
+    draft = (store ()).bankDraft
+    expect ("${draft.draftAccount},${draft.draftFrom}", "3,3")
     showsAll (["$3,600.00", "Ready to move"])))
 test ("activity filters by kind and searches notes and owners", \() => journey (\() =>
     openPage ("Activity")
@@ -275,8 +281,7 @@ test ("activity filters by kind and searches notes and owners", \() => journey (
     expect ((store ()).bankFilter, "all")
     typed ("Search", "  AMELIA ")
     expect (length (talon::Forms::shown (store ())), 2)
-    typed ("Search", "nobody")
-    shows noMatchingActivity))
+    searchEmpty "nobody"))
 test ("a deposit is validated before anything is sent, then sent once", \() => journey (\() =>
     openPage ("Deposit")
     expect ((store ()).bankMode, "deposit")
@@ -334,11 +339,9 @@ test ("a transfer needs two different accounts and a positive amount", \() => jo
     transferAskedNothing ("2", "2", "10")
     shows "Choose two accounts"
     typed ("To account", "3")
-    typed ("Amount", "0")
-    press confirmTransfer
+    transferAmount "0"
     shows "Check the transfer"
-    typed ("Amount", "62.4")
-    press confirmTransfer
+    transferAmount "62.4"
     expect (asked (), "POST http://127.0.0.1:18790/api/transfer {\"from\":2,\"to\":3,\"cents\":6240,\"note\":\"\"} transfer")
     answeredNotice ("transfer", 0, "", operationRefused)
     noticeDetail "The app could not reach the ledger. Check your connection and try again."))
@@ -394,8 +397,7 @@ test ("filter and search intersect while the journal's totals stay complete", \(
     loaded ()
     press "Activity"
     press "In 1"
-    typed ("Search", "Marcus")
-    shows noMatchingActivity
+    searchEmpty "Marcus"
     shows "All 3"
     shows "Declined 1"
     typed ("Search", "salary")

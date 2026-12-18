@@ -73,14 +73,17 @@ test ("opening a document preserves its URI and source location", \() => ui::Run
 
 badProcess (cmd, ws, timeout, limit, out) = Editor::processInput ("bad", cmd, [], "", ws, timeout, limit, out)
 
+expectBounds (result, timeout, limit) =
+    expect (bound (result, true), timeout)
+    expect (bound (result, false), limit)
+
 test ("process input is data with explicit workspace, timeout and output bounds", \() => ui::Runtime::checked (\() =>
     result = Editor::processInput ("run:1", "osprey-pkg", ["tree", "--direct"], "--json tree --direct\n", "file:///work/my%20app", 30000, 1048576, "client/report")
     expect (field result, "vscode|process.input")
     expect (argumentText (result, "stdin"), "--json tree --direct\n")
     expect (argumentText (result, "workspace"), "file:///work/my%20app")
     expect (argumentText (result, "argv"), "tree,--direct")
-    expect (bound (result, false), 1048576)
-    expect (bound (result, true), 30000)
+    expectBounds (result, 30000, 1048576)
     allRefused [badProcess ("tool", fileWork, 0, 10, "out"), badProcess ("tool", fileWork, 1, 0, "out")]))
 
 test ("configuration and view requests preserve resource scope", \() => ui::Runtime::checked (\() =>
@@ -96,8 +99,7 @@ test ("invalid tickets process scope and excessive limits fail explicitly", \() 
 
 test ("editor workspace requests use the shared framework envelope (extra: a second workspace reads its own ticket and field)", \() => ui::Runtime::checked (\() =>
     second = snapshot "workspace:2"
-    expect (bound (second, true), 10000)
-    expect (bound (second, false), 1048576)
+    expectBounds (second, 10000, 1048576)
     expect (kind (Editor::workspaces ""), "")))
 
 // [NATIVE-SHM-WASM] [NATIVE-SHM-BOUNDARY]: the three exports a wasm module ships — argument, open
@@ -149,6 +151,19 @@ delivered (session, event, answer) =
 // boundary call writes through `ViewStream`, so `framed` reads the rows where the wasm bridge would.
 webOpened argument = Hosting::opened (Surfaces::argued (Surfaces::idle (Web(count = 0, note = "")), argument), webProgram (), 1, 0, "vscode", "", false)
 
+expectCount (session, count) =
+    expect (session.surfaceSession.sessionStore.count, count)
+    expect (contains webRows "Count ${count}", true)
+
+expectNote (session, note) =
+    expect (session.surfaceSession.sessionStore.note, note)
+    expect (contains webRows note, true)
+
+tapAdd session =
+    counted = delivered (session, webTouch (Hosting::control, 0, ""), 0)
+    expectCount (counted, 1)
+    counted
+
 test ("WASM frames route opaque state through real application entry points", \() => ui::Runtime::checked (\() =>
     // argument, then open: the launch context reaches init, and the first frame carries it into the field's value.
     opened = framed (\() => webOpened "vscode")
@@ -156,18 +171,14 @@ test ("WASM frames route opaque state through real application entry points", \(
     allShown ["Count 0", "Note", "vscode"]
     expect (webAsks, "")
     // event: the control the frame numbered 0 delivers, and the opaque session answers from its own store.
-    counted = delivered (opened, webTouch (Hosting::control, 0, ""), 0)
-    expect (counted.surfaceSession.sessionStore.count, 1)
-    expect (contains webRows "Count 1", true)
+    counted = tapAdd opened
     // The field's edit resolves through the ordinal the current frame drew, never through host-held state.
     edited = delivered (counted, webTouch (Hosting::control, 1, "opaque"), 0)
-    expect (edited.surfaceSession.sessionStore.note, "opaque")
-    expect (contains webRows "opaque", true)
+    expectNote (edited, "opaque")
     // A control no frame drew refuses, changes nothing and names itself as a diagnostic ask row.
     refused = delivered (edited, webTouch (Hosting::control, 9, ""), 1)
     expect (webAsks, "0/101/Unknown control 9;")
-    expect (refused.surfaceSession.sessionStore.count, 1)
-    expect (contains webRows "Count 1", true)
+    expectCount (refused, 1)
     // An event kind the boundary does not know refuses the same way, and a lifecycle phase delivers.
     _odd = delivered (edited, webTouch (42, 0, ""), 1)
     expect (webAsks, "0/101/Unknown control 9;0/101/Unknown event kind 42;")
@@ -176,11 +187,9 @@ test ("WASM frames route opaque state through real application entry points", \(
 
 test ("WASM frames route opaque state through real application entry points (extra: arguments arrive in order and a dark open flips the frame)", \() => ui::Runtime::checked (\() =>
     opened = framed (\() => Hosting::opened (Surfaces::argued (Surfaces::argued (Surfaces::idle (Web(count = 0, note = "")), "--skin=dark"), "vscode"), webProgram (), 3, 0, "vscode", "", true))
-    expect (opened.surfaceSession.sessionStore.note, "--skin=dark,vscode")
-    expect (contains webRows "--skin=dark,vscode", true)
+    expectNote (opened, "--skin=dark,vscode")
     expect (opened.surfaceDark, true)
     expect (opened.surfaceSession.sessionContext.hostDark, true)
     expect (opened.surfaceSession.sessionContext.now, 3)
     // The dark open still answers events: the first control delivers and the count crosses.
-    counted = delivered (opened, webTouch (Hosting::control, 0, ""), 0)
-    expect (counted.surfaceSession.sessionStore.count, 1)))
+    _counted = tapAdd opened))

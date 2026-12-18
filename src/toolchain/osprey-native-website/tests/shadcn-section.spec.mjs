@@ -231,12 +231,20 @@ async function clipShot(page, shots, name, clip) {
   fs.mkdirSync(shots, { recursive: true });
   fs.writeFileSync(path.join(shots, `${name}.png`), last);
 }
-// A popup animates in (zoom-in-95, 100ms), so a control is clicked only once the pixels under it stop moving.
+// A scrolled or animating popup moves its control across frames, so click only once its box and pixels settle.
 async function clickSettled(page, locator) {
-  const box = await locator.boundingBox();
+  let box = await locator.boundingBox();
   expect(box).not.toBeNull();
-  await settledShot(page, box);
-  await clickCenter(page, await locator.boundingBox());
+  for (;;) {
+    await settledShot(page, box);
+    const next = await locator.boundingBox();
+    expect(next).not.toBeNull();
+    if (Math.abs(next.x - box.x) < 0.5 && Math.abs(next.y - box.y) < 0.5 && Math.abs(next.width - box.width) < 0.5 && Math.abs(next.height - box.height) < 0.5) {
+      await clickCenter(page, next);
+      return;
+    }
+    box = next;
+  }
 }
 
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {

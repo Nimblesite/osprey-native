@@ -1,7 +1,6 @@
 // Upstream's examples/base/code-block-show-more.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
 import shadcn_ui::CodeBlock
 import shadcn_ui::Elements
 
@@ -47,12 +46,6 @@ module CodeBlockShowMore
         CodeBlock::line [CodeSamples::token "}"]
     ]
 
-    (** The button that shows the rest of the code: the page's state becomes "open", and the button is expanded while it is. *)
-    export moreButton () =
-        one = Button::root ([Button::ghost (), Button::xs ()], [Elements::icon (shadcn_ui::IconChevronDown, "transition-transform in-aria-expanded:rotate-180"), Elements::said "Show more"])
-        pressed = Elements::pressing (one, shadcn_ui::Own(index = 0), shadcn_ui::Choose, shadcn_ui::Named(name = "open"))
-        Elements::popping (Elements::marked (pressed, shadcn_ui::Own(index = 0), shadcn_ui::Named(name = "open"), shadcn_ui::Opened, [shadcn_ui::Trait(name = shadcn_ui::TraitAriaExpanded, value = shadcn_ui::ValTrue)], [shadcn_ui::Trait(name = shadcn_ui::TraitAriaExpanded, value = shadcn_ui::ValFalse)]))
-
     (** What the example shows: the code cut to a few lines while the state is "closed", whole once the button makes it "open". *)
     export view () =
         block = CodeBlock::root ([], [
@@ -61,7 +54,7 @@ module CodeBlockShowMore
                 CodeBlock::actions [CodeBlock::copyButton (code ())]
             ],
             // The code is cut while the state is "closed", whole once "open", as upstream's class name says.
-            Elements::wearing (CodeBlock::numbered (lines ()), shadcn_ui::Own(index = 0), shadcn_ui::Named(name = "closed"), "max-h-64 scroll-fade-y overflow-y-hidden"),
-            Elements::styled (CodeBlock::footer [moreButton ()], "justify-center")
+            CodeBlock::disclosureContent (CodeBlock::numbered (lines ()), ""),
+            Elements::styled (CodeBlock::footer [CodeBlock::showMoreButton ()], "justify-center")
         ])
-        Elements::keeping (Elements::box ("w-full max-w-md", [block]), shadcn_ui::Own(index = 0), [shadcn_ui::Named(name = "closed")])
+        CodeBlock::withDisclosure (Elements::box ("w-full max-w-md", [block]))

@@ -434,7 +434,9 @@ module Combobox
         one(facts = facts(popup = true), deeds = listAppend one.deeds (Deed(way = Press, keeper = keeper (), move = Flip, value = On)), marks = listAppend one.marks (Telling(keeper = keeper (), value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], wears = "", stays = Always)))
 
     (** The cross on a chip, which drops it. *)
-    dropping value = Elements::pressing (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], [passiveIcon IconX]), SlotComboboxChipRemove), choices (), Alternate, Named(name = value))
+    dropping (value, label) =
+        button = Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [passiveIcon IconX]), "Remove ${label}")
+        Elements::pressing (Elements::also (button, SlotComboboxChipRemove), choices (), Alternate, Named(name = value))
 
     (** `<ComboboxChip>`: there while `value` is chosen, named by its words, with a cross that drops it.
 
@@ -450,5 +452,8 @@ module Combobox
     ```
     *)
     export chip (value, kids) =
-        one = Elements::shownWhile (Elements::part (TagSpan, SlotComboboxChip, [], listConcat kids [dropping value]), choices (), Named(name = value))
-        Elements::named (one, OtherRole, Elements::heard one)
+        one = Elements::part (TagSpan, SlotComboboxChip, [], kids)
+        words = Elements::heard one
+        label = if words == "" => value else words
+        removable = one(kids = listAppend kids (dropping (value, label)))
+        Elements::shownWhile (Elements::named (removable, OtherRole, label), choices (), Named(name = value))

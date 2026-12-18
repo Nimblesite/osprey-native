@@ -35,6 +35,26 @@ module Popover
     *)
     export trigger one = Elements::opening (Elements::also (one, SlotPopoverTrigger), Press, keeper ())
 
+    (** Anchors the popover to the wrapper while its child button opens it.
+
+    # Examples
+
+    ```osprey
+    addon = shadcn_ui::InputGroup::addon ([], [])
+    button = shadcn_ui::Button::says ([], "Security")
+    print (shadcn_ui::Popover::triggerInside (addon, button)).slots
+    ```
+
+    ```output
+    [SlotInputGroupAddon, SlotPopoverTrigger]
+    ```
+    *)
+    export triggerInside (wrapper : Element, button : Element) =
+        anchor = Elements::also (wrapper, SlotPopoverTrigger)
+        opened = Elements::opening (button, Press, keeper ())
+        control = opened(anchors = button.anchors)
+        anchor(anchors = listAppend anchor.anchors (keeper ()), kids = listAppend anchor.kids control)
+
     (** A control that closes the surrounding popover after its own press action.
 
     # Examples

@@ -138,6 +138,42 @@ module InputGroup
             [PropInputGroupButtonSize(_0 = InputGroupButtonSizeSm)] => Elements::styled (slotted, "gap-2")
             _ => slotted
 
+    (** An icon button inside an addon, with a name for assistive technology.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputGroup::iconed ([], shadcn_ui::IconAudioLines, "Voice mode")
+    print "${view.slots} ${view.label}"
+    ```
+
+    ```output
+    [SlotButton, SlotInputGroupButton] Voice mode
+    ```
+    *)
+    export iconed (props, icon, label) = Elements::called (button (props, [Elements::icon (icon, "")]), label)
+
+    (** A toggle inside an addon, with `activeClasses` applied to its icon while pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputGroup::toggleIcon ([], shadcn_ui::TablerStar, "Favorite", "fill-blue-600")
+    print view.label
+    ```
+
+    ```output
+    Favorite
+    ```
+    *)
+    export toggleIcon (props, icon, label, activeClasses) =
+        keeper = Own(index = 0)
+        art = Elements::wearing (Elements::icon (icon, ""), keeper, On, activeClasses)
+        control = Elements::called (button (props, [art]), label)
+        kept = Elements::keeping (control, keeper, [])
+        pressed = Elements::pressing (kept, keeper, Flip, On)
+        Elements::marked (pressed, keeper, On, Selected, [Trait(name = TraitAriaPressed, value = ValTrue)], [Trait(name = TraitAriaPressed, value = ValFalse)])
+
     (** `<InputGroupText>`.
 
     # Examples
@@ -193,3 +229,20 @@ module InputGroup
     ```
     *)
     export textarea (label, placeholder) = Elements::also (Textarea::root (label, placeholder), SlotInputGroupTextarea)
+
+    (** An input-group control rendered as a content-sized textarea.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputGroup::autosizingTextarea ("Message", "Write a message")
+    print "${view.tag} ${view.slots} ${view.label}"
+    ```
+
+    ```output
+    TagArea [SlotInputGroupControl] Message
+    ```
+    *)
+    export autosizingTextarea (label, placeholder) =
+        control = Elements::entry (TagArea, SlotInputGroupControl, [], EntryRole, label, placeholder, true)
+        Elements::styled (control, "flex field-sizing-content min-h-16 w-full resize-none rounded-md bg-transparent px-3 py-2.5 text-base transition-[color,box-shadow] outline-none md:text-sm")

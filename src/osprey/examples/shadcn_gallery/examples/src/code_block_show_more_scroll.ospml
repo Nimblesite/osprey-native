@@ -14,7 +14,7 @@ module CodeBlockShowMoreScroll
                 CodeBlock::actions [CodeBlock::copyButton (CodeBlockShowMore::code ())]
             ],
             // The code is cut while "closed" and scrollable a little further once "open", as upstream's two class names say.
-            Elements::wearing (Elements::wearing (CodeBlock::numbered (CodeBlockShowMore::lines ()), shadcn_ui::Own(index = 0), shadcn_ui::Named(name = "closed"), "max-h-64 scroll-fade-y overflow-y-hidden"), shadcn_ui::Own(index = 0), shadcn_ui::Named(name = "open"), "max-h-96 scroll-fade-y"),
-            Elements::styled (CodeBlock::footer [CodeBlockShowMore::moreButton ()], "justify-center")
+            CodeBlock::disclosureContent (CodeBlock::numbered (CodeBlockShowMore::lines ()), "max-h-96 scroll-fade-y"),
+            Elements::styled (CodeBlock::footer [CodeBlock::showMoreButton ()], "justify-center")
         ])
-        Elements::keeping (Elements::box ("w-full max-w-md", [block]), shadcn_ui::Own(index = 0), [shadcn_ui::Named(name = "closed")])
+        CodeBlock::withDisclosure (Elements::box ("w-full max-w-md", [block]))

@@ -9,12 +9,6 @@ import shadcn_ui::Elements
 module CodeBlockDemo
     code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    system: \"You are a helpful assistant. Answer in one short paragraph.\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
 
-    (** The toggle that wraps the lines, pressed while they wrap. *)
-    wrapButton () =
-        one = Elements::styled (Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconWrapText, "Wrap lines"), "aria-pressed:text-foreground")
-        pressed = Elements::pressing (one, shadcn_ui::Own(index = 0), shadcn_ui::Flip, shadcn_ui::On)
-        Elements::marked (pressed, shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Selected, [shadcn_ui::Trait(name = shadcn_ui::TraitAriaPressed, value = shadcn_ui::ValTrue)], [shadcn_ui::Trait(name = shadcn_ui::TraitAriaPressed, value = shadcn_ui::ValFalse)])
-
     (** The button that downloads the code as a file. *)
     downloadButton () = Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconDownload, "Download")
 
@@ -40,8 +34,8 @@ module CodeBlockDemo
         block = CodeBlock::root ([], [
             CodeBlock::header [
                 CodeBlock::title [Elements::icon (shadcn_ui::IconFileCode, ""), Elements::said "app/api/chat/route.ts"],
-                CodeBlock::actions [wrapButton (), downloadButton (), CodeBlock::copyButton (code ())]
+                CodeBlock::actions [CodeBlock::wrapButton (), downloadButton (), CodeBlock::copyButton (code ())]
             ],
-            Elements::marked (CodeBlock::numbered (lines ()), shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Unspoken, [shadcn_ui::Trait(name = shadcn_ui::TraitDataWrap, value = shadcn_ui::ValPresent)], [])
+            CodeBlock::wrapContent (CodeBlock::numbered (lines ()))
         ])
-        Elements::keeping (Elements::box ("w-full max-w-lg", [block]), shadcn_ui::Own(index = 0), [])
+        CodeBlock::withWrapping (Elements::box ("w-full max-w-lg", [block]), false)

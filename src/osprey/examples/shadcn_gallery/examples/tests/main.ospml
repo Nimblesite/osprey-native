@@ -42,20 +42,105 @@ each work = match Oracle::theme false
     Error message => expect (message, "")
     Success theme => work theme
 
-mounted theme = \name =>
+exampleWith (theme, name, inspect) =
     match Every::find name
         None => expect (name, "an authored example")
         Some one =>
             setting = Oracle::setting (theme, one.preset, one.mirrored)
             shown = shadcn_ui::Mounting::begun (setting, name, one.view, 0.0, 0.0, 638.0)
-            shapes = shadcn_ui::Mounting::drawn (shown, 0.0)
-            names = mapList (shadcn_ui::Mounting::controls shown, \(control : ui::Accessible) => trim control.accessLabel)
-            unique = foldList (names, Map (), \(all, name) => mapSet all name true)
-            expect (if shown.place.tall > 0.0 && !isEmpty shapes => "" else name, "")
-            expect (if !listContains names "" && length (mapKeys unique) == length names => "" else name, "")
+            inspect shown
+
+labelsOf shown = mapList (shadcn_ui::Mounting::controls shown, \control => trim control.accessLabel)
+
+mounted theme = \name => exampleWith (theme, name, \shown =>
+    shapes = shadcn_ui::Mounting::drawn (shown, 0.0)
+    names = labelsOf shown
+    unique = foldList (names, Map (), \(all, name) => mapSet all name true)
+    expect (if shown.place.tall > 0.0 && !isEmpty shapes => "" else name, "")
+    expect (if !listContains names "" && length (mapKeys unique) == length names => "" else name, ""))
 
 test ("every authored example mounts in the package scene with named controls", \() => ui::Runtime::checked (\() => each (\theme =>
     forEachList (chosen (Every::names ())) (mounted theme))))
+
+namedControls (theme, name, labels) = exampleWith (theme, name, \shown =>
+    spoken = labelsOf shown
+    forEachList labels (\label => expect (if listContains spoken label => "" else "${name} is missing ${label}", "")))
+
+controlsNamed (shown, label) = filterList (shadcn_ui::Mounting::controls shown, \control => control.accessLabel == label)
+
+pressed (shown, label) = match controlsNamed (shown, label)
+    [control] =>
+        setting = shown.setting
+        window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall)
+        x = control.accessLeft + control.accessWidth / 2.0
+        y = control.accessTop + control.accessHeight / 2.0
+        down = shadcn_ui::Mounting::pointed (shown, window, x, y, false, true)
+        shadcn_ui::Mounting::pointed (down, window, x, y, true, false)
+    _ =>
+        expect (label, "a unique visible control")
+        shown
+
+selection (shown, label) = mapList (controlsNamed (shown, label), \control => control.accessSelected)
+
+inputGroupButtons theme = exampleWith (theme, "input-group-button", \shown =>
+    favorite = "Favorite"
+    security = "Connection security"
+    expect (selection (shown, favorite), [false])
+    starred = pressed (shown, favorite)
+    expect (selection (starred, favorite), [true])
+    opened = pressed (starred, security)
+    expect (length opened.over, 1)
+    expect (selection (opened, security), [true])
+    expect (selection (opened, favorite), [true]))
+
+test ("the icon buttons name their actions in the package scene", \() => ui::Runtime::checked (\() => each (\theme =>
+    namedControls (theme, "bubble-tooltip", ["Read receipt"])
+    namedControls (theme, "button-group-dropdown", ["Conversation actions"])
+    namedControls (theme, "button-group-input-group", ["Add attachment", "Voice mode"])
+    namedControls (theme, "button-group-nested", ["Add attachment"])
+    namedControls (theme, "button-group-orientation", ["Increase", "Decrease"])
+    namedControls (theme, "button-group-size", ["Add small item", "Add default-size item", "Add large item"])
+    namedControls (theme, "button-group-split", ["Add item"])
+    namedControls (theme, "collapsible-settings", ["Toggle corner radius settings"])
+    namedControls (theme, "item-group", ["Add shadcn", "Add maxleiter", "Add evilrabbit"])
+    namedControls (theme, "input-group-custom", ["Autoresize textarea..."])
+    inputGroupButtons theme
+    exampleWith (theme, "combobox-multiple", \shown =>
+        remove = "Remove Next.js"
+        expect (length (controlsNamed (shown, remove)), 1)
+        expect (controlsNamed (pressed (shown, remove), remove), [])))))
+
+wrapping (theme, name, initially) = exampleWith (theme, name, \shown =>
+    label = "Wrap lines"
+    expect (selection (shown, label), [initially])
+    toggled = pressed (shown, label)
+    expect (selection (toggled, label), [!initially])
+    expect (selection (pressed (toggled, label), label), [initially]))
+
+revealing theme = \name => exampleWith (theme, name, \shown =>
+    label = "Show more"
+    expect (selection (shown, label), [false])
+    expanded = pressed (shown, label)
+    expect (selection (expanded, label), [true])
+    expect (expanded.place.tall > shown.place.tall, true))
+
+test ("CodeBlock wraps and reveals its content through package controls", \() => ui::Runtime::checked (\() => each (\theme =>
+    wrapping (theme, "code-block-demo", false)
+    wrapping (theme, "code-block-actions", true)
+    forEachList ["code-block-show-more", "code-block-show-more-scroll"] (revealing theme))))
+
+test ("the searchable Select closes on a choice and reopens from the selected value", \() => ui::Runtime::checked (\() => each (\theme =>
+    exampleWith (theme, "select-autocomplete", \shown =>
+        country = "Australia"
+        expect (length (controlsNamed (shown, country)), 0)
+        opened = pressed (shown, "Select country")
+        expect (length opened.over, 1)
+        chosen = pressed (opened, country)
+        expect (length chosen.over, 0)
+        expect (length (controlsNamed (chosen, country)), 1)
+        reopened = pressed (chosen, country)
+        expect (length reopened.over, 1)
+        expect (length (controlsNamed (reopened, "Canada")), 1)))))
 
 test ("an example the gallery shows stands, reads, looks and reacts as upstream's does", \() => ui::Runtime::checked (\() => each (\theme =>
     all = if (env "EVERY" ?: "") == "1" => Every::names () else Shown::names ()

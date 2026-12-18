@@ -157,6 +157,9 @@ Done:
 - [x] Record the pinned upstream previews in Chromium, with 491 light and 491 dark captures. The FerroUI WASM browser suite compares the canvas with them.
 - [ ] Every example is written with `@osprey/shadcn` components in `examples/src`. The gallery shows only those that stand, read, look and react
   as upstream's (`osprey test src/osprey/examples/shadcn_gallery/examples/tests`, which writes the shown list); the rest say Coming Soon
+  - [x] Move wrapping and disclosure state from the four CodeBlock examples into the package. Exercise both initial wrapping states and both disclosure heights in the gallery oracle suite.
+  - [x] Build the custom InputGroup textarea, nested Popover trigger and favorite toggle through package entry points. Pin the icon controls' names and interactions, including Combobox chip removal.
+  - [x] Build the autocomplete Select trigger, list and panel in the package. Choosing a country closes the panel and the chosen value reopens it.
 - [x] 66 component journeys press, open, choose and close them (`journeys`)
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward

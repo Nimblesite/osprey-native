@@ -151,6 +151,113 @@ module CodeBlock
     *)
     export copyButtonOff (value, off) = copying (value, off)
 
+    wrapping () = Own(index = 0)
+
+    (** Gives this code block and its controls their wrapping state, initially set to `wrapped`.
+
+    # Examples
+
+    ```osprey
+    block = shadcn_ui::CodeBlock::root ([], [])
+    print (length (shadcn_ui::CodeBlock::withWrapping (block, true)).keeps)
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export withWrapping (one, wrapped) = Elements::keeping (one, wrapping (), if wrapped => [On] else [])
+
+    (** Toggles wrapping in the enclosing code block and announces whether wrapping is on.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::CodeBlock::wrapButton ()).label
+    ```
+
+    ```output
+    Wrap lines
+    ```
+    *)
+    export wrapButton () =
+        control = Button::iconed ([Button::ghost (), Button::iconXs ()], IconWrapText, "Wrap lines")
+        one = Elements::styled (control, "aria-pressed:text-foreground")
+        pressed = Elements::pressing (one, wrapping (), Flip, On)
+        Elements::marked (pressed, wrapping (), On, Selected, [Trait(name = TraitAriaPressed, value = ValTrue)], [Trait(name = TraitAriaPressed, value = ValFalse)])
+
+    (** Applies the wrapping state to plain or numbered code content.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::content [shadcn_ui::Elements::said "Details"]
+    print (shadcn_ui::CodeBlock::wrapContent view).slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export wrapContent one = Elements::marked (one, wrapping (), On, Unspoken, [Trait(name = TraitDataWrap, value = ValPresent)], [])
+
+    disclosure () = Own(index = 1)
+
+    folded () = Named(name = "closed")
+
+    unfolded () = Named(name = "open")
+
+    (** Gives a code block its initially collapsed disclosure state.
+
+    # Examples
+
+    ```osprey
+    block = shadcn_ui::CodeBlock::root ([], [])
+    print (length (shadcn_ui::CodeBlock::withDisclosure block).keeps)
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export withDisclosure one = Elements::keeping (one, disclosure (), [folded ()])
+
+    (** Reveals the rest of the code and announces the expanded state.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::CodeBlock::showMoreButton ()).role
+    ```
+
+    ```output
+    ButtonRole
+    ```
+    *)
+    export showMoreButton () =
+        arrow = Elements::icon (IconChevronDown, "transition-transform in-aria-expanded:rotate-180")
+        one = Button::root ([Button::ghost (), Button::xs ()], [arrow, Elements::said "Show more"])
+        pressed = Elements::pressing (one, disclosure (), Choose, unfolded ())
+        expanded = Elements::marked (pressed, disclosure (), unfolded (), Opened, [Trait(name = TraitAriaExpanded, value = ValTrue)], [Trait(name = TraitAriaExpanded, value = ValFalse)])
+        Elements::popping expanded
+
+    (** Limits code height until expanded, then applies the caller's `expandedClasses`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::content [shadcn_ui::Elements::said "Details"]
+    print (shadcn_ui::CodeBlock::disclosureContent (view, "max-h-96")).slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export disclosureContent (one, expandedClasses) =
+        collapsed = Elements::wearing (one, disclosure (), folded (), "max-h-64 scroll-fade-y overflow-y-hidden")
+        Elements::wearing (collapsed, disclosure (), unfolded (), expandedClasses)
+
     (** `<CodeBlockLine variant>`: one line around its words; an empty line holds a newline, so copying keeps it.
 
     # Examples

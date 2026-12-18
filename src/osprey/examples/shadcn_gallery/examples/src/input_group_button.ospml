@@ -11,29 +11,23 @@ module InputGroupButton
     copyRow () = InputGroup::root [
         InputGroup::input ("https://x.com/shadcn", "https://x.com/shadcn"),
         InputGroup::addon ([InputGroup::inlineEnd ()], [
-            Elements::called (InputGroup::button ([InputGroup::iconXs ()], [Elements::icon (shadcn_ui::TablerCopy, "")]), "Copy")
+            InputGroup::iconed ([InputGroup::iconXs ()], shadcn_ui::TablerCopy, "Copy")
         ])
     ]
 
     secureRow () =
-        fav = shadcn_ui::Own(index = 1)
-        pop = shadcn_ui::Nearest(part = shadcn_ui::ComponentPopover)
         Elements::styled (InputGroup::root [
             Popover::root [
-                Popover::trigger (InputGroup::addon ([], [
-                    Elements::pressing (InputGroup::button ([Button::secondary (), InputGroup::iconXs ()], [Elements::icon (shadcn_ui::TablerInfoCircle, "")]), pop, shadcn_ui::Flip, shadcn_ui::On)
-                ])),
+                Popover::triggerInside (InputGroup::addon ([], []), InputGroup::iconed ([Button::secondary (), InputGroup::iconXs ()], shadcn_ui::TablerInfoCircle, "Connection security")),
                 Popover::aligned (shadcn_ui::AtStart, "flex flex-col gap-1 rounded-xl text-sm", [
                     Elements::plain (shadcn_ui::TagParagraph, "font-medium", [Elements::said "Your connection is not secure."]),
                     Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "You should not enter any sensitive information on this site."])
                 ])
             ],
             Elements::styled (InputGroup::addon ([], [Elements::said "https://"]), "pl-1.5 text-muted-foreground"),
-            InputGroup::filledInput ("", ""),
+            InputGroup::filledInput ("Website URL", ""),
             InputGroup::addon ([InputGroup::inlineEnd ()], [
-                Elements::keeping (Elements::pressing (InputGroup::button ([InputGroup::iconXs ()], [
-                    Elements::wearing (Elements::icon (shadcn_ui::TablerStar, ""), fav, shadcn_ui::On, "fill-blue-600 stroke-blue-600")
-                ]), fav, shadcn_ui::Flip, shadcn_ui::On), fav, [])
+                InputGroup::toggleIcon ([InputGroup::iconXs ()], shadcn_ui::TablerStar, "Favorite", "fill-blue-600 stroke-blue-600")
             ])
         ], "[--radius:9999px]")
 

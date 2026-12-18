@@ -12,7 +12,7 @@ argument-hint: "<hours> easy | hard [docs/plans/<file>.md | #<n> #<n> ...]"
 
 ```
 one branch → join or set the SHARED deadline on TMC → loop { choose → do → check → commit } until deadline
-            → barrier: every agent reports DONE → captain runs /release from ci-prep, the rest assist
+            → barrier: every agent reports DONE → captain runs /release, the rest assist
 ```
 
 🛑 **Never stop early, never ask.** A failed item is parked; only the deadline ends the loop.

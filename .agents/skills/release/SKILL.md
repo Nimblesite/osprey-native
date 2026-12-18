@@ -7,7 +7,7 @@ description: Drives the current branch to a live osprey-native release — one c
 
 ```
 /submit-pr (captain, FREEZE, push, PR, race CI to green) → squash merge
-   → release-review → regressions? → fix → back to push
+   → release-review → regressions? → fix → back to /submit-pr
                     → clean?      → tag → verify-release
 ```
 
@@ -18,24 +18,12 @@ description: Drives the current branch to a live osprey-native release — one c
 ## 🛑 Hard rules (broken → fix it at once, keep going, list it in the report)
 
 1. **ONE captain:** whoever holds the TMC lock `captain:osprey-native` (`/submit-pr` step 0). ❌ claiming captain by message, ❌ per-branch release locks.
-2. **ONLY the captain pushes**, to any branch, until the tag is out. Others commit locally and send the SHA. A non-captain push gets reverted and reported to the user.
-3. **FREEZE** until the tag: ❌ features, refactors, migrations, dedup. Only fixes the captain assigns.
-4. **Local CI races remote CI** on the same SHA; ❌ reruns, flakes get fixed (`/submit-pr`).
-5. **[CI-PHASES] first:** a broken phase or over-budget job is fixed before anything else.
+2. **ONLY the captain pushes and FREEZE** hold until the tag is out, not just until the PR is green.
+3. **[CI-PHASES] first** ([CI rule](../../rules/ci.md)): a broken phase or a run over 20 minutes is fixed before anything else.
 
 ## 1. `/submit-pr`
 
 Captaincy, freeze, push, PR and local CI racing remote CI to green. The captain keeps `captain:osprey-native` through step 5.
-
-## [CI-PHASES] CI shape (global rule)
-
-`.github/workflows/ci.yml`, enforced by `scripts/ci-phases.py` in Build:
-
-1. **Build & analyze:** format, lint, analysis, compile, audit, and cached builds the tests reuse. No tests.
-2. **Tests:** every suite its own parallel job, `needs:` only phase 1, with coverage, ≤ 15 `timeout-minutes`. Too slow → split (matrix, shards), never more time.
-3. **Coverage:** one job needing every coverage job, checking `scripts/coverage-thresholds.json`; then one `CI` job requiring all.
-
-⏱️ **Budget: 15–20 minutes per run.** The `CI` job prints the run's minutes and slowest jobs, warning over 20. Over 20 → MANDATORY investigation: one `ci-speed` issue with the run link, critical path (`gh run view <id> --json jobs`) and fix, landed before the next feature PR. ❌ "runners were slow" without numbers.
 
 ## 2. Squash merge on green
 

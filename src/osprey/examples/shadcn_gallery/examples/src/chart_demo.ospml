@@ -3,6 +3,7 @@ namespace shadcn_examples
 
 import shadcn_ui::Card
 import shadcn_ui::Chart
+import shadcn_ui::ChartTooltip
 import shadcn_ui::Elements
 
 (** An interactive chart of April visits, with desktop and mobile views. *)
@@ -32,14 +33,6 @@ module ChartDemo
 
     total index = foldList (visits (\(_, desktop, mobile) => amount (index, desktop, mobile)), 0.0, \(sum, one) => sum + one)
 
-    thousands value = match floatToInt value
-        Error _ => "${value}"
-        Success number =>
-            high = intDiv number 1000
-            low = number % 1000
-            padded = if low < 10 => "00${low}" else if low < 100 => "0${low}" else "${low}"
-            if high == 0 => "${low}" else "${high},${padded}"
-
     plot (index, token) =
         series = [shadcn_ui::ChartSeries(label = "Page Views", colour = shadcn_ui::ChartToken(token = token))]
         margins = shadcn_ui::ChartMargins(left = 12.0, right = 12.0, top = 0.0, bottom = 0.0)
@@ -52,7 +45,7 @@ module ChartDemo
 
     switch (index, title) =
         name = Elements::plain (shadcn_ui::TagSpan, "text-xs text-muted-foreground", [Elements::said title])
-        value = thousands (total index)
+        value = ChartTooltip::amount (total index)
         count = Elements::plain (shadcn_ui::TagSpan, "text-lg leading-none font-bold sm:text-3xl", [Elements::said value])
         classes = "relative z-30 flex flex-1 flex-col justify-center gap-1 border-t px-6 py-4 text-left even:border-l data-[active=true]:bg-muted/50 sm:border-t-0 sm:border-l sm:px-8 sm:py-6"
         button = Elements::named (Elements::plain (shadcn_ui::TagButton, classes, [name, count]), shadcn_ui::ButtonRole, "${title} ${value}")

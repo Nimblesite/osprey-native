@@ -39,7 +39,8 @@ module Chart
         Success edits => Success(value = design::Styles::styled (design::Styles::plain ink, edits))
 
     // The chart's words in the colour the token `token` names.
-    worded (theme, token) = match shadcn::Themes::colour (theme, token)
+    (** The standard chart text style in the supplied colour. *)
+    export worded (theme, token) = match shadcn::Themes::colour (theme, token)
         Error message => Error(message = message)
         Success ink => small (theme, ink)
 
@@ -237,7 +238,8 @@ module Chart
     // The lines crossing the plot at every tick, one point wide, as upstream's `CartesianGrid`.
     lines (geometry : ChartGeometry, colour : design::Rgba, depth) = mapList (geometry.ticks, \(one : ChartTick) => ui::Scenes::strip ([geometry.plot.left, one.y, geometry.plot.left + geometry.plot.wide, one.y], packed colour, 1.0, depth))
 
-    seriesColour (theme : shadcn::Theme, colour) = match colour
+    (** The current theme colour of a chart series. *)
+    export seriesColour (theme : shadcn::Theme, colour) = match colour
         ChartToken token => shadcn::Themes::colour (theme, token)
         ChartSolid resolved => Success(value = resolved)
         ChartAppearance light dark => Success(value = if theme.appearance == design::Dark => dark else light)
@@ -358,34 +360,6 @@ module Chart
             [] => None
         None => None
 
-    valueText value = match floatToInt value
-        Success number => if toFloat number == value => "${number}" else "${value}"
-        Error _ => "${value}"
-
-    tipLook theme =
-        use text <- andThen (worded (theme, shadcn::TokenForeground))
-        classes = split (StyleTables::classes (Nova, CnChartTooltip)) " " ?: []
-        edits = foldList (classes, [], \(all, class) => listConcat all (shadcn::Utilities::read (theme, class) ?: []))
-        Success(value = design::Styles::styled (text, edits))
-
-    rail (theme, look : design::BoxStyle, area : Area, one : ChartSeries, value, depth) =
-        use ink <- andThen (seriesColour (theme, one.colour))
-        use faded <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
-        text = valueText value
-        chip = Area(left = area.left, top = area.top + 3.0, wide = 10.0, tall = 10.0)
-        label = Painter::words (look(ink = faded), one.label, area.left + 18.0, area.top, depth)
-        amount = Painter::words (look, text, area.left + area.wide - Painter::wide (look, text), area.top, depth)
-        Success(value = listConcat (Painter::fill (ink, chip, 2.0, depth)) (listConcat label amount))
-
-    rows (theme, look, area : Area, names : List<ChartSeries>, values, depth) = match names
-        [] => Success(value = [])
-        [one, ...rest] => match values
-            [value, ...others] =>
-                use mine <- andThen (rail (theme, look, area, one, value, depth))
-                use more <- andThen (rows (theme, look, area(top = area.top + 18.0), rest, others, depth))
-                Success(value = listConcat mine more)
-            [] => Error(message = "a chart tooltip is missing a series value")
-
     datumTitle (datum : ChartDatum) = match datum.title
         Some title => title
         None => datum.label
@@ -393,7 +367,7 @@ module Chart
     longest (look, plot : ChartPlot, datum : ChartDatum) =
         measure = \text => Painter::wide (look, text)
         labels = foldList (plot.series, 0.0, \(sofar, one : ChartSeries) => max sofar (measure one.label))
-        values = foldList (datum.values, 0.0, \(sofar, value) => max sofar (measure (valueText value)))
+        values = foldList (datum.values, 0.0, \(sofar, value) => max sofar (measure (ChartTooltip::amount value)))
         max (measure (datumTitle datum)) (labels + values + 26.0)
 
     tipPosition (frame : Area, band : ChartBand, point : ScenePoint, wide, tall) =
@@ -409,14 +383,11 @@ module Chart
 
     tip (theme, plot : ChartPlot, frame, band : ChartBand, point, depth) =
         use data <- andThen (rowAt (plot, band.row))
-        use look <- andThen (tipLook theme)
+        use look <- andThen (ChartTooltip::look theme)
         wide = max 128.0 (longest (look, plot, data) + 20.0)
         panel = tipPosition (frame, band, point, wide, 28.0 + toFloat (length plot.series) * 18.0)
-        inside = Area(left = panel.left + 10.0, top = panel.top + 22.0, wide = wide - 20.0, tall = panel.tall - 22.0)
-        use values <- andThen (rows (theme, look, inside, plot.series, data.values, depth))
-        text = look.text
-        heading = Painter::words (look(text = text(weight = 500)), datumTitle data, inside.left, panel.top + 6.0, depth)
-        Success(value = listConcat (Painter::box (look, panel, depth)) (listConcat heading values))
+        tooltip = ChartTooltipView(heading = Some(value = datumTitle data), indicator = ChartDot, series = plot.series, values = data.values)
+        ChartTooltip::drawn (theme, tooltip, panel, depth)
 
     (** A chart drawn with the active band's cursor and tooltip, when the pointer is over a data band. *)
     export paintedAt (theme, plot : ChartPlot, hasLegend, area : Area, depth, point) =

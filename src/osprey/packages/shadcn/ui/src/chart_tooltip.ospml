@@ -1,0 +1,79 @@
+// [SHADCN-COMPONENTS] The tooltip that labels chart data.
+namespace shadcn_ui
+
+(** A chart tooltip painted on the package scene. *)
+module ChartTooltip
+    groupDigits (digits, left, result) = if left <= 3 => digits + result else
+        start = satSub left 3
+        head = take (digits, start)
+        tail = drop (digits, start)
+        groupDigits (head, start, ",${tail}${result}")
+
+    (** Formats a chart value, grouping the digits of measures and totals. *)
+    export amount value = match floatToInt value
+        Success number => if toFloat number != value => "${value}" else
+            digits = "${number}"
+            if startsWith (digits, "-") =>
+                absolute = drop (digits, 1)
+                "-" + groupDigits (absolute, length absolute, "")
+            else groupDigits (digits, length digits, "")
+        Error _ => "${value}"
+
+    (** The tooltip text and surface style for the current theme. *)
+    export look theme =
+        use text <- andThen (Chart::worded (theme, shadcn::TokenForeground))
+        classes = split (StyleTables::classes (Nova, CnChartTooltip)) " " ?: []
+        edits = foldList (classes, [], \(all, class) => listConcat all (shadcn::Utilities::read (theme, class) ?: []))
+        Success(value = design::Styles::styled (text, edits))
+
+    dashes (ink, area : Area, depth) =
+        chip = Area(left = area.left, top = area.top + 1.0, wide = 3.0, tall = 3.0)
+        listConcat (Painter::fill (ink, chip, 0.0, depth)) (Painter::fill (ink, chip(top = chip.top + 7.0), 0.0, depth))
+
+    swatch (ink, area : Area, indicator, depth) = match indicator
+        ChartDot => Painter::fill (ink, Area(left = area.left, top = area.top + 3.0, wide = 10.0, tall = 10.0), 2.0, depth)
+        ChartLine => Painter::fill (ink, Area(left = area.left, top = area.top, wide = 4.0, tall = area.tall), 2.0, depth)
+        ChartDash => dashes (ink, area, depth)
+
+    rail (theme, look : design::BoxStyle, area : Area, one : ChartSeries, value, indicator, nested, depth) =
+        use ink <- andThen (Chart::seriesColour (theme, one.colour))
+        use faded <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
+        text = amount value
+        gap = if indicator == ChartDot => 18.0 else 12.0
+        label = Painter::words (look(ink = faded), one.label, area.left + gap, area.top + nested, depth)
+        valueText = Painter::words (look, text, area.left + area.wide - Painter::wide (look, text), area.top + nested, depth)
+        marks = swatch (ink, area, indicator, depth)
+        Success(value = listConcat marks (listConcat label valueText))
+
+    rows (theme, look, area : Area, name : List<ChartSeries>, values, indicator, nested, depth) = match name
+        [] => Success(value = [])
+        [one, ...rest] => match values
+            [value, ...others] =>
+                use mine <- andThen (rail (theme, look, area, one, value, indicator, nested, depth))
+                use more <- andThen (rows (theme, look, area(top = area.top + 18.0, tall = 16.0), rest, others, indicator, 0.0, depth))
+                Success(value = listConcat mine more)
+            [] => Error(message = "a chart tooltip is missing a series value")
+
+    headingText (heading, look : design::BoxStyle, x, y, depth) = match heading
+        None => []
+        Some words =>
+            text = look.text
+            Painter::words (look(text = text(weight = 500)), words, x, y, depth)
+
+    (** Draws a chart tooltip in its given scene rectangle. *)
+    export drawn (theme, view : ChartTooltipView, panel : Area, depth) =
+        use look <- andThen (look theme)
+        if isEmpty view.series => Success(value = []) else
+            stacked = view.heading != None
+            nested = if stacked && length view.series == 1 && view.indicator != ChartDot => 18.0 else 0.0
+            top = if stacked && nested == 0.0 => 22.0 else 6.0
+            inside = Area(left = panel.left + 10.0, top = panel.top + top, wide = panel.wide - 20.0, tall = 16.0 + nested)
+            use values <- andThen (rows (theme, look, inside, view.series, view.values, view.indicator, nested, depth))
+            x = if nested > 0.0 => inside.left + 12.0 else inside.left
+            heading = headingText (view.heading, look, x, panel.top + 6.0, depth)
+            Success(value = listConcat (Painter::box (look, panel, depth)) (listConcat heading values))
+
+    (** Draws a tooltip as a standalone package element, with its spoken description. *)
+    export view (view : ChartTooltipView, label, classes) =
+        picture = Art(view = Area(left = 0.0, top = 0.0, wide = 1.0, tall = 1.0), marks = [ChartTooltipDrawing(tooltip = view)])
+        Elements::named (Elements::drawing (picture, classes), OtherRole, label)

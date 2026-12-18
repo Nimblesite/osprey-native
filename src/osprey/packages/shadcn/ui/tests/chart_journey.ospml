@@ -66,11 +66,32 @@ module ChartJourney
         sparse = model(axis = axis(minimumGap = 300.0))
         expect (length (render (theme, sparse, 240.0, false)), 8)
 
+    tooltip (theme, tip) =
+        name = "Monthly visits by browser"
+        view = shadcn_ui::ChartTooltip::view (tip, name, "h-16 w-32")
+        setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = 128.0, tall = 96.0, mirrored = false)
+        surface = shadcn_ui::Mounting::begun (setting, name, view, 0.0, 0.0, 128.0)
+        expect (surface.root.label, name)
+        shadcn_ui::Mounting::drawn (surface, 0.0)
+
+    indicators (theme, model : shadcn_ui::ChartPlot) =
+        tip = shadcn_ui::ChartTooltipView(heading = None, indicator = shadcn_ui::ChartDot, series = model.series, values = [1286.0, 1000.0])
+        dots = tooltip (theme, tip)
+        lines = tooltip (theme, tip(indicator = shadcn_ui::ChartLine))
+        dashed = tooltip (theme, tip(indicator = shadcn_ui::ChartDash))
+        expect (!isEmpty dots, true)
+        expect (length dots, length lines)
+        expect (length dashed, satAdd (length dots) 2)
+        expect (structuralEquals (dots, lines), false)
+        expect (shadcn_ui::ChartTooltip::amount 1286.0, "1,286")
+        expect (shadcn_ui::ChartTooltip::amount (-1000200.0), "-1,000,200")
+
     themed (model, appearance) = match shadcn::Themes::standard appearance
         Error message => expect (message, "a light theme")
         Success theme =>
             hovered (theme, model)
             denseAxis (theme, model)
+            indicators (theme, model)
             forEachList [240.0, 480.0] (\width =>
                 geometry (model, width)
                 expect (length (render (theme, model, width, false)), 9)

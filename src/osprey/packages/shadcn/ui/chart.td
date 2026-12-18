@@ -24,6 +24,17 @@ type ChartDatum {
     values: List<Float>
 }
 
+# The swatch standing beside a value in a chart tooltip.
+union ChartIndicator { ChartDot ChartLine ChartDash }
+
+# The values and labels shown in a chart tooltip.
+type ChartTooltipView {
+    heading: Option<String>
+    indicator: ChartIndicator
+    series: List<ChartSeries>
+    values: List<Float>
+}
+
 # The category axis under the plot: whether it writes labels, its total height, and the offset of its labels.
 type ChartAxis {
     labels: Bool

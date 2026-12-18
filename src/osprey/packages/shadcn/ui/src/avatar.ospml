@@ -127,3 +127,14 @@ module Avatar
     ```
     *)
     export groupCount kids = Slots::div (SlotAvatarGroupCount, kids)
+
+    (** An avatar with a photo and a text fallback.
+    # Examples
+    ```osprey
+    print (length (Avatar::withFallback ([], "/portrait.png", "Casey", "CL")).kids)
+    ```
+    ```output
+    2
+    ```
+    *)
+    export withFallback (props, address, alt, initials) = root (props, [image (address, alt, ""), fallback [Elements::said initials]])

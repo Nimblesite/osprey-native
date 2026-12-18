@@ -28,3 +28,17 @@ module Skeleton
     ```
     *)
     export styled classes = Elements::styled (root [], classes)
+
+    (** A row of skeleton placeholders for an avatar and a stack of text lines.
+    # Examples
+    ```osprey
+    print (length (Skeleton::avatarRow ("", "size-8", "", ["h-4 w-32", "h-4 w-24"])).kids)
+    ```
+    ```output
+    2
+    ```
+    *)
+    export avatarRow (rowClasses, avatarClasses, lineClasses, widths) = Elements::box (rowClasses, [
+        styled avatarClasses,
+        Elements::box (lineClasses, mapList (widths, styled))
+    ])

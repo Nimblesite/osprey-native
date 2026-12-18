@@ -87,3 +87,18 @@ module Empty
     ```
     *)
     export content kids = Slots::div (SlotEmptyContent, kids)
+
+    (** A header with an icon, title, and description.
+    # Examples
+    ```osprey
+    print (length (Empty::iconHeader (shadcn_ui::IconFolder, "No projects", "Create one")).kids)
+    ```
+    ```output
+    3
+    ```
+    *)
+    export iconHeader (art, heading, details) = header [
+        media ([iconMedia ()], [Elements::icon (art, "")]),
+        title [Elements::said heading],
+        description [Elements::said details]
+    ]

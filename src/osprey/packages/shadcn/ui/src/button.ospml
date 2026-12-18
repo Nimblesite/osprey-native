@@ -225,3 +225,27 @@ module Button
     export anchor (props, address, kids) =
         link = Elements::asLink (root (props, kids), address)
         link(role = ButtonRole)
+
+    (** An outline button with an icon and an accessible label.
+    # Examples
+    ```osprey
+    print (Button::outlineIcon (shadcn_ui::IconPlus, "Add attachment")).label
+    ```
+    ```output
+    Add attachment
+    ```
+    *)
+    export outlineIcon (art, label) = iconed ([outline (), icon ()], art, label)
+
+    (** A disabled button with a spinner before or after its label.
+    # Examples
+    ```osprey
+    print (Elements::heard (Button::loading ([], "Saving", true)))
+    ```
+    ```output
+    Saving
+    ```
+    *)
+    export loading (props, label, leading) =
+        spin = Elements::so (Spinner::root (), TraitDataIcon, ValInlineStart)
+        Elements::disabled (root (props, if leading => [spin, Elements::said label] else [Elements::said label, spin]), true)

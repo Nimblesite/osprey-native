@@ -17,3 +17,14 @@ module AspectRatio
     ```
     *)
     export root (ratio, kids) = Elements::styled (Slots::div (SlotAspectRatio, kids), "[--ratio:${ratio}]")
+
+    (** A photo constrained to an aspect ratio, with independent image and frame classes.
+    # Examples
+    ```osprey
+    print (AspectRatio::photo (1.0, "/photo.png", "Portrait", "", "")).slots
+    ```
+    ```output
+    [SlotAspectRatio]
+    ```
+    *)
+    export photo (ratio, address, alt, imageClasses, frameClasses) = Elements::styled (root (ratio, [Elements::photo (address, alt, imageClasses)]), frameClasses)

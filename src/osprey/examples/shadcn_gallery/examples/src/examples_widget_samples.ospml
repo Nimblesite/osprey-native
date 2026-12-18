@@ -1,9 +1,11 @@
-// [SHADCN-GALLERY-SAME] Shared builders for `attachment-*` and `native-select-*` examples.
+// [SHADCN-GALLERY-SAME] Shared builders for `toggle-group-*`, `attachment-*`, `native-select-*`, and `accordion-*` examples.
 namespace shadcn_examples
 
+import shadcn_ui::Accordion
 import shadcn_ui::AspectRatio
 import shadcn_ui::Attachment
 import shadcn_ui::Avatar
+import shadcn_ui::Badge
 import shadcn_ui::Button
 import shadcn_ui::Checkbox
 import shadcn_ui::Elements
@@ -13,7 +15,11 @@ import shadcn_ui::NativeSelect
 import shadcn_ui::Resizable
 import shadcn_ui::Separator
 import shadcn_ui::Skeleton
+import shadcn_ui::Sonner
 import shadcn_ui::Spinner
+import shadcn_ui::Tabs
+import shadcn_ui::Toast
+import shadcn_ui::ToggleGroup
 
 (** One Unsplash photo entry shared by `attachment-demo` and `attachment-image`. *)
 type SamplePhoto =
@@ -21,6 +27,29 @@ type SamplePhoto =
     meta : string
     address : string
     alt : string
+
+(** Shared ToggleGroup builders. *)
+module ToggleGroupSamples
+    (** `<ToggleGroupItem value aria-label>` holding one icon. *)
+    export tool (value, name, art) = Elements::called (ToggleGroup::item (value, [], [Elements::icon (art, "")]), name)
+
+    (** `<ToggleGroupItem value aria-label>` holding one word. *)
+    export choice (value, name, word) = Elements::called (ToggleGroup::item (value, [], [Elements::said word]), name)
+
+    (** Bold/Italic/Underline formatting icons (`strikethrough` or `underline` third value). *)
+    export formatting third = [
+        tool ("bold", "Toggle bold", shadcn_ui::IconBold),
+        tool ("italic", "Toggle italic", shadcn_ui::IconItalic),
+        tool (third, "Toggle ${third}", shadcn_ui::IconUnderline)
+    ]
+
+    (** Four-sides toggle group (`toggle-group-sizes` and `toggle-group-spacing`). *)
+    export sides props = ToggleGroup::root (props, [shadcn_ui::Named(name = "top")], [
+        choice ("top", "Toggle top", "Top"),
+        choice ("bottom", "Toggle bottom", "Bottom"),
+        choice ("left", "Toggle left", "Left"),
+        choice ("right", "Toggle right", "Right")
+    ])
 
 (** Shared Attachment builders. *)
 module AttachmentSamples
@@ -61,6 +90,43 @@ module NativeSelectSamples
         NativeSelect::option ("done", pickText (rtl, "Done", "منجز")),
         NativeSelect::option ("cancelled", pickText (rtl, "Cancelled", "ملغي"))
     ])
+
+    (** A labelled `<optgroup>` built from `[value, label]` pairs. *)
+    export groupPairs (name, pairs) = NativeSelect::optGroup (name, mapList (pairs, \row => NativeSelect::option (listGet row 0 ?: "", listGet row 1 ?: "")))
+
+(** Shared Accordion item builder. *)
+module AccordionSamples
+    build (disabled, value, asked, answered) =
+        kids = [Accordion::question [Elements::said asked], Accordion::answer [Elements::said answered]]
+        if disabled => Accordion::disabled (value, kids) else Accordion::item (value, kids)
+
+    (** Standard `<AccordionItem>` with question and answer text. *)
+    export entry (value, asked, answered) = build (false, value, asked, answered)
+
+    (** Disabled `<AccordionItem>` with question and answer text. *)
+    export disabledEntry (value, asked, answered) = build (true, value, asked, answered)
+
+    (** Standard `<Accordion>` built from `[value, question, answer]` triples. *)
+    export list (opened, widthCls, rows) = Accordion::root (opened, widthCls, mapList (rows, \r => entry (listGet r 0 ?: "", listGet r 1 ?: "", listGet r 2 ?: "")))
+
+(** Shared Tabs, Badge, and Toast/Sonner builders. *)
+module TabsBadgeToastSamples
+    (** `<TabsList>` built from `[value, label]` pairs. *)
+    export tabTriggers (props, pairs) = Tabs::list (props, mapList (pairs, \row => Tabs::trigger (listGet row 0 ?: "", [Elements::said (listGet row 1 ?: "")])))
+
+    (** Four standard badge variants: default, secondary, destructive, outline. *)
+    export standardBadges (first, second, third, fourth) = [
+        Badge::says ([], first),
+        Badge::says ([Badge::secondary ()], second),
+        Badge::says ([Badge::destructive ()], third),
+        Badge::says ([Badge::outline ()], fourth)
+    ]
+
+    (** Single-button Sonner toaster demo. *)
+    export sonnerButton (notice, label, id) = Sonner::toaster ([notice], [Sonner::showing (Button::says ([Button::outline ()], label), id)])
+
+    (** Single-button Toast toaster demo. *)
+    export toastButton (notice, label, id) = Toast::toaster ([notice], [Toast::showing (Button::says ([Button::outline ()], label), id)])
 
 (** Shared Resizable, Separator, Label, Skeleton, AspectRatio, and Avatar builders. *)
 module DisplaySamples

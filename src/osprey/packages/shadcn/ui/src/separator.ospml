@@ -36,3 +36,21 @@ module Separator
     ```
     *)
     export vertical () = facing ValVertical
+
+    (** A text card with a separator between its heading and body.
+    # Examples
+    ```osprey
+    print (length (Separator::textCard ("Title", "Subtitle", "Body")).kids)
+    ```
+    ```output
+    3
+    ```
+    *)
+    export textCard (heading, subtitle, body) = Elements::box ("flex max-w-sm flex-col gap-4 text-sm", [
+        Elements::box ("flex flex-col gap-1.5", [
+            Elements::box ("leading-none font-medium", [Elements::said heading]),
+            Elements::box ("text-muted-foreground", [Elements::said subtitle])
+        ]),
+        root (),
+        Elements::box ("", [Elements::said body])
+    ])

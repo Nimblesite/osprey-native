@@ -51,24 +51,27 @@ module Maths
         Paren body => kind "paren" [JsonMember "body" (encode body)]
         Big symbol lower upper body => kind "big" [Doc::str ("symbol", symbol), JsonMember "lower" (encode lower), JsonMember "upper" (encode upper), JsonMember "body" (encode body)]
 
+    // Looks up `key` on `doc`, passing its value to `onFound`, or reports missing `role`.
+    fieldOf (name, doc, key, role, onFound) = match jsonField doc key
+        Error _ => Error(message = "a math node of kind `${name}` is missing its ${role}`${key}`")
+        Success value => onFound value
+
+    readString (name, key, value) = match jsonText value
+        Error _ => Error(message = "a math node of kind `${name}` has a non-string `${key}`")
+        Success text => Success(value = text)
+
+    readArray (name, key, value) = match value
+        JsonArray items => decodeAll items
+        _ => Error(message = "a math node of kind `${name}` has a non-array `${key}`")
+
     // The named member's text, refusing a missing member or a non-string value.
-    stringAt (name, doc, key) = match jsonField doc key
-        Error _ => Error(message = "a math node of kind `${name}` is missing its `${key}`")
-        Success value => match jsonText value
-            Error _ => Error(message = "a math node of kind `${name}` has a non-string `${key}`")
-            Success text => Success(value = text)
+    stringAt (name, doc, key) = fieldOf (name, doc, key, "", \value => readString (name, key, value))
 
     // The named member decoded as a child tree.
-    child (name, doc, key) = match jsonField doc key
-        Error _ => Error(message = "a math node of kind `${name}` is missing its child `${key}`")
-        Success value => decode value
+    child (name, doc, key) = fieldOf (name, doc, key, "child ", decode)
 
     // The named member as an array of child trees.
-    arrayAt (name, doc, key) = match jsonField doc key
-        Error _ => Error(message = "a math node of kind `${name}` is missing its `${key}`")
-        Success value => match value
-            JsonArray items => decodeAll items
-            _ => Error(message = "a math node of kind `${name}` has a non-array `${key}`")
+    arrayAt (name, doc, key) = fieldOf (name, doc, key, "", \value => readArray (name, key, value))
 
     // Propagate the first decoding error without evaluating later fields.
     then<T, U> : (Result<T, string>, (T) -> Result<U, string>) -> Result<U, string> !e
@@ -102,11 +105,13 @@ module Maths
 
     seqNode doc = then (arrayAt ("seq", doc, "items"), \items => Success(value = Seq items))
 
-    binderNode doc = then (stringAt ("binder", doc, "symbol"), \symbol => then (arrayAt ("binder", doc, "names"), \names => then (child ("binder", doc, "body"), \body => Success(value = Binder symbol names body))))
+    withSymbol (name, doc, next) = then (stringAt (name, doc, "symbol"), next)
 
-    opNode doc = then (stringAt ("op", doc, "symbol"), \symbol => then (child ("op", doc, "left"), \left => then (child ("op", doc, "right"), \right => Success(value = Op symbol left right))))
+    binderNode doc = withSymbol ("binder", doc, \symbol => then (arrayAt ("binder", doc, "names"), \names => then (child ("binder", doc, "body"), \body => Success(value = Binder symbol names body))))
 
-    bigNode doc = then (stringAt ("big", doc, "symbol"), \symbol => then (child ("big", doc, "lower"), \lower => then (child ("big", doc, "upper"), \upper => then (child ("big", doc, "body"), \body => Success(value = Big symbol lower upper body)))))
+    opNode doc = withSymbol ("op", doc, \symbol => then (child ("op", doc, "left"), \left => then (child ("op", doc, "right"), \right => Success(value = Op symbol left right))))
+
+    bigNode doc = withSymbol ("big", doc, \symbol => then (child ("big", doc, "lower"), \lower => then (child ("big", doc, "upper"), \upper => then (child ("big", doc, "body"), \body => Success(value = Big symbol lower upper body)))))
 
     (** The inverse of `encode`: the mathematics tree its document form names, or an error naming an unknown kind, a missing child, a non-object node or a non-string text or symbol ([UI-COMPONENTS-MATH]).
     # Examples

@@ -189,19 +189,24 @@ module Extras
         expect (nativeValue (full, "Level"), 1.0)
         forEachList ([{ item = "One", key = "one" }, { item = "Two", key = "two" }, { item = "Three", key = "three" }], \pick => itemChosen (full, pick)))
 
+    putText (machine, key, text) =
+        next = Machines::put (machine, key, Values::text text)
+        expect (Machines::text (next, key), text)
+        next
+
+    fireMenu (machine, want) =
+        next = realFire (machine, "toggleMenu")
+        expect (Machines::current (next, "menu"), want)
+        next
+
     (** "native machine views render ordinary controls and preserve every host value kind (extra: every value kind crosses the typed machine)". *)
     export nativeValueKinds () = withNativeFixture (\fresh =>
-        noted = Machines::put (fresh, "caption", Values::text "Typed")
-        expect (Machines::text (noted, "caption"), "Typed")
+        noted = putText (fresh, "caption", "Typed")
         levelled = Machines::put (noted, "level", Values::number 0.75)
         expectVia (Machines::number, levelled, [realEntry ("level", 0.75), realEntry ("caption", 0.0)])
-        chosen = Machines::put (levelled, "selected", Values::text "three")
-        expect (Machines::text (chosen, "selected"), "three")
+        chosen = putText (levelled, "selected", "three")
         expect (Machines::textual (chosen, "level"), false)
-        opened = realFire (chosen, "toggleMenu")
-        expect (Machines::current (opened, "menu"), "open")
-        closed = realFire (opened, "toggleMenu")
-        expect (Machines::current (closed, "menu"), "closed"))
+        _ = fireMenu (fireMenu (chosen, "open"), "closed"))
 
     boundHolds (machine, probe) = expect (Machines::holds (machine, ui::Compared(comparedInput = "level", comparedBy = probe.by, comparedWith = Values::number probe.with)), probe.want)
 

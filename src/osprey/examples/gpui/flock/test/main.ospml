@@ -48,7 +48,7 @@ slice = "[40,30,20]"
 
 bench work =
     handle Bench
-        drive d => driven := d
+        drive next => driven := next
     work ()
 
 // The host's held slices, answered as a host answers them ([UI-EFFECTS]).
@@ -144,7 +144,7 @@ frameStep () = driveHost (\d => Drive::frame (d, frameSeconds))
 frames count = forEachList (toList (range (0, count)), \_ => frameStep ())
 
 // One pointer position over the field's scene, pressed or released.
-pointerStep (x, y, down) = driveHost (\d => Drive::pointer (d, x, y, down))
+pointerStep (x, y, down) = hosted (\() => kept (Drive::pointer (driven, x, y, down)))
 
 // P or Escape: the scene's own pause key, as a real host names it ([GPUI-HOST-SCENE]).
 paused () = pressed "p"
@@ -188,12 +188,17 @@ afterTest (name, produce, casesOf) = test (name, \() => ui::Runtime::checked (\(
 // One frame regression: `casesOf` the frame's store and scene.
 frameRound (name, birds, hawks, casesOf) = afterTest (name, \() => frameAfter (birds, hawks), casesOf)
 
-frameRound ("a frame moves every bird", pair (), [], \after => [caseOf "bird count" "2" (countText (birdsOf after)), caseOf "first bird moved" "false" (toString (birdXAt (after, 0) == 10.0)), caseOf "second bird moved" "false" (toString (birdXAt (after, 1) == 50.0))])
-frameRound ("a bird past x 290 is rescued and scores", [bird (289.9, 20.0, 1.2, 0.0), bird (50.0, 60.0, 0.4, 0.2)], [], \after => [caseOf "rescued bird count" "1" (countText (birdsOf after)), caseOf "score" "1" (toString (scoreOf after)), caseOf "round" "1" (toString (roundOf after))])
-frameRound ("a hawk within two units takes a bird without score", [bird (50.0, 50.0, 0.4, 0.0), bird (100.0, 100.0, 0.4, 0.2)], [hawk (51.0, 50.0)], \after => [caseOf "taken bird count" "1" (countText (birdsOf after)), caseOf "score" "0" (toString (scoreOf after))])
-afterTest ("p pauses and requests animate off", \() => loneEvent paused, \after => [caseOf "paused" "true" (toString (settingsOf after).paused), caseOf "requests" "animate" (requestKinds after), caseOf "animate off" "false" (askedWith (after, "clock", "on"))])
-afterTest ("start sends all regions and the animate and score-read requests", started, \before => [caseOf "patched regions" "field,hud,panel,root" (regionKeys before), caseOf "requests" "animate,store-read" (requestKinds before), caseOf "score read limit" "4096" (askedWith (before, "scores:read", "limit"))])
-afterTest ("an empty round starts with five hundred more birds and one more hawk", \() => frameAfter ([], [hawk (35.0, 4.0)]), \after => [caseOf "birds" "1500" (countText (birdsOf after)), caseOf "hawks" "2" (countText (hawksOf after)), caseOf "round" "2" (toString (roundOf after))])
+birdCountCase (label, want, after) = caseOf label want (countText (birdsOf after))
+scoreCase (want, after) = caseOf "score" want (toString (scoreOf after))
+roundCase (want, after) = caseOf "round" want (toString (roundOf after))
+requestCase (want, after) = caseOf "requests" want (requestKinds after)
+
+frameRound ("a frame moves every bird", pair (), [], \after => [birdCountCase ("bird count", "2", after), caseOf "first bird moved" "false" (toString (birdXAt (after, 0) == 10.0)), caseOf "second bird moved" "false" (toString (birdXAt (after, 1) == 50.0))])
+frameRound ("a bird past x 290 is rescued and scores", [bird (289.9, 20.0, 1.2, 0.0), bird (50.0, 60.0, 0.4, 0.2)], [], \after => [birdCountCase ("rescued bird count", "1", after), scoreCase ("1", after), roundCase ("1", after)])
+frameRound ("a hawk within two units takes a bird without score", [bird (50.0, 50.0, 0.4, 0.0), bird (100.0, 100.0, 0.4, 0.2)], [hawk (51.0, 50.0)], \after => [birdCountCase ("taken bird count", "1", after), scoreCase ("0", after)])
+afterTest ("p pauses and requests animate off", \() => loneEvent paused, \after => [caseOf "paused" "true" (toString (settingsOf after).paused), requestCase ("animate", after), caseOf "animate off" "false" (askedWith (after, "clock", "on"))])
+afterTest ("start sends all regions and the animate and score-read requests", started, \before => [caseOf "patched regions" "field,hud,panel,root" (regionKeys before), requestCase ("animate,store-read", before), caseOf "score read limit" "4096" (askedWith (before, "scores:read", "limit"))])
+afterTest ("an empty round starts with five hundred more birds and one more hawk", \() => frameAfter ([], [hawk (35.0, 4.0)]), \after => [birdCountCase ("birds", "1500", after), caseOf "hawks" "2" (countText (hawksOf after)), roundCase ("2", after)])
 
 // Zoom 3: the app states its own scale, three window units per field unit, and resizing never changes it
 // [WINUI-HOST-SCENE-SCALE].

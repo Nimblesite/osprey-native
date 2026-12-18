@@ -20,23 +20,28 @@ module Extras
         expect (rootPortion (walkedWords after), rootPortion (walkedWords before))
         expect (contains (notePortion (walkedWords after), text), true)
 
+    startedWithHello () =
+        first = Probes::started ()
+        { first = first, hello = Probes::posted (first, 2, "hello") }
+
+    expectCountOne surface = expect (contains (walkedWords surface, "Count 1"), true)
+
     // ---- the surface's events ----
 
     (** "a resolved edit updates the current state (extra: a completion lands on the state the tap changed)". *)
     export resolvedEdit () =
-        counted = Probes::tapped (Probes::posted (Probes::started (), 2, "hello"), 0)
+        counted = Probes::tapped ((startedWithHello ()).hello, 0)
         asked = tappedAsked (counted, 0)
         expectClean (finishedLoad (asked, "from disk"), 1)
 
     (** "a tap refreshes only the region whose signal changed (extra: a note edit leaves the root region's rows untouched)". *)
     export tapRegion () =
-        first = Probes::started ()
-        edited = Probes::posted (first, 2, "hello")
-        expectPatched (first, edited, "hello")
-        tapped = Probes::tapped (edited, 0)
-        expect (rootPortion (walkedWords tapped) != rootPortion (walkedWords edited), true)
-        expect (notePortion (walkedWords tapped), notePortion (walkedWords edited))
-        expect (contains (walkedWords tapped, "Count 1"), true)
+        pair = startedWithHello ()
+        expectPatched (pair.first, pair.hello, "hello")
+        tapped = Probes::tapped (pair.hello, 0)
+        expect (rootPortion (walkedWords tapped) != rootPortion (walkedWords pair.hello), true)
+        expect (notePortion (walkedWords tapped), notePortion (walkedWords pair.hello))
+        expectCountOne tapped
 
     (** "an edit from prior state keeps its meaning when ordinals shift (extra: the note's old number now names the button the frame drew there)". *)
     export ordinals () =
@@ -125,14 +130,13 @@ module Extras
 
     (** "text input reaches update through its binding and patches its own region (extra: a second edit replaces the slice and the frame keeps the latest text)". *)
     export textRegion () =
-        first = Probes::started ()
-        hello = Probes::posted (first, 2, "hello")
-        world = postedMemo (hello, 2, "world")
+        pair = startedWithHello ()
+        world = postedMemo (pair.hello, 2, "world")
         expect (Probes::written world, "echo=world")
-        expectPatched (hello, world, "world")
+        expectPatched (pair.hello, world, "world")
         tapped = tappedClean world
         expect (contains (notePortion (walkedWords tapped), "world"), true)
-        expect (contains (walkedWords tapped, "Count 1"), true)
+        expectCountOne tapped
 
     // ---- the ask rows ----
 

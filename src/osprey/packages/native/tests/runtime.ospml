@@ -139,9 +139,7 @@ nameOfTold told = Tell::nameOf told
 insideTold told = Tell::childrenOf told
 
 // `name`'s member of `members`, or the member before it.
-memberStep (name, found, item) = match nameOfTold item == name
-    true => item
-    false => found
+memberStep (name, found, item) = if nameOfTold item == name => item else found
 
 // The member called `name`, or the empty record when there is none.
 memberTold (members, name) = foldList (members, blankTold (), \(found, item) => memberStep (name, found, item))
@@ -151,20 +149,26 @@ memberText (members, name) = match memberTold (members, name)
     ui::ToldText _ text => text
     _ => ""
 
-// The whole number of the member called `name`, or `absent`.
-memberCount (members, name, absent) = match memberTold (members, name)
+toldCount (told, absent) = match told
     ui::ToldCount _ value => value
     _ => absent
 
-// The flag of the member called `name`, or `absent`.
-memberFlag (members, name, absent) = match memberTold (members, name)
+toldFlag (told, absent) = match told
     ui::ToldFlag _ on => on
     _ => absent
 
-// The real of the member called `name`, or `absent`.
-memberReal (members, name, absent) = match memberTold (members, name)
+toldReal (told, absent) = match told
     ui::ToldReal _ value => value
     _ => absent
+
+// The whole number of the member called `name`, or `absent`.
+memberCount (members, name, absent) = toldCount (memberTold (members, name), absent)
+
+// The flag of the member called `name`, or `absent`.
+memberFlag (members, name, absent) = toldFlag (memberTold (members, name), absent)
+
+// The real of the member called `name`, or `absent`.
+memberReal (members, name, absent) = toldReal (memberTold (members, name), absent)
 
 // The items of the list member called `name`, or none.
 memberItems (members, name) = match memberTold (members, name)

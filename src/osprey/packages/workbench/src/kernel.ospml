@@ -23,6 +23,8 @@ type Prelude = Admitted proof::Env | Refused string
 
 (** Named terms to kernel terms. *)
 module Closing
+    bindNode (make, name, domain, body, scope) = make (name, close (domain, scope), close (body, listPrepend (scope, name)))
+
     (** The kernel term of `term` with the names of `scope` bound, innermost first; a free name becomes a constant the kernel reports as unknown.
     # Examples
     ```osprey
@@ -32,8 +34,6 @@ module Closing
     Lam("p", Sort(Zero), App(BVar(0), Const("q", []))) BVar(1)
     ```
     *)
-    bindNode (make, name, domain, body, scope) = make (name, close (domain, scope), close (body, listPrepend (scope, name)))
-
     export close (term, scope) = match term
         NVar name => position (scope, name, 0)
         NConst name => proof::Const name []
@@ -73,6 +73,8 @@ module Propositions
     *)
     export apply (head, args) = foldList (args, head, \(done, arg) => NApp done arg)
 
+    binary (make, left, right) = make (of left, of right)
+
     (** The kernel proposition of `formula`.
     # Examples
     ```osprey
@@ -83,8 +85,6 @@ module Propositions
     NPi("·", NApp(NApp(NConst("And"), NVar("p")), NVar("q")), NVar("q"))
     ```
     *)
-    binary (make, left, right) = make (of left, of right)
-
     export of formula = match formula
         Var name => NVar name
         Top => NConst "True"

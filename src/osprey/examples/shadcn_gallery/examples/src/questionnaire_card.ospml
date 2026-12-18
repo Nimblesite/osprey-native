@@ -18,12 +18,12 @@ module QuestionnaireCard
 
     // Question `number`'s item: the card's header with the title, description and progress, and its content with the choices and error.
     item (number, title, notes, choices) = Questionnaire::item [
-        Card::header [
-        Elements::also (Card::title [Elements::said title], shadcn_ui::SlotQuestionnaireTitle),
-        Elements::also (Card::description [Elements::said notes], shadcn_ui::SlotQuestionnaireDescription),
-        Card::action [Questionnaire::progress (number, 2)]
-        ],
-        Card::content [Questionnaire::choices choices, Questionnaire::validation ()]
+    Card::header [
+    Elements::also (Card::title [Elements::said title], shadcn_ui::SlotQuestionnaireTitle),
+    Elements::also (Card::description [Elements::said notes], shadcn_ui::SlotQuestionnaireDescription),
+    Card::action [Questionnaire::progress (number, 2)]
+    ],
+    Card::content [Questionnaire::choices choices, Questionnaire::validation ()]
     ]
 
     // The buttons of the actions row, each running its step.
@@ -35,22 +35,22 @@ module QuestionnaireCard
     actions (number, buttons) = Questionnaire::panel (Elements::styled (Questionnaire::actions buttons, "w-full"), number)
 
     task () = Questionnaire::panel (item (1, "What should the agent work on?", "Choose the task that should be handled next.", [
-        bound (1, "1", 10, "Fix the failing tests"),
-        bound (1, "2", 20, "Refactor the data layer"),
-        bound (1, "3", 30, "Update the integration guide")
+    bound (1, "1", 10, "Fix the failing tests"),
+    bound (1, "2", 20, "Refactor the data layer"),
+    bound (1, "3", 30, "Update the integration guide")
     ]), 1)
 
     handoff () = Questionnaire::panel (item (2, "What should the final handoff include?", "Pick the level of detail needed for review.", [
-        bound (2, "1", 40, "Summary only"),
-        bound (2, "2", 50, "Summary and changed files"),
-        bound (2, "3", 60, "Full review handoff")
+    bound (2, "1", 40, "Summary only"),
+    bound (2, "2", 50, "Summary and changed files"),
+    bound (2, "3", 60, "Full review handoff")
     ]), 2)
 
     created () =
         values = Questionnaire::summaryChoice
         Questionnaire::notification ("Agent task created", [
-            Questionnaire::summaryField (1, "Task", [values (10, "fix"), values (20, "refactor"), values (30, "docs")]),
-            Questionnaire::summaryField (2, "Handoff", [values (40, "summary"), values (50, "files"), values (60, "review")])
+        Questionnaire::summaryField (1, "Task", [values (10, "fix"), values (20, "refactor"), values (30, "docs")]),
+        Questionnaire::summaryField (2, "Handoff", [values (40, "summary"), values (50, "files"), values (60, "review")])
         ])
 
     (** What the example shows. *)

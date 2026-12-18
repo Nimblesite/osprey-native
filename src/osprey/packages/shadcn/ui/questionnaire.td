@@ -59,6 +59,8 @@ type QuestionnaireSummaryField {
     question: Int
     label: String
     choices: List<QuestionnaireSummaryChoice>
+    absent: String
+    skipped: String
 }
 
 union QuestionnaireProjection {
@@ -67,4 +69,5 @@ union QuestionnaireProjection {
     QuestionIssue
     QuestionSubmission
     QuestionSummary { fields: List<QuestionnaireSummaryField> }
+    QuestionProgress
 }

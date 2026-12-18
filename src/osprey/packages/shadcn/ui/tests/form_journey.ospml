@@ -204,7 +204,9 @@ module FormJourney
         expect (visible (root, warned, warning), true)
         answered = press (root, warned, runtime)
         expect (visible (root, answered, warning), false)
-        moved = press (root, answered, next)
+        stayed = press (root, answered, runtime)
+        expect (chosen (root, stayed, runtime), true)
+        moved = press (root, stayed, next)
         expect (visible (root, moved, runtime), false)
         expect (visible (root, moved, platform), true)
         chosenPlatform = press (root, moved, platform)
@@ -233,6 +235,45 @@ module FormJourney
             Error message => expect (message, "a mounted questionnaire")
             Success form => guidedTour (form, runtime, platform)
 
+    progressWords (root, memory) = match find (Living::shown (memory, root), "Questionnaire progress")
+        Some found => match found.kids
+            [text] =>
+                expect (text.kind, shadcn_ui::Said)
+                text.text
+            _ => Elements::heard found
+        None => "No progress indicator"
+
+    routed form =
+        root = Living::numbered (form, 0)
+        next = "Next"
+        cloud = "Cloud runtime"
+        local = "Local runtime"
+        environment = "Staging environment"
+        expect (progressWords (root, []), "Question 1 of 2")
+        remote = press (root, [], cloud)
+        expect (progressWords (root, remote), "Question 1 of 3")
+        advanced = press (root, remote, next)
+        expect (progressWords (root, advanced), "Question 2 of 3")
+        expect (visible (root, advanced, environment), true)
+        back = press (root, advanced, "Previous")
+        desktop = press (root, back, local)
+        direct = press (root, desktop, next)
+        expect (progressWords (root, direct), "Question 2 of 2")
+        expect (visible (root, direct, environment), false)
+
+    conditional () =
+        opt = \(key, word) => Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said word]), 1, key)
+        next = Questionnaire::control (Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
+        first = Questionnaire::panel (Questionnaire::item [Questionnaire::choices [opt (10, "Local runtime"), opt (20, "Cloud runtime")], next], 1)
+        second = guidance ("Staging environment", 2, 30, Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
+        third = guidance ("Review first", 3, 40, Questionnaire::submit ([], []), shadcn_ui::QuestionnaireSubmitStep)
+        cloud = Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))
+        questions = [question (1, true, false, false, [10, 20], None), question (2, true, false, false, [30], cloud), question (3, true, false, false, [40], None)]
+        saved = shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [10]))
+        match Questionnaire::guided (questions, 1, [saved], [Questionnaire::currentProgress (), first, second, third])
+            Error message => expect (message, "a mounted conditional questionnaire")
+            Success form => routed form
+
     export run () =
         siblingState ()
         answers false
@@ -244,3 +285,4 @@ module FormJourney
         submitted false
         submitted true
         guided ()
+        conditional ()

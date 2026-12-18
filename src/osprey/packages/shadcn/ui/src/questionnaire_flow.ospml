@@ -34,11 +34,10 @@ module QuestionnaireFlow
         others = filterList (currentState.answers, \(answer : QuestionnaireAnswer) => answer.question != currentState.active)
         currentState(answers = listAppend others (QuestionnaireAnswer(question = currentState.active, response = next)))
 
-    selectIn (question : QuestionnaireQuestion, currentState : QuestionnaireState, choice) = match response (currentState.answers, question.key)
+    selectIn (question : QuestionnaireQuestion, currentState : QuestionnaireState, choice) = if !question.multiple => [choice] else match response (currentState.answers, question.key)
         Some (QuestionnaireSelected chosen) => if
             listContains chosen choice => filterList (chosen, \one => one != choice)
-            question.multiple => listAppend chosen choice
-            else => [choice]
+            else => listAppend chosen choice
         _ => [choice]
 
     distinct keys = match keys
@@ -176,10 +175,18 @@ module QuestionnaireFlow
 
     described answers = \(field : QuestionnaireSummaryField) =>
         text = match response (answers, field.question)
-            Some (QuestionnaireSelected keys) => if isEmpty keys => "None" else join (mapList (keys, \key => answerText (field.choices, key))) ", "
+            Some (QuestionnaireSelected keys) => if isEmpty keys => field.absent else join (mapList (keys, \key => answerText (field.choices, key))) ", "
             Some (QuestionnaireWritten words) => words
-            _ => "None"
+            Some QuestionnaireSkipped => field.skipped
+            None => field.absent
         "${field.label}: ${text}"
 
     (** A submission summary built from the recorded answers and their authored labels. *)
     export summary (answers, fields) = join (mapList (fields, described answers)) " · "
+
+    (** The current step and total after applying the conditions to the saved answers. *)
+    export progress (session : QuestionnaireSession) =
+        questions = available (session.questions, session.current)
+        total = length questions
+        pending = length (remainder (session.current.active, questions))
+        "Question ${satSub total pending} of ${total}"

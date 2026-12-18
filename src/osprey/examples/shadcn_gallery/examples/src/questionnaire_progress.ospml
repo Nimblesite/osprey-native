@@ -1,0 +1,54 @@
+// Upstream's examples/base/questionnaire-progress.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+
+(** A pull request plan with a four-step progress indicator. *)
+module QuestionnaireProgress
+    question (key, choices) = shadcn_ui::QuestionnaireQuestion(key = key, required = true, multiple = false, freeText = false, choices = choices, condition = None)
+
+    option (question, choice, label) = Questionnaire::bindChoice (Questionnaire::choice (None, [Elements::said label]), question, choice)
+
+    segment current = \index =>
+        fill = if index < current => "bg-primary" else "bg-muted"
+        Elements::plain (shadcn_ui::TagSpan, "h-1.5 flex-1 rounded-full ${fill}", [])
+
+    progress current =
+        ticks = Elements::box ("mb-2 flex gap-1.5", mapList (range (0, 4) |> toList, segment current))
+        label = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "Checkpoint ${current} of 4"])
+        Elements::styled (Questionnaire::progressWith [ticks, label], "w-full")
+
+    buttons current =
+        back = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
+        next = Questionnaire::control (Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
+        finish = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Finish plan"]), shadcn_ui::QuestionnaireSubmitStep)
+        Questionnaire::actions (if current == 1 => [next] else if current == 4 => [back, finish] else [back, next])
+
+    step (key, text, options) =
+        item = Questionnaire::item [Questionnaire::title [Elements::said text], Questionnaire::choices options, Questionnaire::validation ()]
+        Questionnaire::panel (Elements::group [progress key, item, buttons key], key)
+
+    scopes () = step (1, "How large is the change?", [option (1, 10, "Small patch"), option (1, 20, "Feature-sized change"), option (1, 30, "Cross-package change")])
+
+    commits () = step (2, "How should commits be organized?", [option (2, 40, "Single commit"), option (2, 50, "Logical commits"), option (2, 60, "Squash before review")])
+
+    tests () = step (3, "Which tests should run?", [option (3, 70, "Targeted tests"), option (3, 80, "Package suite"), option (3, 90, "Full workspace")])
+
+    delivery () = step (4, "How should the work be delivered?", [option (4, 100, "Patch only"), option (4, 110, "Committed locally"), option (4, 120, "Push a review branch")])
+
+    saved () =
+        value = Questionnaire::summaryChoice
+        Questionnaire::notification ("Pull request plan ready", [
+            Questionnaire::summaryField (1, "Scope", [value (10, "small"), value (20, "medium"), value (30, "large")]),
+            Questionnaire::summaryField (2, "Commits", [value (40, "single"), value (50, "logical"), value (60, "squash")]),
+            Questionnaire::summaryField (3, "Tests", [value (70, "targeted"), value (80, "package"), value (90, "workspace")]),
+            Questionnaire::summaryField (4, "Delivery", [value (100, "patch"), value (110, "commit"), value (120, "branch")])
+        ])
+
+    (** What the example shows. *)
+    export view () =
+        questions = [question (1, [10, 20, 30]), question (2, [40, 50, 60]), question (3, [70, 80, 90]), question (4, [100, 110, 120])]
+        match Questionnaire::guided (questions, 1, [], [scopes (), commits (), tests (), delivery (), saved ()])
+            Success form => Elements::styled (form, "mx-auto max-w-md")
+            Error message => Elements::said message

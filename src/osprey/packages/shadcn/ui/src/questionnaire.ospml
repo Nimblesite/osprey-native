@@ -33,7 +33,13 @@ module Questionnaire
     *)
     export progress (current, total) =
         words = Elements::said "Question ${current} of ${total}"
-        Elements::named (Elements::part (TagDiv, SlotQuestionnaireProgress, [], [words]), OtherRole, "Questionnaire progress")
+        progressWith [words]
+
+    (** A progress indicator with the caller's visual content. *)
+    export progressWith kids = Elements::named (Elements::part (TagDiv, SlotQuestionnaireProgress, [], kids), OtherRole, "Questionnaire progress")
+
+    (** An indicator that follows the active question and any conditional steps. *)
+    export currentProgress () = progressWith [projected (Elements::said "", QuestionProgress)]
 
     (** `<QuestionnaireItem>`: one question, with its title, description, choices and error. `required` is the caller's.
 
@@ -47,9 +53,9 @@ module Questionnaire
     [SlotQuestionnaireItem]
     ```
     *)
-    export item kids = Elements::part (TagDiv, SlotQuestionnaireItem, [], kids)
+    export item kids = Elements::part (TagFieldset, SlotQuestionnaireItem, [], kids)
 
-    (** `<QuestionnaireTitle>`: a heading.
+    (** The question's legend.
 
     # Examples
 
@@ -58,10 +64,10 @@ module Questionnaire
     ```
 
     ```output
-    TagHeading
+    TagLegend
     ```
     *)
-    export title kids = Elements::part (TagHeading, SlotQuestionnaireTitle, [], kids)
+    export title kids = Elements::part (TagLegend, SlotQuestionnaireTitle, [], kids)
 
     (** `<QuestionnaireDescription>`.
 
@@ -91,8 +97,21 @@ module Questionnaire
     *)
     export choices kids = Elements::part (TagDiv, SlotQuestionnaireChoices, [], kids)
 
+    (** A question with its body, optional description and validation message. *)
+    export prompt (words, detail : Option<string>, options, validates) =
+        heading = title [Elements::said words]
+        details = match detail
+            Some notes => [description [Elements::said notes]]
+            None => []
+        body = if validates => [choices options, validation ()] else [choices options]
+        item (listConcat (listPrepend details heading) body)
+
     // The hidden input a press lands on, over the whole choice.
-    choiceInput () = Elements::part (TagInput, SlotQuestionnaireChoiceInput, [], [])
+    choiceInput (role, label, shortcut) =
+        name = match shortcut
+            Some key => "${label}${key}"
+            None => label
+        Elements::entry (TagInput, SlotQuestionnaireChoiceInput, [], role, name, "", false)
 
     // The mark that fills when the choice is chosen: a dot for a radio, a tick for a checkbox, and nothing to a screen reader.
     indicator () =
@@ -112,7 +131,7 @@ module Questionnaire
         role = if many => CheckRole else RadioRole
         sort = if many => ValCheckbox else ValRadio
         label = Elements::part (TagSpan, SlotQuestionnaireChoiceLabel, [], kids)
-        one = Elements::named (Elements::part (TagLabel, SlotQuestionnaireChoice, [], [choiceInput (), indicator (), label, letter shortcut]), role, Elements::heard label)
+        one = Elements::part (TagLabel, SlotQuestionnaireChoice, [], [choiceInput (role, Elements::heard label, shortcut), indicator (), label, letter shortcut])
         typed = Elements::so (one, TraitDataType, sort)
         match shortcut
             Some _ => Elements::so (typed, TraitDataShortcut, ValPresent)
@@ -124,7 +143,9 @@ module Questionnaire
 
     ```osprey
     one = shadcn_ui::Questionnaire::choice (None, [shadcn_ui::Elements::said "Small patch"])
-    print "${one.role} ${shadcn_ui::Elements::heard one} ${length (one.traits)}"
+    match one.kids
+        [input, ..._] => print "${input.role} ${shadcn_ui::Elements::heard input} ${length (one.traits)}"
+        _ => print "missing choice control"
     ```
 
     ```output
@@ -139,11 +160,13 @@ module Questionnaire
 
     ```osprey
     one = shadcn_ui::Questionnaire::multiple (Some(value = "B"), [shadcn_ui::Elements::said "Existing tests"])
-    print "${one.role} ${shadcn_ui::Elements::heard one} ${length (one.traits)}"
+    match one.kids
+        [input, ..._] => print "${input.role} ${shadcn_ui::Elements::heard input} ${length (one.traits)}"
+        _ => print "missing choice control"
     ```
 
     ```output
-    CheckRole Existing tests 2
+    CheckRole Existing testsB 2
     ```
     *)
     export multiple (shortcut, kids) = build (true, shortcut, kids)
@@ -153,23 +176,28 @@ module Questionnaire
     (** Reflects whether this choice is selected in the mounted questionnaire. *)
     export checked (one : Element, on) =
         facts = one.facts
-        one(traits = listConcat one.traits (checks on), facts = facts(selected = on))
+        one(traits = listConcat one.traits (checks on), facts = facts(selected = on && one.role != NoRole))
 
     (** Binds a choice to its question's answer state.
     # Examples
     ```osprey
     option = Questionnaire::choice (None, [Elements::said "Small patch"])
     answer = Questionnaire::answer (option, Own(index = 0), Named(name = "small"))
-    print "${length answer.deeds} ${length answer.marks}"
+    match answer.kids
+        [input, ..._] => print "${length input.deeds} ${length answer.marks}"
+        _ => print "missing choice control"
     ```
     ```output
     1 1
     ```
     *)
-    export answer (one : Element, keeper, value) =
-        many = one.role == CheckRole
-        move = if many => Alternate else Choose
-        Elements::marked (Elements::pressing (one, keeper, move, value), keeper, value, Selected, checks true, checks false)
+    export answer (one : Element, keeper, value) = match one.kids
+        [input, ...rest] =>
+            move = if input.role == CheckRole => Alternate else Choose
+            pressed = Elements::pressing (input, keeper, move, value)
+            checked = Elements::marked (pressed, keeper, value, Selected, checks true, checks false)
+            Elements::marked (one(kids = listPrepend rest checked), keeper, value, Unspoken, checks true, checks false)
+        [] => one
 
     sessionKeeper () = Nearest(part = ComponentQuestionnaire)
 
@@ -188,7 +216,12 @@ module Questionnaire
     export control (one, action) = Elements::pressing (one, sessionKeeper (), ApplyQuestionnaire, QuestionnaireActionValue(action = action))
 
     (** An authored choice. Its checked state follows the answers, including after a navigation or resume. *)
-    export bindChoice (one, question, choice) = projected (control (one, QuestionnairePick(choice = choice)), QuestionChoice(question = question, choice = choice))
+    export bindChoice (one : Element, question, choice) = match one.kids
+        [input, ...rest] =>
+            part = QuestionChoice(question = question, choice = choice)
+            checked = projected (control (input, QuestionnairePick(choice = choice)), part)
+            projected (one(kids = listPrepend rest checked), part)
+        [] => one
 
     (** A validation message, visible when the action fails. *)
     export validation () =
@@ -202,7 +235,7 @@ module Questionnaire
     export summaryChoice (choice, text) = QuestionnaireSummaryChoice(choice = choice, text = text)
 
     (** A field of a submission summary, with its label and written choice values. *)
-    export summaryField (question, label, choices) = QuestionnaireSummaryField(question = question, label = label, choices = choices)
+    export summaryField (question, label, choices) = QuestionnaireSummaryField(question = question, label = label, choices = choices, absent = "None", skipped = "None")
 
     (** A Sonner notice for a successful submission, including the requested answer fields. *)
     export notification (title, fields) =
@@ -372,7 +405,9 @@ module Questionnaire
     true
     ```
     *)
-    export disabled (one : Element) = Elements::disabled (one, true)
+    export disabled (one : Element) =
+        marked = Elements::disabled (one, true)
+        marked(kids = mapList (one.kids, \(kid : Element) => if listContains kid.slots SlotQuestionnaireChoiceInput => Elements::disabled (kid, true) else kid))
 
     (** An item or choice whose answer is wrong: `data-invalid`, as a required question left unanswered is once submitted.
 

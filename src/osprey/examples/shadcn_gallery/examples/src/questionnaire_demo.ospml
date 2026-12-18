@@ -10,9 +10,9 @@ module QuestionnaireDemo
         shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = many, freeText = freeText, choices = choices, condition = None)
 
     questions () = [
-        question (1, true, false, true, [10, 20, 30]),
-        question (2, false, true, false, [40, 50, 60, 70]),
-        question (3, true, false, false, [80, 90, 100])
+    question (1, true, false, true, [10, 20, 30]),
+    question (2, false, true, false, [40, 50, 60, 70]),
+    question (3, true, false, false, [80, 90, 100])
     ]
 
     // A choice with its shortcut letter, a checkbox when `many`, bound to question `number`'s answer.
@@ -31,10 +31,10 @@ module QuestionnaireDemo
 
     // One question's title, description, choices and error.
     item (title, notes, choices) = Questionnaire::item [
-        Questionnaire::title [Elements::said title],
-        Questionnaire::description [Elements::said notes],
-        Questionnaire::choices choices,
-        Questionnaire::validation ()
+    Questionnaire::title [Elements::said title],
+    Questionnaire::description [Elements::said notes],
+    Questionnaire::choices choices,
+    Questionnaire::validation ()
     ]
 
     // The buttons of the actions row, each running its step.
@@ -49,33 +49,33 @@ module QuestionnaireDemo
 
     // The first question is required, so it offers only Next.
     direction () = page (1, item ("What should the agent build next?", "Choose a direction or describe another task.", [
-        way ("A", 10, "Tool call timeline", "Show what the agent ran and what came back."),
-        way ("B", 20, "Approval checkpoints", "Ask before sensitive or destructive actions."),
-        way ("C", 30, "Sub-agent handoffs", "Make delegated work and results easier to follow."),
-        Questionnaire::input ("Another agent feature", "Describe another feature…")
+    way ("A", 10, "Tool call timeline", "Show what the agent ran and what came back."),
+    way ("B", 20, "Approval checkpoints", "Ask before sensitive or destructive actions."),
+    way ("C", 30, "Sub-agent handoffs", "Make delegated work and results easier to follow."),
+    Questionnaire::input ("Another agent feature", "Describe another feature…")
     ]), [next ()])
 
     // The second question may be skipped.
     signals () = page (2, item ("What should every progress update include?", "Select all that apply, or skip this question.", [
-        signal ("A", 40, "Progress"),
-        signal ("B", 50, "Decisions"),
-        signal ("C", 60, "Risks"),
-        signal ("D", 70, "Next step")
+    signal ("A", 40, "Progress"),
+    signal ("B", 50, "Decisions"),
+    signal ("C", 60, "Risks"),
+    signal ("D", 70, "Next step")
     ]), [back (), skip (), next ()])
 
     // The last question is required, so it offers Previous and Submit.
     begins () = page (3, item ("When should work begin?", "Choose when the agent should begin the work.", [
-        timing ("A", 80, "Start now"),
-        timing ("B", 90, "Next development cycle"),
-        timing ("C", 100, "Add it to the backlog")
+    timing ("A", 80, "Start now"),
+    timing ("B", 90, "Next development cycle"),
+    timing ("C", 100, "Add it to the backlog")
     ]), [back (), save ()])
 
     saved () =
         values = Questionnaire::summaryChoice
         Questionnaire::notification ("Agent plan saved", [
-            Questionnaire::summaryField (1, "Direction", [values (10, "tool-calls"), values (20, "approvals"), values (30, "handoffs")]),
-            Questionnaire::summaryField (2, "Progress signals", [values (40, "progress"), values (50, "decisions"), values (60, "risks"), values (70, "next-step")]),
-            Questionnaire::summaryField (3, "Timing", [values (80, "now"), values (90, "next-cycle"), values (100, "backlog")])
+        Questionnaire::summaryField (1, "Direction", [values (10, "tool-calls"), values (20, "approvals"), values (30, "handoffs")]),
+        Questionnaire::summaryField (2, "Progress signals", [values (40, "progress"), values (50, "decisions"), values (60, "risks"), values (70, "next-step")]),
+        Questionnaire::summaryField (3, "Timing", [values (80, "now"), values (90, "next-cycle"), values (100, "backlog")])
         ])
 
     (** What the example shows. *)

@@ -51,7 +51,8 @@ On 18 December, the Osprey 0.44.1 build passed all 13 Chromium website journeys,
 input on the FerroUI canvas. All 1,291 shadcn package doctests passed, as did the Accordion and source disclosure
 goldens in both themes after adopting the pinned documentation palette. The Select, Popover and Direction browser
 goldens and both upstream comparison suites still fail. The release also needs the branch to pass the repository's
-3.0% duplication gate.
+3.0% duplication gate. Chromium checks Escape dismissal and trigger focus for Dropdown Menu, Dialog and Select.
+Select still needs [keyboard option navigation](https://github.com/Nimblesite/osprey-native/issues/98).
 
 The local website embeds FerroUI WASM at the index and all 198 component addresses. The Chromium suite checks the live
 Accordion, Dropdown Menu, Dialog, and Select, including the selected value after the popup closes. It compares 18 exact

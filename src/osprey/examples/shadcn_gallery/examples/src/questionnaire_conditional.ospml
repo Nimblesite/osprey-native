@@ -5,31 +5,27 @@ import shadcn_ui::Questionnaire
 
 (** An execution plan with an environment question for cloud runs. *)
 module QuestionnaireConditional
-    runtime () = QuestionnaireSamples::page (1, "Where should the agent run?", Some(value = "Cloud runs add an environment question to this flow."), [
-        Questionnaire::choiceFor (1, 10, "Local workspace"), Questionnaire::choiceFor (1, 20, "Cloud workspace")
-    ], true, [QuestionnaireSamples::next ()])
+    cloudIds () = [30, 40, 50]
+    approvalIds () = [60, 70, 80]
 
-    environment () = QuestionnaireSamples::page (2, "Which cloud environment should it use?", None, [
-        Questionnaire::choiceFor (2, 30, "Preview"), Questionnaire::choiceFor (2, 40, "Staging"), Questionnaire::choiceFor (2, 50, "Isolated sandbox")
-    ], true, [QuestionnaireSamples::back (), QuestionnaireSamples::next ()])
+    runtime () = QuestionnaireSamples::page (1, "Where should the agent run?", Some(value = "Cloud runs add an environment question to this flow."), QuestionnaireSamples::choices (1, [10, 20], ["Local workspace", "Cloud workspace"]), true, [QuestionnaireSamples::next ()])
 
-    approval () = QuestionnaireSamples::page (3, "When should the agent request approval?", None, [
-        Questionnaire::choiceFor (3, 60, "Before writing files"), Questionnaire::choiceFor (3, 70, "Before running commands"), Questionnaire::choiceFor (3, 80, "Only for sensitive actions")
-    ], true, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Save execution plan"])
+    environment () = QuestionnaireSamples::page (2, "Which cloud environment should it use?", None, QuestionnaireSamples::choices (2, cloudIds (), ["Preview", "Staging", "Isolated sandbox"]), true, [QuestionnaireSamples::back (), QuestionnaireSamples::next ()])
+
+    approval () = QuestionnaireSamples::page (3, "When should the agent request approval?", None, QuestionnaireSamples::choices (3, approvalIds (), ["Before writing files", "Before running commands", "Only for sensitive actions"]), true, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Save execution plan"])
 
     saved () =
-        value = Questionnaire::summaryChoice
-        cloud = Questionnaire::summaryField (2, "Environment", [value (30, "preview"), value (40, "staging"), value (50, "isolated")])
+        cloud = QuestionnaireSamples::summary (2, "Environment", cloudIds (), ["preview", "staging", "isolated"])
         Questionnaire::notification ("Execution plan saved", [
-            Questionnaire::summaryField (1, "Runtime", [value (10, "local"), value (20, "cloud")]),
+            QuestionnaireSamples::summary (1, "Runtime", [10, 20], ["local", "cloud"]),
             cloud(absent = "Not applicable"),
-            Questionnaire::summaryField (3, "Approval", [value (60, "writes"), value (70, "commands"), value (80, "sensitive")])
+            QuestionnaireSamples::summary (3, "Approval", approvalIds (), ["writes", "commands", "sensitive"])
         ])
 
     (** What the example shows. *)
     export view () =
         forCloud = Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))
-        conditionalStep = Questionnaire::singleQuestion (2, true, [30, 40, 50])
-        questions = [Questionnaire::singleQuestion (1, true, [10, 20]), conditionalStep(condition = forCloud), Questionnaire::singleQuestion (3, true, [60, 70, 80])]
+        conditionalStep = Questionnaire::singleQuestion (2, true, cloudIds ())
+        questions = [Questionnaire::singleQuestion (1, true, [10, 20]), conditionalStep(condition = forCloud), Questionnaire::singleQuestion (3, true, approvalIds ())]
         local = shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [10]))
         QuestionnaireSamples::guided (questions, 1, [local], [Questionnaire::currentProgress (), runtime (), environment (), approval (), saved ()])

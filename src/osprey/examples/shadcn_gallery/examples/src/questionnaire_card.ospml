@@ -34,12 +34,10 @@ module QuestionnaireCard
         bound (2, "3", 60, "Full review handoff")
     ]), 2)
 
-    created () =
-        values = Questionnaire::summaryChoice
-        Questionnaire::notification ("Agent task created", [
-            Questionnaire::summaryField (1, "Task", [values (10, "fix"), values (20, "refactor"), values (30, "docs")]),
-            Questionnaire::summaryField (2, "Handoff", [values (40, "summary"), values (50, "files"), values (60, "review")])
-        ])
+    created () = Questionnaire::notification ("Agent task created", [
+        QuestionnaireSamples::summary (1, "Task", [10, 20, 30], ["fix", "refactor", "docs"]),
+        QuestionnaireSamples::summary (2, "Handoff", [40, 50, 60], ["summary", "files", "review"])
+    ])
 
     (** What the example shows. *)
     export view () =

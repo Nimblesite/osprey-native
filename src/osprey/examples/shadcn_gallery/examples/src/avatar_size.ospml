@@ -6,20 +6,5 @@ import shadcn_ui::Elements
 
 (** Upstream's `avatar-size`. *)
 module AvatarSize
-    photo () = "https://github.com/shadcn.png"
-
     (** What the example shows. *)
-    export view () = Elements::box ("flex flex-wrap items-center gap-2 grayscale", [
-        Avatar::root ([Avatar::sm ()], [
-            Avatar::image (photo (), "@shadcn", ""),
-            Avatar::fallback [Elements::said "CN"]
-        ]),
-        Avatar::root ([], [
-            Avatar::image (photo (), "@shadcn", ""),
-            Avatar::fallback [Elements::said "CN"]
-        ]),
-        Avatar::root ([Avatar::lg ()], [
-            Avatar::image (photo (), "@shadcn", ""),
-            Avatar::fallback [Elements::said "CN"]
-        ])
-    ])
+    export view () = Elements::box ("flex flex-wrap items-center gap-2 grayscale", mapList ([[Avatar::sm ()], [], [Avatar::lg ()]], \props => DisplaySamples::avatar (props, "https://github.com/shadcn.png", "@shadcn", "CN")))

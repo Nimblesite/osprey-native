@@ -2,9 +2,16 @@
 namespace shadcn_examples
 
 import shadcn_ui::Accordion
+import shadcn_ui::AspectRatio
 import shadcn_ui::Attachment
+import shadcn_ui::Avatar
+import shadcn_ui::Checkbox
 import shadcn_ui::Elements
+import shadcn_ui::Label
 import shadcn_ui::NativeSelect
+import shadcn_ui::Resizable
+import shadcn_ui::Separator
+import shadcn_ui::Skeleton
 import shadcn_ui::ToggleGroup
 
 (** One Unsplash photo entry shared by `attachment-demo` and `attachment-image`. *)
@@ -77,6 +84,9 @@ module NativeSelectSamples
         NativeSelect::option ("cancelled", pickText (rtl, "Cancelled", "ملغي"))
     ])
 
+    (** A labelled `<optgroup>` built from `[value, label]` pairs. *)
+    export groupPairs (name, pairs) = NativeSelect::optGroup (name, mapList (pairs, \row => NativeSelect::option (listGet row 0 ?: "", listGet row 1 ?: "")))
+
 (** Shared Accordion item builder. *)
 module AccordionSamples
     (** Standard `<AccordionItem>` with question and answer text. *)
@@ -84,3 +94,49 @@ module AccordionSamples
         Accordion::question [Elements::said asked],
         Accordion::answer [Elements::said answered]
     ])
+
+    (** Standard `<Accordion>` built from `[value, question, answer]` triples. *)
+    export list (opened, widthCls, rows) = Accordion::root (opened, widthCls, mapList (rows, \r => entry (listGet r 0 ?: "", listGet r 1 ?: "", listGet r 2 ?: "")))
+
+(** Shared Resizable, Separator, Label, Skeleton, AspectRatio, and Avatar builders. *)
+module DisplaySamples
+    pane (size, word) = Resizable::panel (size, [Elements::box ("flex h-full items-center justify-center p-6", [Elements::plain (shadcn_ui::TagSpan, "font-semibold", [Elements::said word])])])
+
+    (** Two-panel resizable split (`resizable-handle` and `resizable-vertical`). *)
+    export resizableSplit (vertical, grip, first, second) =
+        kids = [pane (25, first), if grip => Resizable::dividerWithGrip () else Resizable::divider (), pane (75, second)]
+        if vertical => Resizable::vertical ("min-h-[200px] max-w-sm rounded-lg border", kids) else Resizable::group ("min-h-[200px] max-w-sm rounded-lg border", kids)
+
+    (** Standard heading + subtitle + separator + body (`separator-demo` and `separator-rtl`). *)
+    export separatorCard (heading, subtitle, body) = Elements::box ("flex max-w-sm flex-col gap-4 text-sm", [
+        Elements::box ("flex flex-col gap-1.5", [
+            Elements::box ("leading-none font-medium", [Elements::said heading]),
+            Elements::box ("text-muted-foreground", [Elements::said subtitle])
+        ]),
+        Separator::root (),
+        Elements::box ("", [Elements::said body])
+    ])
+
+    (** Checkbox + label pair (`label-demo` and `label-rtl`). *)
+    export checkboxLabel text = Elements::box ("flex gap-2", [Checkbox::root text, Label::root [Elements::said text]])
+
+    (** Avatar + stacked text line placeholders (`skeleton-avatar` and `skeleton-demo`). *)
+    export skeletonRow (rowCls, avatarCls, linesCls, widths) = Elements::box (rowCls, [
+        Skeleton::styled avatarCls,
+        Elements::box (linesCls, mapList (widths, Skeleton::styled))
+    ])
+
+    (** Sample photo inside an `<AspectRatio>` frame. *)
+    export photoRatio (ratio, widthCls) = Elements::styled (AspectRatio::root (ratio, [
+        Elements::photo ("https://avatar.vercel.sh/shadcn1", "Photo", "rounded-lg object-cover grayscale dark:brightness-20")
+    ]), "w-full ${widthCls} rounded-lg bg-muted")
+
+    (** One `<Avatar>` with image and initials fallback. *)
+    export avatar (props, address, alt, initials) = Avatar::root (props, [Avatar::image (address, alt, ""), Avatar::fallback [Elements::said initials]])
+
+    (** Grayscale team avatar group with optional trailing items. *)
+    export avatarTeam trailing = Elements::styled (Avatar::group (listConcat [
+        avatar ([], "https://github.com/shadcn.png", "@shadcn", "CN"),
+        avatar ([], "https://github.com/maxleiter.png", "@maxleiter", "LR"),
+        avatar ([], "https://github.com/evilrabbit.png", "@evilrabbit", "ER")
+    ] trailing), "grayscale")

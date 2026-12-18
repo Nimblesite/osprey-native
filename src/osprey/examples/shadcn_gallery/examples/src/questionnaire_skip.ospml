@@ -5,29 +5,25 @@ import shadcn_ui::Questionnaire
 
 (** An agent brief whose constraints step may be skipped. *)
 module QuestionnaireSkip
-    task () = QuestionnaireSamples::page (1, "What kind of change is this?", Some(value = "Choose the category that best describes the work."), [
-        Questionnaire::choiceFor (1, 10, "New feature"), Questionnaire::choiceFor (1, 20, "Bug fix"), Questionnaire::choiceFor (1, 30, "Refactor")
-    ], true, [QuestionnaireSamples::next ()])
+    taskIds () = [10, 20, 30]
+    constraintIds () = [40, 50, 60]
+    reviewIds () = [70, 80, 90]
 
-    constraints () = QuestionnaireSamples::page (2, "Are there any implementation constraints?", Some(value = "Answer if needed, or intentionally skip this question."), [
-        Questionnaire::choiceFor (2, 40, "Do not add dependencies"), Questionnaire::choiceFor (2, 50, "Do not change the database"), Questionnaire::choiceFor (2, 60, "Preserve the public API"),
-        Questionnaire::input ("Another implementation constraint", "Describe another constraint…")
-    ], false, [QuestionnaireSamples::back (), QuestionnaireSamples::skip (), QuestionnaireSamples::next ()])
+    task () = QuestionnaireSamples::page (1, "What kind of change is this?", Some(value = "Choose the category that best describes the work."), QuestionnaireSamples::choices (1, taskIds (), ["New feature", "Bug fix", "Refactor"]), true, [QuestionnaireSamples::next ()])
 
-    review () = QuestionnaireSamples::page (3, "How should the work be reviewed?", Some(value = "Choose the checks the agent should complete before handoff."), [
-        Questionnaire::choiceFor (3, 70, "Run the test suite"), Questionnaire::choiceFor (3, 80, "Review the final diff"), Questionnaire::choiceFor (3, 90, "Tests and diff review")
-    ], true, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Submit brief"])
+    constraints () = QuestionnaireSamples::page (2, "Are there any implementation constraints?", Some(value = "Answer if needed, or intentionally skip this question."), listAppend (QuestionnaireSamples::choices (2, constraintIds (), ["Do not add dependencies", "Do not change the database", "Preserve the public API"])) (Questionnaire::input ("Another implementation constraint", "Describe another constraint…")), false, [QuestionnaireSamples::back (), QuestionnaireSamples::skip (), QuestionnaireSamples::next ()])
+
+    review () = QuestionnaireSamples::page (3, "How should the work be reviewed?", Some(value = "Choose the checks the agent should complete before handoff."), QuestionnaireSamples::choices (3, reviewIds (), ["Run the test suite", "Review the final diff", "Tests and diff review"]), true, [QuestionnaireSamples::back (), QuestionnaireSamples::submit "Submit brief"])
 
     saved () =
-        value = Questionnaire::summaryChoice
-        notes = Questionnaire::summaryField (2, "Constraints", [value (40, "no-dependencies"), value (50, "no-migrations"), value (60, "preserve-api")])
+        notes = QuestionnaireSamples::summary (2, "Constraints", constraintIds (), ["no-dependencies", "no-migrations", "preserve-api"])
         Questionnaire::notification ("Agent brief submitted", [
-            Questionnaire::summaryField (1, "Task", [value (10, "feature"), value (20, "fix"), value (30, "refactor")]),
+            QuestionnaireSamples::summary (1, "Task", taskIds (), ["feature", "fix", "refactor"]),
             notes(skipped = "Skipped"),
-            Questionnaire::summaryField (3, "Review", [value (70, "tests"), value (80, "diff"), value (90, "both")])
+            QuestionnaireSamples::summary (3, "Review", reviewIds (), ["tests", "diff", "both"])
         ])
 
     (** What the example shows. *)
     export view () =
-        questions = [QuestionnaireSamples::question (1, true, false, false, [10, 20, 30]), QuestionnaireSamples::question (2, false, false, true, [40, 50, 60]), QuestionnaireSamples::question (3, true, false, false, [70, 80, 90])]
+        questions = [QuestionnaireSamples::question (1, true, false, false, taskIds ()), QuestionnaireSamples::question (2, false, false, true, constraintIds ()), QuestionnaireSamples::question (3, true, false, false, reviewIds ())]
         QuestionnaireSamples::guided (questions, 1, [], [Questionnaire::currentProgress (), task (), constraints (), review (), saved ()])

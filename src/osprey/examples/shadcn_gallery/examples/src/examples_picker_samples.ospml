@@ -20,6 +20,9 @@ module SelectSamples
     (** A labelled `<SelectGroup>`. *)
     export group (name, items) = Select::group (listConcat [Select::label [Elements::said name]] items)
 
+    (** A labelled `<SelectGroup>` built from `[value, label]` pairs. *)
+    export groupPairs (name, pairs) = group (name, mapList (pairs, \row => option (listGet row 0 ?: "", listGet row 1 ?: "")))
+
     (** Standard fruit options, optionally with placeholder, extra fruits, and disabled Grapes. *)
     export fruits (withPlaceholder, allFive, disableGrapes) =
         base = [option ("apple", "Apple"), option ("banana", "Banana"), option ("blueberry", "Blueberry")]

@@ -52,3 +52,9 @@ module QuestionnaireSamples
     export hosted (questions, start, answers, content) = match Questionnaire::hosted (questions, start, answers, content)
         Success form => form
         Error message => Elements::said message
+
+    (** Builds `Questionnaire::choiceFor` options for question `q` from parallel `ids` and `labels`. *)
+    export choices (q, ids, labels) = mapList (toList (range (0, length ids)), \i => Questionnaire::choiceFor (q, listGet ids i ?: 0, listGet labels i ?: ""))
+
+    (** Builds a `Questionnaire::summaryField` from parallel `ids` and `slugs`. *)
+    export summary (q, title, ids, slugs) = Questionnaire::summaryField (q, title, mapList (toList (range (0, length ids)), \i => Questionnaire::summaryChoice (listGet ids i ?: 0, listGet slugs i ?: "")))

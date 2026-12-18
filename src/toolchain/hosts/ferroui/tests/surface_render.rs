@@ -20,6 +20,27 @@ use crate::surface_scene::{Placement, Prepared, measure_scene};
 
 use super::{collect_handles, headless_render_window, on_ui_thread, release_all, shown_from_json, with_root};
 
+fn linear_paint(angle: f32, from: Tint, to: Tint) -> Paint {
+    Paint::Linear { angle, from: (from, 0.0), to: (to, 1.0), oklab: false }
+}
+
+fn attach_headless_window() -> (cabi::FerroHandle, std::rc::Rc<Host>) {
+    let win = cabi::create("Window").expect("headless window");
+    let host = Host::new();
+    host.attach(win).expect("attach window");
+    (win, host)
+}
+
+fn adopt_horizontal(host: &std::rc::Rc<Host>, children: serde_json::Value, scenes: HashMap<usize, Scene>) {
+    host.adopt_for_test(shown_from_json(
+        &[("root", json!({"kind": "stack", "axis": "horizontal", "children": children}))],
+        None,
+        scenes,
+        vec![],
+    ));
+    host.redraw();
+}
+
 pub(super) fn adopt_single_scene(host: &std::rc::Rc<Host>, scene: Scene, event: i64) {
     let mut scenes = HashMap::new();
     scenes.insert(0, scene);
@@ -131,12 +152,7 @@ fn rich_scene(width: f32, height: f32, zoom: f32) -> Scene {
                 bevel: true,
                 dashes: vec![4.0, 2.0],
             },
-            paint: Paint::Linear {
-                angle: 90.0,
-                from: (Tint::Hsl([0.05, 0.8, 0.5, 1.0]), 0.0),
-                to: (Tint::Hsl([0.55, 0.8, 0.5, 1.0]), 1.0),
-                oklab: false,
-            },
+            paint: linear_paint(90.0, Tint::Hsl([0.05, 0.8, 0.5, 1.0]), Tint::Hsl([0.55, 0.8, 0.5, 1.0])),
             transform: None,
             depth: 7.0,
         },
@@ -314,10 +330,7 @@ fn lettering_weight_measured_alignment_gradients_and_dashes_use_cabi() {
         let from_tint = Tint::Rgb([0.1, 0.2, 0.9, 1.0]);
         let to_tint = Tint::Rgb([0.9, 0.2, 0.1, 0.2]);
         let solid = paint_brush(&Paint::Solid(from_tint), bounds);
-        let grad = paint_brush(
-            &Paint::Linear { angle: 90.0, from: (from_tint, 0.0), to: (to_tint, 1.0), oklab: false },
-            bounds,
-        );
+        let grad = paint_brush(&linear_paint(90.0, from_tint, to_tint), bounds);
         assert!(solid > 0 && grad > 0 && grad != solid, "gradient brush must be distinct from solid");
 
         // Dashed bevel stroke produces a distinct pen handle from an undashed miter pen.
@@ -328,9 +341,7 @@ fn lettering_weight_measured_alignment_gradients_and_dashes_use_cabi() {
         // Render real scenes in a headless FerroUI window and verify pixels for all four #87 fixes.
         surface::ensure_registered().expect("register OspreySceneSurface");
         let render_scene = |shapes: Vec<Shape>| -> (usize, usize, Vec<[u8; 4]>) {
-            let win = cabi::create("Window").expect("headless window");
-            let host = Host::new();
-            host.attach(win).expect("attach window");
+            let (win, host) = attach_headless_window();
             let scene = Scene { width: 0.0, height: 0.0, zoom: 0.0, atlas: vec![], shapes, access: vec![] };
             adopt_single_scene(&host, scene, 1);
             let frame = headless_render_window(win, 200.0, 100.0).expect("render headless window");
@@ -384,12 +395,7 @@ fn lettering_weight_measured_alignment_gradients_and_dashes_use_cabi() {
                 ]
                 .into(),
                 outline: Outline::Fill,
-                paint: Paint::Linear {
-                    angle: 0.0,
-                    from: (Tint::Rgb([1.0, 0.0, 0.0, 1.0]), 0.0),
-                    to: (Tint::Rgb([0.0, 0.0, 1.0, 1.0]), 1.0),
-                    oklab: false,
-                },
+                paint: linear_paint(0.0, Tint::Rgb([1.0, 0.0, 0.0, 1.0]), Tint::Rgb([0.0, 0.0, 1.0, 1.0])),
                 transform: None,
                 depth: 1.0,
             },
@@ -439,23 +445,14 @@ fn queued_scene_size_drops_when_removed_and_resolves_new_ordinal_when_moved() {
         let mut scenes = HashMap::new();
         scenes.insert(0, rich_scene(400.0, 300.0, 1.0));
         scenes.insert(1, rich_scene(200.0, 300.0, 1.0));
-        host.adopt_for_test(shown_from_json(
-            &[(
-                "root",
-                json!({
-                    "kind": "stack",
-                    "axis": "horizontal",
-                    "children": [
-                        {"kind": "scene", "sceneRow": 0, "event": 7},
-                        {"kind": "scene", "sceneRow": 1, "event": 9}
-                    ]
-                }),
-            )],
-            None,
+        adopt_horizontal(
+            host,
+            json!([
+                {"kind": "scene", "sceneRow": 0, "event": 7},
+                {"kind": "scene", "sceneRow": 1, "event": 9}
+            ]),
             scenes,
-            vec![],
-        ));
-        host.redraw();
+        );
         let handles1 = collect_handles(root);
         let scene_handles: Vec<_> =
             handles1.iter().copied().filter(|&h| cabi::type_of(h) == scene_tid).collect();
@@ -470,23 +467,14 @@ fn queued_scene_size_drops_when_removed_and_resolves_new_ordinal_when_moved() {
         // Frame 2: remove the panel scene, put a button at its old ordinal 9, and move main scene to ordinal 3.
         let mut scenes2 = HashMap::new();
         scenes2.insert(0, rich_scene(400.0, 300.0, 1.0));
-        host.adopt_for_test(shown_from_json(
-            &[(
-                "root",
-                json!({
-                    "kind": "stack",
-                    "axis": "horizontal",
-                    "children": [
-                        {"kind": "scene", "sceneRow": 0, "event": 3},
-                        {"kind": "button", "label": "Keep", "event": 9}
-                    ]
-                }),
-            )],
-            None,
+        adopt_horizontal(
+            host,
+            json!([
+                {"kind": "scene", "sceneRow": 0, "event": 3},
+                {"kind": "button", "label": "Keep", "event": 9}
+            ]),
             scenes2,
-            vec![],
-        ));
-        host.redraw();
+        );
         assert_eq!(
             surface::live_ordinal_for_test(panel_handle),
             None,
@@ -518,9 +506,7 @@ fn only_a_scene_that_changed_is_painted_again() {
     let _serial = crate::ffi::test_support::serial();
     on_ui_thread(move || {
         surface::ensure_registered().expect("register OspreySceneSurface");
-        let window = cabi::create("Window").expect("headless window");
-        let host = Host::new();
-        host.attach(window).expect("attach window");
+        let (window, host) = attach_headless_window();
         let _told = host.listen();
         let mut scene = rich_scene(200.0, 100.0, 1.0);
         let revision = |scene: &Scene, ordinal: i64| {

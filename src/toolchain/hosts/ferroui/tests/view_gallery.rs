@@ -176,6 +176,16 @@ fn tabs_json(selected: &str, event: i64) -> serde_json::Value {
     ]})
 }
 
+fn assert_clean(host: &std::rc::Rc<Host>, label: &str) {
+    assert!(host.diagnostics().is_empty(), "unexpected {label} diagnostics: {:?}", host.diagnostics());
+}
+
+fn assert_selected_one(handles: &[cabi::FerroHandle], kind: &str, expected: i64) {
+    let found = handles_of(handles, kind);
+    assert_eq!(found.len(), 1, "expected 1 {kind}");
+    assert_eq!(cabi::get_i64(found[0], "SelectedIndex", -99), expected, "{kind} initial SelectedIndex");
+}
+
 fn assert_combo(handle: cabi::FerroHandle, index: i64, selected: &str, label: &str) {
     assert_eq!(cabi::get_i64(handle, "SelectedIndex", -99), index, "{label} SelectedIndex");
     assert_eq!(cabi::get_str(handle, "SelectionBoxItem"), selected, "{label} SelectionBoxItem");
@@ -217,11 +227,7 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         // answers with its own frame (and menus) whenever a prior test opened it.
         assert!(host.menus().iter().any(|m| m.title == "Edit"));
 
-        assert!(
-            host.diagnostics().is_empty(),
-            "unexpected host/C ABI diagnostics: {:?}",
-            host.diagnostics()
-        );
+        assert_clean(host, "host/C ABI");
         let handles = collect_handles(root);
         let texts = texts_of(&handles, "TextBlock", "Text");
         for expected in [
@@ -321,17 +327,9 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         assert_combo(combos[0], 0, "Choose module…", "first picker");
         assert_combo(combos[1], 1, "Delay 5", "second picker");
         assert_combo(combos[2], -1, "", "unselected picker");
-        assert!(
-            host.diagnostics().is_empty(),
-            "unexpected dark-mode picker diagnostics: {:?}",
-            host.diagnostics()
-        );
-        let tabs = handles_of(&handles, "TabControl");
-        assert_eq!(tabs.len(), 1);
-        assert_eq!(cabi::get_i64(tabs[0], "SelectedIndex", -99), 1, "TabControl initial SelectedIndex");
-        let lists = handles_of(&handles, "ListBox");
-        assert_eq!(lists.len(), 1);
-        assert_eq!(cabi::get_i64(lists[0], "SelectedIndex", -99), 1, "ListBox initial SelectedIndex");
+        assert_clean(host, "dark-mode picker");
+        assert_selected_one(&handles, "TabControl", 1);
+        assert_selected_one(&handles, "ListBox", 1);
 
         // Reconcile with a newly appended choice selected, and switch to light theme foreground.
         host.set_dark(false);
@@ -360,11 +358,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
         let combos2 = handles_of(&handles2, "ComboBox");
         assert_eq!(combos2.len(), 1);
         assert_combo(combos2[0], 3, "Reverb 9", "appended choice");
-        assert!(
-            host.diagnostics().is_empty(),
-            "unexpected light-mode picker diagnostics: {:?}",
-            host.diagnostics()
-        );
+        assert_clean(host, "light-mode picker");
 
         release_all(handles2);
     });

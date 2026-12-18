@@ -177,9 +177,13 @@ module Nodes
         after = control (writing(writingLook = inner), "Border", \() => applied settings, \w => node (w, content))
         after(writingLook = writing.writingLook)
 
+    bgOf theme = toned ("Background", colour (theme, "background", ""))
+
+    boolText on = Pick::either (on, "True", "False")
+
     themed (writing, theme, content) =
         inner = look theme
-        bordered (writing, inner, listConcat (toned ("Background", colour (theme, "background", ""))) [setting ("Padding", "${satMul inner.lookGap 3}")], content)
+        bordered (writing, inner, listConcat (bgOf theme) [setting ("Padding", "${satMul inner.lookGap 3}")], content)
 
     words (worn, content, role, tone) =
         _ = Ferro::text ("Text", content)
@@ -201,7 +205,15 @@ module Nodes
         _ = stacked (writing, ui::Vertical)
         Ferro::text ("Margin", "24")
 
+    stack (writing, axis, kids) = container (writing, "StackPanel", \() => stacked (writing, axis), kids)
+
+    paddedStack (writing, kids) = container (writing, "StackPanel", \() => padded writing, kids)
+
     said (writing, content, role, tone) = leaf (writing, "TextBlock", \() => words (writing.writingLook, content, role, tone))
+
+    bodyText (writing, content) = said (writing, content, ui::Body, ui::Primary)
+
+    captionText (writing, content) = said (writing, content, ui::Caption, ui::Secondary)
 
     text (content, role) = ui::Text(content = content, role = role, tone = ui::Primary)
 
@@ -216,12 +228,12 @@ module Nodes
 
     labelled (label, enabled) =
         _ = Ferro::text ("Content", label)
-        Ferro::text ("IsEnabled", Pick::either (enabled, "True", "False"))
+        Ferro::text ("IsEnabled", boolText enabled)
 
     // A press that delivers `key` to the choice `bind` whatever its value: a tab, a row, a disclosure.
     choosing (writing, label, bind, key) = control (writing, "Button", \() => Ferro::text ("Content", label), \w => issue (w, ui::ChoiceInput(action = bind), Pressed(key = key), "Click", ""))
 
-    flagging (writing, label, on, bind) = control (writing, "CheckBox", \() => labelled (label, true) + Ferro::text ("IsChecked", Pick::either (on, "True", "False")), \w => issue (w, ui::FlagInput(action = bind), Read, "IsCheckedChanged", "IsChecked"))
+    flagging (writing, label, on, bind) = control (writing, "CheckBox", \() => labelled (label, true) + Ferro::text ("IsChecked", boolText on), \w => issue (w, ui::FlagInput(action = bind), Read, "IsCheckedChanged", "IsChecked"))
 
     field (writing, value, prompt, bind) = control (writing, "TextBox", \() => typed (value, prompt), \w => issue (w, ui::TextInput(action = bind), Read, "TextChanged", "Text"))
 
@@ -256,7 +268,7 @@ module Nodes
 
     alerted (writing, title, message, visible, dismiss) = match visible
         false => writing
-        true => container (writing, "StackPanel", \() => padded writing, [text (title, ui::Title), text (message, ui::Body), ui::Button(label = "OK", symbol = "", role = ui::Prominent, enabled = true, action = dismiss)])
+        true => paddedStack (writing, [text (title, ui::Title), text (message, ui::Body), ui::Button(label = "OK", symbol = "", role = ui::Prominent, enabled = true, action = dismiss)])
 
     sided (side, aside, pane) = match side
         ui::Leading => [aside, pane]
@@ -282,40 +294,40 @@ module Nodes
     *)
     export node (writing, n) = match n
         ui::Text content role tone => said (writing, content, role, tone)
-        ui::Stack axis children => container (writing, "StackPanel", \() => stacked (writing, axis), children)
-        ui::Section title footer children => container (writing, "StackPanel", \() => padded writing, listConcat [text (title, ui::Heading)] (listConcat children [text (footer, ui::Caption)]))
-        ui::Screen title subtitle toolbar children => container (writing, "StackPanel", \() => padded writing, listConcat [text (title, ui::Title), text (subtitle, ui::Caption), ui::Stack(axis = ui::Horizontal, children = toolbar)] children)
-        ui::Split panes => container (writing, "StackPanel", \() => stacked (writing, ui::Horizontal), panes)
+        ui::Stack axis children => stack (writing, axis, children)
+        ui::Section title footer children => paddedStack (writing, listConcat [text (title, ui::Heading)] (listConcat children [text (footer, ui::Caption)]))
+        ui::Screen title subtitle toolbar children => paddedStack (writing, listConcat [text (title, ui::Title), text (subtitle, ui::Caption), ui::Stack(axis = ui::Horizontal, children = toolbar)] children)
+        ui::Split panes => stack (writing, ui::Horizontal, panes)
         ui::Layer children => container (writing, "Grid", none, children)
         ui::Framed style content => bordered (writing, within (writing.writingLook, style), surface (writing.writingLook, style), content)
         ui::Themed theme content => themed (writing, theme, content)
-        ui::Dialog title body dismiss => container (writing, "StackPanel", \() => padded writing, [text (title, ui::Title), body, ui::Button(label = "Close", symbol = "", role = ui::Plain, enabled = true, action = dismiss)])
+        ui::Dialog title body dismiss => paddedStack (writing, [text (title, ui::Title), body, ui::Button(label = "Close", symbol = "", role = ui::Plain, enabled = true, action = dismiss)])
         ui::ContextMenu body _ => node (writing, body)
-        ui::Aside side aside pane _ _ _ _ _ => container (writing, "StackPanel", \() => stacked (writing, ui::Horizontal), sided (side, aside, pane))
+        ui::Aside side aside pane _ _ _ _ _ => stack (writing, ui::Horizontal, sided (side, aside, pane))
         ui::Tabs tabs selected bind => tabbed (writing, tabs, selected, bind)
         ui::Slot key => slotted (writing, key)
-        ui::Pair label value => said (writing, "${label}  ${value}", ui::Body, ui::Primary)
+        ui::Pair label value => bodyText (writing, "${label}  ${value}")
         ui::Badge label _ tone => said (writing, label, ui::Caption, tone)
-        ui::Label label _ => said (writing, label, ui::Body, ui::Primary)
-        ui::Icon symbol => said (writing, symbol, ui::Caption, ui::Secondary)
+        ui::Label label _ => bodyText (writing, label)
+        ui::Icon symbol => captionText (writing, symbol)
         ui::Link label address => said (writing, "${label} (${address})", ui::Body, ui::Accent)
         ui::Spacer => leaf (writing, "Border", none)
         ui::Divider => leaf (writing, "Separator", none)
-        ui::Segments _ label => said (writing, label, ui::Caption, ui::Secondary)
-        ui::Empty _ title detail => container (writing, "StackPanel", \() => padded writing, [text (title, ui::Heading), text (detail, ui::Caption)])
-        ui::Progress label detail => container (writing, "StackPanel", \() => stacked (writing, ui::Vertical), [text (label, ui::Body), text (detail, ui::Caption)])
+        ui::Segments _ label => captionText (writing, label)
+        ui::Empty _ title detail => paddedStack (writing, [text (title, ui::Heading), text (detail, ui::Caption)])
+        ui::Progress label detail => stack (writing, ui::Vertical, [text (label, ui::Body), text (detail, ui::Caption)])
         ui::Meter label amount total tone => said (writing, "${label} ${amount}/${total}", ui::Body, tone)
-        ui::Swatch name _ _ => said (writing, name, ui::Body, ui::Primary)
+        ui::Swatch name _ _ => bodyText (writing, name)
         ui::Rows rows _ bind => listed (writing, rows, bind)
         ui::Button label _ _ enabled action => button (writing, label, enabled, action)
-        ui::Field label value prompt _ _ _ bind => field (said (writing, label, ui::Caption, ui::Secondary), value, prompt, bind)
+        ui::Field label value prompt _ _ _ bind => field (captionText (writing, label), value, prompt, bind)
         ui::Toggle label on bind => flagging (writing, label, on, bind)
-        ui::Picker label choices selected bind => picker (said (writing, label, ui::Caption, ui::Secondary), choices, selected, bind)
+        ui::Picker label choices selected bind => picker (captionText (writing, label), choices, selected, bind)
         ui::Disclosure title expanded bind children => disclosed (writing, title, expanded, bind, children)
         ui::Alert title message visible dismiss => alerted (writing, title, message, visible, dismiss)
-        ui::Editor label value _ _ _ _ edit _ => field (said (writing, label, ui::Caption, ui::Secondary), value, "", edit)
+        ui::Editor label value _ _ _ _ edit _ => field (captionText (writing, label), value, "", edit)
         ui::RichText _ _ => unsupported (writing, "rich-text")
-        ui::Typeset _ spoken => said (writing, spoken, ui::Body, ui::Primary)
+        ui::Typeset _ spoken => bodyText (writing, spoken)
         ui::Image _ _ _ _ => unsupported (writing, "image")
         ui::Video _ _ _ _ _ => unsupported (writing, "video")
         ui::Board _ _ _ _ _ _ _ _ _ => unsupported (writing, "board")
@@ -346,7 +358,7 @@ module Nodes
         _ = Ferro::text ("Title", title)
         _ = Ferro::number ("Width", 1200.0)
         _ = Ferro::number ("Height", 800.0)
-        _ = applied (toned ("Background", colour (theme, "background", "")))
+        _ = applied (bgOf theme)
         written = slotted (Writing(writingIssued = earlier, writingRegions = regions, writingLook = look theme), Surfaces::rootKey)
         _ = Ferro::close ()
         match Ferro::commit ()

@@ -180,19 +180,21 @@ module AdditionCases
 
     faulty (source, expected) = { source = source, expected = expected }
 
+    missing (kind, role, key, body) = faulty ("{\"kind\":\"${kind}\"${body}}", "a math node of kind `${kind}` is missing its ${role}`${key}`")
+
     (** [UI-COMPONENTS-MATH]: decoding refuses an unknown kind, a missing kind, field or child, a non-array `items`, a non-object node and non-string text or symbol with the exact diagnostic. *)
     export mathRefusals () = forEachList ([
-    faulty ("{\"kind\":\"foo\"}", "a math node has the unknown kind `foo`"), faulty ("{\"kind\":\"root\"}", "a math node of kind `root` is missing its child `body`"),
+    faulty ("{\"kind\":\"foo\"}", "a math node has the unknown kind `foo`"), missing ("root", "child ", "body", ""),
     faulty ("{\"kind\":\"seq\",\"items\":7}", "a math node of kind `seq` has a non-array `items`"), faulty ("7", "a math node must be an object"),
     faulty ("{\"kind\":\"sym\",\"text\":7}", "a math node of kind `sym` has a non-string `text`"), faulty ("{\"kind\":\"op\",\"symbol\":7,\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}", "a math node of kind `op` has a non-string `symbol`"),
     faulty ("{}", aMathNodeIs), faulty ("{\"kind\":7}", aMathNodeIs),
-    faulty ("{\"kind\":\"sym\"}", "a math node of kind `sym` is missing its `text`"), faulty ("{\"kind\":\"seq\"}", "a math node of kind `seq` is missing its `items`"),
-    faulty ("{\"kind\":\"seq\",\"items\":[{},{}]}", aMathNodeIs), faulty ("{\"kind\":\"binder\"}", "a math node of kind `binder` is missing its `symbol`"),
-    faulty ("{\"kind\":\"binder\",\"symbol\":\"∀\"}", "a math node of kind `binder` is missing its `names`"), faulty ("{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[]}", "a math node of kind `binder` is missing its child `body`"),
-    faulty ("{\"kind\":\"sup\"}", "a math node of kind `sup` is missing its child `base`"), faulty ("{\"kind\":\"sup\",\"base\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `sup` is missing its child `script`"),
-    faulty ("{\"kind\":\"op\",\"symbol\":\"=\"}", "a math node of kind `op` is missing its child `left`"), faulty ("{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `op` is missing its child `right`"),
-    faulty ("{\"kind\":\"big\"}", "a math node of kind `big` is missing its `symbol`"), faulty ("{\"kind\":\"big\",\"symbol\":\"∑\"}", "a math node of kind `big` is missing its child `lower`"),
-    faulty ("{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `big` is missing its child `upper`"), faulty ("{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}}", "a math node of kind `big` is missing its child `body`"),
+    missing ("sym", "", "text", ""), missing ("seq", "", "items", ""),
+    faulty ("{\"kind\":\"seq\",\"items\":[{},{}]}", aMathNodeIs), missing ("binder", "", "symbol", ""),
+    missing ("binder", "", "names", ",\"symbol\":\"∀\""), missing ("binder", "child ", "body", ",\"symbol\":\"∀\",\"names\":[]"),
+    missing ("sup", "child ", "base", ""), missing ("sup", "child ", "script", ",\"base\":{\"kind\":\"num\",\"text\":\"1\"}"),
+    missing ("op", "child ", "left", ",\"symbol\":\"=\""), missing ("op", "child ", "right", ",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}"),
+    missing ("big", "", "symbol", ""), missing ("big", "child ", "lower", ",\"symbol\":\"∑\""),
+    missing ("big", "child ", "upper", ",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}"), missing ("big", "child ", "body", ",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}"),
     ], refusedCase)
 
     (** [UI-COMPONENTS-MEDIA]: an image and a video tell as leaves with their media fields and take no control ordinal. *)
@@ -429,10 +431,12 @@ module AdditionCases
         expectTold (ui::Typeset(math = ui::Sym "x", spoken = "x equals two"), "{kind=\"math\",math={kind=\"sym\",text=\"x\"},spoken=\"x equals two\"}")
         toldAndDelivered (Editors::editor ("Proof", "one", 3, [], probe::Typed, probe::Load), "{kind=\"editor\",label=\"Proof\",value=\"one\",inline=?false,cursor=#3,focusEpoch=#0,marks=[],event=#0,placeEvent=#1}", editorEvents ())
         toldAndDelivered (Boards::interactive ("board", 2, true, "background", true, probe::Increment, probe::Typed, probe::Load), "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"background\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}", cameraEvents ())
-        expectTold (Boards::board ("board", 2, true, probe::Increment, probe::Typed), "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"\",panning=?false,event=#0,lassoEvent=#1}")
-        binds (drawnOf (Boards::board ("board", 2, true, probe::Increment, probe::Typed)), 2)
-        toldAndDelivered (Ui::zoomed (2.0, 100.0, 50.0, [], [], probe::Typed), "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0}", [sceneOf probe::Typed])
-        expect (memberReal (membersOf (Ui::zoomed (0.0, 100.0, 50.0, [], [], probe::Typed)), "zoom", 1.0), 0.0)
+        board = Boards::board ("board", 2, true, probe::Increment, probe::Typed)
+        expectTold (board, "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"\",panning=?false,event=#0,lassoEvent=#1}")
+        binds (drawnOf board, 2)
+        zoom = \factor => Ui::zoomed (factor, 100.0, 50.0, [], [], probe::Typed)
+        toldAndDelivered (zoom 2.0, "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0}", [sceneOf probe::Typed])
+        expect (memberReal (membersOf (zoom 0.0), "zoom", 1.0), 0.0)
 
     rowTexts cap = join (mapList (Requests::rows (Requests::ask ("t", cap)), \row => "${row.askedField}:${row.askedNumber}:${row.askedText}")) "|"
 

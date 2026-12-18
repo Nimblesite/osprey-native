@@ -76,8 +76,10 @@ module Accordion
         button = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagButton, SlotAccordionTrigger, [], kids), [CnAccordionTrigger]), "-mx-2 px-2 group/accordion-trigger relative flex flex-1 items-start justify-between border border-transparent transition-all outline-none aria-disabled:pointer-events-none aria-disabled:opacity-50"), ButtonRole, "")
         Elements::named (Elements::plain (TagHeading, "flex", [button]), OtherRole, Elements::heard button)
 
-    // The answer of the item `value`, there only while it is open and named by its question.
-    content (value, words, one : Element) = Elements::shownWhile (one(label = words), keeper (), Named(name = value))
+    // The answer of the item `value`, there only while it is open, marked `data-open` then as Base UI's panel is, and named by its question.
+    content (value, words, one : Element) =
+        chosen = Named(name = value)
+        Elements::shownWhile (Elements::opened (one(label = words), keeper (), chosen, false), keeper (), chosen)
 
     (** `<AccordionContent>`: the answer, with 4 points over it as upstream's page has [SHADCN-ACCORDION-ROOM]. *)
     export answer kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotAccordionContent, [], [Elements::dressed (Elements::plain (TagDiv, "pt-1 h-(--accordion-panel-height) data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4", kids), [CnAccordionContentInner])]), [CnAccordionContent]), "overflow-hidden"), OtherRole, "")

@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import design::BoxStyle design::Edit design::Edges design::Corners shadcn_ui::Want shadcn_ui::ChartPlot ui::Axis
+# osprey import design::BoxStyle design::Edit design::Edges design::Corners shadcn_ui::Want shadcn_ui::ChartPlot shadcn_ui::ChartTooltipView ui::Axis
 
 # Where something is drawn, in points.
 type Area {
@@ -135,11 +135,12 @@ union Standing {
     Lifted
 }
 
-# What upstream keeps moving: a spinner's turn and a skeleton's fading.
+# What upstream keeps moving: a spinner's turn, a skeleton's fading and a panel's opening.
 union Motion {
     Resting
     Spinning
     Pulsing
+    Unfolding
 }
 
 # How a box is laid out: CSS's computed values, read once.
@@ -333,6 +334,7 @@ union Mark {
     Outline { fill: String, stroke: String, width: Float, points: List<Float> }
     Lettered { fill: String, size: Float, weight: Int, x: Float, y: Float, text: String }
     ChartDrawing { plot: ChartPlot, legend: Bool, tooltip: Bool }
+    ChartTooltipDrawing { tooltip: ChartTooltipView }
 }
 
 # A picture: the part of the plane it shows, and its marks from the back.

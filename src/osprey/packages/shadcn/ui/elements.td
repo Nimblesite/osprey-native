@@ -260,6 +260,14 @@ type NumberedArt {
     art: Art
 }
 
+# A panel opening or closing: how much of it showed when it turned, how much it shows at the end, and the frame it began on.
+type Unfold {
+    number: Int
+    from: Float
+    toward: Float
+    began: Option<Float>
+}
+
 # A tree of components on a page: how it is dressed, what a person has changed, where it stands, and what it has open over the page.
 type Mounted {
     title: String
@@ -272,4 +280,6 @@ type Mounted {
     arts: List<NumberedArt>
     touch: Touch
     lively: Bool
+    unfolded: List<Int>
+    unfolds: List<Unfold>
 }

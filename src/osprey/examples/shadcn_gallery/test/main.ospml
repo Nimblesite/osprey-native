@@ -461,7 +461,7 @@ written (slug, words) =
 
 // The frames on the page at `slug` with no example that matches upstream's yet.
 waiting slug = match Layout::laid (shadcn_content::BaseUI, slug, 640.0, false)
-    Success flow => filterList (Layout::names flow, \name => shadcn_examples::Shown::find name == None && !listContains (mapList (gallery::AccordionExamples::all (), \(one : shadcn::DisclosureGroup) => one.name)) name)
+    Success flow => filterList (Layout::names flow, \name => shadcn_examples::Shown::find name == None)
     Error reason => [reason]
 
 test ("a frame draws its example only when it matches upstream's, and otherwise says Coming Soon", \() => ui::Runtime::checked (\() =>

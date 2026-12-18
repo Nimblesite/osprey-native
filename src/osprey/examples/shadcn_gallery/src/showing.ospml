@@ -19,13 +19,10 @@ module Showing
 
     painted (one : shadcn_ui::Mounted) = Show(mounted = one, shapes = Mounting::drawn (one, turn), above = Mounting::above (one, lifted), held = Mounting::controls one)
 
-    // Accordion examples are mounted on their own, because they move.
-    moving name = !isEmpty (filterList (AccordionExamples::all (), \(one : shadcn::DisclosureGroup) => one.name == name))
-
     // The example in the preset and direction upstream shows it in (typed for Nimblesite/osprey#661).
     exhibited (setting : shadcn_ui::Setting, name, one : shadcn_examples::Exhibited, left, top, wide) = Mounting::begun (setting(preset = one.preset, mirrored = one.mirrored), name, one.view, left + rim, top, wide - rim * 2.0)
 
-    mounted (setting, name, left, top, wide) = if moving name => [] else match shadcn_examples::Shown::find name
+    mounted (setting, name, left, top, wide) = match shadcn_examples::Shown::find name
         Some one => [exhibited (setting, name, one, left, top, wide)]
         None => []
 
@@ -66,8 +63,11 @@ module Showing
     (** Whether anything near the screen keeps moving. *)
     export stirring (shows : List<Show>, window) = !isEmpty (filterList (shows, \show => near (window, show.mounted)))
 
-    (** The examples at the moment `clock`, in milliseconds: those that keep moving near the screen are drawn again. *)
-    export played (shows : List<Show>, window, clock) = mapList (shows, \show => if near (window, show.mounted) => painted (Mounting::ticked (show.mounted, clock)) else show)
+    (** The examples at the moment `clock`, in milliseconds: those that keep moving near the screen are drawn again, what they have open placed in `seen`. *)
+    export played (shows : List<Show>, window, seen, clock) = mapList (shows, \show => if near (window, show.mounted) => painted (Mounting::ticked (show.mounted, seen, clock)) else show)
+
+    (** The examples with their panels where they end, for a person who asks for less motion. *)
+    export stilled (shows : List<Show>, window) = mapList (shows, \show => if isEmpty show.mounted.unfolds => show else painted (Mounting::stilled (show.mounted, window)))
 
     // `button-size-demo` on its page is "size demo".
     title name = join (listDrop (split name "-" ?: []) 1) " "

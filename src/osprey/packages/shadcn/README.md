@@ -17,7 +17,7 @@ Components, parts, variants, sizes, states and appearance (`design::Light | desi
 
 ## Scene components
 
-Use `shadcn_ui::Accordions` with a `shadcn::DisclosureGroup` to measure a group, position its rows, and draw the scene primitives and accessible controls for the current frame. `shadcn::Disclosures` activates items by `DisclosureKey`, and `shadcn::DisclosureMotion` advances transitions on the host's clock. The component gallery uses this API on the FerroUI WASM canvas.
+`shadcn_ui::Mounting` mounts a tree of components on a page: it lays them out, lets a pointer, keyboard or agent use them, and plays their movement on the host's display frames. An Accordion's panels open and close over upstream's 200 ms ease-out.
 
 ## Legible themes
 

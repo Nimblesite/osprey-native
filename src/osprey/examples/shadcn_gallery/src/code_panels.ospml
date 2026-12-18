@@ -3,23 +3,10 @@ namespace gallery
 
 (** Draws and operates the source below a preview. *)
 module CodePanels
-    quoted text = match jsonQuote text
-        Success literal => literal
-        Error reason => "\"\n// ${reason}\n\""
-
-    item (row : shadcn::Disclosure) =
-        "        shadcn::Disclosure(id = ${quoted row.id},\n            question = ${quoted row.question}, answer = ${quoted row.answer},\n            disabled = ${row.disabled})"
-
-    accordion (example : shadcn::DisclosureGroup) =
-        first = "        name = ${quoted example.name}, multiple = ${example.multiple}, boxed = ${example.boxed},"
-        rows = join (mapList (example.items, item)) ",\n"
-        split ("source () =\n    shadcn::DisclosureGroup(\n${first}\n        items = [\n${rows}\n        ])") "\n" ?: []
-
-    source name = match filterList (AccordionExamples::all (), \one => one.name == name)
-        [example, ..._] => accordion example
-        [] => match shadcn_examples::Code::find name
-            "" => []
-            text => split text "\n" ?: []
+    // The example's own file, line by line.
+    source name = match shadcn_examples::Code::find name
+        "" => []
+        text => split text "\n" ?: []
 
     (** Prepares a panel unless the pinned preview hides its code. *)
     export panel (name, frame : shadcn_ui::Area, hidden, opened) =

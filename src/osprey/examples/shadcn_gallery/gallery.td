@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import shadcn_ui::Mounted shadcn_ui::Setting shadcn_ui::Area shadcn_ui::LaidAccordion shadcn::DisclosureMove shadcn::DisclosureKey shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
+# osprey import shadcn_ui::Mounted shadcn_ui::Setting shadcn_ui::Area shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action, from the canvas numbered `tile` down the page.
 union Act {
@@ -115,7 +115,6 @@ type Laid {
     ground: Rgba
     anchors: List<Anchor>
     codes: List<CodePanel>
-    examples: List<LaidAccordion>
     shows: List<Show>
     waiting: List<String>
     tiles: List<Tile>
@@ -129,7 +128,6 @@ type Window {
 
 # A typed article control held down by the pointer.
 union PressTarget {
-    AccordionPress { key: DisclosureKey }
     LinkPress { address: String }
     CodePress { name: String }
     CopyPagePress
@@ -145,12 +143,10 @@ type Store {
     down: Bool
     last: String
     navigation: Navigation
-    expanded: List<DisclosureKey>
     openCode: List<String>
     copiedPage: Bool
     armed: Option<PressTarget>
     page: Laid
-    moving: List<DisclosureMove>
     clock: Float
     ticking: Bool
     calm: Bool

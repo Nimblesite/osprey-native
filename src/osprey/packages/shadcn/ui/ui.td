@@ -11,6 +11,11 @@ type Area {
     tall: Float
 }
 
+type ScenePoint {
+    x: Float
+    y: Float
+}
+
 # One display frame the browser told.
 type Told {
     now: Float
@@ -327,7 +332,7 @@ type Seat {
 union Mark {
     Outline { fill: String, stroke: String, width: Float, points: List<Float> }
     Lettered { fill: String, size: Float, weight: Int, x: Float, y: Float, text: String }
-    ChartDrawing { plot: ChartPlot, legend: Bool }
+    ChartDrawing { plot: ChartPlot, legend: Bool, tooltip: Bool }
 }
 
 # A picture: the part of the plane it shows, and its marks from the back.
@@ -341,6 +346,7 @@ type Touch {
     over: List<Int>
     held: Int
     clock: Float
+    point: Option<ScenePoint>
 }
 
 # A control where it stands on the page.

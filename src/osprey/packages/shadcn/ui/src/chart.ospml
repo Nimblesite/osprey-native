@@ -339,6 +339,86 @@ module Chart
         wide = foldList (series, 0.0, \(all, one : ChartSeries) => all + chip + before + Painter::wide (look, one.label)) + toFloat (satSub (listLength series) 1) * apart
         items (theme, look, series, area.left + (area.wide - wide) / 2.0, area.top + below, depth)
 
+    hovered (geometry : ChartGeometry, pointer : Option<ScenePoint>) = match pointer
+        Some point => match filterList (geometry.bands, \(one : ChartBand) => Areas::contains (one.area, point.x, point.y))
+            [one, ..._] => Some(value = one)
+            [] => None
+        None => None
+
+    valueText value = match floatToInt value
+        Success number => if toFloat number == value => "${number}" else "${value}"
+        Error _ => "${value}"
+
+    tipLook theme =
+        use text <- andThen (worded (theme, shadcn::TokenForeground))
+        classes = split (StyleTables::classes (Nova, CnChartTooltip)) " " ?: []
+        edits = foldList (classes, [], \(all, class) => listConcat all (shadcn::Utilities::read (theme, class) ?: []))
+        Success(value = design::Styles::styled (text, edits))
+
+    rail (theme, look : design::BoxStyle, area : Area, one : ChartSeries, value, depth) =
+        use ink <- andThen (seriesColour (theme, one.colour))
+        use faded <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
+        text = valueText value
+        chip = Area(left = area.left, top = area.top + 3.0, wide = 10.0, tall = 10.0)
+        label = Painter::words (look(ink = faded), one.label, area.left + 18.0, area.top, depth)
+        amount = Painter::words (look, text, area.left + area.wide - Painter::wide (look, text), area.top, depth)
+        Success(value = listConcat (Painter::fill (ink, chip, 2.0, depth)) (listConcat label amount))
+
+    rows (theme, look, area : Area, names : List<ChartSeries>, values, depth) = match names
+        [] => Success(value = [])
+        [one, ...rest] => match values
+            [value, ...others] =>
+                use mine <- andThen (rail (theme, look, area, one, value, depth))
+                use more <- andThen (rows (theme, look, area(top = area.top + 18.0), rest, others, depth))
+                Success(value = listConcat mine more)
+            [] => Error(message = "a chart tooltip is missing a series value")
+
+    longest (look, plot : ChartPlot, datum : ChartDatum) =
+        measure = \text => Painter::wide (look, text)
+        labels = foldList (plot.series, 0.0, \(sofar, one : ChartSeries) => max sofar (measure one.label))
+        values = foldList (datum.values, 0.0, \(sofar, value) => max sofar (measure (valueText value)))
+        max (measure datum.label) (labels + values + 26.0)
+
+    tipPosition (frame : Area, band : ChartBand, point : ScenePoint, wide, tall) =
+        center = band.area.left + band.area.wide / 2.0
+        after = center + 10.0
+        left = if after + wide <= frame.left + frame.wide => after else max frame.left (center - 10.0 - wide)
+        top = min (frame.top + frame.tall - tall) (max frame.top (point.y + 10.0))
+        Area(left = left, top = top, wide = wide, tall = tall)
+
+    rowAt (plot : ChartPlot, row) = match listGet plot.data row
+        Success data => Success(value = data)
+        Error _ => Error(message = "chart band ${row} has no row")
+
+    tip (theme, plot : ChartPlot, frame, band : ChartBand, point, depth) =
+        use data <- andThen (rowAt (plot, band.row))
+        use look <- andThen (tipLook theme)
+        wide = max 128.0 (longest (look, plot, data) + 20.0)
+        panel = tipPosition (frame, band, point, wide, 28.0 + toFloat (length plot.series) * 18.0)
+        inside = Area(left = panel.left + 10.0, top = panel.top + 22.0, wide = wide - 20.0, tall = panel.tall - 22.0)
+        use values <- andThen (rows (theme, look, inside, plot.series, data.values, depth))
+        text = look.text
+        heading = Painter::words (look(text = text(weight = 500)), band.label, inside.left, panel.top + 6.0, depth)
+        Success(value = listConcat (Painter::box (look, panel, depth)) (listConcat heading values))
+
+    (** A chart drawn with the active band's cursor and tooltip, when the pointer is over a data band. *)
+    export paintedAt (theme, plot : ChartPlot, hasLegend, area : Area, depth, point) =
+        use reserved <- andThen (if hasLegend && !isEmpty plot.series => legendTall theme else Success(value = 0.0))
+        frame = area(tall = area.tall - reserved)
+        use geometry <- andThen (laid (plot, frame))
+        use shapes <- andThen (drawn (theme, plot, geometry, depth))
+        key = Area(left = area.left + plot.margins.left, top = area.top + frame.tall - plot.margins.bottom, wide = area.wide - plot.margins.left - plot.margins.right, tall = reserved)
+        use labels <- andThen (if reserved > 0.0 => legend (theme, plot.series, key, depth) else Success(value = []))
+        base = listConcat shapes labels
+        match hovered (geometry, point)
+            Some band => match point
+                Some mouse =>
+                    use tint <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMuted))
+                    use panel <- andThen (tip (theme, plot, frame, band, mouse, satAdd depth 1))
+                    Success(value = listConcat (Painter::fill (tint, band.area, 0.0, depth)) (listConcat base panel))
+                None => Success(value = base)
+            None => Success(value = base)
+
     (** Draws a chart in its allocated scene area, with room below the plot for a legend when requested.
     # Examples
     ```osprey
@@ -358,14 +438,7 @@ module Chart
     3
     ```
     *)
-    export painted (theme, plot : ChartPlot, hasLegend, area : Area, depth) =
-        use reserved <- andThen (if hasLegend && !isEmpty plot.series => legendTall theme else Success(value = 0.0))
-        frame = area(tall = area.tall - reserved)
-        use geometry <- andThen (laid (plot, frame))
-        use shapes <- andThen (drawn (theme, plot, geometry, depth))
-        key = area(top = area.top + frame.tall, tall = reserved)
-        use labels <- andThen (if reserved > 0.0 => legend (theme, plot.series, key, depth) else Success(value = []))
-        Success(value = listConcat shapes labels)
+    export painted (theme, plot, hasLegend, area, depth) = paintedAt (theme, plot, hasLegend, area, depth, None)
 
     (** A chart container which measures and draws its plot in its actual space on the scene.
     # Examples
@@ -382,8 +455,13 @@ module Chart
     true 1
     ```
     *)
-    export figure (plot, hasLegend, label, classes) =
-        paper = Art(view = Area(left = 0.0, top = 0.0, wide = 1.0, tall = 1.0), marks = [ChartDrawing(plot = plot, legend = hasLegend)])
-        surface = Elements::named (Elements::drawing (paper, "size-full"), OtherRole, label)
+    export figure (plot, hasLegend, label, classes) = paper (plot, hasLegend, false, label, classes)
+
+    (** A chart with a tooltip for the data under the pointer. *)
+    export interactive (plot, hasLegend, label, classes) = paper (plot, hasLegend, true, label, classes)
+
+    paper (plot, hasLegend, hasTip, label, classes) =
+        picture = Art(view = Area(left = 0.0, top = 0.0, wide = 1.0, tall = 1.0), marks = [ChartDrawing(plot = plot, legend = hasLegend, tooltip = hasTip)])
+        surface = Elements::named (Elements::drawing (picture, "size-full"), OtherRole, label)
         chart = Elements::part (TagDiv, SlotChart, [], [surface])
         Elements::styled (chart, "flex aspect-video justify-center text-xs ${classes}")

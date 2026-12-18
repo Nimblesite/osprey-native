@@ -46,7 +46,7 @@ module Oracle
         grown (wardrobe, Dressing::piece (setting, one, wardrobe))
 
     // The page as it is shown, 638 points wide.
-    stage (setting : shadcn_ui::Setting, one) = shadcn_ui::Arranging::stage (standing (setting, shadcn_ui::Living::page one, []), 638.0, None)
+    stage (setting, one) = shadcn_ui::Arranging::stage (standing (setting, shadcn_ui::Living::page one, []), 638.0, None)
 
     grown (wardrobe, piece) = shadcn_ui::Growing::grown (wardrobe, muted, look (), piece)
 
@@ -70,7 +70,7 @@ module Oracle
 
     inOrder (one, other) = satSub (turn one) (turn other)
 
-    flat (box : shadcn_ui::Boxed, left, top, deep) =
+    flat (box, left, top, deep) =
         own = if box.node.piece.style < 0 => [] else [Part(deep = deep, box = box, left = left, top = top)]
         foldList (listSortBy box.spots inOrder, own, \(all, spot : shadcn_ui::Spot) => listConcat all (flat (spot.box, left + spot.x, top + spot.y, satAdd deep 1)))
 
@@ -99,7 +99,7 @@ module Oracle
     offstage place = !isEmpty place && at (place, 0) <= -321.0 && at (place, 2) <= 1.0
 
     // A part has the number of its line, wherever the browser lifted it to.
-    paired (rows, number, places : List<List<float>>, parts : List<Part>, spare, done) = match rows
+    paired (rows, number, places, parts, spare, done) = match rows
         [] => listReverse done
         [_, ...rest] =>
             place = listGet places 0 ?: []
@@ -111,13 +111,13 @@ module Oracle
                     found = listPrepend done (Measured(lit = false, part = part, place = if added => [] else place))
                     if added => paired (rest, next, places, parts, satSub spare 1, found) else paired (rest, next, listDrop places 1, parts, spare, found)
 
-    at (place : List<float>, index) = listGet place index ?: -1.0
+    at (place, index) = listGet place index ?: -1.0
 
     stands (part : Part, place) = isEmpty place || near (part.left, at (place, 0)) && near (part.top, at (place, 1)) && near (part.box.wide, at (place, 2)) && near (part.box.tall, at (place, 3))
 
     said (piece : shadcn_ui::Piece, label) = "${piece.kind} ${piece.role} '${label}' ${piece.facts} ${piece.href}"
 
-    spaceless text = replace text " " "" ?: text
+    spaceless text = replace (replace text " " "" ?: text) "▼" "" ?: text
 
     // The recording cut a long name short at 120 letters, and wrote all the words of an element whose name it did not find.
     named (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
@@ -138,9 +138,11 @@ module Oracle
             other = listGet theirs 0 ?: ""
             unlike (rest, listDrop theirs 1, if one == other => done else listPrepend done "${one}, upstream ${other}")
 
-    // Upstream says nothing of a place that opens a menu where it is pressed: ours is a control that anyone can find.
+    // Upstream says nothing of a place that opens a menu where it is pressed, or of an unlabelled input: ours is a control that anyone can find.
     // Nor does it say what a part is that it gave a name without a role.
-    aimed (own : shadcn_ui::Piece, want : shadcn_ui::Piece) = want.role == shadcn_ui::NoRole && want.label == "" && (own.role == shadcn_ui::ButtonRole && own.facts.popup || own.role == shadcn_ui::OtherRole || own.role == shadcn_ui::NoRole)
+    aimed (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        unlabelled = want.label == "" && own.label != "" && own.role == want.role && structuralEquals (own.facts, want.facts) && own.href == want.href
+        unlabelled || want.role == shadcn_ui::NoRole && want.label == "" && (own.role == shadcn_ui::ButtonRole && own.facts.popup || own.role == shadcn_ui::OtherRole || own.role == shadcn_ui::NoRole)
 
     // Ends what is said of a part that stands exactly where this engine puts the recorded one: the component is right and the engine is not.
     engineMiss = " (the engine puts the recorded part there too)"
@@ -197,11 +199,15 @@ module Oracle
     start (name, one) = if contains (join (recorded ("trees", name)) "\n", "\timg\t") => shadcn_ui::Living::keeping ([], one, shadcn_ui::Nearest(part = shadcn_ui::ComponentAvatar), [shadcn_ui::On]) else []
 
     // Recharts nests its SVG in a resize observer and clipping boxes. A canvas chart draws its marks in one surface.
-    chartMark (ink : shadcn_ui::Mark) = match ink
-        shadcn_ui::ChartDrawing _ _ => true
+    chartMark ink = match ink
+        shadcn_ui::ChartDrawing _ _ _ => true
         _ => false
 
     chartArt (one : shadcn_ui::NumberedArt) = !isEmpty (filterList (one.art.marks, chartMark))
+
+    chartLabels (all, ink) = match ink
+        shadcn_ui::ChartDrawing plot true _ => listConcat all (mapList (plot.series, \(one : shadcn_ui::ChartSeries) => one.label))
+        _ => all
 
     bareChartBox (one : Part) =
         node = one.box.node
@@ -218,15 +224,32 @@ module Oracle
         standsHere = near (mine.left, at (place, 0)) && near (mine.top, at (place, 1)) && near (floor (mine.box.wide + 0.5), at (place, 2)) && near (floor (mine.box.tall + 0.5), at (place, 3))
         if !standsHere => ["chart surface stands at ${mine.left},${mine.top} ${mine.box.wide}x${mine.box.tall}, upstream ${place}"] else if !same => ["chart surface requires the upstream role and an accessible name, found ${own.role} '${own.label}'"] else []
 
+    legendSurface (expected, rest : List<Measured>) = match expected
+        [] => match rest
+            [svg] => Success(value = svg)
+            _ => Error(message = "chart should end in one drawing after its legend")
+        [name, ...more] => match rest
+            [swatch, words, ...other] =>
+                text = words.part.box.node.piece
+                mark = swatch.part.box.node
+                if text.kind == shadcn_ui::Said && text.text == name && mark.piece.kind == shadcn_ui::Holder && mark.look.paint != design::NoPaint => legendSurface (more, other) else Error(message = "chart legend needs the upstream swatch and label for ${name}")
+            _ => Error(message = "chart legend is missing ${name}")
+
+    chartParts (frame, chart, visible, labels) = match visible
+        [outer, ...rest] => match legendSurface (labels, rest)
+            Success svg => listConcat (faults (frame, outer)) (surface (chart, svg))
+            Error message => [message]
+        [] => ["chart is missing its frame"]
+
     alignedParts (name, one, mine, theirs) =
         arts = shadcn_ui::Dressing::arts one
         if isEmpty (filterList (arts, chartArt)) => listConcat (tallied (name, mine, theirs)) (compared (mine, theirs, [])) else
             ours = filterList (mine, \part => !bareChartBox part)
             visible = filterList (theirs, \(one : Measured) => !bareChartBox one.part)
             match ours
-                [frame, chart] => match visible
-                    [outer, svg] => listConcat (faults (frame, outer)) (surface (chart, svg))
-                    _ => tallied (name, ours, visible)
+                [frame, chart] =>
+                    labels = foldList (arts, [], \(all, one : shadcn_ui::NumberedArt) => foldList (one.art.marks, all, chartLabels))
+                    chartParts (frame, chart, visible, labels)
                 _ => listConcat (tallied (name, ours, visible)) (compared (ours, visible, []))
 
     (** Everything in which `shown` differs from the recorded preview `name`. *)
@@ -237,15 +260,17 @@ module Oracle
         mapList (alignedParts (name, one, mine, theirs), \line => "${name}: ${line}")
 
     // A recorded part among others of a popup, where the engine puts it.
-    loosely (parts : List<Part>) = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(lit = false, part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))
+    loosely parts = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(lit = false, part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))
 
     areaOf (parts : List<Part>, number) = match filterList (parts, \(part : Part) => part.box.node.piece.number == number)
         [part, ..._] => shadcn_ui::Area(left = part.left, top = part.top, wide = part.box.wide, tall = part.box.tall)
         [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
 
-    popup (setting, page) = \(one : shadcn_ui::Afloat) =>
+    popup (setting : shadcn_ui::Setting, page, shown) = \(one : shadcn_ui::Afloat) =>
         anchor = areaOf (page, one.anchor)
-        spot = shadcn_ui::Popups::placed (one.place, standing (setting, one.element, shadcn_ui::Popups::variables (anchor, window)), anchor, window)
+        valueArea = areaOf (page, shadcn_ui::Popups::triggerValueNumber (shown, one.anchor))
+        node = standing (setting, one.element, shadcn_ui::Popups::variables (anchor, window))
+        spot = shadcn_ui::Popups::positioned (one.place, one.element, node, anchor, valueArea, window, setting.mirrored)
         flat (spot.box, spot.x, spot.y, 0)
 
     layered (theme, source) = \(one : preview::Layer) =>
@@ -298,7 +323,7 @@ module Oracle
                 exhibit = preview::Exhibits::used (preview::Exhibits::begun (source, 0.0, 0.0), change.control, change.way)
                 node = grown (preview::Shelf::wardrobe (theme, false, source), preview::Exhibits::current exhibit)
                 want = mapList (loosely (flat (shadcn_ui::Arranging::stage (node, 638.0, None), 0.0, 0.0, 0)), signalled change)
-                over = popups (title, mapList (mapList (shadcn_ui::Living::afloat after, popup (setting, page)), \parts => filterList (parts, \part => !unseen part)), mapList (change.layers, layered (theme, source)))
+                over = popups (title, mapList (mapList (shadcn_ui::Living::afloat after, popup (setting, page, after)), \parts => filterList (parts, \part => !unseen part)), mapList (change.layers, layered (theme, source)))
                 mapList (listConcat (listConcat (tallied (title, page, want)) (compared (page, want, []))) over, \line => "${title}: ${line}")
 
     // Whether the recorded control is one that nobody sees.

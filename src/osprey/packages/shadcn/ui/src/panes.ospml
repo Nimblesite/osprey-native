@@ -130,11 +130,11 @@ module Panes
         [] => None
         [one, ...rest] => if one.number == number => Some(value = one.art) else artwork (rest, number)
 
-    picture (theme, arts, turn, node : Grown, look, area : Area, limit, depth) =
+    picture (theme, arts, touch : Touch, node : Grown, look, area : Area, limit, depth) =
         if node.piece.art < 0 || !shows (limit, area.left + area.wide / 2.0, area.top + area.tall / 2.0) => [] else
             match artwork (arts, node.piece.art)
                 None => []
-                Some art => Arts::drawn (theme, Arts::turned (art, turn), look, area, depth)
+                Some art => Arts::tracked (theme, Arts::turned (art, turned (touch, node.dress.lay)), look, area, depth, touch.point)
 
     // A text field's words use its inline direction and the padding on that side.
     entered (node : Grown, look : design::BoxStyle, area : Area, depth) = if
@@ -188,7 +188,7 @@ module Panes
         area = Area(left = left, top = top, wide = box.wide, tall = box.tall)
         below = if isEmpty edits && above == None => None else Some(value = look)
         inner = within (box, look, area, limit)
-        own = listConcat (clipped (seen, node.dress.lay, area, limit, depth)) (listConcat (picture (theme, arts, turned (touch, node.dress.lay), node, seen, area, limit, depth)) (entered (node, seen, area, depth)))
+        own = listConcat (clipped (seen, node.dress.lay, area, limit, depth)) (listConcat (picture (theme, arts, touch, node, seen, area, limit, depth)) (entered (node, seen, area, depth)))
         said = foldList (box.runs, own, words (seen, node.piece.number, all, below != None, left, top, inner, depth))
         foldList (ordered box.spots, said, \(sofar, spot : Spot) => if spot.box.node.dress.lay.hidden => sofar else listConcat sofar (pane (theme, arts, touch, spot.box, left + spot.x, top + spot.y, all, below, inner, depth)))
 

@@ -17,12 +17,20 @@ module ChartExample
     shadcn_ui::ChartSeries(label = "Mobile", colour = shadcn_ui::ChartSolid(colour = design::Colours::solid (96, 165, 250)))
     ]
 
-    (** The same data with optional grid lines, axis labels and a legend. *)
-    export bars (labels, grid, legend) =
+    (** The same data with optional grid lines and axis labels. *)
+    export model (labels, grid) =
         axis = shadcn_ui::ChartAxis(labels = labels, tall = 30.0, tickMargin = 10.0)
         margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
-        model = shadcn_ui::ChartPlot(series = series (), data = visits (), margins = margins, axis = axis, grid = grid, radius = 4.0, mirrored = false, least = 0.0, most = 320.0, ticks = [0.0, 80.0, 160.0, 240.0, 320.0])
-        Chart::figure (model, legend, "Desktop and mobile visits from January to June", "min-h-[200px] w-full")
+        shadcn_ui::ChartPlot(series = series (), data = visits (), margins = margins, axis = axis, grid = grid, radius = 4.0, mirrored = false, least = 0.0, most = 320.0, ticks = [0.0, 80.0, 160.0, 240.0, 320.0])
+
+    (** What the chart measures. *)
+    export label () = "Desktop and mobile visits from January to June"
+
+    (** The chart's responsive frame size in these examples. *)
+    export classes () = "min-h-[200px] w-full"
+
+    (** The chart with optional grid lines, axis labels and a legend. *)
+    export bars (labels, grid, legend) = Chart::figure (model (labels, grid), legend, label (), classes ())
 
     (** What the example shows. *)
     export view () = bars (false, false, false)

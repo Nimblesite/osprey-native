@@ -92,7 +92,7 @@ module Arts
     turnedMark (middleX, middleY, angle) = \(one : Mark) => match one
         Outline fill stroke width points => Outline(fill = fill, stroke = stroke, width = width, points = gathered (mapList (pairs points, \(point : List<float>) => spun (listGet point 0 ?: 0.0, listGet point 1 ?: 0.0, middleX, middleY, angle))))
         Lettered fill size weight x y text => Lettered(fill = fill, size = size, weight = weight, x = listGet (spun (x, y, middleX, middleY, angle)) 0 ?: x, y = listGet (spun (x, y, middleX, middleY, angle)) 1 ?: y, text = text)
-        ChartDrawing _ _ => one
+        ChartDrawing _ _ _ => one
 
     (** `art` turned by `degrees` clockwise about the middle of its view.
     # Examples
@@ -149,10 +149,10 @@ module Arts
             None => []
             Some colour => [shadcn_letters::Letters::drawn (text, listGet at 0 ?: x, listGet at 1 ?: y, size * scale, face, 0.0, solid (colour, look.opacity), depth)]
 
-    drawnMark (theme, look, view, area, scale, depth) = \(one : Mark) => match one
+    drawnMark (theme, look, view, area, scale, depth, point) = \(one : Mark) => match one
         Outline fill stroke width points => listConcat (filled (theme, look, view, area, scale, depth, fill, points)) (stroked (theme, look, view, area, scale, depth, stroke, width, points))
         Lettered fill size weight x y text => worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text)
-        ChartDrawing plot legend => match Chart::painted (theme, plot, legend, area, depth)
+        ChartDrawing plot legend tooltip => match Chart::paintedAt (theme, plot, legend, area, depth, if tooltip => point else None)
             Success shapes => shapes
             Error message => Painter::placed (look, area.left, area.top, Painter::wrap (look, area.wide, message))
 
@@ -171,6 +171,9 @@ module Arts
     4 8.0 8.0 40.0 40.0 255 4.0 1 0.0 24.0 1
     ```
     *)
-    export drawn (theme, art : Art, look : design::BoxStyle, area : Area, depth) =
+    export drawn (theme, art, look, area, depth) = tracked (theme, art, look, area, depth, None)
+
+    (** The picture with any chart tooltip at the pointer's position. *)
+    export tracked (theme, art : Art, look : design::BoxStyle, area : Area, depth, point) =
         view = art.view
-        gathered (mapList (art.marks, drawnMark (theme, look, view, area, fit (view, area), depth)))
+        gathered (mapList (art.marks, drawnMark (theme, look, view, area, fit (view, area), depth, point)))

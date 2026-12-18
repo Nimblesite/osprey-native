@@ -48,5 +48,5 @@ Release green → release `captain:osprey-native`; broadcast "RELEASE[<branch>] 
 
 - One branch, one worktree. Commit every step; only the captain pushes.
 - ❌ kill VS Code processes.
-- Pi: ALWAYS `zai/glm-5.4`.
+- Pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: review every line and fix whatever it breaks.
 - Report: captain, PR, pushes (count, why), merge commit, review verdict, tag, release URL, issues verified.

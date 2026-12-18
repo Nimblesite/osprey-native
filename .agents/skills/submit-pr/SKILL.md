@@ -27,3 +27,7 @@ Captain: never from `main` (branch first); clean tree; `git push`; `gh pr create
 ## 3. Green
 
 Every check green on the last push → done. ❌ merge here: the user's call, or `/release`'s next step. Outside a release, release the lock and broadcast "PR[<branch>] green. Pushes open."
+
+## Pi
+
+ALWAYS `zai/glm-5.4`. You launched it, you own its output: review every line and fix whatever it breaks.

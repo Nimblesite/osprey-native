@@ -62,4 +62,4 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 - 🏷️ **TMC name = repo + harness + number** (`OspreyNativeClaude1`, `OspreyNativeCodex1`, `OspreyNativePi1`). ❌ register without both
 - 🐛 Duplication + dead code = bugs → run [deslop](https://deslop.live/docs/for-ai/). Minimize deps; ❌ build artifacts in git
 - 1 branch, 1 worktree; commit + push regularly; ❌ subagents, linked worktrees, git hooks, commit co-authoring
-- 🤖 Legwork → pi: ALWAYS `zai/glm-5.4`
+- 🤖 Legwork → pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: fix whatever it breaks

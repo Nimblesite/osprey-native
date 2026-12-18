@@ -11,3 +11,4 @@ description: Runs this repo's CI jobs locally, timed, and fixes what fails. Use 
 5. 🪟 A step this host can't run (WinUI on Windows, Android, iOS) → say so, run the nearest equivalent
 6. 🔧 Fix the root cause, rerun that target. ❌ suppressions, skipped tests, dropped assertions, weaker gates
 7. 📋 Post per target: "<target> PASS|FAIL <SHA> <minutes>"
+8. 🤖 Pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: review every line and fix whatever it breaks

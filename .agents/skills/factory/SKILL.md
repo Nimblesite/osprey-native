@@ -21,7 +21,7 @@ one branch → join the factory (shared deadline) → loop { choose → do → c
 - **One deadline, one factory.** `<F>` = `printf '%s@%s' "$(git rev-parse --show-toplevel)" "$(git branch --show-current)" | shasum | cut -c1-8`. Factory messages start `FACTORY[<F>]` and go only to agents named `*-<F>`; ❌ `*` broadcasts; ignore every other tag.
 - **Quality:** pick the item that moves [AGENTS.md](../../../AGENTS.md)'s "Every session leaves the software better" furthest.
 - **Clean machine:** kill your own stray processes and delete your scratch output after each item. ❌ touching another agent's.
-- **Pi:** ALWAYS `zai/glm-5.4`.
+- **Pi:** ALWAYS `zai/glm-5.4`. You launched it, you own its output: review every line and fix whatever it breaks.
 
 ## 1. Join
 

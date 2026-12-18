@@ -14,3 +14,4 @@ Assume the release is broken and prove where. A clean verdict needs evidence for
 6. ♿ Accessibility and docs: lost labels, roles or keyboard paths; specs, docs and code disagreeing.
 7. ✅ Confirm each finding: input → wrong output, with the command. Unproven → keep attacking or drop it.
 8. 📋 Report severity first, each with its repro, plus the full file list reviewed. Any confirmed regression = release blocked. ❌ run full CI.
+9. 🤖 Pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: review every line and fix whatever it breaks

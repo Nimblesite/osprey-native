@@ -557,6 +557,9 @@ for (const colorScheme of goldenThemes) {
     const canvas = gallery.locator("canvas").first();
     await expect(trigger).toBeVisible();
     await expect(width).toHaveCount(0);
+    const initialSurface = await canvas.boundingBox();
+    expect(initialSurface).not.toBeNull();
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), Math.max(0, Math.floor(initialSurface.y) + 40));
     const button = await trigger.boundingBox();
     expect(button).not.toBeNull();
     const shots = testInfo.outputPath("shots");
@@ -584,6 +587,9 @@ for (const colorScheme of goldenThemes) {
     const email = gallery.getByLabel("البريد الإلكتروني", { exact: true }).first();
     await expect(email).toBeVisible();
     await expect(exactButton(gallery, "تسجيل الدخول").first()).toBeVisible();
+    const initialField = await email.boundingBox();
+    expect(initialField).not.toBeNull();
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), Math.max(0, Math.floor(initialField.y) - 293));
     const field = await email.boundingBox();
     expect(field).not.toBeNull();
     const shots = testInfo.outputPath("shots");
@@ -596,10 +602,12 @@ for (const colorScheme of goldenThemes) {
     const gallery = await openGoldenPage(page, "shadcn/components/base/accordion/", colorScheme);
     const view = exactButton(gallery, "View Code, accordion-demo");
     const copy = exactButton(gallery, "Copy code, accordion-demo");
-    await view.scrollIntoViewIfNeeded();
+    const canvas = gallery.locator("canvas");
+    const initialSurface = await canvas.boundingBox();
+    expect(initialSurface).not.toBeNull();
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), Math.max(0, Math.ceil(initialSurface.y) + 400));
     const button = await view.boundingBox();
     expect(button).not.toBeNull();
-    const canvas = gallery.locator("canvas");
     const shots = testInfo.outputPath("shots");
     const capture = async (state, height) => {
       const surface = await canvas.boundingBox();

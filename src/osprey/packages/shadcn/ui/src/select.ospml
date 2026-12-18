@@ -61,6 +61,10 @@ module Select
     // Told apart while nothing is chosen.
     empty one = Elements::marked (one, choices (), Named(name = ""), Unspoken, [Trait(name = TraitDataPlaceholder, value = ValPresent)], [])
 
+    triggerBase (props, classes, kids, role) =
+        one = Elements::styled (Elements::part (TagButton, SlotSelectTrigger, Elements::orElse (props, usual ()), listAppend kids (chevron ())), classes)
+        Elements::named (one, role, "")
+
     (** `<SelectTrigger size className>`, which opens the list.
 
     # Examples
@@ -74,9 +78,22 @@ module Select
     [SlotSelectTrigger]
     ```
     *)
-    export trigger (props, classes, kids) =
-        one = Elements::styled (Elements::part (TagButton, SlotSelectTrigger, Elements::orElse (props, usual ()), listAppend kids (chevron ())), classes)
-        Elements::opening (empty (Elements::named (one, ComboRole, "")), Press, keeper ())
+    export trigger (props, classes, kids) = Elements::opening (empty (triggerBase (props, classes, kids, ComboRole)), Press, keeper ())
+
+    (** A button-role `<SelectTrigger size className>` for searchable or React Aria selects.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::button ([], "w-full", [shadcn_ui::Select::value [shadcn_ui::Elements::said "Select country"]])
+    print "${view.role} ${view.slots} ${view.facts.popup}"
+    ```
+
+    ```output
+    ButtonRole [SlotSelectTrigger] true
+    ```
+    *)
+    export button (props, classes, kids) = Elements::opening (triggerBase (props, classes, kids, ButtonRole), Press, keeper ())
 
     (** `<SelectValue>`: the words of the chosen item, which its own words are until another is chosen.
 
@@ -92,11 +109,43 @@ module Select
     ```
     *)
     export value kids =
-        one = empty (Slots::div (SlotSelectValue, kids))
+        one = Elements::styled (empty (Slots::div (SlotSelectValue, kids)), "data-placeholder:text-muted-foreground")
         one(echoes = Some(value = choices ()))
 
+    (** `<ListBox aria-label className>` inside a select popup or searchable panel.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::list ("Suggestions", "overflow-y-auto", [shadcn_ui::Select::item ("au", [shadcn_ui::Elements::said "Australia"])])
+    print "${view.tag} ${view.role} ${view.label}"
+    ```
+
+    ```output
+    TagList OtherRole Suggestions
+    ```
+    *)
+    export list (label, classes, kids) = Elements::named (Elements::plain (TagList, classes, kids), OtherRole, label)
+
+    (** A floating select panel positioned beside its trigger so `Select::item` closes it on selection.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Select::panel (shadcn_ui::Below, shadcn_ui::AtStart, 4.0, 0.0, "w-48", [shadcn_ui::Select::list ("Suggestions", "", [])])
+    print "${view.role} ${view.slots}"
+    ```
+
+    ```output
+    OtherRole [SlotPopoverContent]
+    ```
+    *)
+    export panel (side, lined, gap, shift, classes, kids) =
+        window = Elements::styled (Elements::named (Slots::div (SlotPopoverContent, kids), OtherRole, ""), classes)
+        Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+
     framed (alignTrigger, side, lined, gap, shift, classes, kids) =
-        one = Elements::styled (Elements::part (TagDiv, SlotSelectContent, [], [Elements::named (Elements::plain (TagList, "", kids), OtherRole, "")]), classes)
+        one = Elements::styled (Elements::part (TagDiv, SlotSelectContent, [], [list ("", "", kids)]), classes)
         window = if alignTrigger => Elements::so (one, TraitDataAlignTrigger, ValTrue) else one
         Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 

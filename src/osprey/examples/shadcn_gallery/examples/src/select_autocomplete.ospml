@@ -3,32 +3,24 @@ namespace shadcn_examples
 
 import shadcn_ui::Elements
 import shadcn_ui::InputGroup
-import shadcn_ui::Popover
 import shadcn_ui::Select
 
 (** Upstream's `select-autocomplete`. *)
 module SelectAutocomplete
-    trigger () = Elements::named (Elements::styled (Elements::part (shadcn_ui::TagButton, shadcn_ui::SlotSelectTrigger, [shadcn_ui::PropSelectTriggerSize(_0 = shadcn_ui::SelectTriggerSizeDefault)], [
-        Elements::styled (Select::value [Elements::said "Select country"], "text-muted-foreground"),
-        Elements::icon (shadcn_ui::IconChevronDown, "pointer-events-none text-muted-foreground size-4")
-    ]), "w-full"), shadcn_ui::ButtonRole, "")
-
     (** What the example shows. *)
     export view () = Elements::box ("w-full max-w-48", [
         Select::root [
-            Popover::root [
-                Popover::trigger (trigger ()),
-                Popover::beside (shadcn_ui::Below, shadcn_ui::AtStart, 4.0, 0.0, "block w-48 min-w-36 max-h-[524px] p-0 gap-0 rounded-lg text-base overflow-hidden", [
-                    Elements::box ("p-1 pb-0", [
-                        InputGroup::root [
-                            InputGroup::filledInput ("", ""),
-                            InputGroup::addon ([], [Elements::icon (shadcn_ui::IconSearch, "opacity-50")])
-                        ]
-                    ]),
-                    Elements::named (Elements::plain (shadcn_ui::TagList, "max-h-[524px] overflow-y-auto", [
-                        Select::group (mapList (SelectSamples::countries (), \name => SelectSamples::option (name, name)))
-                    ]), shadcn_ui::OtherRole, "Suggestions")
+            Select::button ([], "w-full", [Select::value [Elements::said "Select country"]]),
+            Select::panel (shadcn_ui::Below, shadcn_ui::AtStart, 4.0, 0.0, "block w-48 min-w-36 max-h-[524px] p-0 gap-0 rounded-lg text-base overflow-hidden", [
+                Elements::box ("p-1 pb-0", [
+                    InputGroup::root [
+                        InputGroup::filledInput ("", ""),
+                        InputGroup::addon ([], [Elements::icon (shadcn_ui::IconSearch, "opacity-50")])
+                    ]
+                ]),
+                Select::list ("Suggestions", "max-h-[524px] overflow-y-auto", [
+                    Select::group (mapList (SelectSamples::countries (), \name => SelectSamples::option (name, name)))
                 ])
-            ]
+            ])
         ]
     ])

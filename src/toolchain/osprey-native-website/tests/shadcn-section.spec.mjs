@@ -219,7 +219,14 @@ const verticalGap = async (first, second) => {
   return a && b ? b.y - a.y - a.height : NaN;
 };
 const assertNoDiagnostics = (page) => expect(page.locator("#osprey-diagnostics")).toHaveText("");
-const clipShot = (page, shots, name, clip) => page.screenshot({ path: path.join(shots, `${name}.png`), clip, scale: "css" });
+// The canvas repaints a scrolled or changed window frames after the event, so a shot is kept only once two in a row agree.
+async function clipShot(page, shots, name, clip) {
+  const shoot = () => page.screenshot({ clip, scale: "css" });
+  let last = await shoot();
+  for (let next = await shoot(); !next.equals(last); next = await shoot()) last = next;
+  fs.mkdirSync(shots, { recursive: true });
+  fs.writeFileSync(path.join(shots, `${name}.png`), last);
+}
 
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {
   await trackWasmStarts(page);

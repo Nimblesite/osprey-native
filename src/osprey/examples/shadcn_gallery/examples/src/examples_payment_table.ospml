@@ -1,0 +1,129 @@
+// [SHADCN-GALLERY-SAME] The two payment examples share the same table, selection, menus and sort.
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Checkbox
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Table
+
+(** The payment table used by both component examples. *)
+module PaymentTable
+    across rtl = if rtl => shadcn_ui::AtStart else shadcn_ui::AtEnd
+
+    sel () = [shadcn_ui::Trait(name = shadcn_ui::TraitDataState, value = shadcn_ui::ValSelected)]
+    countKeeper () = shadcn_ui::Own(index = 10)
+    allKeeper () = shadcn_ui::Own(index = 11)
+    sortKeeper () = shadcn_ui::Own(index = 12)
+    anyKeeper () = shadcn_ui::Own(index = 13)
+
+    columnsMenu (rtl, copy) = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::styled (Button::root ([Button::outline ()], [
+            Elements::said (copy ("Columns ", "الأعمدة")),
+            Elements::icon (shadcn_ui::IconChevronDown, "")
+        ]), (copy ("ml-auto", "ms-auto")))),
+        DropdownMenu::aligned (across rtl, (copy ("w-44", "")), [
+            DropdownMenu::group [
+                Elements::styled (DropdownMenu::checkedItem [Elements::said (copy ("status", "الحالة"))], "capitalize"),
+                Elements::styled (DropdownMenu::checkedItem [Elements::said (copy ("email", "البريد الإلكتروني"))], "capitalize"),
+                Elements::styled (DropdownMenu::checkedItem [Elements::said (copy ("amount", "المبلغ"))], "capitalize")
+            ]
+        ])
+    ]
+
+    actionsMenu (rtl, copy) = DropdownMenu::root [
+        DropdownMenu::trigger (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [
+            Elements::icon (shadcn_ui::IconEllipsis, "")
+        ]), (copy ("Open menu", "فتح القائمة")))),
+        DropdownMenu::aligned (across rtl, (copy ("w-44", "w-40")), [
+            DropdownMenu::group [
+                DropdownMenu::label [Elements::said (copy ("Actions", "الإجراءات"))],
+                DropdownMenu::item ([], [Elements::said (copy ("Copy payment ID", "نسخ معرف الدفع"))])
+            ],
+            DropdownMenu::separator (),
+            DropdownMenu::group [
+                DropdownMenu::item ([], [Elements::said (copy ("View customer", "عرض العميل"))]),
+                DropdownMenu::item ([], [Elements::said (copy ("View payment details", "عرض تفاصيل الدفع"))])
+            ]
+        ])
+    ]
+
+    selectAll copy =
+        withRows = foldList ([1, 2, 3, 4, 5], Checkbox::indeterminate (allKeeper (), anyKeeper (), (copy ("Select all", "تحديد الكل"))), \(box, idx) =>
+            Elements::pressing (box, shadcn_ui::Own(index = idx), shadcn_ui::Choose, shadcn_ui::On))
+        Elements::pressing (withRows, countKeeper (), shadcn_ui::Choose, shadcn_ui::Named(name = "5"))
+
+    row (rtl, copy, idx, status, email, amount) =
+        held = shadcn_ui::Own(index = idx)
+        c1 = Elements::pressing (Checkbox::driven (held, shadcn_ui::On, (copy ("Select row", "تحديد الصف"))), anyKeeper (), shadcn_ui::Choose, shadcn_ui::On)
+        check = Elements::pressing (c1, countKeeper (), shadcn_ui::Choose, shadcn_ui::Named(name = "1"))
+        base = Table::row [
+            Table::cell [check],
+            Table::cell [Elements::box ("capitalize", [Elements::said status])],
+            Table::cell [Elements::box ("lowercase", [Elements::said email])],
+            Table::cell [Elements::box ((copy ("text-right font-medium", "text-start font-medium")), [Elements::said amount])],
+            Table::cell [actionsMenu (rtl, copy)]
+        ]
+        Elements::marked (base, held, shadcn_ui::On, shadcn_ui::Unspoken, sel (), [])
+
+    countText value = Elements::shownWhile (Elements::said value, countKeeper (), shadcn_ui::Named(name = value))
+
+    emailSort copy = Elements::pressing (Button::root ([Button::ghost ()], [
+        Elements::said (copy ("Email", "البريد الإلكتروني")),
+        Elements::icon (shadcn_ui::IconArrowUpDown, "")
+    ]), sortKeeper (), shadcn_ui::Flip, shadcn_ui::On)
+
+    payments (rtl, copy) =
+        first = row (rtl, copy, 1, copy ("Success", "ناجح"), "ken99@example.com", copy ("$316.00", "‏٣١٦٫٠٠ US$"))
+        second = row (rtl, copy, 2, copy ("Success", "ناجح"), "Abe45@example.com", copy ("$242.00", "‏٢٤٢٫٠٠ US$"))
+        third = row (rtl, copy, 3, copy ("Processing", "قيد المعالجة"), "Monserrat44@example.com", copy ("$837.00", "‏٨٣٧٫٠٠ US$"))
+        fourth = row (rtl, copy, 4, copy ("Success", "ناجح"), "Silas22@example.com", copy ("$874.00", "‏٨٧٤٫٠٠ US$"))
+        fifth = row (rtl, copy, 5, copy ("Failed", "فشل"), "carmella@example.com", copy ("$721.00", "‏٧٢١٫٠٠ US$"))
+        \sorted => if sorted => [second, fifth, first, third, fourth] else [first, second, third, fourth, fifth]
+
+    (** The payment table with localized labels and logical alignment in Arabic. *)
+    export view rtl =
+        copy = \(english, arabic) => if rtl => arabic else english
+        rows = payments (rtl, copy)
+        filter = copy ("Filter emails...", "تصفية البريد الإلكتروني...")
+        body = Elements::box ("w-full", [
+            Elements::box ("flex items-center py-4", [
+                Elements::styled (Input::root (filter, filter), "max-w-sm"),
+                columnsMenu (rtl, copy)
+            ]),
+            Elements::box ("overflow-hidden rounded-md border", [
+                Table::root [
+                    Table::header [
+                        Table::row [
+                            Table::head [selectAll copy],
+                            Table::head [Elements::said (copy ("Status", "الحالة"))],
+                            Table::head [emailSort copy],
+                            Table::head [Elements::box ((copy ("text-right", "text-start")), [Elements::said (copy ("Amount", "المبلغ"))])],
+                            Table::head []
+                        ]
+                    ],
+                    Table::body [
+                        Elements::shownUntil (Elements::group (rows false), sortKeeper (), shadcn_ui::On),
+                        Elements::shownWhile (Elements::group (rows true), sortKeeper (), shadcn_ui::On)
+                    ]
+                ]
+            ]),
+            Elements::box ((copy ("flex items-center justify-end space-x-2 py-4", "flex items-center justify-end gap-2 py-4")), [
+                Elements::box ("flex-1 text-sm text-muted-foreground", [
+                    countText "0",
+                    countText "1",
+                    countText "5",
+                    Elements::said (copy (" of 5 row(s) selected.", " من 5 صف(وف) محدد."))
+                ]),
+                Elements::box ((copy ("space-x-2", "flex gap-2")), [
+                    Elements::disabled (Button::root ([Button::outline (), Button::sm ()], [Elements::said (copy ("Previous", "السابق"))]), true),
+                    Elements::disabled (Button::root ([Button::outline (), Button::sm ()], [Elements::said (copy ("Next", "التالي"))]), true)
+                ])
+            ])
+        ])
+        withSort = Elements::keeping (Elements::group [body], sortKeeper (), [])
+        withAny = Elements::keeping (Elements::group [withSort], anyKeeper (), [])
+        withAll = Elements::keeping (Elements::group [withAny], allKeeper (), [])
+        withCount = Elements::keeping (Elements::group [withAll], countKeeper (), [shadcn_ui::Named(name = "0")])
+        foldList ([1, 2, 3, 4, 5], withCount, \(acc, idx) => Elements::keeping (Elements::group [acc], shadcn_ui::Own(index = idx), []))

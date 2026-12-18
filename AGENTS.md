@@ -68,5 +68,5 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
   - Your `plan` always says `<skill> <step>: <what> @ <SHA>`; update it on every step change
   - On finishing a step, send the captain `STEP <skill>/<step> <name> PASS|FAIL|DONE @ <SHA>`
   - The captain's `plan` is the process state: `goal` = `<skill> PR #<n> @ <SHA>`, `current_task` = `<step> | open: <unclaimed jobs> | next: <step>`
-  - **Joining mid-process:** `status` → captain = holder of `captain:osprey-native` (or `factory:<F>`); read its plan and the last `GO`. Claim one `open:` job with `STEP <skill>/<step> <name> CLAIM <job>` and start at once; the captain drops it from `open:`. Nothing open → ACK and wait for the next `GO`
+  - **Joining mid-process:** `status` → captain = holder of `captain:osprey-native` (or `factory:<F>`); read its plan and the last `GO`. Claim one `open:` job with `STEP <skill>/<step> <name> CLAIM <job>` and start at once; the captain drops it from `open:`. Nothing open → ACK; the captain hands it a job within 5 minutes
   - Only the captain moves the group on: it broadcasts `GO <skill>/<step> @ <SHA>` once every agent has reported. ❌ running ahead, ❌ lagging; silent 15 minutes → captain pings once, then reassigns its work

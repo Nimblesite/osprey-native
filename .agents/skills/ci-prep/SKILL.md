@@ -8,7 +8,7 @@ description: Runs this repo's full CI suite locally, split across agents and tim
 
 🛑 **Run it all, block nothing.** Every CI job's `make` target runs locally alongside the PR's CI. ❌ holding a push until it finishes: a found fix goes to the captain at once.
 
-1. 🔴 `--failing` → `gh run view <id> --log-failed`; read every line, note test, file, line, error
+1. 🔴 `--failing` → `gh run view <id> --log-failed` for EVERY failed job; list every failure (test, file, line, error). Fix them all, not just the first
 2. ⚡ Fast phase 1 checks: `make -f scripts/make/osprey-native.mk osprey-lints`, `osprey scripts/ci-phases.py --run`, `bash scripts/deslop.sh`
 3. 🏃 Then your assigned CI jobs' targets (`ci.yml` `run:` lines; `make ci` if alone), each under `time`. A red → run just that test to diagnose. A target over half its CI `timeout-minutes` is red: split it ([CI-PHASES])
 4. 🔧 Fix the root cause, rerun that test, send the SHA at once; the suite keeps running. ❌ suppressions, skipped tests, dropped assertions, weaker gates

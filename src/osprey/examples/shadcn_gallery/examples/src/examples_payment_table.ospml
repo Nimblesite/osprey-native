@@ -5,41 +5,44 @@ import shadcn_ui::Button
 import shadcn_ui::DropdownMenu
 import shadcn_ui::Elements
 import shadcn_ui::Input
+import shadcn_ui::Menus
 import shadcn_ui::Table
 
 (** The payment table used by both component examples. *)
 module PaymentTable
+    menuKind () = shadcn_ui::ComponentDropdownMenu
+
     across rtl = if rtl => shadcn_ui::AtStart else shadcn_ui::AtEnd
 
     sortKeeper () = shadcn_ui::Own(index = 12)
 
-    columnsMenu (rtl, copy) = DropdownMenu::root [
+    columnsMenu (rtl, copy) = Menus::root (menuKind ()) [
         DropdownMenu::trigger (Elements::styled (Button::root ([Button::outline ()], [
             Elements::said (copy ("Columns ", "الأعمدة")),
             Elements::icon (shadcn_ui::IconChevronDown, "")
         ]), (copy ("ml-auto", "ms-auto")))),
         DropdownMenu::aligned (across rtl, (copy ("w-44", "")), [
-            DropdownMenu::group [
-                Elements::styled (DropdownMenu::checkedItem [Elements::said (copy ("status", "الحالة"))], "capitalize"),
-                Elements::styled (DropdownMenu::checkedItem [Elements::said (copy ("email", "البريد الإلكتروني"))], "capitalize"),
-                Elements::styled (DropdownMenu::checkedItem [Elements::said (copy ("amount", "المبلغ"))], "capitalize")
+            Menus::group (menuKind ()) [
+                Elements::styled (Menus::checkedItem (menuKind ()) [Elements::said (copy ("status", "الحالة"))], "capitalize"),
+                Elements::styled (Menus::checkedItem (menuKind ()) [Elements::said (copy ("email", "البريد الإلكتروني"))], "capitalize"),
+                Elements::styled (Menus::checkedItem (menuKind ()) [Elements::said (copy ("amount", "المبلغ"))], "capitalize")
             ]
         ])
     ]
 
-    actionsMenu (rtl, copy) = DropdownMenu::root [
+    actionsMenu (rtl, copy) = Menus::root (menuKind ()) [
         DropdownMenu::trigger (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [
             Elements::icon (shadcn_ui::IconEllipsis, "")
         ]), (copy ("Open menu", "فتح القائمة")))),
         DropdownMenu::aligned (across rtl, (copy ("w-44", "w-40")), [
-            DropdownMenu::group [
-                DropdownMenu::label [Elements::said (copy ("Actions", "الإجراءات"))],
-                DropdownMenu::item ([], [Elements::said (copy ("Copy payment ID", "نسخ معرف الدفع"))])
+            Menus::group (menuKind ()) [
+                Menus::label (menuKind ()) [Elements::said (copy ("Actions", "الإجراءات"))],
+                Menus::item (menuKind ()) ([], [Elements::said (copy ("Copy payment ID", "نسخ معرف الدفع"))])
             ],
-            DropdownMenu::separator (),
-            DropdownMenu::group [
-                DropdownMenu::item ([], [Elements::said (copy ("View customer", "عرض العميل"))]),
-                DropdownMenu::item ([], [Elements::said (copy ("View payment details", "عرض تفاصيل الدفع"))])
+            Menus::separator (menuKind ()),
+            Menus::group (menuKind ()) [
+                Menus::item (menuKind ()) ([], [Elements::said (copy ("View customer", "عرض العميل"))]),
+                Menus::item (menuKind ()) ([], [Elements::said (copy ("View payment details", "عرض تفاصيل الدفع"))])
             ]
         ])
     ]

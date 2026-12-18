@@ -90,7 +90,7 @@ ferroui-raw-test:
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
 	  goldens=src/osprey/packages/ferroui/tests/goldens; \
 	  if grep -rlq '^version https://git-lfs.github.com/spec/v1' "$$goldens"; then \
-	    git lfs install --local >/dev/null; \
+	    git lfs install --local --skip-repo >/dev/null; \
 	    git lfs pull https://github.com/Nimblesite/osprey.git --include="$$goldens/**"; \
 	  fi; \
 	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \

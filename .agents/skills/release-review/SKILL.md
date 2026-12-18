@@ -4,7 +4,7 @@ description: Hostile review of this branch (or main HEAD) against the last relea
 ---
 # Release Review 🕵️
 
-🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): joining mid-way → read the captain's plan, claim an `open:` job, start now; plan shows your step, report each step to the captain, move only on its `GO`.
+🔄 **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): read TMC every 5 minutes in a loop; joining mid-way → read the captain's plan, claim an `open:` job, start now; plan shows your step, report each step to the captain, move only on its `GO`.
 
 Assume the release is broken and prove where. A clean verdict needs evidence for every file, not an absence of findings.
 

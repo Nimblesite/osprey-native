@@ -64,7 +64,7 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 - 1 branch, 1 worktree; commit + push regularly; ❌ subagents, linked worktrees, git hooks, commit co-authoring
 - 🤖 Legwork → pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: fix whatever it breaks
 - 🔄 **[TMC-SYNC] Everyone in lockstep on Too Many Cooks:**
-  - Read TMC messages every turn, before anything else
+  - Read TMC messages every turn AND at least every 5 minutes while working with other agents: run a 5-minute loop (cron or wakeup) that reads them, including while waiting on CI or a long command
   - Your `plan` always says `<skill> <step>: <what> @ <SHA>`; update it on every step change
   - On finishing a step, send the captain `STEP <skill>/<step> <name> PASS|FAIL|DONE @ <SHA>`
   - The captain's `plan` is the process state: `goal` = `<skill> PR #<n> @ <SHA>`, `current_task` = `<step> | open: <unclaimed jobs> | next: <step>`

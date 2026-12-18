@@ -47,6 +47,10 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
 
 ## Where it stands (17 December 2026)
 
+On 18 December, the Osprey 0.44.1 build passed all 13 Chromium website journeys, including pointer and keyboard
+input on the FerroUI canvas. The zero-tolerance screenshot suite still found visual differences. The release
+also needs the branch to pass the repository's duplication gate.
+
 The local website embeds FerroUI WASM at the index and all 198 component addresses. The Chromium suite checks the live
 Accordion, Dropdown Menu, Dialog, and Select, including the selected value after the popup closes. It compares 18 exact
 Accordion goldens across three families, two themes and three states, plus six Select goldens. The native app suite
@@ -69,7 +73,7 @@ Source: `shadcn-ui/ui` (MIT) at `e6e247e855b0a72d056db5645541a39399ddf6da`, fold
 | Radix UI tab | 67 pages, 501 previews | `content/docs/components/radix`, `examples/radix` |
 | Components with no style in `@osprey/shadcn` today | 42 | `registry/bases/base/ui` |
 
-The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@osprey/shadcn` has only the older `new-york-v4`.
+The preview renderer uses the package's typed Nova and Rhea style tables. The older C ABI catalogue uses New York v4.
 
 The Osprey content bundle preserves the pinned MDX and sidebar order for all 198 component pages. After updating the pin
 with `make _shadcn-gallery-content UPDATE=1`, regenerate the embedded sources from the repository root with
@@ -153,6 +157,8 @@ Done:
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward
 - [x] View Code, Copy, the family tabs, previous and next
+- [x] View Code highlights the running example's Osprey source. The light and dark source disclosure goldens cover both states.
+- [x] Shown previews with known visual differences display an Unfinished badge.
 - [x] Copy Page on the Components index and component articles at 640 points and wider, with browser pointer and keyboard journeys
 - [x] Copy Page goldens on the Base UI Popover header before and after a successful copy, light and dark
 - [x] Base UI Popover goldens before opening, after keyboard activation and after pointer dismissal, light and dark
@@ -166,11 +172,11 @@ Left:
 - [ ] The page's words for a screen reader, and more roles and states ([osprey#627](https://github.com/Nimblesite/osprey/issues/627))
 - [ ] Clipping to a rounded or scrolled part ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), so a long list inside a preview scrolls
 - [ ] The page keeps its place when a preview is clicked ([FerroUI#2386](https://github.com/wieslawsoltes/FerroUI/pull/2386))
-- [ ] Coloured code, links inside the text, the Copy Page menu and the table of contents
+- [ ] Links inside the text, the Copy Page menu and the table of contents
 - [ ] The opening and closing movements [above](#animations-shadcn-gallery-motion)
 - [ ] Match the upstream preview goldens with zero changed pixels in both themes. Add desktop goldens and captures at each movement checkpoint.
 - [ ] The capture of upstream's examples as an Osprey test in this repository
-- [ ] The `nova` and `rhea` styles in `@osprey/shadcn` itself, so an app gets them from the package
+- [x] Nova and Rhea style tables ship in the package source and cover 386 typed slots.
 
 ## Who does what
 

@@ -32,12 +32,14 @@ module Closing
     Lam("p", Sort(Zero), App(BVar(0), Const("q", []))) BVar(1)
     ```
     *)
+    bindNode (make, name, domain, body, scope) = make (name, close (domain, scope), close (body, listPrepend (scope, name)))
+
     export close (term, scope) = match term
         NVar name => position (scope, name, 0)
         NConst name => proof::Const name []
         NApp head arg => proof::App (close (head, scope)) (close (arg, scope))
-        NLam name domain body => proof::Lam name (close (domain, scope)) (close (body, listPrepend (scope, name)))
-        NPi name domain body => proof::Pi name (close (domain, scope)) (close (body, listPrepend (scope, name)))
+        NLam name domain body => bindNode (\(n, d, b) => proof::Lam n d b, name, domain, body, scope)
+        NPi name domain body => bindNode (\(n, d, b) => proof::Pi n d b, name, domain, body, scope)
         NProp => proof::Sort proof::Zero
 
     position (scope, name, at) = match listGet scope at
@@ -81,16 +83,20 @@ module Propositions
     NPi("·", NApp(NApp(NConst("And"), NVar("p")), NVar("q")), NVar("q"))
     ```
     *)
+    binary (make, left, right) = make (of left, of right)
+
     export of formula = match formula
         Var name => NVar name
         Top => NConst "True"
         Bot => NConst "False"
         Not inner => neg (of inner)
-        And left right => conj (of left, of right)
-        Or left right => disj (of left, of right)
-        Imp left right => arrow (of left, of right)
-        Iff left right => iff (of left, of right)
+        And left right => binary (conj, left, right)
+        Or left right => binary (disj, left, right)
+        Imp left right => binary (arrow, left, right)
+        Iff left right => binary (iff, left, right)
         Forall names inner => props (names, of inner)
+
+    foldBind (names, body, step) = foldList (listReverse names, body, step)
 
     (** `∀ (names : Prop), body`.
     # Examples
@@ -101,7 +107,7 @@ module Propositions
     NPi("p", NProp, NPi("q", NProp, NApp(NVar("p"), NVar("q"))))
     ```
     *)
-    export props (names, body) = foldList (listReverse names, body, \(done, name) => NPi name NProp done)
+    export props (names, body) = foldBind (names, body, \(done, name) => NPi name NProp done)
 
     (** `fun (names : Prop) => body`.
     # Examples
@@ -112,17 +118,19 @@ module Propositions
     NLam("p", NProp, NPi("·", NVar("p"), NVar("p")))
     ```
     *)
-    export lambdas (names, body) = foldList (listReverse names, body, \(done, name) => NLam name NProp done)
+    export lambdas (names, body) = foldBind (names, body, \(done, name) => NLam name NProp done)
 
     v name = NVar name
 
-    conj (left, right) = apply (NConst "And", [left, right])
+    binOp (name, left, right) = apply (NConst name, [left, right])
 
-    disj (left, right) = apply (NConst "Or", [left, right])
+    conj (left, right) = binOp ("And", left, right)
+
+    disj (left, right) = binOp ("Or", left, right)
 
     neg inner = apply (NConst "Not", [inner])
 
-    iff (left, right) = apply (NConst "Iff", [left, right])
+    iff (left, right) = binOp ("Iff", left, right)
 
     to3 (a, b, c) = arrow (a, arrow (b, c))
 
@@ -136,9 +144,11 @@ module Propositions
 
     pr () = ["p", "r"]
 
-    pToR () = arrow (v "p", v "r")
+    arr (a, b) = arrow (v a, v b)
 
-    qToR () = arrow (v "q", v "r")
+    pToR () = arr ("p", "r")
+
+    qToR () = arr ("q", "r")
 
     pqToR () = to3 (v "p", v "q", v "r")
 
@@ -147,12 +157,12 @@ module Propositions
     pOrQ () = disj (v "p", v "q")
 
     definitions () = [
-        def ("True", NProp, props (["r"], arrow (v "r", v "r"))),
+        def ("True", NProp, props (["r"], arr ("r", "r"))),
         def ("False", NProp, props (["r"], v "r")),
         def ("Not", arrow (NProp, NProp), lambdas (["p"], arrow (v "p", NConst "False"))),
         def ("And", to3 (NProp, NProp, NProp), lambdas (pq (), props (["r"], arrow (pqToR (), v "r")))),
         def ("Or", to3 (NProp, NProp, NProp), lambdas (pq (), props (["r"], to3 (pToR (), qToR (), v "r")))),
-        def ("Iff", to3 (NProp, NProp, NProp), lambdas (pq (), conj (arrow (v "p", v "q"), arrow (v "q", v "p")))),
+        def ("Iff", to3 (NProp, NProp, NProp), lambdas (pq (), conj (arr ("p", "q"), arr ("q", "p")))),
     ]
 
     orBranch body = NLam "r" NProp (NLam "f" (pToR ()) (NLam "g" (qToR ()) body))
@@ -160,8 +170,8 @@ module Propositions
     orIntro (name, arg, argType, fn) = thm (name, pq (), arrow (argType, pOrQ ()), NLam arg argType (orBranch (NApp (v fn) (v arg))))
 
     theorems () =
-        pqArr = arrow (v "p", v "q")
-        qpArr = arrow (v "q", v "p")
+        pqArr = arr ("p", "q")
+        qpArr = arr ("q", "p")
         [
         thm ("and_intro", pq (), to3 (v "p", v "q", pAndQ ()), NLam "a" (v "p") (NLam "b" (v "q") (NLam "r" NProp (NLam "k" (pqToR ()) (apply (v "k", [v "a", v "b"])))))),
         thm ("and_cases", pqr (), to3 (pAndQ (), pqToR (), v "r"), NLam "h" (pAndQ ()) (NLam "k" (pqToR ()) (apply (v "h", [v "r", v "k"])))),
@@ -186,9 +196,11 @@ module Propositions
 
 (** The prelude environment, every constant admitted by the kernel's own checks. *)
 module Preludes
-    body constant = match constant.unfolds
-        true => proof::Definition (Closing::close (constant.value, []))
-        false => proof::Theorem (Closing::close (constant.value, []))
+    body constant =
+        closed = Closing::close (constant.value, [])
+        match constant.unfolds
+            true => proof::Definition closed
+            false => proof::Theorem closed
 
     admit (env, constant) =
         statement = Closing::close (constant.statement, [])

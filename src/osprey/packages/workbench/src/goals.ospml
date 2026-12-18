@@ -151,6 +151,12 @@ module Goals
 
     stopped reason = Stuck (Inapplicable reason)
 
+    goalStopped (goal, suffix) = stopped ("the goal `" + Formulas::show goal.target + "` " + suffix)
+
+    goalStuck (goal, found, name, verb) = stuck (goal.target, found, "the goal is `" + Formulas::show goal.target + "`, but `" + name + "` " + verb + " `" + Formulas::show found + "`")
+
+    at (xs, i) = listGet xs i ?: ""
+
     // Replaces the first open goal by `goals`, keeping the rest after them.
     replaced (progress, rest, goals) = Advanced (progress(open = listConcat (goals, rest)))
 
@@ -165,7 +171,7 @@ module Goals
         Exact name => exact (progress, goal, rest, name)
         Apply name => applied (progress, goal, rest, name)
         Absurd name other => absurd (progress, goal, rest, { name = name, other = other })
-        Done => stopped ("the goal `" + Formulas::show goal.target + "` is still open")
+        Done => goalStopped (goal, "is still open")
 
     (** The formula of the hypothesis `name` of `goal`, or `Absent` when the goal holds none by that name.
     # Examples
@@ -194,7 +200,7 @@ module Goals
     assumed (progress, goal, rest, hypothesis) = match Formulas::expandNot goal.target
         Imp premise conclusion => introduced (progress, goal, rest, { hypothesis = hypothesis, premise = premise, conclusion = conclusion })
         Forall names body => bound (progress, goal, rest, { name = hypothesis.name, names = names, body = body })
-        _ => stopped ("the goal `" + Formulas::show goal.target + "` is not an implication to assume")
+        _ => goalStopped (goal, "is not an implication to assume")
 
     introduced (progress, goal, rest, parts) = match holds (parts.hypothesis.formula, parts.premise)
         true => replaced (progress, rest, [Goal(hypotheses = listAppend (goal.hypotheses, parts.hypothesis), target = parts.conclusion)])
@@ -224,8 +230,8 @@ module Goals
         false => stopped ("cases on `" + parts.name + "` names exactly two parts")
 
     cases (progress, goal, rest, split) =
-        first = listGet split.parts.names 0 ?: ""
-        second = listGet split.parts.names 1 ?: ""
+        first = at (split.parts.names, 0)
+        second = at (split.parts.names, 1)
         kept = without (goal, split.parts.name)
         match split.formula
             And left right => replaced (progress, rest, [goal(hypotheses = with (with (kept, first, left), second, right))])
@@ -235,11 +241,11 @@ module Goals
     both (progress, goal, rest) = match goal.target
         And left right => replaced (progress, rest, [goal(target = left), goal(target = right)])
         Iff left right => replaced (progress, rest, [goal(target = Imp left right), goal(target = Imp right left)])
-        _ => stopped ("the goal `" + Formulas::show goal.target + "` is not a conjunction to split")
+        _ => goalStopped (goal, "is not a conjunction to split")
 
     side (progress, goal, rest, left) = match goal.target
         Or first second => replaced (progress, rest, [goal(target = chosen (left, first, second))])
-        _ => stopped ("the goal `" + Formulas::show goal.target + "` is not a disjunction")
+        _ => goalStopped (goal, "is not a disjunction")
 
     chosen (left, first, second) = match left
         true => first
@@ -252,7 +258,7 @@ module Goals
         true => closed (progress, goal, rest)
         false => then formula
 
-    exact (progress, goal, rest, name) = resolved (progress, goal, rest, name, \formula => stuck (goal.target, formula, "the goal is `" + Formulas::show goal.target + "`, but `" + name + "` proves `" + Formulas::show formula + "`"))
+    exact (progress, goal, rest, name) = resolved (progress, goal, rest, name, \formula => goalStuck (goal, formula, name, "proves"))
 
     // `Apply h` with `h : A` on goal `A` closes it, as Lean's `apply` does; otherwise `h` must be an implication.
     applied (progress, goal, rest, name) = resolved (progress, goal, rest, name, \formula => premised (progress, goal, rest, { name = name, formula = formula }))
@@ -263,7 +269,7 @@ module Goals
 
     concluded (progress, goal, rest, parts) = match holds (parts.conclusion, goal.target)
         true => replaced (progress, rest, [goal(target = parts.premise)])
-        false => stuck (goal.target, parts.conclusion, "the goal is `" + Formulas::show goal.target + "`, but `" + parts.name + "` concludes `" + Formulas::show parts.conclusion + "`")
+        false => goalStuck (goal, parts.conclusion, parts.name, "concludes")
 
     absurd (progress, goal, rest, pair) = holding (goal, pair.name, \formula => holding (goal, pair.other, \other => contradicts (progress, goal, rest, { formula = formula, other = other })))
 

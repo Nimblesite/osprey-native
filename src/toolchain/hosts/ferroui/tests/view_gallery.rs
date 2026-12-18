@@ -107,10 +107,7 @@ fn gallery_regions() -> Vec<(&'static str, serde_json::Value)> {
         aside_json("leading", 400, 20, "Pane", "Side"),
         aside_json("trailing", 0, 21, "Pane2", "Side2"),
         json!({"kind": "aside", "side": "leading"}),
-        json!({"kind": "tabs", "selected": "t1", "event": 22, "tabs": [
-            {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab1"}},
-            {"key": "t2", "label": "Two", "child": {"kind": "text", "text": "Tab2"}}
-        ]}),
+        tabs_json("t1", 22),
         json!({"kind": "tabs", "tabs": []}),
         json!({"kind": "rows", "selected": "r1", "event": 23, "rows": [
             {"key": "r1", "group": "G1", "symbol": "star", "child": {"kind": "text", "text": "Row1"}},
@@ -170,6 +167,13 @@ fn draw_themed(host: &std::rc::Rc<Host>, regions: &[(&str, serde_json::Value)]) 
 
 fn aside_json(side: &str, most: i64, event: i64, pane: &str, aside: &str) -> serde_json::Value {
     json!({"kind": "aside", "side": side, "width": 200, "least": 100, "most": most, "event": event, "pane": {"kind": "text", "text": pane}, "aside": {"kind": "text", "text": aside}})
+}
+
+fn tabs_json(selected: &str, event: i64) -> serde_json::Value {
+    json!({"kind": "tabs", "selected": selected, "event": event, "tabs": [
+        {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab1"}},
+        {"key": "t2", "label": "Two", "child": {"kind": "text", "text": "Tab2"}}
+    ]})
 }
 
 fn assert_combo(handle: cabi::FerroHandle, index: i64, selected: &str, label: &str) {
@@ -248,12 +252,13 @@ fn gallery_renders_every_drawn_and_refused_kind_and_dispatches_cabi_events() {
         // Trigger interactive C ABI controls (Button, CheckBox, ComboBox, TextBox, TabControl, ListBox, Expander).
         let find = |kind: &str| handles_of(&handles, kind).into_iter().next();
         if let Some(btn) = find("Button") { cabi::raise(btn, "Click").expect("button Click"); }
-        if let Some(chk) = find("CheckBox") { cabi::set_bool(chk, "IsChecked", true).expect("CheckBox"); }
-        if let Some(cb) = find("ComboBox") { cabi::set_i64(cb, "SelectedIndex", 1).expect("ComboBox"); }
         if let Some(tb) = find("TextBox") { cabi::set_str(tb, "Text", "edited").expect("TextBox"); }
-        if let Some(tab) = find("TabControl") { cabi::set_i64(tab, "SelectedIndex", 1).expect("TabControl"); }
-        if let Some(lb) = find("ListBox") { cabi::set_i64(lb, "SelectedIndex", 2).expect("ListBox"); }
-        if let Some(exp) = find("Expander") { cabi::set_bool(exp, "IsExpanded", true).expect("Expander"); }
+        for (kind, prop) in [("CheckBox", "IsChecked"), ("Expander", "IsExpanded")] {
+            if let Some(h) = find(kind) { cabi::set_bool(h, prop, true).expect(kind); }
+        }
+        for (kind, value) in [("ComboBox", 1), ("TabControl", 1), ("ListBox", 2)] {
+            if let Some(h) = find(kind) { cabi::set_i64(h, "SelectedIndex", value).expect(kind); }
+        }
         // Exercise every issued tag in the gallery (including Submit, Caret, AsideWidth, Flag, Choice).
         for tag in 1..=32 {
             let _ = host.dispatch_tag(tag, root, 1);
@@ -293,10 +298,7 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
                     {"kind": "picker", "label": "", "selected": "", "event": 3, "choices": [
                         {"key": "a", "label": "Alpha"}
                     ]},
-                    {"kind": "tabs", "selected": "t2", "event": 4, "tabs": [
-                        {"key": "t1", "label": "One", "child": {"kind": "text", "text": "Tab1"}},
-                        {"key": "t2", "label": "Two", "child": {"kind": "text", "text": "Tab2"}}
-                    ]},
+                    tabs_json("t2", 4),
                     {"kind": "rows", "selected": "r2", "event": 5, "rows": [
                         {"key": "r1", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row1"}},
                         {"key": "r2", "group": "", "symbol": "", "child": {"kind": "text", "text": "Row2"}}

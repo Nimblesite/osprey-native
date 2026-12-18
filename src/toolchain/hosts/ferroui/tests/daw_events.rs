@@ -43,6 +43,26 @@ fn read_json(path: &std::path::Path) -> serde_json::Value {
     serde_json::from_slice(&std::fs::read(path).expect("read saved project")).expect("decode JSON")
 }
 
+/// Drags through `points` (pressing each) and releases on the final point.
+fn drag_points(canvas: i64, points: &[(f64, f64)]) -> Shown {
+    for &at in points {
+        point(canvas, at, true);
+    }
+    let last = points.last().copied().expect("non-empty drag");
+    point(canvas, last, false).0
+}
+
+/// Invokes Edit > Undo and verifies the saved project equals `expected`.
+fn undo_unchanged(
+    regions: &mut Regions,
+    read: &impl Fn() -> serde_json::Value,
+    expected: &serde_json::Value,
+    why: &str,
+) {
+    choose_menu(regions, "Edit", "Undo");
+    unchanged(&read(), expected, why);
+}
+
 /// Presses and releases at `at`, adopts the released frame for `reason`, and returns it.
 fn tap_adopt(regions: &mut Regions, canvas: i64, at: (f64, f64), reason: &str) -> Shown {
     point(canvas, at, true);
@@ -556,8 +576,7 @@ fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::p
         &with_parallel,
         "connecting a parallel cable preserves keysL's dry group, notes and patch cables",
     );
-    choose_menu(regions, "Edit", "Undo");
-    unchanged(&read(), &expected, "Undo removes only the new routing cable");
+    undo_unchanged(regions, &read, &expected, "Undo removes only the new routing cable");
     let redone = choose_menu(regions, "Edit", "Redo");
     unchanged(&read(), &with_parallel, "Redo restores the parallel routing cable");
     // Re-select the restored cable, then adjust its level via the docked Cable level slider.
@@ -608,9 +627,9 @@ fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::p
         &with_bus_cable,
         "a bus cycle is refused and retains the previous route and every audio setting",
     );
-    choose_menu(regions, "Edit", "Undo");
-    unchanged(
-        &read(),
+    undo_unchanged(
+        regions,
+        &read,
         &expected,
         "one Undo removes the bus cable without any refused cycle on the history stack",
     );
@@ -652,28 +671,35 @@ fn drag_piano_note(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         .expect("G-sharp at beat 33");
     point(canvas, (380.0, 391.0), true);
     point(canvas, (380.0, 391.0), false);
-    point(canvas, (206.0, 862.0), true);
-    point(canvas, (242.0, 870.0), true);
-    let (stem, _) = point(canvas, (255.0, 883.25), true);
-    pitch_label_fits(&stem);
-    assert!(
-        shows_label(&stem, "25%"),
-        "the inspector previews the stem during the drag"
+    let preview_drag = |pts: &[(f64, f64)], labels: &[&str], current: &serde_json::Value, provisional: &str| {
+        let mut frame = None;
+        for &at in pts {
+            frame = Some(point(canvas, at, true).0);
+        }
+        let held = frame.expect("drag points");
+        for label in labels {
+            assert!(shows_label(&held, label), "missing drag preview {label}");
+        }
+        unchanged(&read(), current, provisional);
+        point(canvas, *pts.last().expect("release point"), false);
+        held
+    };
+    let stem = preview_drag(
+        &[(206.0, 862.0), (242.0, 870.0), (255.0, 883.25)],
+        &["25%"],
+        &expected,
+        "drag previews never save the project mid-gesture",
     );
-    unchanged(&read(), &expected, "drag previews never save the project mid-gesture");
-    point(canvas, (255.0, 883.25), false);
+    pitch_label_fits(&stem);
     expected["tracks"][5]["notes"][index]["velocity"] = 0.25.into();
     unchanged(&read(), &expected, "releasing the stem changes only the grabbed G-sharp to 25%");
     let softer = expected.clone();
-    point(canvas, (218.0, 606.0), true);
-    point(canvas, (247.0, 597.0), true);
-    let (moved, _) = point(canvas, (282.625, 582.363636), true);
-    assert!(
-        shows_label(&moved, "MIDI 82") && shows_label(&moved, "33.50"),
-        "the roll previews pitch and time before saving"
+    let _ = preview_drag(
+        &[(218.0, 606.0), (247.0, 597.0), (282.625, 582.363636)],
+        &["MIDI 82", "33.50"],
+        &expected,
+        "the note move is committed only on release",
     );
-    unchanged(&read(), &expected, "the note move is committed only on release");
-    point(canvas, (282.625, 582.363636), false);
     expected["tracks"][5]["notes"][index]["start"] = 33.5.into();
     expected["tracks"][5]["notes"][index]["pitch"] = 82.into();
     unchanged(&read(), &expected, "the same note moves half a beat and two semitones, retaining duration and velocity");
@@ -944,9 +970,7 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
     let zoom = canvas_zoom(&patch);
     let mut moved = patch;
     for _ in 0..3 {
-        point(canvas, (950.0, 650.0), true);
-        point(canvas, (450.0, 650.0), true);
-        moved = point(canvas, (450.0, 650.0), false).0;
+        moved = drag_points(canvas, &[(950.0, 650.0), (450.0, 650.0)]);
     }
     let (x, y, _, _) = card(&moved, 5);
     assert!(
@@ -971,9 +995,7 @@ fn signal_path_layout(regions: &mut Regions, song: &std::path::Path) {
         initial,
         "navigating the patch preserves its project"
     );
-    point(canvas, (x - 55.0, y - 45.0), true);
-    point(canvas, (x - 25.0, y - 25.0), true);
-    point(canvas, (x - 25.0, y - 25.0), false);
+    let _ = drag_points(canvas, &[(x - 55.0, y - 45.0), (x - 25.0, y - 25.0)]);
     let saved = read_json(song);
     let positions = saved["tracks"][5]["positions"]
         .as_array()

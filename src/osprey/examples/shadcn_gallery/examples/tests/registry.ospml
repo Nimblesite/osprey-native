@@ -108,5 +108,32 @@ module Registry
     (** Where the module of unfinished examples is kept. *)
     export unfinishedFile = "../src/examples_unfinished.ospml"
 
+    packageSrc = "../../../../packages/shadcn/ui/src"
+
+    // Upstream's previews, by name, in its pinned order.
+    previews () = mapList (filterList (split (readFile "upstream/frames.txt" ?: "") "\n" ?: [], \row => row != ""), \row => listGet (split row "\t" ?: []) 0 ?: "")
+
+    // The upstream component `preview` belongs to: the longest of `names` it starts with.
+    owner (names, preview) = foldList (names, "", \(best, name) => if startsWith (preview, "${name}-") && length name > length best => name else best)
+
+    // The components among `names` that have previews, every one of them in `shown`.
+    complete (names, shown) =
+        owned = \name => filterList (previews (), \preview => owner (names, preview) == name)
+        filterList (names, \name => !isEmpty (owned name) && isEmpty (filterList (owned name, \preview => !listContains shown preview)))
+
+    (** How far the port has come, as the website's progress meter reads it: upstream's components the package has its own
+    module for and those with every preview live, and upstream's previews the gallery shows (`shown`), of which those not
+    `unfinished` match upstream's picture. *)
+    export progress (shown, unfinished) =
+        modules = mapList (listDir packageSrc ?: [], \path => dashed (replace (replace path "${packageSrc}/" "" ?: path) ".ospml" "" ?: path))
+        names = mapList (shadcn_ui::BaseSlotOwners::allComponents (), shadcn_ui::BaseSlotNames::componentName)
+        ported = length (filterList (names, \name => listContains modules name))
+        matching = length (filterList (shown, \name => !listContains unfinished name))
+        parts = "\"ported\": ${ported}, \"complete\": ${length (complete (names, shown))}, \"upstream\": ${length names}"
+        "{\"components\": {${parts}}, \"samples\": {\"live\": ${length shown}, \"matching\": ${matching}, \"upstream\": ${length (previews ())}}}\n"
+
+    (** Where the website reads the progress meter's numbers. *)
+    export progressFile = "../../../../../toolchain/osprey-native-website/src/_data/shadcnProgress.json"
+
     (** The examples that still differ from upstream's picture in `scheme`, as the website's goldens test lists them. *)
     export misses scheme = split (readFile "../../../../../toolchain/osprey-native-website/tests/goldens/upstream/${scheme}-misses.txt" ?: "") "\n" ?: []

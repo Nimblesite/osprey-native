@@ -13,6 +13,8 @@ const contractProject = fileURLToPath(new URL("./shadcn_contract/", import.meta.
 test.use({ launchOptions: { args: process.platform === "linux"
   ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage"] : [] } });
 const PAGES = ["/shadcn/", "/shadcn/components/", "/shadcn/start/"];
+// The port's progress, as the gallery's registry test writes it [SHADCN-PORT-PROGRESS].
+const PROGRESS = JSON.parse(fs.readFileSync(new URL("../src/_data/shadcnProgress.json", import.meta.url), "utf8"));
 
 let checkedContract;
 function websiteContract() {
@@ -125,6 +127,20 @@ test("The section holds no HTML or CSS copy of shadcn, reads well, fits every wi
         const credit = await ferroui.boundingBox();
         expect(credit.y + credit.height <= height && credit.x >= 0 && credit.x + credit.width <= width, `the FerroUI link sits in the first ${width}x${height} screen of ${where}`).toBe(true);
         expect(credit.height).toBeGreaterThanOrEqual(24);
+        // [SHADCN-PORT-PROGRESS] Every page says how far the port is: the registry's generated counts, as labelled meters.
+        const progress = page.getByRole("complementary", { name: "Work in progress: the port to @osprey/shadcn" });
+        for (const [label, [value, max]] of Object.entries({
+          "Components with a module in the package": [PROGRESS.components.ported, PROGRESS.components.upstream],
+          "Components with every sample live": [PROGRESS.components.complete, PROGRESS.components.upstream],
+          "Samples live on the gallery": [PROGRESS.samples.live, PROGRESS.samples.upstream],
+          "Samples matching upstream's picture": [PROGRESS.samples.matching, PROGRESS.samples.upstream],
+        })) {
+          const meter = progress.getByRole("meter", { name: `${label}: ${value} of ${max}` });
+          await expect(meter).toBeVisible();
+          await expect(meter).toHaveAttribute("value", String(value));
+          await expect(meter).toHaveAttribute("max", String(max));
+          expect((await meter.boundingBox()).width, `the ${label} meter is wide enough to read at ${width}px`).toBeGreaterThanOrEqual(120);
+        }
         // [SHADCN-GALLERY-ONLY] No imitation of a component, in any form, on any page of the section.
         await expect(page.locator("main :is([class*='ui-'], [data-style], [data-variant], iframe, img, button, input, select, textarea, details, dialog, progress, table)").and(page.locator(":not(.shadcn-gallery *)"))).toHaveCount(0);
         expect(await page.locator("link[rel='stylesheet']").evaluateAll((all) => all.map((one) => new URL(one.href).pathname).filter((name) => /^\/css\/shadcn/.test(name)))).toEqual([]);

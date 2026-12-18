@@ -285,6 +285,7 @@ test ("the gallery badges each example whose picture still differs from upstream
     light = filterList (Registry::misses "light", \name => name != "")
     expect (listLength light > 100, true)
     kept (Registry::unfinishedFile, Registry::unfinished (light, Registry::misses "dark"))
+    kept (Registry::progressFile, Registry::progress (Shown::names (), shadcn_examples::Unfinished::names ()))
     forEachList light (\name => expect (shadcn_examples::Shortfalls::of name == None, false))
     // `expect` holds two `Some` of a payload-free variant apart (Nimblesite/osprey#669), so the variant is matched.
     avatar = match shadcn_examples::Shortfalls::of "avatar-demo"

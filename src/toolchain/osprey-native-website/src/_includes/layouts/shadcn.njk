@@ -15,6 +15,22 @@ layout: layouts/base.njk
     <p>Every component here is drawn by <strong>FerroUI</strong>, a GPU-accelerated Rust UI toolkit, running in WebAssembly. <a href="https://github.com/wieslawsoltes/FerroUI">FerroUI on GitHub</a></p>
   </div>
 </aside>
+<aside class="port-progress" aria-labelledby="port-progress-title">
+  <div class="site-container">
+    <h2 id="port-progress-title">Work in progress: the port to <code>@osprey/shadcn</code></h2>
+    {%- set c = shadcnProgress.components %}{% set s = shadcnProgress.samples %}
+    <ul>
+      {%- for one in [
+        ["port-components", "Components with a module in the package", c.ported, c.upstream],
+        ["port-complete", "Components with every sample live", c.complete, c.upstream],
+        ["port-live", "Samples live on the gallery", s.live, s.upstream],
+        ["port-matching", "Samples matching upstream's picture", s.matching, s.upstream]
+      ] %}
+      <li><label for="{{ one[0] }}">{{ one[1] }}: <strong>{{ one[2] }} of {{ one[3] }}</strong></label> <meter id="{{ one[0] }}" min="0" max="{{ one[3] }}" value="{{ one[2] }}">{{ one[2] }} of {{ one[3] }}</meter></li>
+      {%- endfor %}
+    </ul>
+  </div>
+</aside>
 {{ content | safe }}
 <section class="prose-section prose-section-alt" aria-labelledby="credits">
   <div class="site-container">

@@ -44,19 +44,9 @@ Release green → release `captain:osprey-native`; broadcast "RELEASE[<branch>] 
 
 ## 6. `verify-release`
 
-## Pi agents: use, never trust
-
-You own every line.
-
-- **Model:** `zai/glm-5.4` only, `--thinking high`. ❌ Kimi. `pi auth check --model zai/glm-5.4` first.
-- **Leash:** one file-scoped task per pi, under `timeout`; read its log. ❌ commits, pushes, stash/reset/checkout, gate edits, suppressions, weakened tests.
-- **Pis edit, you test:** ❌ pis running tests, builds or workspaces. Dedup: [code-dedup → Pis](../code-dedup/SKILL.md).
-- **TMC:** registers as `OspreyNativePi<N>`, locks before editing, posts status. Silent or editing unlocked files → kill, revert, relaunch narrower.
-- **Review the whole diff:** linters clean; no dropped cases or assertions; no new `#[allow]`, `.skip`, `#[ignore]`, `eslint-disable` or swallowed errors; behaviour unchanged unless a fix; nothing outside its area. ❌ committing unreviewed pi output.
-- After exit, remove its TMC registration; log model, date and result in `~/Documents/Code/PiNotes`.
-
 ## Rules
 
 - One branch, one worktree. Commit every step; only the captain pushes.
 - ❌ kill VS Code processes.
+- Pi: ALWAYS `zai/glm-5.4`.
 - Report: captain, PR, pushes (count, why), merge commit, review verdict, tag, release URL, issues verified.

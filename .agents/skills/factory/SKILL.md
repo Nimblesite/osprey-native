@@ -6,78 +6,47 @@ argument-hint: "<hours> easy | hard [docs/plans/<file>.md | #<n> #<n> ...]"
 
 # Factory
 
-`/factory 4 hard`, `/factory 2 easy docs/plans/<file>.md` or `/factory 3 hard #12 #34`. Missing hours → 2; missing mode → `hard`.
-
-**Scope (optional):** a plan file or a list of GitHub issues. Given one, work only from it, ordered by the mode's scoring in `choose-work-item` (open unchecked plan items, or open issues); skip anything another agent has claimed or locked. Scope exhausted → fall back to `/choose-work-item <mode>` for the rest of the run.
+`/factory 4 hard`, `/factory 2 easy docs/plans/<file>.md` or `/factory 3 hard #12 #34`. Defaults: 2 hours, `hard`. A scope (plan or issues) is worked first, by `choose-work-item`'s scoring; exhausted → `/choose-work-item <mode>`.
 
 ```
-one branch → join or set the SHARED deadline on TMC → loop { choose → do → check → commit } until deadline
-            → barrier: every agent reports DONE → captain runs /release, the rest assist
+one branch → join the factory (shared deadline) → loop { choose → do → check → commit } → deadline
+   → every agent DONE → /release (its /submit-pr picks the one captain), the rest assist
 ```
 
-🛑 **Never stop early, never ask.** A failed item is parked; only the deadline ends the loop.
-🛑 **No full suite before the release.** ❌ `make ci`, `make test` or any whole-repo suite or lint run until `/release` step 1; there it runs once, split across agents, racing remote CI on the pushed SHA. Before that, run only the tests and checks related to your item.
-🛑 **One captain, only it pushes.** The factory captain (holder of `factory:<F>`) is the only pusher during the loop; the holder of `captain:osprey-native` is the only pusher during a PR or release.
-🛑 **Sync is mandatory.** Every factory agent works to the SAME deadline and no one starts the release until all are DONE. TMC is the only source of that truth: ❌ private deadlines, ❌ releasing alone.
-🛑 **Same factory ID only.** A factory is one working tree on one branch, identified by its factory ID `<F>` (step 1). Any agent with a different factory ID, or none, MUST be EXCLUDED from all factory conversation on TMC: never message it about the factory, never read or answer its factory messages, never wait on it, never put it on the roster.
-🛑 **Leave the machine clean.** Watch CPU and memory (`ps -Ao pid,pcpu,rss,etime,command -r | head`): kill your own stray processes (dev servers, watchers, test runners, emulators, hung builds) the moment they're no longer needed. Delete the scratch files, folders and build output you made once you're done with them. ❌ killing or deleting anything another agent owns.
+## 🛑 Rules
 
-## 📈 Goal: higher software quality
+- **Never stop, never ask.** A failed item is parked; only the deadline ends the loop. Physically blocked → iMessage the user, keep going.
+- **One pusher.** During the loop only the factory captain (holder of `factory:<F>`) pushes; during a PR or release only the holder of `captain:osprey-native`. Held by another agent → ❌ pushes.
+- **No full suite before the release.** ❌ `make ci`, `make test`, whole-repo lint: they run once, in `/submit-pr`, split across agents.
+- **One deadline, one factory.** `<F>` = `printf '%s@%s' "$(git rev-parse --show-toplevel)" "$(git branch --show-current)" | shasum | cut -c1-8`. Factory messages start `FACTORY[<F>]` and go only to agents named `*-<F>`; ❌ `*` broadcasts; ignore every other tag.
+- **Quality:** pick the item that moves [AGENTS.md](../../../AGENTS.md)'s "Every session leaves the software better" furthest.
+- **Clean machine:** kill your own stray processes and delete your scratch output after each item. ❌ touching another agent's.
+- **Pi:** ALWAYS `zai/glm-5.4`.
 
-Every item the factory picks must serve this mandate ([AGENTS.md](../../../AGENTS.md)); in each mode, prefer the item that moves it furthest:
+## 1. Join
 
-- 🎯 **Every session leaves the software better than it found it.** Leaner code: dead and duplicated code gone, static analysis one notch stricter, code reshaped to match AGENTS.md's code rules, tools and packages current. Faster and cheaper: profiled hot paths, shorter CI runs, smaller cloud, Supabase, GitHub and AI bills
-- 🧪 **Prove it, finish it, ship it clearly.** More coverage, a higher mutation score from extra assertions and input permutations, formal verification ratcheted up wherever it reaches; unfinished work completed; UI/UX defects fixed; specs, plans, tests, code and docs agreeing with each other; user sentiment in GitHub issues answered; website docs simpler and clearer with sharper messaging, SEO tuned to Google Trends and page metadata kept current
-
-## 0. One branch
-
-Run the [one-branch step](../choose-work-item/SKILL.md#0-one-branch-first) of `choose-work-item` once; every loop turn reuses that branch.
-
-## 1. Join the factory on TMC
-
-1. **Factory ID:** `F=$(printf '%s@%s' "$(git rev-parse --show-toplevel)" "$(git branch --show-current)" | shasum | cut -c1-8)`. Agents share a factory only if they have the same `F`.
-2. `register` as `OspreyNative<Harness><N>-<F>` (repo, harness, number, factory ID: `OspreyNativeClaude1-<F>`, `OspreyNativeCodex2-<F>`); `plan update` goal "Factory <F> until <HH:MM>".
-3. `lock query factory:<F>`.
-   - **Held** → its `reason` is the deadline epoch: adopt it, even if it differs from your `<hours>`. Its holder is **captain**.
-   - **Free** → `lock acquire factory:<F>` with reason `<now + hours*3600>`. You are captain.
-4. `echo <epoch> > target/factory/deadline`.
-5. **Agree before working.** Every factory message starts with `FACTORY[<F>]`; ignore any other `FACTORY[...]` message. Send factory messages only directly to agents whose name ends in `-<F>`; ❌ broadcast `*`. Drop any message whose tag is not your `<F>`. 🛑 ❌ loop until the deadline is acknowledged on both sides:
-   - Captain sends each agent whose name ends in `-<F>`: "FACTORY[<F>] DEADLINE <epoch> (<HH:MM>), captain <name>". It starts its own loop right away.
-   - Every other agent sends the captain "FACTORY[<F>] ACK <name> <epoch> mode <mode> scope <plan | #n,#n | any>" and waits.
-   - Captain checks the epoch: it matches → replies "FACTORY[<F>] AGREED <name>" and adds the agent to the roster in `target/factory/roster`; it doesn't match → resends the DEADLINE message.
-   - Agents start the loop only after AGREED. No reply in 10 minutes → query the lock again and resend the ACK. Late joiners do the same; the deadline never moves.
-6. Captain keeps `factory:<F>` alive with `lock renew` every turn. Captain lost → the first agent to see the lock free re-acquires it with the SAME epoch and sends every agent whose name ends in `-<F>` "FACTORY[<F>] CAPTAIN <name>".
+1. One branch: [choose-work-item step 0](../choose-work-item/SKILL.md#0-one-branch-first), once.
+2. `register` as `OspreyNative<Harness><N>-<F>`; `plan update` "Factory <F> until <HH:MM>".
+3. `lock query factory:<F>`: **held** → its reason is the deadline epoch, its holder the captain; **free** → `lock acquire` with reason `<now + hours*3600>`, you are captain. `echo <epoch> > target/factory/deadline`.
+4. Captain sends each `*-<F>` agent "FACTORY[<F>] DEADLINE <epoch> captain <name>" and starts. Others send "FACTORY[<F>] ACK <name> <epoch> <mode> <scope>" and wait for "AGREED" (captain adds them to `target/factory/roster`); no reply in 10 minutes → resend. The deadline never moves.
+5. Captain renews `factory:<F>` every turn. Lock free → the first agent to see it re-acquires it with the SAME epoch and sends "FACTORY[<F>] CAPTAIN <name>".
 
 ## 2. Loop
 
-Each turn:
+1. Read TMC. Past the deadline → step 3.
+2. Choose the next unclaimed item and claim it ([choose-work-item step 4](../choose-work-item/SKILL.md#4-claim)); mode exhausted → switch modes.
+3. Do it; bugs via `/fix-bug`. Run only the item's own tests, then the touched package's build, format and lint. Commit locally. ❌ weakened, skipped or deleted tests.
+4. Non-captains send the captain "FACTORY[<F>] SHA <sha>"; the captain pushes between items.
+5. Log `item, SHA, done | parked: <why>` in `target/factory/log.md`; clean up.
 
-1. **Sync:** read TMC messages. Past the deadline in `target/factory/deadline` → step 3.
-2. **Choose:** next unclaimed item in the scope, claimed per [choose-work-item step 4](../choose-work-item/SKILL.md#4-claim); no scope or scope exhausted → `/choose-work-item <mode>`. Mode exhausted → switch modes.
-3. **Do it.** Bugs through `/fix-bug`. Mid-item, run only the item's own test or repro.
-4. **Check once when done:** the tests that cover the code you touched, plus build, format and lint of the touched crate or package. Fix red, rerun only what failed, commit locally. ❌ weakened, skipped or deleted tests.
-5. **Push:** only the factory captain pushes; others send it "FACTORY[<F>] SHA <sha>". The captain pushes committed work between items; a branch push never needs `make ci`. `captain:osprey-native` held by another agent → ❌ pushes, see [`/submit-pr`](../submit-pr/SKILL.md).
-6. **Log:** one line in `target/factory/log.md`: item, SHA, `done` or `parked: <why>`.
-7. **Clean up:** kill the processes this item started and delete its temporary files and folders; check `df -h .` and CPU before the next item.
+Park an item that won't finish in ~2 hours or needs a user decision: commit what passes, patch the rest to `target/parked/`, comment on the issue, unclaim it.
 
-Park an item that won't finish in ~2 hours or needs a user decision: commit what passes, patch the rest to `target/parked/`, comment its state on the issue, unclaim it. Physically blocked → iMessage the user, keep going.
+## 3. Deadline, then release
 
-## 3. Barrier, then release
+All: finish the current item if ≤ 30 minutes from done, else park it; release locks and claims; send the captain "FACTORY[<F>] DONE <name> <SHA | none>".
 
-All agents, at the deadline:
-
-1. Finish the current item if within ~30 minutes; otherwise park it. Never start a new item.
-2. Release your file locks and claims (`gh issue edit <n> --remove-assignee @me`, drop `(in progress)` from plans). Kill your stray processes and delete your temporary files.
-3. Send the captain "FACTORY[<F>] DONE <name> <last SHA>", or "FACTORY[<F>] DONE <name> none".
-
-Captain:
-
-4. Wait until every agent in the roster has sent DONE. An agent silent 45 minutes past the deadline: one direct message, then 15 more minutes, then mark it `absent` in the log and proceed without its unpushed work.
-5. Nothing committed by anyone → no release; send the roster "FACTORY[<F>] END no release".
-6. Otherwise run **`/release`**; its `/submit-pr` acquires `captain:osprey-native`. Got it → send the roster "FACTORY[<F>] RELEASE captain <name>", release `factory:<F>`, and drive it to a live, verified release. Held by another agent → you are not captain: tell the roster who is and assist like everyone else. The release is outside the time budget.
-
-Everyone else: stay registered and follow [`/submit-pr`](../submit-pr/SKILL.md) as non-captains: ACK the captain, run the local CI job it assigns on the pushed SHA, fix only what it assigns. ❌ pushes, ❌ new items.
+Captain: wait for every roster DONE (silent 45 minutes → one message, 15 more, then mark `absent`). Nothing committed → "FACTORY[<F>] END no release". Otherwise release `factory:<F>` and run **`/release`**. Its `/submit-pr` decides the one captain; everyone else follows `/submit-pr` as non-captains. ❌ new items until the tag.
 
 ## Report
 
-Two sentences: items done and parked by all agents (TMC DONE messages and `target/factory/log.md`), and the release tag and URL.
+Two sentences: items done and parked (DONE messages, `target/factory/log.md`), then the release tag and URL.

@@ -3,8 +3,12 @@ namespace gallery
 
 (** The gallery every Osprey Native host runs. *)
 module App
-    // Upstream's own Button example fills the sample at the site's root.
-    demo (store, theme) = Showing::centred (Showing::setting (theme, store.dark, store.wide, store.tall), "button-demo")
+    // Upstream's own Button example fills the sample at the site's root; `?example=` shows one alone.
+    demo (store, theme) =
+        setting = Showing::setting (theme, store.dark, store.wide, store.tall)
+        match store.navigation
+            Alone name => Showing::alone (setting, name)
+            _ => Showing::centred (setting, "button-demo")
 
     page (store, ground) = Laying::grounded (store.wide, ground, store.tall)
 
@@ -87,7 +91,7 @@ module App
     (** The canvas for `store`: the page selected by the host's address. *)
     export scene store = match store.navigation
         Local location => shown (store, location)
-        Viewing _ "/" => sample store
+        Viewing _ "/" | Alone _ => sample store
         Viewing location _ => shown (store, location)
         Opening => canvas (store, [], [])
         AddressFailed reason => failure (store, reason)
@@ -226,13 +230,13 @@ module App
         None => located (store, x, y, down)
 
     pointer (store, x, y, down) = match store.navigation
-        Viewing _ "/" => samplePointer (store, x, y, down)
+        Viewing _ "/" | Alone _ => samplePointer (store, x, y, down)
         Local location | Viewing location _ => articlePointer (store, location, x, y, down)
         Opening | AddressFailed _ => ui::Runtime::step store
 
     // A page's canvases are as tall as the page makes them: only their width is the window's.
     measured (store, wide, tall) = match store.navigation
-        Viewing _ "/" | Opening | AddressFailed _ => store(wide = wide, tall = tall)
+        Viewing _ "/" | Alone _ | Opening | AddressFailed _ => store(wide = wide, tall = tall)
         Local _ | Viewing _ _ => store(wide = wide)
 
     touched (store, act, input) =

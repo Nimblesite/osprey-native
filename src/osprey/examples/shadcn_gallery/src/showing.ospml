@@ -32,6 +32,12 @@ module Showing
     (** The example `name` in a frame whose corner is at `left`, `top`, or none when this gallery does not have it. *)
     export begun (setting, name, left, top, wide) = mapList (mounted (setting, name, left, top + rim, wide), painted)
 
+    // Upstream's preview frame in its docs column at a 1280-point window.
+    frameWide = 638.0
+
+    (** The example `name` alone at the window's corner, as wide as upstream's preview frame [SHADCN-GALLERY-GOLDENS]. *)
+    export alone (setting, name) = mapList (mounted (setting, name, 0.0 - rim, 0.0, frameWide + rim * 2.0), painted)
+
     (** The example `name` in the middle of its window. *)
     export centred (setting : shadcn_ui::Setting, name) = mapList (mounted (setting, name, 0.0 - rim, 0.0, setting.wide + rim * 2.0), \(one : shadcn_ui::Mounted) =>
         place = one.place

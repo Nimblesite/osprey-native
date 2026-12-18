@@ -20,6 +20,7 @@ union Navigation {
     Opening
     Viewing { location: Location, address: String }
     AddressFailed { reason: String }
+    Alone { name: String }
 }
 
 # The title and description and the position of the first preview below them.

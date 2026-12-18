@@ -273,6 +273,13 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     arrive (historyTicket, "/osprey-native/shadcn/components/aria/absent/")
     failed "Unknown aria component"
     hostRequested ()
+    arrive (historyTicket, "/osprey-native/shadcn/components/?example=button-outline")
+    expect ((store ()).navigation, gallery::Alone(name = "button-outline"))
+    outline = at "Outline"
+    // [SHADCN-GALLERY-GOLDENS] Alone, the example fills a 638-point frame at the window's corner, as upstream's preview frame does.
+    expect (outline.accessLeft > 250.0 && outline.accessLeft + outline.accessWidth < 388.0, true)
+    expect (outline.accessTop > 100.0 && outline.accessTop + outline.accessHeight < 190.0, true)
+    hostRequested ()
     arrive (historyTicket, "/")
     expect ((store ()).navigation, gallery::Viewing(location = shadcn_content::Location(prefix = "", route = shadcn_content::Index), address = "/"))
     step (\d => Drive::completed (d, historyTicket, false, "unavailable"))

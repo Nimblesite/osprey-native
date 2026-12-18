@@ -89,15 +89,20 @@ fn session_registry_owns_real_workers_through_success_and_failure() {
         assert_session_error(operation, arguments, "Unknown process session");
     }
     let key = open_cat();
-    put_input("session-suite-small", "too large");
-    let mut small = call("session-exchange", &["session", &key, "stdinSlice", "session-suite-small"]);
-    small.fields.iter_mut().find(|field| field.field == 5).expect("limit").number = 3;
+    let small = modified_exchange(&key, "session-suite-small", "too large", 5, 3);
     assert_call_error(&small, "Unexpected or oversized session response; stderr: ");
     assert_session_error("session-close", &["session", &key], "Unknown process session");
     let opened = process_input::answer(&call("session-open", &["executable", "/bin/sh", "argv", "-c", "argv", "IFS= read -r line; printf '\\000\\n'; exec sleep 2"]));
     let key = opened_key(opened);
     assert_exchange_and_close_errors(&key, "session-suite-nul-input", "Host text contained a NUL byte, which no C string can carry", "Unknown process session");
     drop(Cleanup);
+}
+
+fn modified_exchange(key: &str, slice: &str, text: &str, field_id: i64, number: i64) -> Ask {
+    put_input(slice, text);
+    let mut req = call("session-exchange", &["session", key, "stdinSlice", slice]);
+    req.fields.iter_mut().find(|f| f.field == field_id).expect("field").number = number;
+    req
 }
 
 fn assert_exchange_and_close_errors(key: &str, slice: &str, exchange_msg: &str, close_msg: &str) {
@@ -214,10 +219,8 @@ fn session_registry_recovers_from_poison_after_cleanup() {
     drop(Cleanup);
     sessions().clear_poison();
     let key = opened_key(process_input::answer(&call("session-open", &["executable", "/bin/sleep", "argv", "2"])));
-    put_input("session-poison-input", "x");
-    let mut timed = call("session-exchange", &["session", &key, "stdinSlice", "session-poison-input"]);
     // The poisoner takes the registry 10 ms in; the exchange waits 500 ms, so a slow runner still poisons it first.
-    timed.fields.iter_mut().find(|field| field.field == 4).expect("timeout").number = 500;
+    let timed = modified_exchange(&key, "session-poison-input", "x", 4, 500);
     let poisoned = std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_millis(10));
         let _registry = sessions().lock().expect("registry during exchange");

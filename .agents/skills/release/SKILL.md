@@ -58,7 +58,7 @@ captain lock → FREEZE → push + PR → local CI races remote CI → squash me
 
 ## 3. `/release-review`
 
-Full review of `main` HEAD against the last tag. Each confirmed regression is a release defect.
+Hostile review of `main` HEAD against the last tag: every changed file read, every behaviour change attacked with a repro, every weakened test or gate a finding. Split the files across agents; the captain reviews the riskiest itself. Each confirmed regression blocks the tag.
 
 ## 4. Loop or tag
 

@@ -144,15 +144,43 @@ module Body
     // A line longer than its box stops at the edge, as upstream's does before it is scrolled.
     fitting held = \text => if length text <= held => text else substring (text, 0, endOfCells (text, 0, held)) ?: text
 
+    // Shiki's `github-light` and `github-dark`, as upstream's code blocks colour them; plain words keep the page's ink.
+    tinted (inks, kind) = match kind
+        CodePlain => inks.ink
+        CodeKeyword => if inks.setting.dark => design::Colours::solid (249, 117, 131) else design::Colours::solid (215, 58, 73)
+        CodeString => if inks.setting.dark => design::Colours::solid (158, 203, 255) else design::Colours::solid (3, 47, 98)
+        CodeComment => design::Colours::solid (106, 115, 125)
+        CodeType | CodeCall => if inks.setting.dark => design::Colours::solid (179, 146, 240) else design::Colours::solid (111, 66, 193)
+        CodeNumber => if inks.setting.dark => design::Colours::solid (121, 184, 255) else design::Colours::solid (0, 92, 197)
+
+    cellsIn (text, at, n) = if at >= length text => n else match codePointAt text at
+        Error _ => n
+        Success code => cellsIn (text, satAdd at (codePointWidth code ?: 1), satAdd n 1)
+
+    // The runs of a line that fit in `held` cells: one that crosses the edge stops there.
+    clipped (runs : List<Lexeme>, held, done) = match runs
+        [] => listReverse done
+        [one, ...more] => if held <= 0 => listReverse done else
+            cut = fitting held one.text
+            clipped (more, satSub held (cellsIn (cut, 0, 0)), listPrepend done (one(text = cut)))
+
+    // Each run in its colour, the next starting where the last ends.
+    painted (inks, height, top, left, runs : List<Lexeme>, sofar) = match runs
+        [] => sofar
+        [one, ...more] =>
+            style = mono (tinted (inks, one.kind), 14.0, height)
+            painted (inks, height, top, left + shadcn_ui::Painter::wide (style, one.text), more, listConcat sofar (shadcn_ui::Painter::code (style, one.text, left, top, 1)))
+
     codeLines (inks, left, top, height, rest, number, counted, shapes) = match rest
         [] => shapes
         [line, ...more] =>
-            style = mono (inks.ink, 14.0, height)
             count = "${number}"
             counter = if
-                counted => shadcn_ui::Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - shadcn_ui::Painter::wide (style, count) + 16.0, top, 1)
+                counted => shadcn_ui::Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - shadcn_ui::Painter::wide (mono (inks.ink, 14.0, height), count) + 16.0, top, 1)
                 else => []
-            codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (shadcn_ui::Painter::code (style, line, left, top, 1))))
+            codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (painted (inks, height, top, left, line, []))))
+
+    plainly rows = mapList (rows, \row => [Lexeme(kind = CodePlain, text = row)])
 
     fence (inks, area : shadcn_ui::Area, all, info, source) = below (all, 24.0, \top =>
         rows = lines source
@@ -162,7 +190,7 @@ module Body
         left = if counted => area.left + 64.0 else area.left + 16.0
         tall = height * toFloat (listLength rows) + 28.0
         back = shadcn_ui::Painter::fill (inks.code, shadcn_ui::Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), corner, 0)
-        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, mapList (rows, fitting (satSub (floatToInt ((area.wide + area.left + 4.0 - left) / 8.4) ?: 0) 1)), 1, counted, [])), anchors = [], frames = []))
+        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, plainly (mapList (rows, fitting (satSub (floatToInt ((area.wide + area.left + 4.0 - left) / 8.4) ?: 0) 1))), 1, counted, [])), anchors = [], frames = []))
 
     line (colour, left, top, wide) = shadcn_ui::Painter::fill (colour, shadcn_ui::Area(left = left, top = top, wide = wide, tall = 1.0), 0.0, 0)
 
@@ -223,7 +251,7 @@ module Body
     codeFigure (inks, box : shadcn_ui::Area, panel : CodePanel) =
         height = 24.5
         width = satSub (floatToInt ((box.wide - 32.0) / 8.4) ?: 0) 1
-        source = codeLines (inks, box.left + 16.0, box.top + 14.0, height, mapList (visible panel, fitting width), 1, false, [])
+        source = codeLines (inks, box.left + 16.0, box.top + 14.0, height, mapList (Highlight::lines (visible panel), \runs => clipped (runs, width, [])), 1, false, [])
         ground = listConcat (shadcn_ui::Painter::fill (inks.code, box, corner, 0)) (shadcn_ui::Painter::fill (inks.code, box(tall = corner), 0.0, 0))
         fade = if panel.open => [] else fadeCode (inks, box)
         listConcat ground (listConcat (line (inks.rule, box.left, box.top, box.wide)) (listConcat source (listConcat fade (codeButton (inks, panel)))))

@@ -71,4 +71,13 @@ module Layout
                 expect (shown.open, true)
                 expect (join shown.source "\n", trim (readFile "../examples/src/button_demo.ospml" ?: ""))
                 expect (contains (join shown.source "\n", "module ButtonDemo"), true)
+                // [SHADCN-GALLERY-CODE] Highlighted runs keep every character and colour as upstream's highlighter does.
+                runs = gallery::Highlight::lines shown.source
+                expect (mapList (runs, \line => join (mapList (line, \(one : gallery::Lexeme) => one.text)) ""), shown.source)
+                kinds = mapList (runs, \line => mapList (line, \(one : gallery::Lexeme) => one.kind))
+                expect (listGet kinds 0 ?: [], [gallery::CodeComment])
+                expect (listGet kinds 1 ?: [], [gallery::CodeKeyword, gallery::CodePlain])
+                expect (listGet kinds 3 ?: [], [gallery::CodeKeyword, gallery::CodePlain, gallery::CodeType, gallery::CodePlain, gallery::CodeType])
+                expect (listGet kinds 6 ?: [], [gallery::CodeComment])
+                expect (mapList (gallery::Highlight::lines ["(** a", "b *) x = \"q\\\"r\" 12"], \line => mapList (line, \(one : gallery::Lexeme) => "${toString one.kind}:${one.text}")), [["CodeComment:(** a"], ["CodeComment:b *)", "CodePlain: x = ", "CodeString:\"q\\\"r\"", "CodePlain: ", "CodeNumber:12"]])
             None => expect (name, "")

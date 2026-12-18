@@ -72,6 +72,29 @@ type Frame {
     code: Option<CodePanel>
 }
 
+# What a run of Osprey source is, as upstream's highlighter colours it [SHADCN-GALLERY-CODE].
+union Token {
+    CodePlain
+    CodeKeyword
+    CodeString
+    CodeComment
+    CodeType
+    CodeCall
+    CodeNumber
+}
+
+# A run of source in one colour.
+type Lexeme {
+    kind: Token
+    text: String
+}
+
+# A line of source in runs, and whether a comment is still open at its end.
+type Highlighted {
+    runs: List<Lexeme>
+    open: Bool
+}
+
 # Source behind a preview and the canvas button that reveals or copies it.
 type CodePanel {
     name: String

@@ -74,18 +74,22 @@ module VerdictCases
 
     applyTwo (name, f, a, fa, b, fb, fn, arg) = row (name, single f, both (a, fa, b, fb, [apply fn, exact arg]))
 
+    casesOf (prop, rest) = listConcat [assume ("h", prop), cases ("h", ["a", "b"])] rest
+
+    orRow (name, stmt, prop, side) = row (name, pq stmt, [assume ("h", prop), side, exact "h"])
+
     // The goal table, one passing proof per row, plus the spec's and_swap.
     table () = [
     swap ("hq", "hp"),
     row ("assume-implication", single "p → p", idProof ()),
     row ("assume-forall", single "∀ q, p → q → p", [workbench::Assume "q" workbench::Top, assume ("h", "p"), assume ("k", "q"), exact "h"]),
-    row ("cases-and", pq "p ∧ q → p", [assume ("h", "p ∧ q"), cases ("h", ["a", "b"]), exact "a"]),
-    row ("cases-or", pq "p ∨ q → q ∨ p", [assume ("h", "p ∨ q"), cases ("h", ["a", "b"]), workbench::Right, exact "a", workbench::Left, exact "b"]),
+    row ("cases-and", pq "p ∧ q → p", casesOf ("p ∧ q", [exact "a"])),
+    row ("cases-or", pq "p ∨ q → q ∨ p", casesOf ("p ∨ q", [workbench::Right, exact "a", workbench::Left, exact "b"])),
     row ("split-and", pq "p → q → p ∧ q", both ("a", "p", "b", "q", [workbench::Split, exact "a", exact "b"])),
     row ("split-iff", single "p ↔ p", listConcat [workbench::Split] (listConcat (idProof ()) [assume ("k", "p"), exact "k"])),
-    row ("left", pq "p → p ∨ q", [assume ("h", "p"), workbench::Left, exact "h"]),
-    row ("right", pq "q → p ∨ q", [assume ("h", "q"), workbench::Right, exact "h"]),
-    row ("exact", pq "p ∧ q → q", [assume ("h", "p ∧ q"), cases ("h", ["a", "b"]), exact "b"]),
+    orRow ("left", "p → p ∨ q", "p", workbench::Left),
+    orRow ("right", "q → p ∨ q", "q", workbench::Right),
+    row ("exact", pq "p ∧ q → q", casesOf ("p ∧ q", [exact "b"])),
     row ("apply", pq "(p → q) → p → q", applyProof ()),
     absurdRow ("absurd", pq "p → ¬p → q", "x", "p", "y", "¬p"),
     absurdRow ("absurd-implication", pq "p → (p → ⊥) → q", "x", "p", "f", "p → ⊥"),
@@ -111,7 +115,7 @@ module VerdictCases
     row ("split-atom", pq "p", [workbench::Split]),
     row ("left-atom", pq "p", [workbench::Left]),
     row ("right-atom", pq "p", [workbench::Right]),
-    row ("cases-atom", single "p → p", [assume ("h", "p"), cases ("h", ["a", "b"])]),
+    row ("cases-atom", single "p → p", casesOf ("p", [])),
     row ("exact-mismatch", pq "p → q → p", both ("h", "p", "k", "q", [exact "k"])),
     row ("apply-mismatch", pq "(p → q) → p → p", applyProof ()),
     absurdRow ("absurd-implication-reversed", pq "(p → ⊥) → p → q", "f", "p → ⊥", "x", "p"),
@@ -126,9 +130,11 @@ module VerdictCases
         workbench::Stuck _ => walk
         workbench::Advanced progress => refused (walk, workbench::Goals::apply (progress, step))
 
-    refused (walk, outcome) = match outcome
-        workbench::Stuck _ => { outcome = outcome, at = satAdd walk.at 1, stuck = walk.at }
-        _ => { outcome = outcome, at = satAdd walk.at 1, stuck = walk.stuck }
+    refused (walk, outcome) =
+        stuck = match outcome
+            workbench::Stuck _ => walk.at
+            _ => walk.stuck
+        { outcome = outcome, at = satAdd walk.at 1, stuck = stuck }
 
     refusalAt (statement, stepList) = (foldList (stepList, walk0 statement, \(walk, step) => moved (walk, step))).stuck
 

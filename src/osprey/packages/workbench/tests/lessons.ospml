@@ -229,13 +229,17 @@ module LessonCases
         Error problem => problem
 
     // Refusal tables: the exact rejected source and the rule it breaks.
+    editCase (from, to, message) = { from = from, to = to, message = message }
+
     rejects (source, message) = expect (refusal (lesson source), message)
 
-    rejectsEdit (source, from, to, message) = expect (refusal (replace source from to ?: ""), message)
+    expectReplaced (read, source, from, to, message) = expect (read (replace source from to ?: ""), message)
 
-    rejectsBlockEdit (block, from, to, message) = expect (refusal (lesson (replace block from to ?: "")), message)
+    rejectsEdit (source, from, to, message) = expectReplaced (refusal, source, from, to, message)
 
-    catalogueEdit (source, from, to, message) = expect (catalogueResult (replace source from to ?: ""), message)
+    rejectsBlockEdit (block, from, to, message) = expectReplaced (\s => refusal (lesson s), block, from, to, message)
+
+    catalogueEdit (source, from, to, message) = expectReplaced (catalogueResult, source, from, to, message)
 
     editRefusals (source, cases, reject) = forEachList (cases, \c => reject (source, c.from, c.to, c.message))
 
@@ -268,8 +272,7 @@ module LessonCases
         expect (refusal (shaped ("1", "Demo Slug", stateBlock ())), "slug must be lowercase letters, digits and hyphens")
         rejects ("{\"kind\":\"poem\"}," + stateBlock (), "blocks[0].kind `poem` is not a block kind")
         rejects ("{\"kind\":\"formula\",\"formula\":\"p ∧\"}," + stateBlock (), "blocks[0].formula does not read: expected a proposition after `∧` at column 4")
-        rejects ("{\"kind\":\"image\",\"source\":\"media/demo/../../x.jpg\",\"alt\":\"A.\",\"width\":4,\"height\":3}," + stateBlock (), "blocks[0].source must be a path under media/demo/ with no `..`")
-        rejects ("{\"kind\":\"image\",\"source\":\"/etc/x.jpg\",\"alt\":\"A.\",\"width\":4,\"height\":3}," + stateBlock (), "blocks[0].source must be a path under media/demo/ with no `..`")
+        forEachList ["media/demo/../../x.jpg", "/etc/x.jpg"] (\src => rejects ("{\"kind\":\"image\",\"source\":\"${src}\",\"alt\":\"A.\",\"width\":4,\"height\":3}," + stateBlock (), "blocks[0].source must be a path under media/demo/ with no `..`"))
         rejects ("{\"kind\":\"prose\",\"text\":\"Only words.\"}", "a lesson needs at least one challenge")
         rejects (stateBlock () + "," + stateBlock (), "the challenge id `two` is used twice")
         headerRefusals ()
@@ -280,11 +283,11 @@ module LessonCases
     headerRefusals () =
         source = lesson (stateBlock ())
         editRefusals (source, [
-        { from = "\"title\":\"Demo\"", to = "\"title\":\"\"", message = "lesson.title must be non-empty text" },
-        { from = "\"summary\":\"A demo.\"", to = "\"summary\":\"\"", message = "lesson.summary must be non-empty text" },
-        { from = "\"stage\":1", to = "\"stage\":0", message = "stage must be 1, 2 or 3" },
-        { from = "\"minutes\":3", to = "\"minutes\":0", message = "lesson.minutes must be a positive whole number" },
-        { from = "\"after\":[]", to = "\"after\":[\"Bad Slug\"]", message = "after must list lesson slugs" }
+        editCase ("\"title\":\"Demo\"", "\"title\":\"\"", "lesson.title must be non-empty text"),
+        editCase ("\"summary\":\"A demo.\"", "\"summary\":\"\"", "lesson.summary must be non-empty text"),
+        editCase ("\"stage\":1", "\"stage\":0", "stage must be 1, 2 or 3"),
+        editCase ("\"minutes\":3", "\"minutes\":0", "lesson.minutes must be a positive whole number"),
+        editCase ("\"after\":[]", "\"after\":[\"Bad Slug\"]", "after must list lesson slugs")
         ], rejectsEdit)
 
     blockRefusals () =
@@ -297,10 +300,10 @@ module LessonCases
 
     taskRefusals () =
         editRefusals (stateBlock (), [
-        { from = "\"kind\":\"state\"", to = "\"kind\":\"unknown\"", message = "blocks[0].challenge.kind `unknown` is not a challenge kind" },
-        { from = "\"id\":\"two\"", to = "\"id\":\"Bad id\"", message = "blocks[0].challenge.id must be lowercase letters, digits and hyphens" },
-        { from = "\"variables\":[\"p\"]", to = "\"variables\":[]", message = "blocks[0].challenge.variables must name at least one proposition" },
-        { from = "\"expected\":\"p → p\"", to = "\"expected\":\"\"", message = "blocks[0].challenge.expected must be non-empty text" }
+        editCase ("\"kind\":\"state\"", "\"kind\":\"unknown\"", "blocks[0].challenge.kind `unknown` is not a challenge kind"),
+        editCase ("\"id\":\"two\"", "\"id\":\"Bad id\"", "blocks[0].challenge.id must be lowercase letters, digits and hyphens"),
+        editCase ("\"variables\":[\"p\"]", "\"variables\":[]", "blocks[0].challenge.variables must name at least one proposition"),
+        editCase ("\"expected\":\"p → p\"", "\"expected\":\"\"", "blocks[0].challenge.expected must be non-empty text")
         ], rejectsBlockEdit)
         rejects (proveBlock (), "blocks[0].challenge.kind `prove` is not a challenge kind")
         rejects (judgeBlock (), "blocks[0].challenge.kind `judge` is not a challenge kind")
@@ -314,7 +317,7 @@ module LessonCases
         expect (catalogueResult source, "read: demo")
         expect (catalogueResult "{", "the catalogue is not JSON")
         editRefusals (source, [
-        { from = "\"format\":1", to = "\"format\":2", message = "this catalogue needs a newer workbench (format must be 1)" },
-        { from = "[\"demo\"]", to = "[\"demo\",\"demo\"]", message = "lessons must be distinct lesson slugs, at least one" },
-        { from = "\"name\":\"Start\"", to = "\"name\":\"\"", message = "stages must each have a number and a name" }
+        editCase ("\"format\":1", "\"format\":2", "this catalogue needs a newer workbench (format must be 1)"),
+        editCase ("[\"demo\"]", "[\"demo\",\"demo\"]", "lessons must be distinct lesson slugs, at least one"),
+        editCase ("\"name\":\"Start\"", "\"name\":\"\"", "stages must each have a number and a name")
         ], catalogueEdit)

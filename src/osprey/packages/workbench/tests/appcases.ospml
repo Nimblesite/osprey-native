@@ -119,6 +119,8 @@ module AppCases
         expect (has (regionJson (lost, "catalogue"), "Your progress was not saved: disk full"), true)
         expect (listContains (completedOf lost, "and-swap/state-swapped-goal"), true)
 
+    expectStageValue (envelope, value) = expect (has (regionJson (envelope, stage stateSwappedGoal), "\"value\":\"${value}\""), true)
+
     (** [WORKBENCH-BOARD] A stray legacy ink answer cannot overwrite the focused lesson answer, mark it or save it. *)
     export inked () =
         focused = answered (opened (), stateSwappedGoal, "q")
@@ -127,11 +129,11 @@ module AppCases
         undrawn after
         unasked after
         expect (marking after, "")
-        expect (has (regionJson (focused, stage stateSwappedGoal), "\"value\":\"q\""), true)
+        expectStageValue (focused, "q")
         // Typing into the focused answer still redraws only that challenge after a stray legacy ink answer was dropped.
         answeredLesson = answered (opened (), stateSwappedGoal, "q ∧ p")
         expect (Drive::keys answeredLesson, stage stateSwappedGoal)
-        expect (has (regionJson (answeredLesson, stage stateSwappedGoal), "\"value\":\"q ∧ p\""), true)
+        expectStageValue (answeredLesson, "q ∧ p")
 
     (** Region `key`'s tree as JSON text, or `{}` when the app did not draw it. *)
     export regionJson (envelope, key) = Doc::write (Drive::node (envelope, key))
@@ -141,9 +143,11 @@ module AppCases
         Success _ => true
         Error _ => false
 
-    told (text, parts, want) = forEachList (parts, \part => expect (has (text, part), want))
+    eachBool (items, read, want) = forEachList (items, \item => expect (read item, want))
 
-    held (fields, names, want) = forEachList (names, \name => expect (Doc::has (fields, name), want))
+    told (text, parts, want) = eachBool (parts, \part => has (text, part), want)
+
+    held (fields, names, want) = eachBool (names, \name => Doc::has (fields, name), want)
 
     reads (fields, pairs, read) = forEachList (pairs, \pair => expect (read (fields, pair.key), pair.value))
 
@@ -160,7 +164,7 @@ module AppCases
     (** Expects none of `names` to be a field of `fields`. *)
     export lacks (fields, names) = held (fields, names, false)
     (** Expects each flag in `names` to be `on` in `fields`. *)
-    export flagIs (fields, names, on) = forEachList (names, \name => expect (Doc::flag (fields, name), on))
+    export flagIs (fields, names, on) = eachBool (names, \name => Doc::flag (fields, name), on)
     (** Expects each flag in `names` to be set in `fields`. *)
     export flagged (fields, names) = flagIs (fields, names, true)
     (** Expects each flag in `names` to be clear in `fields`. *)

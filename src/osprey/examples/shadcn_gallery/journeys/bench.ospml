@@ -178,8 +178,21 @@ module Bench
         tile = floatToInt (listGet pt 0 ?: 0.0) ?: 0
         pointerOn (pointerOn (d, tile, listGet pt 1 ?: 0.0, listGet pt 2 ?: 0.0, true), tile, 1.0, 1.0, false)
 
-    (** Clicks outside all previews at the top-left corner of tile 0. *)
-    export pressOutside d = pointerOn (pointerOn (d, 0, 1.0, 1.0, true), 0, 1.0, 1.0, false)
+    covers (over : List<shadcn_ui::Risen>, x, y) = !isEmpty (filterList (over, \(one : shadcn_ui::Risen) => shadcn_ui::Reaches::covers (one.spot.box, one.spot.x, one.spot.y, x, y)))
+
+    // The first corner of the 1440 by 900 window that nothing open over the page covers.
+    free d =
+        over = foldList (shows d, [], \(all, one : gallery::Show) => listConcat all one.mounted.over)
+        corners = [[1.0, 1.0], [1.0, 898.0], [1438.0, 898.0], [1438.0, 1.0]]
+        open = filterList (corners, \corner => !covers (over, listGet corner 0 ?: 1.0, listGet corner 1 ?: 1.0))
+        listGet open 0 ?: [1.0, 1.0]
+
+    (** Clicks a corner of tile 0 outside all previews and everything open over the page. *)
+    export pressOutside d =
+        corner = free d
+        x = listGet corner 0 ?: 1.0
+        y = listGet corner 1 ?: 1.0
+        pointerOn (pointerOn (d, 0, x, y, true), 0, x, y, false)
 
     (** Asserts the exact mounted example names on the page. *)
     export checkExamples (d, want) = expect (showNames d, want)

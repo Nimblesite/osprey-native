@@ -60,11 +60,10 @@ module NativeSelect
             [] => ""
 
     build (props, selected, kids, off, invalid) =
-        options = flatOptions kids
-        label = join (mapList (options, optionText)) ""
-        selectedText = chosenText (selected, options)
+        // A screen reader hears the option a native select shows, never every option run together.
+        selectedText = chosenText (selected, flatOptions kids)
         resolved = Elements::orElse (props, usual ())
-        raw = Elements::entry (TagSelect, SlotNativeSelect, resolved, ComboRole, label, selectedText, false)
+        raw = Elements::entry (TagSelect, SlotNativeSelect, resolved, ComboRole, selectedText, selectedText, false)
         flagged = if invalid => Elements::so (raw, TraitAriaInvalid, ValTrue) else raw
         sel = Elements::disabled (flagged, off)
         Elements::part (TagDiv, SlotNativeSelectWrapper, resolved, [sel, chevron ()])

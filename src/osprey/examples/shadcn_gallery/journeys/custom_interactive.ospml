@@ -50,10 +50,10 @@ module CustomInteractive
         match listGet (Bench::overOf (opened, demo)) 0
             Success spot =>
                 expect (spot.spot.y, 120.0)
-                match listGet spot.spot.box.spots 1
+                match listGet spot.spot.box.spots 0
                     Success scrim => expect (scrim.box.wide == 1440.0 && scrim.box.tall == 1400.0, true)
                     Error _ => expect (true, false)
-                match listGet spot.spot.box.spots 2
+                match listGet spot.spot.box.spots 1
                     Success card => expect (abs (spot.spot.y + card.y + card.box.tall / 2.0 - 820.0) < 1.0, true)
                     Error _ => expect (true, false)
             Error _ => expect (true, false)

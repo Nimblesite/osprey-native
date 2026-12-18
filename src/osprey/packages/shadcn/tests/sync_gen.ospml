@@ -8,10 +8,6 @@ type GeneratedFile =
 
 (** Checks or updates all generated shadcn typeDiagram schemas and spelling modules. *)
 module SyncGen
-    then (r, f) = match r
-        Error why => Error(message = why)
-        Success v => f v
-
     updating () = (env "UPDATE" ?: "") == "1"
 
     repository () = "../../../../.."
@@ -20,7 +16,7 @@ module SyncGen
 
     // Writes to both `.split/<path>` (the git checkout inside a workspace) and `<path>` when updating.
     writeTarget (relPath, content) =
-        use _ <- then (writeFile (full relPath, content))
+        use _ <- Upstream::then (writeFile (full relPath, content))
         splitPath = full ".split/${relPath}"
         match fileSize (full ".split/.git")
             Success _ => writeFile (splitPath, content)

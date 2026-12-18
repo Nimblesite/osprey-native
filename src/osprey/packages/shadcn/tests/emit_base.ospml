@@ -278,13 +278,8 @@ module EmitBase
     propTraitNameArms (spec : BaseSpec) = groupedArms (mapList (spec.props, \g =>
         Arm(pat = "Prop${g.typeName} _", val = "Trait${CatalogGen::pascal "data-${g.prop}"}")))
 
-    traitValCtor text = if
-        text == "0" => "ValZero"
-        startsWith (text, "-") => "ValSuffix${CatalogGen::pascal (drop (text, 1))}"
-        else => "Val${CatalogGen::pascal text}"
-
     propTraitValArms (spec : BaseSpec) = groupedArms (Upstream::flat (mapList (spec.props, \g =>
-        mapList (g.values, \v => Arm(pat = "Prop${g.typeName} ${v.ctor}", val = traitValCtor v.val)))))
+        mapList (g.values, \v => Arm(pat = "Prop${g.typeName} ${v.ctor}", val = BaseGen::traitValCtor v.val)))))
 
     allPropItems (spec : BaseSpec) = Upstream::flat (mapList (spec.props, \g =>
         mapList (g.values, \v => "Prop${g.typeName}(_0 = ${v.ctor})")))

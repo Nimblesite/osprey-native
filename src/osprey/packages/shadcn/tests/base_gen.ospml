@@ -48,10 +48,6 @@ type BaseSpec =
 
 (** Reads pinned `e6e247e8` (`base/ui` + `style-nova.css` + `style-rhea.css`) into a typed `BaseSpec`. *)
 module BaseGen
-    then (r, f) = match r
-        Error why => Error(message = why)
-        Success v => f v
-
     emptyStr () = ""
     quoteMark () = "\""
     space () = " "
@@ -327,16 +323,16 @@ module BaseGen
         _ => []
 
     collectResults items = foldList (items, Success(value = []), \(acc, item) =>
-        use xs <- then acc
-        use v <- then item
+        use xs <- Upstream::then acc
+        use v <- Upstream::then item
         Success(value = listAppend xs v))
 
     readComponent (dir, comp, novaCss) =
-        use src <- then (Upstream::baseTsx (dir, comp))
+        use src <- Upstream::then (Upstream::baseTsx (dir, comp))
         cvas = extractCvas src
         slots = slotsOfFile (comp, src, cvas)
         cvaProps = Upstream::flat (mapList (cvas, \def => cvaPropGroups (comp, def)))
-        use dProps <- then (collectResults (dataPropsFor (comp, src, novaCss)))
+        use dProps <- Upstream::then (collectResults (dataPropsFor (comp, src, novaCss)))
         Success(value = BaseSpec(cns = [], components = [comp], slots = slots, props = listConcat cvaProps dProps, traitNames = [], traitValues = []))
 
     mergeSpec (acc : BaseSpec, one : BaseSpec) = BaseSpec(
@@ -396,7 +392,8 @@ module BaseGen
             nextCh = if endAt >= length after => emptyStr () else substring (after, endAt, satAdd endAt 1) ?: emptyStr ()
             if isBoundary prevCh && isValidIdent ident && (nextCh == ":" || nextCh == "/" || nextCh == "=") => ["${prefix}-${ident}"] else []))
 
-    traitValCtor text = if
+    (** Value constructor name for a trait value (`0` -> `ValZero`, `-x` -> `ValSuffixX`). *)
+    export traitValCtor text = if
         text == "0" => "ValZero"
         startsWith (text, "-") => "ValSuffix${CatalogGen::pascal (drop (text, 1))}"
         else => "Val${CatalogGen::pascal text}"
@@ -418,15 +415,15 @@ module BaseGen
 
     (** Extracts the complete `BaseSpec` (`nova` + `rhea` + all 64 `base/ui` components + traits) from `dir`. *)
     export extract dir =
-        use novaCss <- then (Upstream::styleCss (dir, "nova"))
-        use rheaCss <- then (Upstream::styleCss (dir, "rhea"))
-        use comps <- then (Upstream::baseComponents dir)
-        use tsxList <- then (collectResults (mapList (comps, \c => Upstream::baseTsx (dir, c))))
+        use novaCss <- Upstream::then (Upstream::styleCss (dir, "nova"))
+        use rheaCss <- Upstream::then (Upstream::styleCss (dir, "rhea"))
+        use comps <- Upstream::then (Upstream::baseComponents dir)
+        use tsxList <- Upstream::then (collectResults (mapList (comps, \c => Upstream::baseTsx (dir, c))))
         cns = buildCnRules (parseStyleCss novaCss, parseStyleCss rheaCss)
         seed = BaseSpec(cns = cns, components = [], slots = [], props = [], traitNames = [], traitValues = [])
-        use built <- then (foldList (comps, Success(value = seed), \(acc, comp) =>
-            use cur <- then acc
-            use one <- then (readComponent (dir, comp, novaCss))
+        use built <- Upstream::then (foldList (comps, Success(value = seed), \(acc, comp) =>
+            use cur <- Upstream::then acc
+            use one <- Upstream::then (readComponent (dir, comp, novaCss))
             Success(value = mergeSpec (cur, one))))
         allText = join (listConcat [novaCss, rheaCss] tsxList) "\n"
         traits = extractTraits (allText, built.props)

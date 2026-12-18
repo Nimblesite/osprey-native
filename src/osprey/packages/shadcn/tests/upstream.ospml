@@ -25,7 +25,8 @@ module Upstream
                 Error lost => Error(message = "${program}: ${lost}")
                 Success status => if status == 0 => out else Error(message = "${program} stopped with ${toString status}: ${err}")
 
-    then (result, next) = match result
+    (** Runs `next` on a success, passing an error through. *)
+    export then (result, next) = match result
         Error why => Error(message = why)
         Success value => next value
 

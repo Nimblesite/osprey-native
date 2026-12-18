@@ -122,10 +122,15 @@ bench work =
         drive d => driven := d
         list text => browsed := text
     work ()
+// The machine document relative to the suite directory (Osprey >= v0.44.1) or repository root (v0.44.0).
+machineFile () = match readFile "../player.machine.json"
+    Success _ => "../player.machine.json"
+    Error _ => "src/osprey/examples/casting/player.machine.json"
 // A launch: the platform, then the arguments the host was opened with.
 beganIn (saved, platform, arguments) =
     reset ()
-    hostedIn saved (\() => kept (Drive::launched (driven, platform, arguments)))
+    args = listConcat arguments ["--machine", machineFile ()]
+    hostedIn saved (\() => kept (Drive::launched (driven, platform, args)))
 began arguments = beganIn ("", "macos", arguments)
 launch = []
 midnightSkin = ["--skin", "midnight"]
@@ -362,7 +367,7 @@ reads (fill, ink) =
     expect (ui::Contrast::ratio (fill.tokenLight, ink.tokenLight) >= 4.5, true)
     expect (ui::Contrast::ratio (fill.tokenDark, ink.tokenDark) >= 4.5, true)
 
-skinContrast key = match readFile "src/osprey/examples/casting/player.machine.json"
+skinContrast key = match readFile (machineFile ())
     Error problem => expect (problem, "readable casting machine")
     Success source =>
         base = App::loaded source

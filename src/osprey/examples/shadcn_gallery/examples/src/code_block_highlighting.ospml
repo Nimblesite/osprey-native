@@ -6,20 +6,18 @@ import shadcn_ui::Elements
 
 (** Upstream's `code-block-highlighting`. *)
 module CodeBlockHighlighting
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
 
     (** What the example shows: a tool's output in JSON, coloured by the highlighter. *)
     export view () = Elements::box ("w-full max-w-md", [
         CodeBlock::root ([], [
             CodeBlock::header [CodeBlock::title [Elements::said "getWeather output"]],
             CodeBlock::content [
-                CodeBlock::line [token "{"],
-                CodeBlock::line [token "  ", token "\"location\"", token ": ", token "\"San Francisco\"", token ","],
-                CodeBlock::line [token "  ", token "\"temperature\"", token ": ", token "18", token ","],
-                CodeBlock::line [token "  ", token "\"unit\"", token ": ", token "\"celsius\"", token ","],
-                CodeBlock::line [token "  ", token "\"conditions\"", token ": [", token "\"fog\"", token ", ", token "\"wind\"", token "]"],
-                CodeBlock::line [token "}"]
+                CodeBlock::line [CodeSamples::token "{"],
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "\"location\"", CodeSamples::token ": ", CodeSamples::token "\"San Francisco\"", CodeSamples::token ","],
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "\"temperature\"", CodeSamples::token ": ", CodeSamples::token "18", CodeSamples::token ","],
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "\"unit\"", CodeSamples::token ": ", CodeSamples::token "\"celsius\"", CodeSamples::token ","],
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "\"conditions\"", CodeSamples::token ": [", CodeSamples::token "\"fog\"", CodeSamples::token ", ", CodeSamples::token "\"wind\"", CodeSamples::token "]"],
+                CodeBlock::line [CodeSamples::token "}"]
             ]
         ])
     ])

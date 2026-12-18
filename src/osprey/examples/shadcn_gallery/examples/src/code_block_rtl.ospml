@@ -8,9 +8,6 @@ import shadcn_ui::Elements
 module CodeBlockRtl
     code () = join ["pnpm add ai @ai-sdk/react zod", "pnpm dev"] "\n"
 
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
-
     (** What the example shows, in Arabic as upstream's right-to-left setting writes it. *)
     export view () = Elements::box ("flex w-full max-w-md flex-col gap-3 text-sm", [
         Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said "ثبّت الحزم، ثم شغّل خادم التطوير."]),
@@ -20,8 +17,8 @@ module CodeBlockRtl
                 CodeBlock::actions [CodeBlock::copyButton (code ())]
             ],
             CodeBlock::numbered [
-                CodeBlock::line [token "pnpm", token " ", token "add", token " ", token "ai", token " ", token "@ai-sdk/react", token " ", token "zod"],
-                CodeBlock::line [token "pnpm", token " ", token "dev"]
+                CodeBlock::line [CodeSamples::token "pnpm", CodeSamples::token " ", CodeSamples::token "add", CodeSamples::token " ", CodeSamples::token "ai", CodeSamples::token " ", CodeSamples::token "@ai-sdk/react", CodeSamples::token " ", CodeSamples::token "zod"],
+                CodeBlock::line [CodeSamples::token "pnpm", CodeSamples::token " ", CodeSamples::token "dev"]
             ]
         ])
     ])

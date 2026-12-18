@@ -10,23 +10,20 @@ import shadcn_ui::Message
 module CodeBlockChat
     code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
 
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
-
     (** The code, line by line as the highlighter paints it. *)
     lines () = [
-        CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+        CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { streamText } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"ai\""],
         CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
-        CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+        CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "async", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "POST", CodeSamples::token "(", CodeSamples::token "request", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "Request", CodeSamples::token ") {"],
+        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " { ", CodeSamples::token "messages", CodeSamples::token " } ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "await", CodeSamples::token " request.", CodeSamples::token "json", CodeSamples::token "()"],
         CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({"],
-        CodeBlock::line [token "    model: ", token "\"anthropic/claude-sonnet-4.5\"", token ","],
-        CodeBlock::line [token "    messages,"],
-        CodeBlock::line [token "  })"],
+        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "result", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "streamText", CodeSamples::token "({"],
+        CodeBlock::line [CodeSamples::token "    model: ", CodeSamples::token "\"anthropic/claude-sonnet-4.5\"", CodeSamples::token ","],
+        CodeBlock::line [CodeSamples::token "    messages,"],
+        CodeBlock::line [CodeSamples::token "  })"],
         CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
-        CodeBlock::line [token "}"]
+        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " result.", CodeSamples::token "toUIMessageStreamResponse", CodeSamples::token "()"],
+        CodeBlock::line [CodeSamples::token "}"]
     ]
 
     (** What the example shows: a question, and an answer with a block of code in it. *)

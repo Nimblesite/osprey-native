@@ -6,8 +6,6 @@ import shadcn_ui::Elements
 
 (** Upstream's `code-block-languages`. *)
 module CodeBlockLanguages
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
 
     (** One sample: its title over its code, line by line as the highlighter paints it. *)
     sample (title, lines) = CodeBlock::root ([], [
@@ -18,15 +16,15 @@ module CodeBlockLanguages
     (** What the example shows: three languages, the last of which the highlighter does not know. *)
     export view () = Elements::box ("flex w-full max-w-md flex-col gap-4", [
         sample ("app/globals.css", [
-            CodeBlock::line [token "@import", token " ", token "\"tailwindcss\"", token ";"],
+            CodeBlock::line [CodeSamples::token "@import", CodeSamples::token " ", CodeSamples::token "\"tailwindcss\"", CodeSamples::token ";"],
             CodeBlock::line [Elements::said "\n"],
-            CodeBlock::line [token ":root", token " {"],
-            CodeBlock::line [token "  ", token "--radius", token ": ", token "0.625", token "rem", token ";"],
-            CodeBlock::line [token "}"]
+            CodeBlock::line [CodeSamples::token ":root", CodeSamples::token " {"],
+            CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "--radius", CodeSamples::token ": ", CodeSamples::token "0.625", CodeSamples::token "rem", CodeSamples::token ";"],
+            CodeBlock::line [CodeSamples::token "}"]
         ]),
         sample ("main.py", [
-            CodeBlock::line [token "def", token " ", token "greet", token "(name: ", token "str", token ") -> ", token "str", token ":"],
-            CodeBlock::line [token "    ", token "return", token " ", token "f", token "\"Hello, ", token "{", token "name", token "}", token "!\""]
+            CodeBlock::line [CodeSamples::token "def", CodeSamples::token " ", CodeSamples::token "greet", CodeSamples::token "(name: ", CodeSamples::token "str", CodeSamples::token ") -> ", CodeSamples::token "str", CodeSamples::token ":"],
+            CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "return", CodeSamples::token " ", CodeSamples::token "f", CodeSamples::token "\"Hello, ", CodeSamples::token "{", CodeSamples::token "name", CodeSamples::token "}", CodeSamples::token "!\""]
         ]),
         sample ("notes.txt", [
             CodeBlock::line [Elements::said "A language that is not in the list renders as plain text."]

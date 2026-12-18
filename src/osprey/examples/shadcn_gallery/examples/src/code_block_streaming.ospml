@@ -7,8 +7,6 @@ import shadcn_ui::Elements
 
 (** Upstream's `code-block-streaming`. *)
 module CodeBlockStreaming
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
 
     (** The first block of the stream: a hook, numbered. *)
     hook () =
@@ -19,22 +17,22 @@ module CodeBlockStreaming
                 CodeBlock::actions [CodeBlock::copyButton code]
             ],
             CodeBlock::numbered [
-                CodeBlock::line [token "export", token " ", token "function", token " ", token "useDebounce", token "<", token "T", token ">(", token "value", token ":", token " ", token "T", token ", ", token "delay", token " ", token "=", token " ", token "300", token ") {"],
-                CodeBlock::line [token "  ", token "const", token " [", token "debounced", token ", ", token "setDebounced", token "] ", token "=", token " React.", token "useState", token "(value)"],
+                CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "useDebounce", CodeSamples::token "<", CodeSamples::token "T", CodeSamples::token ">(", CodeSamples::token "value", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "T", CodeSamples::token ", ", CodeSamples::token "delay", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "300", CodeSamples::token ") {"],
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " [", CodeSamples::token "debounced", CodeSamples::token ", ", CodeSamples::token "setDebounced", CodeSamples::token "] ", CodeSamples::token "=", CodeSamples::token " React.", CodeSamples::token "useState", CodeSamples::token "(value)"],
                 CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [token "  React.", token "useEffect", token "(() ", token "=>", token " {"],
-                CodeBlock::line [token "    ", token "const", token " ", token "timeout", token " ", token "=", token " ", token "setTimeout", token "(() ", token "=>", token " ", token "setDebounced", token "(value), delay)"],
-                CodeBlock::line [token "    ", token "return", token " () ", token "=>", token " ", token "clearTimeout", token "(timeout)"],
-                CodeBlock::line [token "  }, [value, delay])"],
+                CodeBlock::line [CodeSamples::token "  React.", CodeSamples::token "useEffect", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " {"],
+                CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "timeout", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "setTimeout", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "setDebounced", CodeSamples::token "(value), delay)"],
+                CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "return", CodeSamples::token " () ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "clearTimeout", CodeSamples::token "(timeout)"],
+                CodeBlock::line [CodeSamples::token "  }, [value, delay])"],
                 CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [token "  ", token "return", token " debounced"],
-                CodeBlock::line [token "}"]
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " debounced"],
+                CodeBlock::line [CodeSamples::token "}"]
             ]
         ])
 
     (** The second block: a command, as it was written. *)
     command () = CodeBlock::root ([], [CodeBlock::content [
-        CodeBlock::line [token "pnpm", token " ", token "dlx", token " ", token "shadcn@latest", token " ", token "add", token " ", token "code-block"]
+        CodeBlock::line [CodeSamples::token "pnpm", CodeSamples::token " ", CodeSamples::token "dlx", CodeSamples::token " ", CodeSamples::token "shadcn@latest", CodeSamples::token " ", CodeSamples::token "add", CodeSamples::token " ", CodeSamples::token "code-block"]
     ]])
 
     (** The third block: a patch, each row marked added or removed by its first character. *)
@@ -46,14 +44,14 @@ module CodeBlockStreaming
                 CodeBlock::actions [CodeBlock::copyButton source]
             ],
             CodeBlock::numbered [
-                CodeBlock::line [token "export", token " ", token "function", token " ", token "Search", token "() {"],
-                CodeBlock::line [token "  ", token "const", token " [", token "query", token ", ", token "setQuery", token "] ", token "=", token " React.", token "useState", token "(", token "\"\"", token ")"],
-                CodeBlock::removed [token "  ", token "const", token " ", token "results", token " ", token "=", token " ", token "useSearch", token "(query)"],
-                CodeBlock::added [token "  ", token "const", token " ", token "debounced", token " ", token "=", token " ", token "useDebounce", token "(query, ", token "300", token ")"],
-                CodeBlock::added [token "  ", token "const", token " ", token "results", token " ", token "=", token " ", token "useSearch", token "(debounced)"],
+                CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "Search", CodeSamples::token "() {"],
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " [", CodeSamples::token "query", CodeSamples::token ", ", CodeSamples::token "setQuery", CodeSamples::token "] ", CodeSamples::token "=", CodeSamples::token " React.", CodeSamples::token "useState", CodeSamples::token "(", CodeSamples::token "\"\"", CodeSamples::token ")"],
+                CodeBlock::removed [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "results", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "useSearch", CodeSamples::token "(query)"],
+                CodeBlock::added [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "debounced", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "useDebounce", CodeSamples::token "(query, ", CodeSamples::token "300", CodeSamples::token ")"],
+                CodeBlock::added [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "results", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "useSearch", CodeSamples::token "(debounced)"],
                 CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [token "  ", token "return", token " <", token "SearchResults", token " ", token "results", token "=", token "{results} />"],
-                CodeBlock::line [token "}"]
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " <", CodeSamples::token "SearchResults", CodeSamples::token " ", CodeSamples::token "results", CodeSamples::token "=", CodeSamples::token "{results} />"],
+                CodeBlock::line [CodeSamples::token "}"]
             ]
         ])
 
@@ -66,18 +64,18 @@ module CodeBlockStreaming
                 CodeBlock::actions [CodeBlock::copyButton code]
             ],
             CodeBlock::numbered [
-                CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+                CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { streamText } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"ai\""],
                 CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
-                CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+                CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "async", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "POST", CodeSamples::token "(", CodeSamples::token "request", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "Request", CodeSamples::token ") {"],
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " { ", CodeSamples::token "messages", CodeSamples::token " } ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "await", CodeSamples::token " request.", CodeSamples::token "json", CodeSamples::token "()"],
                 CodeBlock::line [Elements::said "\n"],
-                CodeBlock::highlighted [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({"],
-                CodeBlock::highlighted [token "    model: ", token "\"anthropic/claude-sonnet-4.5\"", token ","],
-                CodeBlock::highlighted [token "    messages,"],
-                CodeBlock::highlighted [token "  })"],
+                CodeBlock::highlighted [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "result", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "streamText", CodeSamples::token "({"],
+                CodeBlock::highlighted [CodeSamples::token "    model: ", CodeSamples::token "\"anthropic/claude-sonnet-4.5\"", CodeSamples::token ","],
+                CodeBlock::highlighted [CodeSamples::token "    messages,"],
+                CodeBlock::highlighted [CodeSamples::token "  })"],
                 CodeBlock::line [Elements::said "\n"],
-                CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
-                CodeBlock::line [token "}"]
+                CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " result.", CodeSamples::token "toUIMessageStreamResponse", CodeSamples::token "()"],
+                CodeBlock::line [CodeSamples::token "}"]
             ]
         ])
 
@@ -90,7 +88,7 @@ module CodeBlockStreaming
                 CodeBlock::actions [CodeBlock::copyButton code]
             ],
             CodeBlock::content [
-            CodeBlock::line [token "AI_GATEWAY_API_KEY", token "=", token "your-api-key"]
+            CodeBlock::line [CodeSamples::token "AI_GATEWAY_API_KEY", CodeSamples::token "=", CodeSamples::token "your-api-key"]
             ]
         ])
 

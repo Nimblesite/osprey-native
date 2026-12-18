@@ -9,9 +9,6 @@ import shadcn_ui::Elements
 module CodeBlockDemo
     code () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "", "  const result = streamText({", "    model: \"anthropic/claude-sonnet-4.5\",", "    system: \"You are a helpful assistant. Answer in one short paragraph.\",", "    messages,", "  })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
 
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
-
     (** The toggle that wraps the lines, pressed while they wrap. *)
     wrapButton () =
         one = Elements::styled (Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconWrapText, "")]), "Wrap lines"), "aria-pressed:text-foreground")
@@ -23,19 +20,19 @@ module CodeBlockDemo
 
     (** The code, line by line as the highlighter paints it, rows 5 to 9 highlighted. *)
     lines () = [
-            CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+            CodeBlock::line [CodeSamples::token "import", CodeSamples::token " { streamText } ", CodeSamples::token "from", CodeSamples::token " ", CodeSamples::token "\"ai\""],
             CodeBlock::line [Elements::said "\n"],
-            CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
-            CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+            CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "async", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "POST", CodeSamples::token "(", CodeSamples::token "request", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "Request", CodeSamples::token ") {"],
+            CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " { ", CodeSamples::token "messages", CodeSamples::token " } ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "await", CodeSamples::token " request.", CodeSamples::token "json", CodeSamples::token "()"],
             CodeBlock::line [Elements::said "\n"],
-            CodeBlock::highlighted [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({"],
-            CodeBlock::highlighted [token "    model: ", token "\"anthropic/claude-sonnet-4.5\"", token ","],
-            CodeBlock::highlighted [token "    system: ", token "\"You are a helpful assistant. Answer in one short paragraph.\"", token ","],
-            CodeBlock::highlighted [token "    messages,"],
-            CodeBlock::highlighted [token "  })"],
+            CodeBlock::highlighted [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "result", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "streamText", CodeSamples::token "({"],
+            CodeBlock::highlighted [CodeSamples::token "    model: ", CodeSamples::token "\"anthropic/claude-sonnet-4.5\"", CodeSamples::token ","],
+            CodeBlock::highlighted [CodeSamples::token "    system: ", CodeSamples::token "\"You are a helpful assistant. Answer in one short paragraph.\"", CodeSamples::token ","],
+            CodeBlock::highlighted [CodeSamples::token "    messages,"],
+            CodeBlock::highlighted [CodeSamples::token "  })"],
             CodeBlock::line [Elements::said "\n"],
-            CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
-            CodeBlock::line [token "}"]
+            CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " result.", CodeSamples::token "toUIMessageStreamResponse", CodeSamples::token "()"],
+            CodeBlock::line [CodeSamples::token "}"]
     ]
 
     (** What the example shows. *)

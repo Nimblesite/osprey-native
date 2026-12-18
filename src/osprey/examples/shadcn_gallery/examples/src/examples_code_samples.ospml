@@ -1,0 +1,25 @@
+// [SHADCN-GALLERY-SAME] The code upstream's CodeBlock examples share, as its highlighter splits it.
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** The files several of upstream's CodeBlock examples show. *)
+module CodeSamples
+    (** A word of the code as the highlighter paints it: in a span of its own. *)
+    export token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+
+    (** `app/api/chat/route.ts`, with the stream's options on one line. *)
+    export route () = join ["import { streamText } from \"ai\"", "", "export async function POST(request: Request) {", "  const { messages } = await request.json()", "  const result = streamText({ model: \"anthropic/claude-sonnet-4.5\", messages })", "", "  return result.toUIMessageStreamResponse()", "}"] "\n"
+
+    (** `route ()`, line by line as the highlighter paints it. *)
+    export routeLines () = [
+        CodeBlock::line [token "import", token " { streamText } ", token "from", token " ", token "\"ai\""],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "export", token " ", token "async", token " ", token "function", token " ", token "POST", token "(", token "request", token ":", token " ", token "Request", token ") {"],
+        CodeBlock::line [token "  ", token "const", token " { ", token "messages", token " } ", token "=", token " ", token "await", token " request.", token "json", token "()"],
+        CodeBlock::line [token "  ", token "const", token " ", token "result", token " ", token "=", token " ", token "streamText", token "({ model: ", token "\"anthropic/claude-sonnet-4.5\"", token ", messages })"],
+        CodeBlock::line [Elements::said "\n"],
+        CodeBlock::line [token "  ", token "return", token " result.", token "toUIMessageStreamResponse", token "()"],
+        CodeBlock::line [token "}"]
+    ]

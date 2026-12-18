@@ -9,19 +9,16 @@ module CodeBlockAnsi
     (** The output without its colour codes, which is what the copy button copies. *)
     output () = join ["$ pnpm test", "✓ src/format.test.ts (4 tests)", "✓ src/parse.test.ts (7 tests)", "✗ src/stream.test.ts (3 tests | 1 failed)", "", "AssertionError: expected 'hello' to be 'hello world'", "", "Tests  1 failed | 13 passed (14)"] "\n"
 
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
-
     (** The output as the terminal shows it, line by line: the colour codes are gone, the words remain. *)
     lines () = [
-        CodeBlock::line [token "$ pnpm test"],
-        CodeBlock::line [token "✓", token " src/format.test.ts ", token "(4 tests)"],
-        CodeBlock::line [token "✓", token " src/parse.test.ts ", token "(7 tests)"],
-        CodeBlock::line [token "✗", token " src/stream.test.ts ", token "(3 tests | 1 failed)"],
+        CodeBlock::line [CodeSamples::token "$ pnpm test"],
+        CodeBlock::line [CodeSamples::token "✓", CodeSamples::token " src/format.test.ts ", CodeSamples::token "(4 tests)"],
+        CodeBlock::line [CodeSamples::token "✓", CodeSamples::token " src/parse.test.ts ", CodeSamples::token "(7 tests)"],
+        CodeBlock::line [CodeSamples::token "✗", CodeSamples::token " src/stream.test.ts ", CodeSamples::token "(3 tests | 1 failed)"],
         CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "AssertionError: expected 'hello' to be 'hello world'"],
+        CodeBlock::line [CodeSamples::token "AssertionError: expected 'hello' to be 'hello world'"],
         CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "Tests  ", token "1 failed", token " | ", token "13 passed", token " (14)"]
+        CodeBlock::line [CodeSamples::token "Tests  ", CodeSamples::token "1 failed", CodeSamples::token " | ", CodeSamples::token "13 passed", CodeSamples::token " (14)"]
     ]
 
     (** What the example shows. *)

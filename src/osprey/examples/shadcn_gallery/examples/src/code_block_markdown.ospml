@@ -9,8 +9,6 @@ import shadcn_ui::Message
 
 (** Upstream's `code-block-markdown`. *)
 module CodeBlockMarkdown
-    (** A word of the code as the highlighter paints it: in a span of its own. *)
-    token text = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
 
     (** A few words in code among the prose, as the markdown writer styles them. *)
     snippet text = Elements::styled (Elements::plain (shadcn_ui::TagCode, "", [Elements::said text]), "rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]")
@@ -20,16 +18,16 @@ module CodeBlockMarkdown
 
     (** The code, line by line as the highlighter paints it. *)
     lines () = [
-        CodeBlock::line [token "export", token " ", token "function", token " ", token "useDebounce", token "<", token "T", token ">(", token "value", token ":", token " ", token "T", token ", ", token "delay", token " ", token "=", token " ", token "300", token ") {"],
-        CodeBlock::line [token "  ", token "const", token " [", token "debounced", token ", ", token "setDebounced", token "] ", token "=", token " React.", token "useState", token "(value)"],
+        CodeBlock::line [CodeSamples::token "export", CodeSamples::token " ", CodeSamples::token "function", CodeSamples::token " ", CodeSamples::token "useDebounce", CodeSamples::token "<", CodeSamples::token "T", CodeSamples::token ">(", CodeSamples::token "value", CodeSamples::token ":", CodeSamples::token " ", CodeSamples::token "T", CodeSamples::token ", ", CodeSamples::token "delay", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "300", CodeSamples::token ") {"],
+        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "const", CodeSamples::token " [", CodeSamples::token "debounced", CodeSamples::token ", ", CodeSamples::token "setDebounced", CodeSamples::token "] ", CodeSamples::token "=", CodeSamples::token " React.", CodeSamples::token "useState", CodeSamples::token "(value)"],
         CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "  React.", token "useEffect", token "(() ", token "=>", token " {"],
-        CodeBlock::line [token "    ", token "const", token " ", token "timeout", token " ", token "=", token " ", token "setTimeout", token "(() ", token "=>", token " ", token "setDebounced", token "(value), delay)"],
-        CodeBlock::line [token "    ", token "return", token " () ", token "=>", token " ", token "clearTimeout", token "(timeout)"],
-        CodeBlock::line [token "  }, [value, delay])"],
+        CodeBlock::line [CodeSamples::token "  React.", CodeSamples::token "useEffect", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " {"],
+        CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "const", CodeSamples::token " ", CodeSamples::token "timeout", CodeSamples::token " ", CodeSamples::token "=", CodeSamples::token " ", CodeSamples::token "setTimeout", CodeSamples::token "(() ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "setDebounced", CodeSamples::token "(value), delay)"],
+        CodeBlock::line [CodeSamples::token "    ", CodeSamples::token "return", CodeSamples::token " () ", CodeSamples::token "=>", CodeSamples::token " ", CodeSamples::token "clearTimeout", CodeSamples::token "(timeout)"],
+        CodeBlock::line [CodeSamples::token "  }, [value, delay])"],
         CodeBlock::line [Elements::said "\n"],
-        CodeBlock::line [token "  ", token "return", token " debounced"],
-        CodeBlock::line [token "}"]
+        CodeBlock::line [CodeSamples::token "  ", CodeSamples::token "return", CodeSamples::token " debounced"],
+        CodeBlock::line [CodeSamples::token "}"]
     ]
 
     (** A block of the answer the markdown writer sets a little apart from what follows it. *)

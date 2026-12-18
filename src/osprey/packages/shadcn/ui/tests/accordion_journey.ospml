@@ -29,24 +29,25 @@ module AccordionJourney
         mapList (branch (page, shadcn_ui::SlotAccordionContent), \one => one.label)
 
     groups () =
+        notifications = "Notifications"
         one = Accordion::root ([], "", [
             entry (Accordion::item, "first", "Account"), entry (Accordion::item, "second", "Billing"),
             entry (Accordion::disabled, "locked", "Locked")
         ])
         many = Accordion::multiple ([], "", [
-            entry (Accordion::item, "first", "Privacy"), entry (Accordion::item, "second", "Notifications")
+            entry (Accordion::item, "first", "Privacy"), entry (Accordion::item, "second", notifications)
         ])
         root = Living::numbered (Elements::group [one, many], 0)
         first = press (root, [], "Account")
         separate = press (root, first, "Privacy")
-        together = press (root, separate, "Notifications")
-        expect (opened (root, together), ["Account", "Privacy", "Notifications"])
+        together = press (root, separate, notifications)
+        expect (opened (root, together), ["Account", "Privacy", notifications])
         changed = press (root, together, "Billing")
-        expect (opened (root, changed), ["Billing", "Privacy", "Notifications"])
+        expect (opened (root, changed), ["Billing", "Privacy", notifications])
         expect (structuralEquals (press (root, changed, "Locked"), changed), true)
         expect (structuralEquals (Living::pressed (changed, root, -1), changed), true)
         closed = press (root, changed, "Privacy")
-        expect (opened (root, closed), ["Billing", "Notifications"])
+        expect (opened (root, closed), ["Billing", notifications])
 
     motion () =
         moving = Unfolds::played (Unfolds::turning ([], 10.0, [1, 3, 4], [2, 3, 4]), 15.0)

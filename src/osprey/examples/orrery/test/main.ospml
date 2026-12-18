@@ -57,6 +57,11 @@ expectShown (label, want) = expect (shown label, want)
 earthSunAngle (planet, day) = Planets::apart (place ("Earth", day), Planets::sun, place (planet, day))
 ymd (y, m, d, v) = { y = y, m = m, d = d, v = v }
 skyStatus () = "${(sky ()).chosen} ${toString (deck ()).playing}"
+expectMomentKept (key, day, status) =
+    choose ("Moment", key)
+    expect (date (), day)
+    expect (skyStatus (), status)
+
 sayShown (words, label) =
     tell words
     expectShown (label, true)
@@ -147,8 +152,7 @@ test ("plain words do what the controls do, however they are put", \() => ui::Ru
     expectShown ("Play", true)
     tell "show me the conjunction"
     expect ("${date ()} ${(sky ()).chosen}", "21 December 2020 Saturn")
-    choose ("Moment", "")
-    expect ("${date ()} ${(sky ()).chosen}", "21 December 2020 Saturn")))
+    expectMomentKept ("", "21 December 2020", "Saturn false")))
 
 test ("what was last said goes once a control is used, so it is never out of date", \() => ui::Runtime::checked (\() =>
     forEachList ["Forward 30 days", back, "Play"] (\label =>
@@ -183,10 +187,7 @@ test ("every moment offered arrives on its day with its planet and time stopped"
     started ()
     tell "mercury today play"
     here = date ()
-    forEachList ["", "a moment no longer offered"] (\key =>
-        choose ("Moment", key)
-        expect (date (), here)
-        expect (skyStatus (), "Mercury true"))
+    forEachList ["", "a moment no longer offered"] (\key => expectMomentKept (key, here, "Mercury true"))
     forEachList (Voyage::moments ()) (\m =>
         tell "mercury today play"
         choose ("Moment", m.keyword)

@@ -89,6 +89,16 @@ module Lens
         GkSkinBlock => mapList (Cst::kidsOfKind (m, GkNode), projectNode)
         _ => []
 
+    withParsed (src, verb, next) =
+        parsed = Parser::parse src
+        match length parsed.parsedDiags == 0
+            false => Error(message = "cannot ${verb} source with syntax errors")
+            true => next parsed.parsedGreen
+
+    projectGreen green = match ListOps::find (Cst::childNodes green, \n => n.greenKind == GkScreen)
+        Error _ => Error(message = "no top-level screen declaration found")
+        Success sc => Success(value = DesignTree(dScreenName = Cst::tokenAt (sc, 1), dRoots = collectRoots sc))
+
     (** Forward lens (`get : Source -> Result<DesignTree, string>`): project `.screen` source into a `#id`-keyed `DesignTree` ([UI-MARKUP-LENS]).
     # Examples
     ```osprey
@@ -102,13 +112,7 @@ module Lens
     Demo
     ```
     *)
-    export get src =
-        parsed = Parser::parse src
-        match length parsed.parsedDiags == 0
-            false => Error(message = "cannot project source with syntax errors")
-            true => match ListOps::find (Cst::childNodes parsed.parsedGreen, \n => n.greenKind == GkScreen)
-                Error _ => Error(message = "no top-level screen declaration found")
-                Success sc => Success(value = DesignTree(dScreenName = Cst::tokenAt (sc, 1), dRoots = collectRoots sc))
+    export get src = withParsed (src, "project", projectGreen)
 
     findInNodes (nodes, targetId) = ListOps::find (flattenDesign nodes, \n => n.dNodeId == targetId)
 
@@ -280,8 +284,4 @@ module Lens
     )
     ```
     *)
-    export put (edits, src) =
-        parsed = Parser::parse src
-        match length parsed.parsedDiags == 0
-            false => Error(message = "cannot apply visual edits to source with syntax errors")
-            true => Res::map (applyEditsLoop (parsed.parsedGreen, edits, 0), Cst::printGreen)
+    export put (edits, src) = withParsed (src, "apply visual edits to", \green => Res::map (applyEditsLoop (green, edits, 0), Cst::printGreen))

@@ -1,5 +1,10 @@
 //! The keys an application hears ([UI-KEY]), by FerroUI's names for them.
 
+/// Whether the key `name` types a character: its press goes on, so that FerroUI makes the text of it.
+pub fn types(name: &str) -> bool {
+    name == "space" || name.chars().count() == 1
+}
+
 /// Maps FerroUI's `Key` name (or key code) to the host-neutral key spelling.
 pub fn named(raw: &str) -> Option<String> {
     let named = match raw {

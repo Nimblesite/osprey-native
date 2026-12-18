@@ -1,0 +1,108 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/resizable.tsx`.
+namespace shadcn_ui
+
+(** Panels side by side or one above the other, with handles a person drags to resize them. *)
+module Resizable
+    (** `kid`, a handle told it runs across the group. *)
+    crossing (horizontal, kid) = if listContains kid.slots SlotResizableHandle => Elements::so (kid, TraitAriaOrientation, if horizontal => ValVertical else ValHorizontal) else kid
+
+    (** `<ResizablePanelGroup orientation className>`. *)
+    set (horizontal, classes, kids) =
+        side = if horizontal => ValHorizontal else ValVertical
+        one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotResizablePanelGroup, [], mapList (kids, \kid => crossing (horizontal, kid))), classes), OtherRole, "")
+        Elements::so (Elements::so (one, TraitDataOrientation, side), TraitAriaOrientation, side)
+
+    (** `<ResizablePanelGroup className>`: side by side.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::group ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizablePanelGroup]
+    ```
+    *)
+    export group (classes, kids) = set (true, classes, kids)
+
+    (** `<ResizablePanelGroup orientation="vertical" className>`: one above the other.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::vertical ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizablePanelGroup]
+    ```
+    *)
+    export vertical (classes, kids) = set (false, classes, kids)
+
+    (** The library's own wrapper inside a panel, which fills it and holds what the app wrote. *)
+    filled kids = Elements::named (Elements::box ("h-full", kids), OtherRole, "")
+
+    (** `<ResizablePanel defaultSize="{size}%">`: the library gives it `flex: {size} 1 0%` and hides overflow, written as Tailwind's `grow-*`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::panel ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizablePanel]
+    ```
+    *)
+    export panel (size, kids) = Elements::styled (Elements::part (TagDiv, SlotResizablePanel, [], [filled kids]), "basis-0 grow-${size} shrink overflow-hidden")
+
+    (** `<ResizableHandle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::divider ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizableHandle]
+    ```
+    *)
+    export divider () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], []), OtherRole, "")
+
+    (** `<ResizableHandle withHandle>`: with a grip in its middle.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Resizable::dividerWithGrip ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotResizableHandle]
+    ```
+    *)
+    export dividerWithGrip () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], [Elements::dressed (Elements::plain (TagDiv, "z-10 flex shrink-0", []), [CnResizableHandleIcon])]), OtherRole, "")
+
+    textPane (size, words) = panel (size, [
+        Elements::box ("flex h-full items-center justify-center p-6", [Elements::plain (TagSpan, "font-semibold", [Elements::said words])])
+    ])
+
+    (** Two text panes initially split 25 to 75, with optional vertical layout and grip.
+    # Examples
+    ```osprey
+    print (Resizable::textSplit (true, true, "Header", "Content")).slots
+    ```
+    ```output
+    [SlotResizablePanelGroup]
+    ```
+    *)
+    export textSplit (stacked, grip, first, second) =
+        kids = [textPane (25, first), if grip => dividerWithGrip () else divider (), textPane (75, second)]
+        set (!stacked, "min-h-[200px] max-w-sm rounded-lg border", kids)

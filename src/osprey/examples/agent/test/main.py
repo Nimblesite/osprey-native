@@ -131,22 +131,24 @@ def folder_prompt_cases():
     corrupt = Engine.add_user(JsonString("broken"), FOLDER, "fresh")
     wire = J.list_at(unwrap_or(J.decode(Engine.request_body(moved, MODEL, "")), JsonNull()), "messages")
     prompt = wire_field(wire, 2, "content")
-    return [
-        Check.equal("folder.empty_gets_prompt", len(last_systems(empty)), 1),
-        Check.truth("folder.empty_names_path", contains(at(last_systems(empty), 0, ""), FOLDER), J.encode(empty)),
-        Check.equal("folder.same_adds_no_part", len(last_request(same).parts), 1),
-        Check.equal("folder.changed_adds_one_prompt", len(last_systems(moved)), 1),
-        Check.truth("folder.changed_names_new_not_old", contains(at(last_systems(moved), 0, ""), other) and not contains(at(last_systems(moved), 0, ""), FOLDER), J.encode(moved)),
-        Check.equal("folder.only_last_prompt_counts", len(last_request(unchanged).parts), 1),
-        Check.equal("folder.changing_back_adds_prompt", len(last_systems(back)), 1),
-        Check.truth("folder.changing_back_names_original", contains(at(last_systems(back), 0, ""), FOLDER), J.encode(back)),
-        Check.equal("folder.corrupt_reads_empty", len(M.requests(unwrap_or(M.validate_messages(corrupt), []))), 1),
-        Check.equal("folder.corrupt_gets_prompt", len(last_systems(corrupt)), 1),
-        Check.equal("folder.wire_system_role", wire_field(wire, 2, "role"), "system"),
-        Check.equal("folder.wire_user_role", wire_field(wire, 1, "role"), "user"),
-        Check.equal("folder.wire_user_words", wire_field(wire, 1, "content"), "three"),
-        Check.truth("folder.wire_prompt_before_user", contains(prompt, other) and not contains(prompt, FOLDER), J.encode(JsonArray(wire))),
-    ]
+    return listConcat(
+        listConcat(
+            prompt_checks("folder.empty_gets_prompt", "folder.empty_names_path", empty, FOLDER),
+            prompt_checks("folder.changing_back_adds_prompt", "folder.changing_back_names_original", back, FOLDER),
+        ),
+        [
+            Check.equal("folder.same_adds_no_part", len(last_request(same).parts), 1),
+            Check.equal("folder.changed_adds_one_prompt", len(last_systems(moved)), 1),
+            Check.truth("folder.changed_names_new_not_old", contains(at(last_systems(moved), 0, ""), other) and not contains(at(last_systems(moved), 0, ""), FOLDER), J.encode(moved)),
+            Check.equal("folder.only_last_prompt_counts", len(last_request(unchanged).parts), 1),
+            Check.equal("folder.corrupt_reads_empty", len(M.requests(unwrap_or(M.validate_messages(corrupt), []))), 1),
+            Check.equal("folder.corrupt_gets_prompt", len(last_systems(corrupt)), 1),
+            Check.equal("folder.wire_system_role", wire_field(wire, 2, "role"), "system"),
+            Check.equal("folder.wire_user_role", wire_field(wire, 1, "role"), "user"),
+            Check.equal("folder.wire_user_words", wire_field(wire, 1, "content"), "three"),
+            Check.truth("folder.wire_prompt_before_user", contains(prompt, other) and not contains(prompt, FOLDER), J.encode(JsonArray(wire))),
+        ],
+    )
 
 
 def in_flight_cases():
@@ -231,27 +233,42 @@ def prov_roundtrip_cases():
     ]
 
 
+def prompt_checks(count_name, path_name, history, folder):
+    return [
+        Check.equal(count_name, len(last_systems(history)), 1),
+        Check.truth(path_name, contains(at(last_systems(history), 0, ""), folder), J.encode(history)),
+    ]
+
+
+def refused_checks(ok_name, words_name, hist_name, reply, needle, opened):
+    return [
+        Check.equal(ok_name, reply.replyOk, False),
+        Check.truth(words_name, contains(reply.replyProblem, needle), reply.replyProblem),
+        Check.equal(hist_name, J.encode(reply.replyHistory), J.encode(opened)),
+    ]
+
+
 def failure_cases():
     opened = Engine.add_user(Engine.new_history(), FOLDER, "Go")
     limited = Engine.accept(opened, MODEL, 429, "{\"error\":\"busy\"}")
     garbage = Engine.accept(opened, MODEL, 200, "not json")
     empty = Engine.accept(opened, MODEL, 200, "{\"choices\":[]}")
     blank = Engine.accept(opened, MODEL, 200, "{\"id\":\"r\",\"model\":\"deepseek-chat\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}")
-    return [
-        Check.equal("fail.http_ok", limited.replyOk, False),
-        Check.truth("fail.http_words", contains(limited.replyProblem, "status_code: 429"), limited.replyProblem),
-        Check.equal("fail.history_kept", J.encode(limited.replyHistory), J.encode(opened)),
-        Check.equal("fail.garbage", garbage.replyOk, False),
-        Check.equal("fail.empty_choices", empty.replyOk, False),
-        Check.equal("fail.blank_no_text", blank.replyOk, False),
-        Check.truth("fail.blank_words", contains(blank.replyProblem, "no answer"), blank.replyProblem),
-        Check.equal("fail.blank_history_kept", J.encode(blank.replyHistory), J.encode(opened)),
-        Check.equal("fail.tool_error_words", Engine.tool_result_text("read_file", 1, "", "no such file"), "The tool could not run: no such file"),
-        Check.equal("fail.command_status", Engine.tool_result_text("run_command", 3, "out", ""), "exit 3\nout"),
-        Check.equal("fail.read_status", Engine.tool_result_text("read_file", 1, "nope", ""), "failed with status 1\nnope"),
-        Check.equal("ok.read_plain", Engine.tool_result_text("read_file", 0, "text", ""), "text"),
-        Check.truth("cut.long_output", contains(Engine.tool_result_text("read_file", 0, fold(range(5000), "", lambda acc, _i: acc + "0123456789"), ""), "[output cut at"), "not cut"),
-    ]
+    return listConcat(
+        listConcat(
+            refused_checks("fail.http_ok", "fail.http_words", "fail.history_kept", limited, "status_code: 429", opened),
+            refused_checks("fail.blank_no_text", "fail.blank_words", "fail.blank_history_kept", blank, "no answer", opened),
+        ),
+        [
+            Check.equal("fail.garbage", garbage.replyOk, False),
+            Check.equal("fail.empty_choices", empty.replyOk, False),
+            Check.equal("fail.tool_error_words", Engine.tool_result_text("read_file", 1, "", "no such file"), "The tool could not run: no such file"),
+            Check.equal("fail.command_status", Engine.tool_result_text("run_command", 3, "out", ""), "exit 3\nout"),
+            Check.equal("fail.read_status", Engine.tool_result_text("read_file", 1, "nope", ""), "failed with status 1\nnope"),
+            Check.equal("ok.read_plain", Engine.tool_result_text("read_file", 0, "text", ""), "text"),
+            Check.truth("cut.long_output", contains(Engine.tool_result_text("read_file", 0, fold(range(5000), "", lambda acc, _i: acc + "0123456789"), ""), "[output cut at"), "not cut"),
+        ],
+    )
 
 
 def command_cases():

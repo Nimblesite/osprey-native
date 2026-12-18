@@ -1,0 +1,316 @@
+// [SHADCN-COMPONENTS] What upstream's dropdown, context and bar menus have in common.
+namespace shadcn_ui
+
+(** The parts every kind of menu is made of, each in its own kind's slots. *)
+module Menus
+    ticks () = Nearest(part = ComponentCheckbox)
+
+    choices () = Nearest(part = ComponentRadioGroup)
+
+    onTraits () = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
+
+    // `place` at the start of an item, with a tick in it while `keeper` holds `value`.
+    ticking (place : Element, keeper, value) = place(kids = [Elements::shownWhile (Elements::plain (TagSpan, "", [Elements::icon (IconCheck, "")]), keeper, value)])
+
+    // An item that does `move` with `value` when pressed, and is selected while `keeper` holds `value`.
+    marked (role, slot, place, keeper, move, value, kids) =
+        one = Elements::named (Elements::part (TagDiv, slot, [], listPrepend kids (ticking (place, keeper, value))), role, "")
+        Elements::marked (Elements::pressing (one, keeper, move, value), keeper, value, Selected, onTraits (), offTraits ())
+
+    (** An item that is ticked and not in turn, with its tick in `place`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::checkbox (shadcn_ui::SlotButton, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export checkbox (slot, place, start, kids) = Elements::keeping (marked (MenuCheckRole, slot, place, ticks (), Flip, On, kids), ticks (), start)
+
+    (** An item that makes `value` its group's one choice, with its tick in `place`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::radio (shadcn_ui::SlotButton, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), "details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export radio (slot, place, value, kids) = marked (MenuRadioRole, slot, place, choices (), Choose, Named(name = value), kids)
+
+    (** The menu itself, drawn over the page at `place` while `keeper` is on.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::window (shadcn_ui::SlotButton, shadcn_ui::Own(index = 0), shadcn_ui::Covering, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export window (slot, keeper, place, classes, kids) = Elements::floating (Elements::styled (Elements::named (Elements::part (TagDiv, slot, [], kids), OtherRole, ""), classes), keeper, place)
+
+    // `dropdown`'s part for a dropdown menu, `context`'s for a context menu and `bar`'s for a menu bar's menu.
+    among (kind, dropdown, context, bar) = match kind
+        MenuDropdown => dropdown
+        MenuContext => context
+        MenuBar => bar
+
+    // A dropdown menu's part, or a context menu's: a menu bar's menu is a dropdown menu.
+    pick (kind, dropdown, context) = among (kind, dropdown, context, dropdown)
+
+    // `one` as it is, or in a menu bar's menu wearing the bar's own `slot` too.
+    barred (kind, one, slot) = among (kind, one, one, Elements::also (one, slot))
+
+    // The menu that holds `kind`'s open state.
+    keeper kind = Nearest(part = pick (kind, ComponentDropdownMenu, ComponentContextMenu))
+
+    // Where an item's tick goes: the kind's indicator slot, or the right edge of a context menu's item.
+    tickAt (kind, dropdown, bar) = among (kind, Elements::part (TagSpan, dropdown, [], []), Elements::plain (TagSpan, "absolute right-2 pointer-events-none", []), Elements::part (TagSpan, bar, [], []))
+
+    // A `kind` menu's checkbox item that starts `start`.
+    ticked (kind, start, kids) = checkbox (among (kind, SlotDropdownMenuCheckboxItem, SlotContextMenuCheckboxItem, SlotMenubarCheckboxItem), tickAt (kind, SlotDropdownMenuCheckboxItemIndicator, SlotMenubarCheckboxItemIndicator), start, kids)
+
+    (** `<DropdownMenu>`, `<ContextMenu>` or `<MenubarMenu>`, by `kind`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::root shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export root kind kids = Elements::keeping (Elements::group kids, keeper kind, [])
+
+    (** `<DropdownMenuPortal>` or `<ContextMenuPortal>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::portal [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export portal kids = Elements::group kids
+
+    (** `<DropdownMenuGroup>` or `<ContextMenuGroup>`, by `kind`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::group shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuGroup]
+    ```
+    *)
+    export group kind kids = barred (kind, Elements::titled (Slots::div (pick (kind, SlotDropdownMenuGroup, SlotContextMenuGroup), kids), pick (kind, SlotDropdownMenuLabel, SlotContextMenuLabel)), SlotMenubarGroup)
+
+    (** `<DropdownMenuLabel>` or `<ContextMenuLabel>`, by `kind`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::label shadcn_ui::MenuContext [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuLabel]
+    ```
+    *)
+    export label kind kids = barred (kind, Slots::div (pick (kind, SlotDropdownMenuLabel, SlotContextMenuLabel), kids), SlotMenubarLabel)
+
+    (** `variant="destructive"` of a `kind` menu's item.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Menus::destructive shadcn_ui::MenuContext)
+    ```
+
+    ```output
+    PropContextMenuItemVariant { _0: ContextMenuItemVariantDestructive }
+    ```
+    *)
+    export destructive kind = pick (kind, PropDropdownMenuItemVariant(_0 = DropdownMenuItemVariantDestructive), PropContextMenuItemVariant(_0 = ContextMenuItemVariantDestructive))
+
+    (** `inset`: an item that starts where the items with a mark do.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::inset (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export inset (one : Element) = Elements::so (one, TraitDataInset, ValPresent)
+
+    (** `<DropdownMenuItem variant>` or `<ContextMenuItem variant>`, by `kind`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::item shadcn_ui::MenuDropdown ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuItem]
+    ```
+    *)
+    export item kind = \(props, kids) =>
+        usual = [pick (kind, PropDropdownMenuItemVariant(_0 = DropdownMenuItemVariantDefault), PropContextMenuItemVariant(_0 = ContextMenuItemVariantDefault))]
+        barred (kind, Elements::named (Elements::part (TagDiv, pick (kind, SlotDropdownMenuItem, SlotContextMenuItem), Elements::orElse (props, usual), kids), MenuRole, ""), SlotMenubarItem)
+
+    (** `<DropdownMenuSub>` or `<ContextMenuSub>`: a menu inside the menu, which keeps its own open state.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::sub shadcn_ui::MenuContext [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export sub kind kids = Elements::keeping (Elements::group kids, keeper kind, [])
+
+    (** `<DropdownMenuSubTrigger>` or `<ContextMenuSubTrigger>`, which opens its menu while the pointer is over it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::subTrigger shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuSubTrigger]
+    ```
+    *)
+    export subTrigger kind kids =
+        one = Elements::named (Elements::part (TagDiv, pick (kind, SlotDropdownMenuSubTrigger, SlotContextMenuSubTrigger), [], listAppend kids (Elements::icon (IconChevronRight, "ml-auto"))), MenuRole, "")
+        barred (kind, Elements::popping (Elements::opening (one, Over, keeper kind)), SlotMenubarSubTrigger)
+
+    (** `<DropdownMenuSeparator>` or `<ContextMenuSeparator>`: the line between two groups.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::separator shadcn_ui::MenuContext
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuSeparator]
+    ```
+    *)
+    export separator kind = barred (kind, Elements::named (Elements::part (TagDiv, pick (kind, SlotDropdownMenuSeparator, SlotContextMenuSeparator), [], []), OtherRole, ""), SlotMenubarSeparator)
+
+    (** `<DropdownMenuShortcut>` or `<ContextMenuShortcut>`, by `kind`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::shortcut shadcn_ui::MenuBar [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuShortcut, SlotMenubarShortcut]
+    ```
+    *)
+    export shortcut kind kids = barred (kind, Slots::span (pick (kind, SlotDropdownMenuShortcut, SlotContextMenuShortcut), kids), SlotMenubarShortcut)
+
+    (** `<…CheckboxItem checked={false}>`: a `kind` menu's item that starts unchecked.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::checkboxItem shadcn_ui::MenuContext [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuCheckboxItem]
+    ```
+    *)
+    export checkboxItem kind kids = ticked (kind, [], kids)
+
+    (** `<…CheckboxItem checked>`: a `kind` menu's item that starts checked.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::checkedItem shadcn_ui::MenuDropdown [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuCheckboxItem]
+    ```
+    *)
+    export checkedItem kind kids = ticked (kind, [On], kids)
+
+    (** `<…RadioGroup value>`: keeps `chosen` as its one choice.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::radioGroup shadcn_ui::MenuContext ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuRadioGroup]
+    ```
+    *)
+    export radioGroup kind = \(chosen, kids) =>
+        group = Elements::keeping (Elements::named (Elements::part (TagDiv, pick (kind, SlotDropdownMenuRadioGroup, SlotContextMenuRadioGroup), [], kids), OtherRole, ""), choices (), [Named(name = chosen)])
+        barred (kind, group, SlotMenubarRadioGroup)
+
+    (** `<…RadioItem value>`: makes `value` the group's one choice when pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menus::radioItem shadcn_ui::MenuBar ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMenubarRadioItem]
+    ```
+    *)
+    export radioItem kind = \(value, kids) => radio (among (kind, SlotDropdownMenuRadioItem, SlotContextMenuRadioItem, SlotMenubarRadioItem), tickAt (kind, SlotDropdownMenuRadioItemIndicator, SlotMenubarRadioItemIndicator), value, kids)

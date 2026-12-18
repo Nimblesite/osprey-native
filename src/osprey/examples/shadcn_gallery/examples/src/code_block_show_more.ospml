@@ -1,0 +1,57 @@
+// Upstream's examples/base/code-block-show-more.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-show-more`. *)
+module CodeBlockShowMore
+    export code () = join ["\"use client\"", "", "import * as React from \"react\"", "import { useChat } from \"@ai-sdk/react\"", "", "import { Button } from \"@/components/ui/button\"", "import { Input } from \"@/components/ui/input\"", "", "export function Chat() {", "  const [input, setInput] = React.useState(\"\")", "  const { messages, sendMessage, status } = useChat()", "", "  return (", "    <div className=\"flex flex-col gap-4\">", "      {messages.map((message) => (", "        <div key={message.id}>", "          {message.parts.map((part, index) =>", "            part.type === \"text\" ? <p key={index}>{part.text}</p> : null", "          )}", "        </div>", "      ))}", "      <form", "        onSubmit={(event) => {", "          event.preventDefault()", "          sendMessage({ text: input })", "          setInput(\"\")", "        }}", "      >", "        <Input value={input} onChange={(event) => setInput(event.target.value)} />", "        <Button disabled={status !== \"ready\"}>Send</Button>", "      </form>", "    </div>", "  )", "}"] "\n"
+
+    (** The code, line by line as the highlighter paints it. *)
+    export lines () = CodeSamples::rows [
+        ["\"use client\""],
+        [],
+        ["import", " ", "*", " ", "as", " React ", "from", " ", "\"react\""],
+        ["import", " { useChat } ", "from", " ", "\"@ai-sdk/react\""],
+        [],
+        ["import", " { Button } ", "from", " ", "\"@/components/ui/button\""],
+        ["import", " { Input } ", "from", " ", "\"@/components/ui/input\""],
+        [],
+        ["export", " ", "function", " ", "Chat", "() {"],
+        ["  ", "const", " [", "input", ", ", "setInput", "] ", "=", " React.", "useState", "(", "\"\"", ")"],
+        ["  ", "const", " { ", "messages", ", ", "sendMessage", ", ", "status", " } ", "=", " ", "useChat", "()"],
+        [],
+        ["  ", "return", " ("],
+        ["    <", "div", " ", "className", "=", "\"flex flex-col gap-4\"", ">"],
+        ["      {messages.", "map", "((", "message", ") ", "=>", " ("],
+        ["        <", "div", " ", "key", "=", "{message.id}>"],
+        ["          {message.parts.", "map", "((", "part", ", ", "index", ") ", "=>"],
+        ["            part.type ", "===", " ", "\"text\"", " ", "?", " <", "p", " ", "key", "=", "{index}>{part.text}</", "p", "> ", ":", " ", "null"],
+        ["          )}"],
+        ["        </", "div", ">"],
+        ["      ))}"],
+        ["      <", "form"],
+        ["        ", "onSubmit", "=", "{(", "event", ") ", "=>", " {"],
+        ["          event.", "preventDefault", "()"],
+        ["          ", "sendMessage", "({ text: input })"],
+        ["          ", "setInput", "(", "\"\"", ")"],
+        ["        }}"],
+        ["      >"],
+        ["        <", "Input", " ", "value", "=", "{input} ", "onChange", "=", "{(", "event", ") ", "=>", " ", "setInput", "(event.target.value)} />"],
+        ["        <", "Button", " ", "disabled", "=", "{status ", "!==", " ", "\"ready\"", "}>Send</", "Button", ">"],
+        ["      </", "form", ">"],
+        ["    </", "div", ">"],
+        ["  )"],
+        ["}"]
+    ]
+
+    (** What the example shows: the code cut to a few lines while the state is "closed", whole once the button makes it "open". *)
+    export view () =
+        block = CodeBlock::root ([], [
+            CodeSamples::copyHeader ("components/chat.tsx", code ()),
+            // The code is cut while the state is "closed", whole once "open", as upstream's class name says.
+            CodeBlock::disclosureContent (CodeBlock::numbered (lines ()), ""),
+            Elements::styled (CodeBlock::footer [CodeBlock::showMoreButton ()], "justify-center")
+        ])
+        CodeBlock::withDisclosure (Elements::box ("w-full max-w-md", [block]))

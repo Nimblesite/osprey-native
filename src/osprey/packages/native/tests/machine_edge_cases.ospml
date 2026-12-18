@@ -17,7 +17,7 @@ import ui::Ui
 
 wrongMessage = "wrong message"
 
-completeMachine () = realMachine "src/osprey/packages/native/tests/complete.machine.json"
+completeMachine () = realMachine "complete.machine.json"
 
 // The sort of a node, as the machine document names it.
 nodeSort node = match node
@@ -125,18 +125,18 @@ completeTemplateVariants () =
     forEachList (["image", "framed", "spacer", "divider", "scene"], \sort => expect (length (completeNodes (machine, sort)), 1))
     // The framed child carries its template's box, padding, colours and shadow, each as the host is told it.
     framed = frameMembers (listGet (framedStyles (Templates::view machine)) 0 ?: Frames::plain)
-    expectCounts (framed, [{ name = "width", value = 300 }, { name = "height", value = 200 }, { name = "top", value = 12 }, { name = "left", value = 12 }, { name = "radius", value = 8 }, { name = "gap", value = 4 }])
-    expectTexts (framed, [{ name = "fill", value = "canvas" }, { name = "ink", value = "ink" }, { name = "line", value = "line" }, { name = "shadow", value = "floating" }])
+    expectCounts (framed, [intEntry ("width", 300), intEntry ("height", 200), intEntry ("top", 12), intEntry ("left", 12), intEntry ("radius", 8), intEntry ("gap", 4)])
+    expectTexts (framed, [textEntry ("fill", "canvas"), textEntry ("ink", "ink"), textEntry ("line", "line"), textEntry ("shadow", "floating")])
     expect (memberFlag (framed, "grow", false), true)
     expect (length (nativeTree machine).walkBound > 5, true)
     expect (length (Canvases::semantics machine), 0)
     viewed = Canvases::viewed (machine, 800.0, 600.0)
-    expectVia (Machines::number, viewed, [{ name = "viewWidth", value = 800.0 }, { name = "spareWidth", value = 0.0 }])
+    expectVia (Machines::number, viewed, [realEntry ("viewWidth", 800.0), realEntry ("spareWidth", 0.0)])
 
 completeCanvasVariants () =
     machine = realSkinned (completeMachine (), "canvas")
     forEachList (["Hello", "0:one:One", "2:three:Three", "Always Two"], \text => expect (nativeLetters (machine, text), true))
-    forEachList ([{ name = "Fire One", value = true }, { name = "Slide Three", value = true }, { name = "Quiet", value = false }], \field => expect (nativeOffered (machine, field.name), field.value))
+    forEachList ([flagEntry ("Fire One", true), flagEntry ("Slide Three", true), flagEntry ("Quiet", false)], \field => expect (nativeOffered (machine, field.name), field.value))
     expect (nativeValue (machine, "Slide One"), 0.25)
     released = gripped (machine, nativePoint (nativeElement (machine, "Hold"), 0.5))
     // A press outside every area still holds the grip, and its release fires nothing.
@@ -188,13 +188,13 @@ completeRequestPayloads () =
     ready = Machines::feed (native, [Machines::fact ("receiver", Values::text "Living Room TV"), Machines::fact ("file", Values::text "/music/demo.mp3")])
     connecting = realFire (ready, "play")
     start = asked (connecting, "cast.start")
-    expectVia (Machines::askedText, start, [{ name = "file", value = "/music/demo.mp3" }, { name = "receiver", value = "Living Room TV" }, { name = "missing", value = "" }])
+    expectVia (Machines::askedText, start, [textEntry ("file", "/music/demo.mp3"), textEntry ("receiver", "Living Room TV"), textEntry ("missing", "")])
     expect (Machines::askedNumber (start, "file"), 0.0)
     playing = Machines::feed (Machines::taken connecting, [Machines::fact ("player", Values::text "PLAYING"), Machines::fact ("position", Values::number 50.0)])
     turning = Machines::pull (playing, ui::Assign(assignName = "wantVolume", assignFire = "chooseVolume"), Values::text "0.5")
-    expectVia (Machines::askedNumber, asked (turning, "cast.volume"), [{ name = "wantVolume", value = 0.5 }, { name = "missing", value = 0.0 }])
+    expectVia (Machines::askedNumber, asked (turning, "cast.volume"), [realEntry ("wantVolume", 0.5), realEntry ("missing", 0.0)])
     seeking = realFire (playing, "seek")
-    expectVia (Machines::askedNumber, asked (seeking, "cast.seek"), [{ name = "position", value = 50.0 }, { name = "skip", value = 0.0 }])
+    expectVia (Machines::askedNumber, asked (seeking, "cast.seek"), [realEntry ("position", 50.0), realEntry ("skip", 0.0)])
 
 deniedOf : ui::Message<probe::Act> -> string
 deniedOf message =

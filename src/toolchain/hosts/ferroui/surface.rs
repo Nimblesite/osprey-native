@@ -96,6 +96,7 @@ pub fn ensure_registered() -> Result<(), String> {
         Some(on_key),
         Some(on_detached),
     )?;
+    cabi::class_on_input(class_id, Some(on_input))?;
     surface_access::register()?;
     REGISTERED.with(|flag| flag.set(true));
     Ok(())
@@ -122,6 +123,16 @@ pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), St
     cabi::frame_close()
 }
 
+fn make_entry(host: Weak<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
+    SceneEntry {
+        told: scene.clone(),
+        revision: REVISION.with(Cell::get),
+        prepared: Rc::new(Prepared::of(scene)),
+        ordinal,
+        host,
+    }
+}
+
 /// This frame's entry for `scene`: the last frame's, when it repeats it.
 fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
     let repeated = REPEATABLE.with(|last| {
@@ -134,13 +145,7 @@ fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
         return SceneEntry { host, ..entry };
     }
     REVISION.with(|rev| rev.set(rev.get().wrapping_add(1)));
-    SceneEntry {
-        told: scene.clone(),
-        revision: REVISION.with(Cell::get),
-        prepared: Rc::new(Prepared::of(scene)),
-        ordinal,
-        host,
-    }
+    make_entry(host, ordinal, scene)
 }
 
 /// Emits one `OspreySceneSurface` element into the open FerroUI frame.
@@ -299,7 +304,9 @@ extern "C" fn on_pointer(
                 host.send(Touch::secondary(ordinal, sx, sy));
                 return 1;
             }
-            cabi::focus(object);
+            if !surface_access::focus_at(ordinal, (sx, sy)) {
+                cabi::focus(object);
+            }
             let waiting = STATES.with(|states| {
                 let mut map = states.borrow_mut();
                 let state = map.entry(object).or_default();
@@ -368,8 +375,12 @@ fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
         return cabi::FERRO_OK;
     };
     host.send(Touch::key(ordinal, &name, kind == cabi::FERRO_KEY_DOWN));
-    // WCAG 2.1.2: the application hears Tab, and the focus still moves on.
-    i32::from(name != "tab")
+    // WCAG 2.1.2: the application hears Tab, and the focus still moves on. A character's text is still to come.
+    i32::from(name != "tab" && !crate::keys::types(&name))
+}
+
+extern "C" fn on_input(_data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus {
+    entry_for(object).map_or(cabi::FERRO_OK, |(_, ordinal, host)| surface_access::written(kind, &host, ordinal))
 }
 
 #[cfg(all(test, not(app_dll)))]
@@ -378,21 +389,18 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
         SCENES.with(|scenes| {
             let mut list = scenes.borrow_mut();
             list.clear();
-            list.push(SceneEntry {
-                told: scene.clone(),
-                revision: REVISION.with(Cell::get),
-                prepared: Rc::new(Prepared::of(scene)),
-                ordinal: 7,
-                host: Rc::downgrade(host),
-            });
+            list.push(make_entry(Rc::downgrade(host), 7, scene));
         });
         let _ = cabi::set_i64(object, PROP_SLOT, 0);
         let _ = cabi::set_i64(object, PROP_REVISION, REVISION.with(Cell::get));
     };
     let mut w = 0.0;
     let mut h = 0.0;
-    let _ = on_measure(std::ptr::null_mut(), object, 400.0, 300.0, &mut w, &mut h);
-    let _ = on_render(std::ptr::null_mut(), object, 0);
+    let mut paint_once = || {
+        let _ = on_measure(std::ptr::null_mut(), object, 400.0, 300.0, &mut w, &mut h);
+        let _ = on_render(std::ptr::null_mut(), object, 0);
+    };
+    paint_once();
     if let Some((prepared, _, _)) = entry_for(object) {
         tell_size(object, &prepared, 400.0, 300.0, (400.0, 300.0));
         tell_size(object, &prepared, 400.0, 300.0, (400.0, 300.0));
@@ -422,8 +430,7 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
     let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 40.0, 40.0, 0);
     let _ = cabi::run_jobs();
     let _ = on_detached(std::ptr::null_mut(), object, 0);
-    let _ = on_measure(std::ptr::null_mut(), object, 400.0, 300.0, &mut w, &mut h);
-    let _ = on_render(std::ptr::null_mut(), object, 0);
+    paint_once();
     let _ = on_pointer(std::ptr::null_mut(), object, cabi::FERRO_POINTER_MOVED, 0.0, 0.0, 0);
     let _ = handle_key(object, cabi::FERRO_KEY_DOWN, "Space");
 }

@@ -1,0 +1,299 @@
+// [SHADCN-COMPONENTS] Questionnaire answers, validation and step transitions.
+namespace shadcn_ui
+
+(** Moves through the available questions and gathers their answers. *)
+module QuestionnaireFlow
+    response (answers : List<QuestionnaireAnswer>, question) = match filterList (answers, \one => one.question == question)
+        [one, ..._] => Some(value = one.response)
+        [] => None
+
+    enabled (answers, question : QuestionnaireQuestion) = match question.condition
+        None => true
+        Some condition => match response (answers, condition.question)
+            Some (QuestionnaireSelected selected) => listContains selected condition.choice
+            _ => false
+
+    available (questions, currentState : QuestionnaireState) = filterList (questions, \one => enabled (currentState.answers, one))
+
+    active (questions, currentState) = match filterList (available (questions, currentState), \one => one.key == currentState.active)
+        [one, ..._] => Success(value = one)
+        [] => Error(message = "The current question is unavailable.")
+
+    remainder (current, questions : List<QuestionnaireQuestion>) = match questions
+        [] => []
+        [one, ...rest] => if one.key == current => rest else remainder (current, rest)
+
+    answered (answers, question) = match response (answers, question)
+        Some (QuestionnaireSelected chosen) => !isEmpty chosen
+        Some (QuestionnaireWritten text) => trim text != ""
+        _ => false
+
+    missing (question : QuestionnaireQuestion, currentState : QuestionnaireState) = question.required && !answered (currentState.answers, question.key)
+
+    stored (currentState : QuestionnaireState, next) =
+        others = filterList (currentState.answers, \(answer) => answer.question != currentState.active)
+        currentState(answers = listAppend others (QuestionnaireAnswer(question = currentState.active, response = next)))
+
+    selectIn (question : QuestionnaireQuestion, currentState : QuestionnaireState, choice) = if !question.multiple => [choice] else match response (currentState.answers, question.key)
+        Some (QuestionnaireSelected chosen) => if
+            listContains chosen choice => filterList (chosen, \one => one != choice)
+            else => listAppend chosen choice
+        _ => [choice]
+
+    distinct keys = match keys
+        [] => true
+        [first, ...rest] => !listContains rest first && distinct rest
+
+    allowedAnswer (question : QuestionnaireQuestion, answer) = match answer
+        QuestionnaireSelected selected =>
+            unknown = filterList (selected, \one => !listContains question.choices one)
+            distinct selected && (question.multiple || listLength selected <= 1) && isEmpty unknown
+        QuestionnaireWritten _ => question.freeText
+        QuestionnaireSkipped => !question.required
+
+    savedAgainst (questions, answer : QuestionnaireAnswer) = match filterList (questions, \(one) => one.key == answer.question)
+        [one] => allowedAnswer (one, answer.response)
+        _ => false
+
+    (** Opens a question with the answers saved by the caller, if the question is available.
+    # Examples
+    ```osprey
+    one = QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [7], condition = None)
+    match QuestionnaireFlow::begin ([one], 1, [])
+        Error message => print message
+        Success currentState => print currentState.active
+    ```
+    ```output
+    1
+    ```
+    *)
+    export begin (questions, current, answers) =
+        currentState = QuestionnaireState(active = current, answers = answers)
+        if
+            !distinct (mapList (questions, \(one) => one.key)) => Error(message = "Question keys must be distinct.")
+            !distinct (mapList (answers, \(one) => one.question)) => Error(message = "A question has more than one saved answer.")
+            !isEmpty (filterList (answers, \answer => !savedAgainst (questions, answer))) => Error(message = "A saved answer does not match its question.")
+            else => andThen (active (questions, currentState), \_ => Success(value = currentState))
+
+    (** Chooses an answer, or clears it when it is already chosen. *)
+    choose (questions, currentState, choice) =
+        use question <- andThen (active (questions, currentState))
+        if listContains question.choices choice =>
+            Success(value = stored (currentState, QuestionnaireSelected(choices = selectIn (question, currentState, choice))))
+        else Error(message = "That choice does not exist on this question.")
+
+    (** Replaces this question's answer with free text, if the question accepts it. *)
+    write (questions, currentState, text) =
+        use question <- andThen (active (questions, currentState))
+        if question.freeText => Success(value = stored (currentState, QuestionnaireWritten(text = text))) else Error(message = "This question does not accept free text.")
+
+    (** Moves to the next available question if the current answer is valid. *)
+    forward (questions, currentState) =
+        use question <- andThen (active (questions, currentState))
+        if missing (question, currentState) => Error(message = "Choose an answer to continue.") else
+            across (questions, currentState, available (questions, currentState))
+
+    across (questions, currentState : QuestionnaireState, availableQuestions) =
+        match remainder (currentState.active, availableQuestions)
+            [one, ..._] => begin (questions, one.key, currentState.answers)
+            [] => Error(message = "This is the last question.")
+
+    (** Moves backwards to the preceding available question without changing answers. *)
+    back (questions, currentState) =
+        use _ <- andThen (active (questions, currentState))
+        match remainder (currentState.active, listReverse (available (questions, currentState)))
+            [one, ..._] => begin (questions, one.key, currentState.answers)
+            [] => Error(message = "This is the first question.")
+
+    (** Clears an optional answer, records that it was skipped, and moves forward. *)
+    skip (questions, currentState) =
+        use question <- andThen (active (questions, currentState))
+        if question.required => Error(message = "This question cannot be skipped.") else
+            forward (questions, stored (currentState, QuestionnaireSkipped))
+
+    (** Applies an answer or navigation action to the current question.
+    # Examples
+    ```osprey
+    one = QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [7], condition = None)
+    initial = QuestionnaireState(active = 1, answers = [])
+    match QuestionnaireFlow::apply ([one], initial, QuestionnairePick(choice = 7))
+        Error message => print message
+        Success found => print (length found.answers)
+    ```
+    ```output
+    1
+    ```
+    *)
+    export apply (questions, currentState, action) = match action
+        QuestionnairePick choice => choose (questions, currentState, choice)
+        QuestionnaireEnter text => write (questions, currentState, text)
+        QuestionnaireNextStep => forward (questions, currentState)
+        QuestionnairePreviousStep => back (questions, currentState)
+        QuestionnaireSkipStep => skip (questions, currentState)
+        QuestionnaireSubmitStep => andThen (submit (questions, currentState), \_ => Success(value = currentState))
+        QuestionnaireReset => Error(message = "reset requires the initial questionnaire session")
+
+    (** Returns the available questions' recorded answers after validating submission.
+    # Examples
+    ```osprey
+    one = QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [7], condition = None)
+    initial = QuestionnaireState(active = 1, answers = [])
+    match QuestionnaireFlow::submit ([one], initial)
+        Error message => print message
+        Success answers => print (length answers)
+    ```
+    ```output
+    Choose an answer to continue.
+    ```
+    *)
+    export submit (questions, currentState : QuestionnaireState) =
+        use _ <- andThen (active (questions, currentState))
+        allowed = available (questions, currentState)
+        if
+            !isEmpty (remainder (currentState.active, allowed)) => Error(message = "More questions follow this one.")
+            !isEmpty (filterList (allowed, \question => missing (question, currentState))) => Error(message = "Choose an answer to continue.")
+            else =>
+                keys = mapList (allowed, \(one) => one.key)
+                Success(value = filterList (currentState.answers, \answer => listContains keys answer.question))
+
+    (** Whether `choice` is one of the saved choices for `question`.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            print (shadcn_ui::QuestionnaireFlow::picked (current, 1, 2))
+        Error message => print message
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export picked (current : QuestionnaireState, question, choice) = match response (current.answers, question)
+        Some (QuestionnaireSelected choices) => listContains choices choice
+        _ => false
+
+    matches (answers, rule : QuestionnaireRule) = !isEmpty rule.whenever && isEmpty (filterList (rule.whenever, \check =>
+        match response (answers, check.question)
+            Some (QuestionnaireSelected choices) => !listContains choices check.choice
+            _ => true))
+
+    conflict (session : QuestionnaireSession, answers) = match filterList (session.rules, \rule => matches (answers, rule))
+        [rule, ..._] => Some(value = rule)
+        [] => None
+
+    completed (session) = match submit (session.questions, session.current)
+        Success answers => match conflict (session, answers)
+            None => session(issue = None, submission = Some(value = answers))
+            Some rule =>
+                current = session.current
+                valid = filterList (available (session.questions, current), \question => question.key == rule.revise)
+                step = if isEmpty valid => current.active else rule.revise
+                session(current = current(active = step), issue = Some(value = rule.message), submission = None)
+        Error message => session(issue = Some(value = message), submission = None)
+
+    (** Whether a particular action can run with the current answers.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            session = shadcn_ui::QuestionnaireSession(questions = questions, initial = current, current = current, rules = [], submission = None, issue = None)
+            print (shadcn_ui::QuestionnaireFlow::allows (session, shadcn_ui::QuestionnaireNextStep))
+        Error message => print message
+    ```
+
+    ```output
+    false
+    ```
+    *)
+    export allows (session : QuestionnaireSession, action) = match action
+        QuestionnaireReset => true
+        QuestionnaireSubmitStep =>
+            checked = completed session
+            checked.submission != None
+        _ => match apply (session.questions, session.current, action)
+            Success _ => true
+            Error _ => false
+
+    (** The next mounted session after using a control. A validation error preserves the current question and answers.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            session = shadcn_ui::QuestionnaireSession(questions = questions, initial = current, current = current, rules = [], submission = None, issue = None)
+            print (shadcn_ui::QuestionnaireFlow::acted (session, shadcn_ui::QuestionnaireNextStep)).current.active
+        Error message => print message
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export acted (session : QuestionnaireSession, action) = match action
+        QuestionnaireReset => session(current = session.initial, issue = None, submission = None)
+        QuestionnaireSubmitStep => completed session
+        _ => match apply (session.questions, session.current, action)
+            Success current => session(current = current, issue = None, submission = None)
+            Error message => session(issue = Some(value = message))
+
+    answerText (options : List<QuestionnaireSummaryChoice>, key) = match filterList (options, \one => one.choice == key)
+        [one, ..._] => one.text
+        [] => "${key}"
+
+    described answers = \(field : QuestionnaireSummaryField) =>
+        text = match response (answers, field.question)
+            Some (QuestionnaireSelected keys) => if isEmpty keys => field.absent else join (mapList (keys, \key => answerText (field.choices, key))) ", "
+            Some (QuestionnaireWritten words) => words
+            Some QuestionnaireSkipped => field.skipped
+            None => field.absent
+        "${field.label}: ${text}"
+
+    (** A submission summary built from the recorded answers and their authored labels.
+
+    # Examples
+
+    ```osprey
+    answers = [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))]
+    choice = shadcn_ui::Questionnaire::summaryChoice (2, "Cloud")
+    field = shadcn_ui::Questionnaire::summaryField (1, "Deployment", [choice])
+    print (shadcn_ui::QuestionnaireFlow::summary (answers, [field]))
+    ```
+
+    ```output
+    Deployment: Cloud
+    ```
+    *)
+    export summary (answers, fields) = join (mapList (fields, described answers)) " · "
+
+    (** The current step and total after applying the conditions to the saved answers.
+
+    # Examples
+
+    ```osprey
+    questions = [shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = false, freeText = false, choices = [2, 3], condition = None)]
+    match shadcn_ui::QuestionnaireFlow::begin (questions, 1, [shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [2]))])
+        Success current =>
+            session = shadcn_ui::QuestionnaireSession(questions = questions, initial = current, current = current, rules = [], submission = None, issue = None)
+            print (shadcn_ui::QuestionnaireFlow::progress (session, true))
+        Error message => print message
+    ```
+
+    ```output
+    1 / 1
+    ```
+    *)
+    export progress (session : QuestionnaireSession, compact) =
+        questions = available (session.questions, session.current)
+        total = length questions
+        pending = length (remainder (session.current.active, questions))
+        index = satSub total pending
+        if compact => "${index} / ${total}" else "Question ${index} of ${total}"

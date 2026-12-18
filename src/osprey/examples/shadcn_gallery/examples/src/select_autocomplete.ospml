@@ -1,0 +1,26 @@
+// Upstream's examples/base/select-autocomplete.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Select
+
+(** Upstream's `select-autocomplete`. *)
+module SelectAutocomplete
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-48", [
+        Select::root [
+            Select::button ([], "w-full", [Select::value [Elements::said "Select country"]]),
+            Select::panel (shadcn_ui::Below, shadcn_ui::AtStart, 4.0, 0.0, "block w-48 min-w-36 max-h-[524px] p-0 gap-0 rounded-lg text-base overflow-hidden", [
+                Elements::box ("p-1 pb-0", [
+                    InputGroup::root [
+                        InputGroup::filledInput ("", ""),
+                        InputGroup::addon ([], [Elements::icon (shadcn_ui::IconSearch, "opacity-50")])
+                    ]
+                ]),
+                Select::list ("Suggestions", "max-h-[524px] overflow-y-auto", [
+                    Select::group (mapList (SelectSamples::countries (), \name => Select::textItem (name, name)))
+                ])
+            ])
+        ]
+    ])

@@ -1,0 +1,115 @@
+namespace shadcn_ui
+
+// Generated from typeDiagram [CONV-OSPREY].
+type Attribute =
+    key : string
+    value : string
+
+type Seen =
+    number : int
+    tag : string
+    classes : List<string>
+    attributes : List<Attribute>
+    kids : List<Seen>
+
+type Place =
+    seen : Seen
+    up : List<Place>
+    before : List<Seen>
+    after : List<Seen>
+
+type Likeness =
+    Present
+    Equals
+        wanted : string
+    Starts
+        start : string
+    Ends
+        end : string
+    Holds
+        piece : string
+
+type Play =
+    Hovered
+    Pressed
+    Focused
+    FocusShown
+    FocusWithin
+
+type Test =
+    Anything
+    Owner
+    Scope
+    TagIs
+        tag : string
+    Attributed
+        key : string
+        likeness : Likeness
+    Classed
+        class : string
+    Playing
+        play : Play
+    FirstOne
+    LastOne
+    EvenOne
+    Childless
+    LastOfTag
+    Nth
+        at : int
+    NthLast
+        at : int
+    Neither
+        chains : List<Chain>
+    Either
+        chains : List<Chain>
+    Quietly
+        chains : List<Chain>
+    Holding
+        chains : List<Chain>
+    Never
+
+type Join =
+    Inside
+    ChildOf
+    JustAfter
+    After
+
+type Step =
+    tests : List<Test>
+    join : Join
+
+type Chain =
+    steps : List<Step>
+
+type Layer =
+    Whole
+    BeforeIt
+    AfterIt
+    Hint
+    Other
+
+type Screen =
+    WiderThan
+        points : float
+    InDark
+    Mirrored
+    Roomier
+        container : string
+        points : float
+    Nowhere
+
+type Ruling =
+    class : string
+    chain : Chain
+    layer : Layer
+    screens : List<Screen>
+    weight : int
+    rank : int
+
+type Want =
+    play : Play
+    number : int
+
+type Gap =
+    at : int
+    join : Join

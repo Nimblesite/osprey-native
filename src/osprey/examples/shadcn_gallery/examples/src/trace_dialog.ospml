@@ -1,0 +1,24 @@
+// Upstream's examples/base/trace-dialog.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+import shadcn_ui::Modals
+import shadcn_ui::Trace
+
+(** Upstream's `trace-dialog`. *)
+module TraceDialog
+    (** What the example shows: a step that opens a window with the results it used. *)
+    export view () = Elements::styled (Trace::root [
+        Modals::root shadcn_ui::ModalDialog [
+            TraceSamples::opener (Modals::trigger shadcn_ui::ModalDialog, TraceSamples::chevronStep (shadcn_ui::IconGlobe, "Searched the web for cache keys")),
+            Dialog::content ("", [
+                Modals::headed shadcn_ui::ModalDialog ("Searched the web for cache keys", "Three results were used in the response."),
+                Trace::root [
+                    TraceSamples::source ("https://nextjs.org/docs/app/guides/caching", "Caching build outputs"),
+                    TraceSamples::source ("https://nextjs.org/docs/app/api-reference/components/image", "Image optimization reference"),
+                    TraceSamples::source ("https://vercel.com/docs/deploy-hooks", "Deploy hooks and cache keys")
+                ]
+            ])
+        ]
+    ], "max-w-sm")

@@ -24,7 +24,9 @@ module Arbitrary
         "transparent" => Success(value = Colours::clear ())
         "sonner-description" => Success(value = Themes::sonnerDescription theme.appearance)
         "sonner-cancel" => Success(value = Themes::sonnerCancel theme.appearance)
-        _ => if startsWith (name, "#") => ColourExpr::hex name else then (Names::colourToken name, \tok => Themes::colour (theme, tok))
+        _ => if startsWith (name, "#") => ColourExpr::hex name else match Palette::colour name
+            Success found => Success(value = found)
+            Error _ => then (Names::colourToken name, \tok => Themes::colour (theme, tok))
 
     (** Resolves a colour token, `#hex`, or `name/percent` opacity fade in `theme`.
     # Examples
@@ -78,10 +80,20 @@ module Arbitrary
         "right" | "end" => one (design::SetTextAlign(_0 = design::End))
         _ => Error(message = "unknown text-align `${val}`")
 
-    textDecoration val = match val
-        "underline" => one (design::SetUnderline(_0 = true))
-        "none" => one (design::SetUnderline(_0 = false))
-        "line-through" => none ()
+    (** The complete set of decorations named by one CSS declaration.
+    # Examples
+    ```osprey
+    print (Arbitrary::textDecoration "line-through")
+    ```
+    ```output
+    Success([SetUnderline { _0: false }, SetStrikeThrough { _0: true }])
+    ```
+    *)
+    export textDecoration val = match val
+        "underline" => Success(value = [design::SetUnderline(_0 = true), design::SetStrikeThrough(_0 = false)])
+        "none" => Success(value = [design::SetUnderline(_0 = false), design::SetStrikeThrough(_0 = false)])
+        "line-through" => Success(value = [design::SetUnderline(_0 = false), design::SetStrikeThrough(_0 = true)])
+        "underline line-through" | "line-through underline" => Success(value = [design::SetUnderline(_0 = true), design::SetStrikeThrough(_0 = true)])
         _ => Error(message = "unknown text-decoration-line `${val}`")
 
     whiteSpace val = match val
@@ -152,7 +164,7 @@ module Arbitrary
         "font-family" => fontFamily val
         "font-style" | "text-transform" | "text-overflow" | "-webkit-line-clamp" => none ()
         "text-align" => textAlign val
-        "text-decoration-line" => textDecoration val
+        "text-decoration-line" => textDecoration (replace val "_" " " ?: val)
         "text-underline-offset" => then (pxVal val, \v => one (design::SetUnderlineOffset(_0 = v)))
         "white-space" => whiteSpace val
         "opacity" => then (parseFloat val, \v => one (design::SetOpacity(_0 = v)))

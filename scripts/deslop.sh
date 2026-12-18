@@ -3,6 +3,7 @@
 # (exit 3) above its duplication threshold. Usage: scripts/deslop.sh [extra deslop args]
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+# Pinned to v0.52.3 until https://github.com/Nimblesite/Deslop/issues/723 fixes doc-comment line accounting in v0.53.2.
 tag=v0.52.3
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) platform=macos-arm64; sha=054299d9d3397363ce7e6517f9be940eae324f005c007b7cbbb69425ebf06a4a ;;

@@ -1,0 +1,43 @@
+// Upstream's examples/base/message-scroller-group-chat.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Message
+import shadcn_ui::MessageScroller
+
+(** Upstream's `message-scroller-group-chat`. *)
+module MessageScrollerGroupChat
+    (** Grace's words, at the end of the row in a muted bubble. *)
+    grace text = MessageScroller::item [
+        Message::root ([Message::end ()], [
+            Message::content [BubbleSamples::said ([Bubble::muted ()], text)]
+        ])
+    ]
+
+    (** Someone else's words, at the start of the row under their name, in a bubble of their `variant`. *)
+    other (variant, sender, text) = MessageScroller::item [
+        Message::root ([], [
+            Message::content [
+                Message::header [Elements::said sender],
+                BubbleSamples::said ([variant], text)
+            ]
+        ])
+    ]
+
+    (** What the example shows: a group chat where the next turn is marked by a marker. *)
+    export view () = MessageScrollerDemo::providerCard (
+        "Group Chat",
+        "A group chat with several participants and an assistant. The Marker is marked as a turn.",
+        Card::action [MessageScrollerDemo::reset ("\"Reset conversation\"", true)],
+        "min-h-0 flex-1 p-0",
+        MessageScroller::provider [MessageScrollerDemo::scroller ([
+            grace "@mary, the astrophage line keeps matching Venus energy output. Can you check my math?",
+            other (Bubble::ghost (), "Mary (Agent)", "Yes. Confirmed. The curve points to a microorganism harvesting stellar energy and breeding near carbon dioxide. If @rocky agrees, this is the clue we need."),
+            grace "ping @rocky"
+        ], true)],
+        [MessageScrollerDemo::actionFooter ("Add Rocky", "This will create a marker and make it the anchor")],
+        "mx-auto max-w-sm px-0.5 text-center text-xs text-balance text-muted-foreground",
+        "When a user joins, a marker is created. scrollAnchor on the marker marks it as the next turn"
+    )

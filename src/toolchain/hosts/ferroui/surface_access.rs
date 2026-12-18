@@ -45,7 +45,7 @@ struct Placed {
 
 thread_local! {
     static PLACED: RefCell<Vec<Placed>> = const { RefCell::new(Vec::new()) };
-    /// Retained live sliders and menu items with the last state assistive technology was told of.
+    /// Retained live controls with the last state assistive technology was told of a slider or a menu item.
     static TOLD: RefCell<HashMap<FerroHandle, (usize, Option<f64>)>> = RefCell::new(HashMap::new());
 }
 
@@ -72,6 +72,7 @@ fn registered<const KIND: usize>() -> Result<(), String> {
     let _ = cabi::property_register(id, class.place, cabi::FERRO_SIGNAL_I64, -1.0, 0)?;
     cabi::class_set_callbacks(id, Some(created::<KIND>), None, None, None, Some(key::<KIND>), Some(detached))?;
     cabi::class_on_attached(id, Some(attached::<KIND>))?;
+    cabi::class_on_input(id, Some(typed::<KIND>))?;
     peer::describe_class(id, class.control, class.patterns, automation::<KIND>)
 }
 
@@ -84,6 +85,7 @@ pub fn begin_frame() {
 pub fn end_frame() {
     let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, state)| (*object, *state)).collect());
     for (object, (kind, told)) in live {
+        if !announces(kind) { continue }
         let Some(now) = placed_at(object, kind).map(|found| value_of(&found.access)) else { continue };
         if told.is_some_and(|prev| (now - prev).abs() <= 0.0) { continue }
         TOLD.with(|all| all.borrow_mut().insert(object, (kind, Some(now))));
@@ -141,8 +143,7 @@ extern "C" fn created<const KIND: usize>(_class: *mut c_void, object: FerroHandl
 }
 
 extern "C" fn attached<const KIND: usize>(_data: *mut c_void, object: FerroHandle, _arg: i64) -> FerroStatus {
-    let tracks = matches!(CLASSES[KIND].role, Role::Slider | Role::MenuItem);
-    if tracks && !TOLD.with(|told| told.borrow().contains_key(&object)) && cabi::retain(object).is_ok() {
+    if CLASSES[KIND].role != Role::Label && !TOLD.with(|told| told.borrow().contains_key(&object)) && cabi::retain(object).is_ok() {
         TOLD.with(|told| told.borrow_mut().insert(object, (KIND, None)));
     }
     cabi::FERRO_OK
@@ -153,6 +154,21 @@ extern "C" fn detached(_data: *mut c_void, object: FerroHandle, _arg: i64) -> Fe
         cabi::release(object);
     }
     cabi::FERRO_OK
+}
+
+/// Whether a control of class `kind` tells assistive technology when its state changes.
+fn announces(kind: usize) -> bool {
+    matches!(CLASSES[kind].role, Role::Slider | Role::MenuItem)
+}
+
+/// Focuses the control of the scene numbered `ordinal` at `at`, the last drawn of those there; false when there is none.
+pub fn focus_at(ordinal: i64, at: (f64, f64)) -> bool {
+    let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, (kind, _))| (*object, *kind)).collect());
+    let there = live.into_iter().filter(|(object, kind)| {
+        placed_at(*object, *kind).is_some_and(|found| found.ordinal == ordinal && found.access.holds(at))
+    });
+    let place = |(object, kind): &(FerroHandle, usize)| cabi::get_i64(*object, CLASSES[*kind].place, -1);
+    there.max_by_key(place).map(|(object, _)| cabi::focus(object)).is_some()
 }
 
 /// The press and release of a pointer at `at`, after the callback that asked for them has returned.
@@ -192,6 +208,19 @@ pub(crate) extern "C" fn automation<const KIND: usize>(_data: *mut c_void, objec
     }
 }
 
+/// Text typed into the control is the scene's.
+extern "C" fn typed<const KIND: usize>(_data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus {
+    placed_at(object, KIND).map_or(cabi::FERRO_OK, |found| written(kind, &found.host, found.ordinal))
+}
+
+/// Sends the text of an input event of `kind` to the scene numbered `ordinal`; every other kind is let go.
+pub fn written(kind: i32, host: &Weak<Host>, ordinal: i64) -> FerroStatus {
+    host.upgrade().filter(|_| kind == cabi::FERRO_INPUT_TEXT).map_or(cabi::FERRO_OK, |host| {
+        host.send(Touch::written(ordinal, &cabi::event_text()));
+        1
+    })
+}
+
 /// Enter and Space press the control, the arrows step a slider, Tab moves on, and the scene hears every other key.
 extern "C" fn key<const KIND: usize>(_data: *mut c_void, object: FerroHandle, kind: i32, _code: i64, _modifiers: i64) -> FerroStatus {
     let (Some(found), Some(name)) = (placed_at(object, KIND), crate::keys::named(&cabi::event_key())) else {
@@ -202,17 +231,18 @@ extern "C" fn key<const KIND: usize>(_data: *mut c_void, object: FerroHandle, ki
     }
     let down = kind == cabi::FERRO_KEY_DOWN;
     match meant(&found.access, &name) {
-        Some(at) if down => handled(press(&found, at)),
+        Some(at) if down => handled(press(&found, at), &name),
         Some(_) => 1,
         None => found.host.upgrade().map_or(cabi::FERRO_OK, |host| {
             host.send(Touch::key(found.ordinal, &name, down));
-            1
+            handled(cabi::FERRO_OK, &name)
         }),
     }
 }
 
-fn handled(status: FerroStatus) -> FerroStatus {
-    if status == cabi::FERRO_OK { 1 } else { status }
+/// A key the scene took is handled, unless its text is still to come.
+fn handled(status: FerroStatus, name: &str) -> FerroStatus {
+    if status == cabi::FERRO_OK { i32::from(!crate::keys::types(name)) } else { status }
 }
 
 /// Where the key `name` presses `access`, when the key is one its role answers.

@@ -14,9 +14,9 @@ realMachine path = match MachineDocs::load (readFile path ?: "")
         expect ("${path} loads: ${problem}", "${path} loads")
         MachineDocs::faulty problem
 
-signalMachine () = realMachine "src/osprey/packages/signal_flow/signal_flow.machine.json"
+signalMachine () = realMachine "../../signal_flow/signal_flow.machine.json"
 
-playerMachine () = realMachine "src/osprey/examples/casting/player.machine.json"
+playerMachine () = realMachine "../../../examples/casting/player.machine.json"
 
 realSkinned (machine, skin) = nativeFeed (machine, "skin", skin)
 
@@ -58,7 +58,7 @@ realDocumentSkins () =
     expect (Machines::text (initial, "skin"), "topology")
     expect (Machines::current (initial, "commands"), "idle")
     expect (nativeLabels initial, "Skin: Topology|Bypass Policy|Bypass Client|Bypass Gateway|Bypass Service|Bypass Telemetry|Policy Threshold|Gateway Rate limit|Inspector: Bypass Gateway|Inspector: Rate limit|Select Policy|Select Client|Select Gateway|Select Service|Select Telemetry")
-    expectVia (nativeLetters, initial, [{ name = "70%", value = true }, { name = "0 r/s", value = true }])
+    expectVia (nativeLetters, initial, [flagEntry ("70%", true), flagEntry ("0 r/s", true)])
     topology = realSkinned (initial, "topology")
     notation = realSkinned (initial, "notation")
     paper = realSkinned (initial, "paper")
@@ -114,7 +114,7 @@ realPlayerJourney () =
     expect (nativeLetters (player, "Looking for TVs…"), true)
     forEachList (["sherbet", "midnight", "poolside"], \skin => expectRendered (realSkinned (player, skin)))
     native = realSkinned (player, "midnight")
-    expectVia (nativeShows, native, [{ name = "Looking for TVs…", value = true }, { name = "Choose an audio file", value = true }])
+    expectVia (nativeShows, native, [flagEntry ("Looking for TVs…", true), flagEntry ("Choose an audio file", true)])
     ready = playerReady (native, "A very long track name that will not fit on one line at all.mp3")
     connecting = realFire (ready, "play")
     fed = playerPlaying (connecting, 50.0, 200.0)

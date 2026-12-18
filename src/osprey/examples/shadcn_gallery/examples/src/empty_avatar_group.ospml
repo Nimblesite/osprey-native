@@ -1,0 +1,28 @@
+// Upstream's examples/base/empty-avatar-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Empty
+
+(** An empty team, illustrated by a group of example members. *)
+module EmptyAvatarGroup
+    person (account, initials) = Avatar::root ([], [
+    Avatar::image ("https://github.com/${account}.png", "@${account}", ""),
+    Avatar::fallback [Elements::said initials]
+    ])
+
+    portraits () = Elements::box ("flex -space-x-2 *:data-[slot=avatar]:size-12 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background *:data-[slot=avatar]:grayscale", [
+    person ("shadcn", "CN"), person ("maxleiter", "LR"), person ("evilrabbit", "ER")
+    ])
+
+    (** What the example shows. *)
+    export view () =
+        header = Empty::header [
+        Empty::media ([], [portraits ()]),
+        Empty::title [Elements::said "No Team Members"],
+        Empty::description [Elements::said "Invite your team to collaborate on this project."]
+        ]
+        invite = Button::root ([Button::sm ()], Elements::withIcon (shadcn_ui::IconPlus, "Invite Members"))
+        Empty::root [header, Empty::content [invite]]

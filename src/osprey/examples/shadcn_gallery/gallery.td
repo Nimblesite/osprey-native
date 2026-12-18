@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace gallery
-# osprey import preview::Exhibit preview::Touch shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
+# osprey import shadcn_ui::Mounted shadcn_ui::Setting shadcn_ui::Area shadcn::Theme shadcn_content::Location ui::Primitive ui::Accessible design::BoxStyle design::Rgba
 
 # The canvas action, from the canvas numbered `tile` down the page.
 union Act {
@@ -14,79 +14,19 @@ type Span {
     bottom: Float
 }
 
-# Where something is drawn, in points.
-type Area {
-    left: Float
-    top: Float
-    wide: Float
-    tall: Float
-}
-
 # What the browser reported about its current page.
 union Navigation {
     Local { location: Location }
     Opening
     Viewing { location: Location, address: String }
     AddressFailed { reason: String }
+    Alone { name: String }
 }
 
 # The title and description and the position of the first preview below them.
 type Introduction {
     shapes: List<Primitive>
     preview: Area
-}
-
-# One item of an Accordion example, from upstream's own file.
-type Disclosure {
-    id: String
-    question: String
-    answer: String
-    disabled: Bool
-}
-
-# An Accordion example: whether several items open at once, and whether it has a border around it.
-type DisclosureExample {
-    name: String
-    multiple: Bool
-    boxed: Bool
-    items: List<Disclosure>
-}
-
-# An item traced once at the page's corner: its question, its wrapped answer, and how tall the open panel is.
-type Lettering {
-    key: String
-    item: Disclosure
-    question: List<Primitive>
-    answer: List<Primitive>
-    full: Float
-    last: Bool
-}
-
-# A trigger and its panel where they stand at this moment. The key is its example's name and its own.
-type DisclosureRow {
-    lettering: Lettering
-    trigger: Area
-    height: Float
-}
-
-# An example in its frame, as the page laid it out.
-type LaidExample {
-    example: DisclosureExample
-    frame: Area
-    items: List<Lettering>
-}
-
-# An example with its rows as they stand at this moment.
-type PlacedExample {
-    laid: LaidExample
-    rows: List<DisclosureRow>
-}
-
-# What an Accordion is drawn with.
-type AccordionInks {
-    ground: Rgba
-    divider: Rgba
-    icon: BoxStyle
 }
 
 # What the examples on a page draw, and their controls.
@@ -116,15 +56,12 @@ type Anchor {
     place: Area
 }
 
-# An example on the page: where it is laid out, what the pointer does to it, and what that draws. `held` is its controls by name.
+# An example on the page, and what it draws there and over everything else. `held` is its controls by name.
 type Show {
-    exhibit: Exhibit
-    place: Area
-    touch: Touch
+    mounted: Mounted
     shapes: List<Primitive>
     above: List<Primitive>
     held: List<Accessible>
-    lively: Bool
 }
 
 # A preview's frame and the name upstream gives the example in it, with the example once it is laid out.
@@ -133,6 +70,29 @@ type Frame {
     place: Area
     shows: List<Show>
     code: Option<CodePanel>
+}
+
+# What a run of Osprey source is, as upstream's highlighter colours it [SHADCN-GALLERY-CODE].
+union Token {
+    CodePlain
+    CodeKeyword
+    CodeString
+    CodeComment
+    CodeType
+    CodeCall
+    CodeNumber
+}
+
+# A run of source in one colour.
+type Lexeme {
+    kind: Token
+    text: String
+}
+
+# A line of source in runs, and whether a comment is still open at its end.
+type Highlighted {
+    runs: List<Lexeme>
+    open: Bool
 }
 
 # Source behind a preview and the canvas button that reveals or copies it.
@@ -160,8 +120,7 @@ type Inks {
     rule: Rgba
     muted: Rgba
     code: Rgba
-    theme: Theme
-    dark: Bool
+    setting: Setting
     openCode: List<String>
 }
 
@@ -172,38 +131,29 @@ type Tile {
     shapes: List<Primitive>
 }
 
-# A page laid out for one address, width and theme, which its key names, or the problem that stopped it.
+# A page laid out for one address, width and theme, which its key names, or the problem that stopped it. `waiting` names the frames that say Coming Soon.
 type Laid {
     key: String
     problem: String
     ground: Rgba
     anchors: List<Anchor>
     codes: List<CodePanel>
-    examples: List<LaidExample>
     shows: List<Show>
+    waiting: List<String>
     tiles: List<Tile>
-}
-
-# A panel on its way: how much of it showed at the start, how much will, and when it began. The first display frame begins it.
-type Move {
-    key: String
-    from: Float
-    toward: Float
-    began: Option<Float>
-    duration: Float
-    easing: List<Float>
-}
-
-# One display frame the browser told.
-type Told {
-    now: Float
-    reduced: Bool
 }
 
 # The part of a page a browser shows, once it has said: where it starts, and how tall it is.
 type Window {
     top: Float
     tall: Float
+}
+
+# A typed article control held down by the pointer.
+union PressTarget {
+    LinkPress { address: String }
+    CodePress { name: String }
+    CopyPagePress
 }
 
 # Gallery state shared by the desktop and browser hosts.
@@ -216,11 +166,10 @@ type Store {
     down: Bool
     last: String
     navigation: Navigation
-    expanded: List<String>
     openCode: List<String>
-    armed: String
+    copiedPage: Bool
+    armed: Option<PressTarget>
     page: Laid
-    moving: List<Move>
     clock: Float
     ticking: Bool
     calm: Bool

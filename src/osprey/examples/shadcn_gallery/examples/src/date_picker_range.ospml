@@ -1,0 +1,15 @@
+// Upstream's examples/base/date-picker-range.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::DatePicker
+import shadcn_ui::Elements
+
+(** A labelled date range with two months in its popup. *)
+module DatePickerRange
+    (** What the example shows. *)
+    export view () =
+        calendar = Elements::so (Elements::icon (shadcn_ui::IconCalendar, ""), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineStart)
+        view = \month => DatePicker::range (month, "Date Picker Range", "Pick a date", [calendar])
+        match andThen (CalendarRange::fromJanuary (20, 20), view)
+            Success date => Elements::styled (date, "mx-auto w-60")
+            Error message => Elements::said message

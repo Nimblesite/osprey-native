@@ -1,0 +1,23 @@
+// Upstream's examples/base/collapsible-basic.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Collapsible
+import shadcn_ui::Elements
+
+(** Upstream's `collapsible-basic`. *)
+module CollapsibleBasic
+    (** What the example shows. *)
+    export view () = Elements::styled (Card::root ([], [Card::content [
+        Collapsible::root ("rounded-md data-open:bg-muted", [
+            Collapsible::trigger (Elements::styled (Button::root ([Button::ghost ()], [
+                Elements::said "Product details",
+                Elements::icon (shadcn_ui::IconChevronDown, "ml-auto group-data-panel-open/button:rotate-180")
+            ]), "w-full")),
+            Collapsible::content ("flex flex-col items-start gap-2 p-2.5 pt-0 text-sm", [
+                Elements::box ("", [Elements::said "This panel can be expanded or collapsed to reveal additional content."]),
+                Button::says ([Button::xs ()], "Learn More")
+            ])
+        ])
+    ]]), "mx-auto w-full max-w-sm")

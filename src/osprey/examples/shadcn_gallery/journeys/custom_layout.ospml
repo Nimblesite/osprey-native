@@ -1,0 +1,123 @@
+// End-to-end gallery journeys with layout and geometry invariants ([SHADCN-GALLERY-OSPREY], [SHADCN-GALLERY-SAME]).
+namespace previewjourneys
+
+(** Drives Aspect Ratio, Attachment, Button, Carousel and Field pages with geometry checks. *)
+module CustomLayout
+    checkTiles (d, showName) =
+        box = (Bench::showNamed (d, showName)).mounted.box
+        match listGet box.spots 0
+            Success col => match listGet col.box.spots 0
+                Success row => forEachList row.box.spots (\(tile : shadcn_ui::Spot) =>
+                    match listGet tile.box.spots 1
+                        Success lbl => expect (lbl.box.tall > 20.0 && lbl.y + lbl.box.tall <= tile.box.tall, true)
+                        Error _ => expect (true, false))
+                Error _ => expect (true, false)
+            Error _ => expect (true, false)
+
+    maxRight (box : shadcn_ui::Boxed, x) = foldList (box.spots, x + box.wide, \(m, s : shadcn_ui::Spot) => max m (maxRight (s.box, x + s.x)))
+
+    aspectRatio family =
+        d0 = Bench::openPage (family, "aspect-ratio")
+        ex = ["aspect-ratio-demo", "aspect-ratio-square", "aspect-ratio-portrait", "aspect-ratio-rtl"]
+        Bench::checkExamples (d0, ex)
+        forEachList ex (\name => Bench::checkBox (d0, name))
+        expect ((Bench::showNamed (d0, "aspect-ratio-portrait")).mounted.box.tall > (Bench::showNamed (d0, "aspect-ratio-demo")).mounted.box.tall, true)
+        expect (Bench::showWords (d0, "aspect-ratio-rtl") != "", true)
+        Bench::finish (d0, Bench::tabs ())
+
+    attachment family =
+        d0 = Bench::openPage (family, "attachment")
+        demo = "attachment-demo"
+        previewBtn = "Preview research-summary.pdf"
+        openWs = "Open workspace.png"
+        Bench::checkExamples (d0, [demo, "attachment-image", "attachment-states", "attachment-sizes", "attachment-group", "attachment-trigger"])
+        Bench::checkButtons (d0, ["Cancel upload", "Remove message-renderer.tsx", openWs, "Open desk-reference.jpg", "Remove workspace.png", "Cancel upload, states", "Retry upload", previewBtn, "Copy link"])
+        checkTiles (d0, demo)
+        _ = Bench::checkLayer (d0, "attachment-trigger", previewBtn, "research-summary.pdf")
+        Bench::finish (d0, ["Cancel upload", openWs, previewBtn])
+
+    moreOptions () = "More Options"
+
+    buttonControls () = ["Button", "Submit", "Extra Small", "Submit, size", "Small", "Default", "Large", "Button, default", "Outline", "Secondary", "Ghost", "Destructive", "Link", "Go up", "New Branch", "Fork", "Get Started", "Generating, disabled", "Downloading, disabled", "Go Back", "Archive", "Report", "Snooze", moreOptions (), "Login", "زر", "حذف", "إرسال", "Add", "جاري التحميل, disabled"]
+
+    button family =
+        d0 = Bench::openPage (family, "button")
+        extra = if family == "radix" => "button-aschild" else "button-render"
+        Bench::checkExamples (d0, listConcat ["button-demo", "button-size", "button-default", "button-outline", "button-secondary", "button-ghost", "button-destructive", "button-link", "button-icon", "button-with-icon", "button-rounded", "button-spinner", "button-group-demo"] [extra, "button-rtl"])
+        Bench::checkButtons (d0, buttonControls ())
+        first = Bench::at (d0, "Button")
+        icon = Bench::at (d0, "Submit")
+        expect (first.accessHeight, icon.accessHeight)
+        expect (round ((icon.accessLeft - first.accessLeft - first.accessWidth) * 10.0), 80.0)
+        expect ((Bench::at (d0, "Extra Small")).accessHeight < (Bench::at (d0, "Large")).accessHeight, true)
+        d1 = Bench::checkDisabled (Bench::checkLayer (d0, "button-group-demo", moreOptions (), ""), "button-spinner", "Generating, disabled")
+        Bench::finish (d1, ["Button", moreOptions (), "زر"])
+
+    nextRtl () = "Next slide, rtl"
+
+    carouselControls () = ["Previous slide, disabled", "Next slide", "Previous slide, disabled, size", "Next slide, size", "Previous slide, disabled, spacing", "Next slide, spacing", "Previous slide, disabled, orientation", "Next slide, orientation", "Previous slide, disabled, api", "Next slide, api", "Previous slide, disabled, plugin", "Next slide, plugin", "Previous slide, disabled, rtl", nextRtl ()]
+
+    carousel family =
+        d0 = Bench::openPage (family, "carousel")
+        demo = "carousel-demo"
+        prevDis = "Previous slide, disabled"
+        nextDemo = "Next slide"
+        Bench::checkExamples (d0, [demo, "carousel-size", "carousel-spacing", "carousel-orientation", "carousel-api", "carousel-plugin", "carousel-rtl"])
+        Bench::checkButtons (d0, carouselControls ())
+        frame = (Bench::showNamed (d0, demo)).mounted.place
+        prev = Bench::at (d0, prevDis)
+        next = Bench::at (d0, nextDemo)
+        expect (abs (prev.accessTop - next.accessTop) < 1.0 && prev.accessTop > frame.top + 100.0, true)
+        d1 = Bench::checkDisabled (d0, demo, prevDis)
+        _ = Bench::checkToggle (Bench::checkToggle (Bench::checkToggle (d1, demo, nextDemo), "carousel-api", "Next slide, api"), "carousel-rtl", nextRtl ())
+        Bench::finish (d0, [nextDemo, "Next slide, size", nextRtl ()])
+
+    fieldButtons () = ["Name on Card", "Card Number", "CVV", "Same as shipping address", "Comments", "Submit", "Cancel", "Username", "Password", "Feedback", "Street Address", "Hard disks", "Monthly ($9.99/month), selected", "Yearly ($99.99/year)", "Multi-factor authentication", "Push notifications, disabled", "الاسم على البطاقة"]
+
+    field family =
+        d0 = Bench::openPage (family, "field")
+        demo = "field-demo"
+        month = "Month"
+        Bench::checkExamples (d0, [demo, "field-input", "field-textarea", "field-select", "field-slider", "field-fieldset", "field-checkbox", "field-radio", "field-switch", "field-choice-card", "field-group", "field-rtl", "field-responsive"])
+        Bench::checkButtons (d0, fieldButtons ())
+        forEachList [month, "Year", "Choose department▼"] (\label => Bench::checkControl (d0, label, "popup"))
+        Bench::checkControl (d0, "slider in field-slider", "slider")
+        demoBox = (Bench::showNamed (d0, demo)).mounted.box
+        expect (maxRight (demoBox, 0.0) <= demoBox.wide + 0.5, true)
+        _ = Bench::checkLayer (d0, demo, month, "")
+        _ = Bench::checkLayer (d0, "field-select", "Choose department▼", "")
+        _ = Bench::checkDisabled (Bench::checkToggle (Bench::checkToggle (d0, "field-switch", "Multi-factor authentication"), "field-radio", "Yearly ($99.99/year)"), "field-group", "Push notifications, disabled")
+        Bench::finish (d0, ["Name on Card", month, "الاسم على البطاقة"])
+
+    findBox (box : shadcn_ui::Boxed, label) = if box.node.piece.label == label => [box] else foldList (box.spots, [], \(all, spot : shadcn_ui::Spot) => listConcat all (findBox (spot.box, label)))
+
+    runX (box : shadcn_ui::Boxed, x, word) =
+        own = foldList (box.runs, 0.0 - 1.0, \(found, r : shadcn_ui::Run) => if found < 0.0 && r.text == word => x + r.x else found)
+        if own >= 0.0 => own else foldList (box.spots, 0.0 - 1.0, \(found, s : shadcn_ui::Spot) => if found < 0.0 => runX (s.box, x + s.x, word) else found)
+
+    rtlBidi family =
+        dDir = Bench::openPage (family, "direction")
+        cardBox = (Bench::showNamed (dDir, "card-rtl")).mounted.box
+        match findBox (cardBox, "تسجيل الدخول باستخدام Google")
+            [btn, ..._] =>
+                xGoogle = runX (btn, 0.0, "Google")
+                xUsing = runX (btn, 0.0, "باستخدام")
+                xLogin = runX (btn, 0.0, "الدخول")
+                xSign = runX (btn, 0.0, "تسجيل")
+                expect (xGoogle >= 0.0 && xGoogle < xUsing && xUsing < xLogin && xLogin < xSign, true)
+            [] => expect (true, false)
+        dCol = Bench::tapIn (Bench::openPage (family, "collapsible"), "collapsible-rtl", "Toggle details")
+        colBox = (Bench::showNamed (dCol, "collapsible-rtl")).mounted.box
+        x100 = runX (colBox, 0.0, "100")
+        xMkt = runX (colBox, 0.0, "Market")
+        xSf = runX (colBox, 0.0, "Francisco")
+        expect (x100 >= 0.0 && x100 < xMkt && xMkt < xSf, true)
+
+    (** Runs all layout/geometry and RTL bidi journeys across Base UI, React Aria and Radix UI. *)
+    export run () = forEachList (Bench::families ()) (\family =>
+        Bench::journey (family, ["aspect-ratio"], aspectRatio)
+        Bench::journey (family, ["attachment"], attachment)
+        Bench::journey (family, ["button"], button)
+        Bench::journey (family, ["carousel"], carousel)
+        Bench::journey (family, ["field"], field)
+        Bench::journey (family, ["card", "collapsible"], rtlBidi))

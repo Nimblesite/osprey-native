@@ -29,15 +29,19 @@ fn refusal(node: &Tree) -> String {
     }
 }
 
+fn inset_refusal(inset: i64) -> String {
+    refusal(&framed(Some(style(&[(
+        "viewportHeightInset",
+        Tree::Whole(inset),
+    )]))))
+}
+
 /// A frame the GPUI host cannot draw is refused by name, never drawn as if the member were unset.
 #[cfg(gpui_host)]
 #[test]
 fn a_frame_sized_to_the_window_is_refused() {
     for inset in [0, 400] {
-        let problem = refusal(&framed(Some(style(&[(
-            "viewportHeightInset",
-            Tree::Whole(inset),
-        )]))));
+        let problem = inset_refusal(inset);
         assert!(problem.contains("viewportHeightInset"), "{problem}");
         assert!(problem.contains("-1"), "{problem}");
     }
@@ -97,10 +101,7 @@ fn a_scrolling_and_viewport_sized_frame_is_accepted_on_ferroui() {
         }
     }
     for inset in [-2, i64::MIN, 32_769, i64::MAX] {
-        let problem = refusal(&framed(Some(style(&[(
-            "viewportHeightInset",
-            Tree::Whole(inset),
-        )]))));
+        let problem = inset_refusal(inset);
         assert!(problem.contains("viewportHeightInset"), "inset={inset}: {problem}");
     }
 }

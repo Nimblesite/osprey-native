@@ -1,0 +1,38 @@
+// Upstream's examples/base/field-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Checkbox
+import shadcn_ui::Elements
+import shadcn_ui::Field
+
+(** Upstream's `field-group`. *)
+module FieldGroup
+    pushLabel () = "Push notifications"
+
+    row (label, check) = Field::root ([Field::horizontal ()], [
+        check,
+        Elements::styled (Field::label [Elements::said label], "font-normal")
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::group [
+        Field::set [
+            Field::label [Elements::said "Responses"],
+            Field::description [Elements::said "Get notified when ChatGPT responds to requests that take time, like research or image generation."],
+            Field::checkboxGroup [
+                row (pushLabel (), Elements::disabled (Checkbox::checked (pushLabel ()), true))
+            ]
+        ],
+        Field::separator [],
+        Field::set [
+            Field::label [Elements::said "Tasks"],
+            Field::description [
+                Elements::said "Get notified when tasks you've created have updates. ",
+                Elements::asLink (Elements::plain (shadcn_ui::TagLink, "", [Elements::said "Manage tasks"]), "#")
+            ],
+            Field::checkboxGroup [
+                row (pushLabel (), Checkbox::root (pushLabel ())),
+                row ("Email notifications", Checkbox::root "Email notifications")
+            ]
+        ]
+    ], "w-full max-w-xs")

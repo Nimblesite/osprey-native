@@ -20,23 +20,28 @@ module Extras
         expect (rootPortion (walkedWords after), rootPortion (walkedWords before))
         expect (contains (notePortion (walkedWords after), text), true)
 
+    startedWithHello () =
+        first = Probes::started ()
+        { first = first, hello = Probes::posted (first, 2, "hello") }
+
+    expectCountOne surface = expect (contains (walkedWords surface, "Count 1"), true)
+
     // ---- the surface's events ----
 
     (** "a resolved edit updates the current state (extra: a completion lands on the state the tap changed)". *)
     export resolvedEdit () =
-        counted = Probes::tapped (Probes::posted (Probes::started (), 2, "hello"), 0)
+        counted = Probes::tapped ((startedWithHello ()).hello, 0)
         asked = tappedAsked (counted, 0)
         expectClean (finishedLoad (asked, "from disk"), 1)
 
     (** "a tap refreshes only the region whose signal changed (extra: a note edit leaves the root region's rows untouched)". *)
     export tapRegion () =
-        first = Probes::started ()
-        edited = Probes::posted (first, 2, "hello")
-        expectPatched (first, edited, "hello")
-        tapped = Probes::tapped (edited, 0)
-        expect (rootPortion (walkedWords tapped) != rootPortion (walkedWords edited), true)
-        expect (notePortion (walkedWords tapped), notePortion (walkedWords edited))
-        expect (contains (walkedWords tapped, "Count 1"), true)
+        pair = startedWithHello ()
+        expectPatched (pair.first, pair.hello, "hello")
+        tapped = Probes::tapped (pair.hello, 0)
+        expect (rootPortion (walkedWords tapped) != rootPortion (walkedWords pair.hello), true)
+        expect (notePortion (walkedWords tapped), notePortion (walkedWords pair.hello))
+        expectCountOne tapped
 
     (** "an edit from prior state keeps its meaning when ordinals shift (extra: the note's old number now names the button the frame drew there)". *)
     export ordinals () =
@@ -115,7 +120,7 @@ module Extras
         ]
         binds (drawnOf paged, 4)
         expectChild (paged, 0, "{kind=\"tabs\",selected=\"three\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"First\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"picker\",label=\"Pick\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#1}},{key=\"three\",label=\"Three\",symbol=\"3.circle\",child={kind=\"toggle\",label=\"On\",on=?false,event=#2}}],event=#3}")
-        delivers (paged, [ui::Tap(action = probe::Increment), ui::ChoiceInput(action = probe::Load), ui::FlagInput(action = probe::Typed), ui::ChoiceInput(action = probe::Load)])
+        delivers (paged, [tapOf probe::Increment, choiceOf probe::Load, flagOf probe::Typed, choiceOf probe::Load])
 
     (** "inline text retains mathematical emphasis and semantic source colours without bindings (extra: explicit emphasis tells under its own name)". *)
     export inlineEmphasis () =
@@ -125,14 +130,13 @@ module Extras
 
     (** "text input reaches update through its binding and patches its own region (extra: a second edit replaces the slice and the frame keeps the latest text)". *)
     export textRegion () =
-        first = Probes::started ()
-        hello = Probes::posted (first, 2, "hello")
-        world = postedMemo (hello, 2, "world")
+        pair = startedWithHello ()
+        world = postedMemo (pair.hello, 2, "world")
         expect (Probes::written world, "echo=world")
-        expectPatched (hello, world, "world")
+        expectPatched (pair.hello, world, "world")
         tapped = tappedClean world
         expect (contains (notePortion (walkedWords tapped), "world"), true)
-        expect (contains (walkedWords tapped, "Count 1"), true)
+        expectCountOne tapped
 
     // ---- the ask rows ----
 
@@ -189,19 +193,24 @@ module Extras
         expect (nativeValue (full, "Level"), 1.0)
         forEachList ([{ item = "One", key = "one" }, { item = "Two", key = "two" }, { item = "Three", key = "three" }], \pick => itemChosen (full, pick)))
 
+    putText (machine, key, text) =
+        next = Machines::put (machine, key, Values::text text)
+        expect (Machines::text (next, key), text)
+        next
+
+    fireMenu (machine, want) =
+        next = realFire (machine, "toggleMenu")
+        expect (Machines::current (next, "menu"), want)
+        next
+
     (** "native machine views render ordinary controls and preserve every host value kind (extra: every value kind crosses the typed machine)". *)
     export nativeValueKinds () = withNativeFixture (\fresh =>
-        noted = Machines::put (fresh, "caption", Values::text "Typed")
-        expect (Machines::text (noted, "caption"), "Typed")
+        noted = putText (fresh, "caption", "Typed")
         levelled = Machines::put (noted, "level", Values::number 0.75)
-        expectVia (Machines::number, levelled, [{ name = "level", value = 0.75 }, { name = "caption", value = 0.0 }])
-        chosen = Machines::put (levelled, "selected", Values::text "three")
-        expect (Machines::text (chosen, "selected"), "three")
+        expectVia (Machines::number, levelled, [realEntry ("level", 0.75), realEntry ("caption", 0.0)])
+        chosen = putText (levelled, "selected", "three")
         expect (Machines::textual (chosen, "level"), false)
-        opened = realFire (chosen, "toggleMenu")
-        expect (Machines::current (opened, "menu"), "open")
-        closed = realFire (opened, "toggleMenu")
-        expect (Machines::current (closed, "menu"), "closed"))
+        _ = fireMenu (fireMenu (chosen, "open"), "closed"))
 
     boundHolds (machine, probe) = expect (Machines::holds (machine, ui::Compared(comparedInput = "level", comparedBy = probe.by, comparedWith = Values::number probe.with)), probe.want)
 
@@ -221,7 +230,7 @@ module Extras
         connecting = realFire (playerReady (realSkinned (playerMachine (), "midnight"), "Demo track"), "play")
         expect (length (Machines::requests connecting) > 0, true)
         fed = playerPlaying (connecting, 25.0, 100.0)
-        expectVia (nativeShows, fed, [{ name = "00:25", value = true }, { name = "01:40", value = true }])
+        expectVia (nativeShows, fed, [flagEntry ("00:25", true), flagEntry ("01:40", true)])
         expect (nativeLetters (realSkinned (fed, "sherbet"), "00:25"), true)
         forEachList (["sherbet", "midnight", "poolside"], \skin => skinCarries (fed, skin)))
 

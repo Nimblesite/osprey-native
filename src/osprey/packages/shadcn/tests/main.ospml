@@ -20,9 +20,11 @@ menu () = "dropdown-menu"
 
 menuItem () = "dropdown-menu-item"
 
-defaultButton () = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonDefault, size = shadcn::ButtonSizeDefault, icon = false)
+buttonOf variant = shadcn::Button(part = shadcn::ButtonRoot, variant = variant, size = shadcn::ButtonSizeDefault, icon = false)
 
-ghostButton () = shadcn::Button(part = shadcn::ButtonRoot, variant = shadcn::ButtonGhost, size = shadcn::ButtonSizeDefault, icon = false)
+defaultButton () = buttonOf shadcn::ButtonDefault
+
+ghostButton () = buttonOf shadcn::ButtonGhost
 
 widthOf mode = match endsWith (mode, " narrow")
     true => 375
@@ -32,30 +34,11 @@ appearanceOf mode = match startsWith (mode, "dark")
     true => design::Dark
     false => design::Light
 
-allFlags () = [design::Hover, design::Pressed, design::FocusVisible, design::Selected, design::Open, design::Invalid, design::Disabled]
-
-flagOf name = match filterList (allFlags (), \f => States::name f == name)
-    [found, ..._] => Success(value = found)
-    [] => Error(message = "unknown state `${name}`")
-
-addFlag (acc, name) = match acc
-    Error m => Error(message = m)
-    Success xs => match flagOf name
-        Error m => Error(message = m)
-        Success f => Success(value = listAppend xs f)
-
-// Reads a TSV fixture state column into a typed `design::State`.
-tsvState text =
-    names = filterList (split text "," ?: [], \name => name != "")
-    match foldList (names, Success(value = []), addFlag)
-        Error m => Error(message = m)
-        Success flags => Success(value = States::of flags)
-
 // `states@appearance`, decoded at the fixture edge into closed types and resolved via `Shadcn::style`.
 resolved (component, part, props) = \one => match split one "@" ?: []
     [states, mode] => match ShadcnParse::element (component, part, props)
         Error message => message
-        Success el => match tsvState states
+        Success el => match States::named states
             Error message => message
             Success st => match Shadcn::style (el, st, appearanceOf mode, widthOf mode)
                 Success style => Describe::style style
@@ -78,7 +61,7 @@ judge text = match split text "\t" ?: []
 
 joined lists = foldList (lists, [], \(all, some) => listConcat all some)
 
-fixture () = filterList (lines (readFile "src/osprey/packages/shadcn/tests/shadcn.tsv" ?: ""), \one => one != "")
+fixture () = filterList (lines (readFile "shadcn.tsv" ?: ""), \one => one != "")
 
 columns text = split text "\t" ?: []
 
@@ -155,7 +138,7 @@ test ("classes upstream may write next are read too, and nonsense in any of them
             expect (join (Cascade::unknown (theme, "animate-spin items-stretch max-h-4 leading-snug ease-linear ease-in ease-out ease-in-out grid-cols-3 grid-cols-12 grid-rows-1 grid-cols-none")) "; ", "")
             expect (join (Cascade::unknown (theme, strange ())) "; ", join (mapList (split (strange ()) " " ?: [], \class => "unknown class `${class}`")) "; "))
 
-ospreyBin () = env "OSPREY_BIN" ?: "osprey"
+ospreyBin () = env "OSPREY_TEST_COMPILER" ?: "osprey"
 
 compileCheck (dir, expr) =
     root = env "PWD" ?: "."
@@ -205,10 +188,9 @@ test ("generated PropValues and Parts cover every component prop, part and negat
         expect (isErr (PropValues::forComponent (sheet.component, "bogus", "x")), true)
         forEachList (sheet.sources, \s =>
             expect (Parts::same (s.part, s.part), true)
-            expect (Parts::same (s.part, shadcn::OfLabel), Parts::name s.part == "label")
             expect (Parts::same (shadcn::OfLabel, s.part), Parts::name s.part == "label")
-            expect (Parts::same (s.part, shadcn::OfSeparator), Parts::name s.part == "separator")
-            expect (Parts::same (s.part, shadcn::OfSkeleton), Parts::name s.part == "skeleton")))
+            forEachList ([{ part = shadcn::OfLabel, name = "label" }, { part = shadcn::OfSeparator, name = "separator" }, { part = shadcn::OfSkeleton, name = "skeleton" }], \row =>
+                expect (Parts::same (s.part, row.part), Parts::name s.part == row.name))))
     expect (Names::radiusName shadcn::RadiusSm, "sm")
     expect (Names::radiusName shadcn::RadiusMd, "md")
     expect (Names::radiusName shadcn::RadiusLg, "lg")
@@ -223,7 +205,7 @@ word (texts, at) = listGet texts at ?: ""
 
 refused (component, part, props, states) = match ShadcnParse::element (component, part, props)
     Error message => message
-    Success el => match tsvState states
+    Success el => match States::named states
         Error message => message
         Success st => match Shadcn::style (el, st, design::Dark, 1024)
             Success _ => "accepted"
@@ -254,25 +236,27 @@ changed (tokens, tok, value) = mapList (tokens, recoloured (tok, value))
 
 test ("a custom theme reaches every style, and an incomplete or malformed one is refused by token name", \() =>
     neutral = Themes::neutral ()
-    expect (shown (Themes::from (neutral, 10.0, design::Light)), "31 10.0 Light")
+    forEachList ([10.0, 0.0], \radius => expect (shown (Themes::from (neutral, radius, design::Light)), "31 ${radius} Light"))
     expect (shown (Themes::from (filterList (neutral, \(token : shadcn::Token) => token.token != shadcn::TokenRing), 10.0, design::Light)), "the theme has no `ring`")
     expect (shown (Themes::from (neutral, -10.0, design::Light)), "the radius -10.0 is below zero")
-    expect (shown (Themes::from (neutral, 0.0, design::Light)), "31 0.0 Light")
     bare = shadcn::Theme(appearance = design::Light, legible = false, radius = 10.0, swatches = [])
     match Shadcn::part (bare, 1024, defaultButton ())
         Success _ => expect ("accepted", "refused")
         Error message => expect (message, "the theme has no `background`")
-    expect (shown (Themes::from (changed (neutral, shadcn::TokenChart3, "teal"), 10.0, design::Dark)), "chart-3: `teal` is not an oklch() colour")
-    expect (shown (Themes::from (changed (neutral, shadcn::TokenBorder, "oklch(a 0 0)"), 10.0, design::Dark)), "border: `a` is not a number")
-    match Themes::from (changed (neutral, shadcn::TokenPrimary, "oklch(0.577 0.245 27.325)"), 4.0, design::Dark)
+    themeDark = \(tok, value, radius) => Themes::from (changed (neutral, tok, value), radius, design::Dark)
+    expect (shown (themeDark (shadcn::TokenChart3, "teal", 10.0)), "chart-3: `teal` is not an oklch() colour")
+    expect (shown (themeDark (shadcn::TokenBorder, "oklch(a 0 0)", 10.0)), "border: `a` is not a number")
+    match themeDark (shadcn::TokenPrimary, "oklch(0.577 0.245 27.325)", 4.0)
         Error message => expect (message, "")
         Success theme => match Shadcn::part (theme, 1024, defaultButton ())
             Error message => expect (message, "")
             Success drawing =>
                 six = States::across (\current => Cascade::paint (drawing, current), States::rest ())
-                expect (Describe::paint six.rest.paint, "231 0 11 1000")
-                expect (Describe::paint six.hovered.paint, "231 0 11 900")
-                expect (Describe::paint six.pressed.paint, "231 0 11 900")
+                forEachList ([
+                    { paint = six.rest.paint, want = "231 0 11 1000" },
+                    { paint = six.hovered.paint, want = "231 0 11 900" },
+                    { paint = six.pressed.paint, want = "231 0 11 900" }
+                ], \row => expect (Describe::paint row.paint, row.want))
                 expect (six.rest.corners.topLeft, 3.2)
                 expect (Describe::ring six.rest.ring, "")
                 expect (Describe::ring six.focused.ring, "3000 0 / 115 115 115 500 / ")
@@ -280,11 +264,13 @@ test ("a custom theme reaches every style, and an incomplete or malformed one is
 
 // A disabled button ignores the pointer upstream, so no host state can change it.
 test ("a disabled inert part ignores hover, press and focus, and a disabled field does not change its own look either", \() =>
-    still = resolved (button (), button (), ghost ()) "disabled@dark"
-    forEachList (["hover,disabled@dark", "hover,pressed,disabled@dark", "focus-visible,disabled@dark", "hover,pressed,focus-visible,disabled@dark"], \one => expect (resolved (button (), button (), ghost ()) one, still))
+    ghostBtn = resolved (button (), button (), ghost ())
+    still = ghostBtn "disabled@dark"
+    forEachList (["hover,disabled@dark", "hover,pressed,disabled@dark", "focus-visible,disabled@dark", "hover,pressed,focus-visible,disabled@dark"], \one => expect (ghostBtn one, still))
     expect (contains (still, "opacity=500"), true)
     expect (contains (resolved (button (), "button-icon", ghost ()) "hover,disabled@light", "opacity"), false)
-    expect (resolved (menu (), menuItem (), "") "hover,disabled@light", resolved (menu (), menuItem (), "") "disabled@light"))
+    menuOne = resolved (menu (), menuItem (), "")
+    expect (menuOne "hover,disabled@light", menuOne "disabled@light"))
 
 resolvedIn themeOf = \(component, part, props, now, mode) => match themeOf mode
     Error message => Error(message = message)
@@ -385,3 +371,5 @@ test ("arbitrary [property:value] colours, radii, typography, shadows, gradients
 test ("style-nova.css utilities, lengths, OKLCH mixes, relative colours, shadows, radii and borders resolve accurately", NovaTests::runNova)
 
 test ("style-nova.css Tailwind v4, Base UI, Radix and React Aria variants parse without skipping", NovaTests::runVariants)
+
+test ("Nova and Rhea cn-* tables, 64 base/ui components, 386 typed slots, typed props and traits resolve cleanly", BaseStylesTest::run)

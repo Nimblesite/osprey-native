@@ -1,0 +1,24 @@
+// Upstream's examples/base/menubar-icons.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Menubar
+import shadcn_ui::Menus
+
+(** Upstream's `menubar-icons`. *)
+module MenubarIcons
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [
+        MenubarSamples::menu ("File", "", false, [
+            MenubarSamples::iconShortcut (shadcn_ui::IconFile, "New File", "⌘N"),
+            MenubarSamples::icon (shadcn_ui::IconFolder, "Open Folder"),
+            Menus::separator shadcn_ui::MenuBar,
+            MenubarSamples::iconShortcut (shadcn_ui::IconSave, "Save", "⌘S")
+        ]),
+        MenubarSamples::menu ("More", "", false, [Menus::group shadcn_ui::MenuBar [
+            MenubarSamples::icon (shadcn_ui::IconSettings, "Settings"),
+            MenubarSamples::icon (shadcn_ui::IconCircleHelp, "Help"),
+            Menus::separator shadcn_ui::MenuBar,
+            Menus::item shadcn_ui::MenuBar ([Menus::destructive shadcn_ui::MenuBar], [Elements::icon (shadcn_ui::IconTrash, ""), Elements::said "Delete"])
+        ]])
+    ])

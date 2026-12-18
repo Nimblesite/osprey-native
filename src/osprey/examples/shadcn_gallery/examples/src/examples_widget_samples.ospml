@@ -1,0 +1,47 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `attachment-*` and `native-select-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::AspectRatio
+import shadcn_ui::Avatar
+import shadcn_ui::Elements
+import shadcn_ui::NativeSelect
+
+(** Shared Attachment fixture data. *)
+module AttachmentFixtures
+    (** The three Unsplash photos shared by `attachment-demo` and `attachment-image`. *)
+    export photos () = [
+        shadcn_ui::AttachmentPhoto(name = "workspace.png", description = "PNG · 820 KB", address = "https://images.unsplash.com/photo-1497366754035-f200968a6e72?w=900&auto=format&fit=crop&q=80", alt = "Workspace"),
+        shadcn_ui::AttachmentPhoto(name = "desk-reference.jpg", description = "JPG · 1.1 MB", address = "https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=900&auto=format&fit=crop&q=80", alt = "Desk"),
+        shadcn_ui::AttachmentPhoto(name = "office-reference.jpg", description = "JPG · 940 KB", address = "https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=900&auto=format&fit=crop&q=80", alt = "Office")
+    ]
+
+(** Shared NativeSelect option lists. *)
+module NativeSelectSamples
+    (** Fruit options with leading placeholder (`native-select-disabled` and `native-select-invalid`). *)
+    export fruitOptions placeholder = [
+        NativeSelect::option ("", placeholder),
+        NativeSelect::option ("apple", "Apple"),
+        NativeSelect::option ("banana", "Banana"),
+        NativeSelect::option ("blueberry", "Blueberry")
+    ]
+
+    (** Status options in English or Arabic (`native-select-demo` and `native-select-rtl`). *)
+    export statusSelect rtl = NativeSelect::root ([], [
+        NativeSelect::option ("", pickText (rtl, "Select status", "اختر الحالة")),
+        NativeSelect::option ("todo", pickText (rtl, "Todo", "مهام")),
+        NativeSelect::option ("in-progress", pickText (rtl, "In Progress", "قيد التنفيذ")),
+        NativeSelect::option ("done", pickText (rtl, "Done", "منجز")),
+        NativeSelect::option ("cancelled", pickText (rtl, "Cancelled", "ملغي"))
+    ])
+
+(** Shared data for the aspect ratio and avatar fixtures. *)
+module DisplayFixtures
+    (** Upstream's photo and crop used in the three aspect ratio examples. *)
+    export photoRatio (ratio, widthCls) = AspectRatio::photo (ratio, "https://avatar.vercel.sh/shadcn1", "Photo", "rounded-lg object-cover grayscale dark:brightness-20", "w-full ${widthCls} rounded-lg bg-muted")
+
+    (** The three example team members with optional trailing group items. *)
+    export avatarTeam trailing = Elements::styled (Avatar::group (listConcat [
+        Avatar::withFallback ([], "https://github.com/shadcn.png", "@shadcn", "CN"),
+        Avatar::withFallback ([], "https://github.com/maxleiter.png", "@maxleiter", "LR"),
+        Avatar::withFallback ([], "https://github.com/evilrabbit.png", "@evilrabbit", "ER")
+    ] trailing), "grayscale")

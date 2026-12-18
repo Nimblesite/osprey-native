@@ -1,0 +1,32 @@
+// Upstream's examples/base/message-scroller-previous-context.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Slider
+
+(** Upstream's `message-scroller-previous-context`. *)
+module MessageScrollerPreviousContext
+    (** How much of the previous turn stays in view, 64 points of it, which the slider changes. *)
+    peek () = Elements::box ("flex w-28 items-center gap-2", [
+        Elements::plain (shadcn_ui::TagSpan, "text-xs text-muted-foreground tabular-nums", [Elements::said "64", Elements::said "px"]),
+        Elements::called (Slider::disabled ([64.0], 64.0, 128.0), "Previous context peek")
+    ])
+
+    (** What the example shows: the first exchange of a conversation, and the composer with the next message and the peek. *)
+    export view () = MessageScrollerDemo::providerCard (
+        "Keeping Context Visible",
+        "New turns keep part of the previous reply in view.",
+        Card::action [MessageScrollerDemo::reset ("Reset context example", false)],
+        "flex-1 overflow-hidden p-0",
+        MessageScrollerDemo::transcript ([
+            { mine = true, lines = ["I'm building a chat for our app and the scroll behavior is driving me nuts. Every time the AI streams a reply, the whole thread jumps around."] },
+            { mine = false, lines = [
+                "That's the classic streaming scroll problem. Wrap your message list in `MessageScroller` and turn on `autoScroll` — the viewport pins to the bottom as tokens arrive, so users always see the latest text land in place.",
+                "The important part: it only auto-scrolls while the reader is already at the bottom. The moment they scroll up to read something earlier, auto-scroll backs off and their position is preserved. You get smooth streaming without fighting the user's intent."
+            ] }
+        ], true),
+        [Elements::styled (Card::footer [MessageScrollerDemo::composer ("Okay, but when someone sends a new message the view still feels jarring — like the whole conversation reloads from the top.", [peek ()], true)], "flex-col gap-2")],
+        "px-0.5 text-center text-xs text-muted-foreground",
+        "Adjust the slider and send. Observe the previous message peak"
+    )

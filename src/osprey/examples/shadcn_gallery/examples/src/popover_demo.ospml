@@ -1,0 +1,29 @@
+// Upstream's examples/base/popover-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Label
+import shadcn_ui::Popover
+
+(** Upstream's `popover-demo`. *)
+module PopoverDemo
+    row (word, value) = Elements::box ("grid grid-cols-3 items-center gap-4", [
+        Label::root [Elements::said word],
+        Elements::styled (Input::filled (word, value), "col-span-2 h-8")
+    ])
+
+    (** What the example shows. *)
+    export view () = Popover::root [
+        Popover::trigger (Button::says ([Button::outline ()], "Open popover")),
+        Popover::content ("w-80", [
+            Elements::box ("grid gap-4", [
+                Elements::box ("space-y-2", [
+                    Elements::plain (shadcn_ui::TagHeading, "leading-none font-medium", [Elements::said "Dimensions"]),
+                    TypographySamples::paraStyled ("text-sm text-muted-foreground", "Set the dimensions for the layer.")
+                ]),
+                Elements::box ("grid gap-2", [row ("Width", "100%"), row ("Max. width", "300px"), row ("Height", "25px"), row ("Max. height", "none")])
+            ])
+        ])
+    ]

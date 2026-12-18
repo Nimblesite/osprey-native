@@ -1,0 +1,128 @@
+// Upstream's examples/base/message-scroller-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Empty
+import shadcn_ui::InputGroup
+import shadcn_ui::Menus
+import shadcn_ui::Message
+import shadcn_ui::MessageScroller
+import shadcn_ui::Tooltip
+
+(** Upstream's `message-scroller-demo`. *)
+module MessageScrollerDemo
+    (** What the card shows until the first message is sent. *)
+    export empty (name, words) = Elements::styled (Empty::root [
+        Empty::iconHeader (shadcn_ui::IconMessageCircleDashed, name, words)
+    ], "h-full")
+
+    (** The button that starts the example over, which a tooltip names. *)
+    export reset (name, off) = Tooltip::root [
+        Tooltip::trigger (Elements::disabled (Button::outlineIcon (shadcn_ui::IconRotateCcw, name), off)),
+        Tooltip::content ("", [TypographySamples::paraStyled ("", "Reset")])
+    ]
+
+    (** The menu that adds files to the message, from the button beside the composer. *)
+    export attachments () = Menus::root shadcn_ui::MenuDropdown [
+        DropdownMenu::trigger (Elements::called (InputGroup::button ([Button::outline (), InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconPlus, "")]), "Add files")),
+        DropdownMenu::beside (shadcn_ui::Above, shadcn_ui::AtStart, 4.0, 0.0, "w-44", [
+            DropdownMenuSamples::icon (shadcn_ui::IconPaperclip, "Add Photos & Files"),
+            Menus::separator shadcn_ui::MenuDropdown,
+            DropdownMenuSamples::icon (shadcn_ui::IconImage, "Create Image"),
+            DropdownMenuSamples::icon (shadcn_ui::IconTelescope, "Deep Research"),
+            DropdownMenuSamples::icon (shadcn_ui::IconGlobe, "Web Search")
+        ])
+    ]
+
+    (** The button that sends the next message, which a screen reader calls Send. *)
+    export sendButton () = Elements::styled (Elements::called (InputGroup::button ([InputGroup::iconSm ()], [Elements::icon (shadcn_ui::IconArrowUp, "")]), "Send"), "ml-auto")
+
+    (** The composer: the next message's words, with the buttons that add files to it and send it, and any `extra` controls between them. *)
+    export composer (words, extra, off) = Elements::box ("w-full", [
+        InputGroup::root [
+            Elements::box ("h-14 w-full px-3 py-2.5", [
+                Elements::styled (TypographySamples::spanStyled ("", words), "line-clamp-2 opacity-60 data-[status=ready]:opacity-100")
+            ]),
+            Elements::styled (InputGroup::addon ([InputGroup::blockEnd ()], listConcat (listPrepend extra (attachments ())) [Elements::disabled (sendButton (), off)]), "pt-1")
+        ]
+    ])
+
+    (** A paragraph of a message, its line breaks kept. *)
+    export para text = Elements::styled (TypographySamples::paraStyled ("", text), "whitespace-pre-wrap")
+
+    (** One turn: the person's words at the end of the row in a muted bubble, the assistant's at the start in a ghost one. *)
+    export turn (mine, words) =
+        bubble = Bubble::root ([if mine => Bubble::muted () else Bubble::ghost ()], [Elements::styled (Bubble::content words, "space-y-2")])
+        MessageScroller::item [
+            Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
+        ]
+
+    (** One turn built from plain paragraph strings. *)
+    export sayTurn (mine, lines) = turn (mine, mapList (lines, para))
+
+    (** Standard `<MessageScroller>` viewport + scroll button around `items`. *)
+    export scroller (items, showButton) = MessageScroller::root [
+        MessageScroller::viewport [Elements::styled (MessageScroller::content items, "p-(--card-spacing)")],
+        MessageScroller::scrollButton showButton
+    ]
+
+    (** Standard `<MessageScroller>` built from `{ mine, lines }` transcript entries. *)
+    export transcript (entries, showButton) = scroller (mapList (entries, \e => sayTurn (e.mine, e.lines)), showButton)
+
+    (** A transcript card without a header action, with custom outer classes and optional footers. *)
+    export headedCard (title, description, body, footers, cardCls) = Elements::styled (Card::root ([], listConcat [
+        Elements::styled (Card::headed (title, description), "gap-1 border-b"),
+        Elements::styled (Card::content [body], "flex-1 overflow-hidden p-0")
+    ] footers), cardCls)
+
+    (** Full-width secondary action button with muted caption in a card footer. *)
+    export actionFooter (buttonLabel, hint) = Elements::styled (Card::footer [
+        Elements::styled (Button::says ([Button::secondary ()], buttonLabel), "w-full"),
+        TypographySamples::paraStyled ("text-xs text-muted-foreground", hint)
+    ], "flex flex-col items-center gap-2 border-t")
+
+    (** Shared outer card shell with header, content, optional footers, and footnote. *)
+    export shellCard (title, description, headerCls, action, bodyCls, body, footers, noteCls, note) = Elements::box ("relative flex flex-col gap-4", [
+        Elements::styled (Card::root ([], listConcat [
+            Elements::styled (Card::header [
+                Card::title [Elements::said title],
+                Card::description [Elements::said description],
+                action
+            ], headerCls),
+            Elements::styled (Card::content [body], bodyCls)
+        ] footers), "mx-auto h-140 w-full max-w-sm gap-0"),
+        Elements::box (noteCls, [Elements::said note])
+    ])
+
+    (** Provider-wrapped `shellCard` using the standard `gap-1 border-b` header. *)
+    export providerCard (title, description, action, bodyCls, body, footers, noteCls, note) = MessageScroller::provider [
+        shellCard (title, description, "gap-1 border-b", action, bodyCls, body, footers, noteCls, note)
+    ]
+
+    (** A card-based message-scroller demo with custom header action, footer, and footnote. *)
+    export cardDemo (title, description, action, waiting, prompt, footer, noteCls, note) =
+        shellCard (title, description, "border-b", action, "min-h-0 flex-1 overflow-hidden p-0", empty (waiting, prompt), [footer], noteCls, note)
+
+    (** Trailing icon send button shared by anchoring and animation demos. *)
+    export sendIconButton () = Elements::styled (Button::iconed ([Button::icon ()], shadcn_ui::IconArrowUp, "Send Message"), "ml-auto")
+
+    (** A chat in a card: its title, what it says under that and its reset button, what it shows while empty, and the note below it. *)
+    export chat (title, description, resetting, waiting, prompt, note) = providerCard (
+        title,
+        description,
+        Card::action [reset (resetting, false)],
+        "flex-1 overflow-hidden p-0",
+        empty (waiting, prompt),
+        [Elements::styled (Card::footer [
+            composer ("I'm building a chat for our app and the scroll behavior is driving me nuts. Every time the AI streams a reply, the whole thread jumps around.", [], false)
+        ], "flex-col gap-2")],
+        "px-0.5 text-center text-xs text-muted-foreground",
+        note
+    )
+
+    (** What the example shows: a new chat with nothing in it yet, and the composer with the first message queued. *)
+    export view () = chat ("New Chat", "How can I help you today?", "Reset conversation", "Morning, shadcn!", "What are we working on today? Press send to start a new conversation", "Demo is read only. Press send to send messages.")

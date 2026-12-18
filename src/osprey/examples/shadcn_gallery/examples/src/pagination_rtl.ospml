@@ -1,0 +1,22 @@
+// Upstream's examples/base/pagination-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Pagination
+
+(** Upstream's `pagination-rtl`, in Arabic. *)
+module PaginationRtl
+    (** The page `number` in Arabic numerals, outlined while `active`. *)
+    page (number, active) = Pagination::item [Pagination::link ("#", active, "", [Elements::said number])]
+
+    (** What the example shows. *)
+    export view () = Pagination::root [
+        Pagination::content [
+            Pagination::item [Pagination::previous ("#", "السابق")],
+            page ("١", false),
+            page ("٢", true),
+            page ("٣", false),
+            Pagination::item [Pagination::ellipsis ()],
+            Pagination::item [Pagination::next ("#", "التالي")]
+        ]
+    ]

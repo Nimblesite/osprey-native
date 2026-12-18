@@ -1,0 +1,26 @@
+// Upstream's examples/base/input-group-text.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+
+(** Upstream's `input-group-text`. *)
+module InputGroupText
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-sm gap-6", [
+        InputGroup::root [
+            InputGroupSamples::textAddon (false, "$"),
+            InputGroup::input ("0.00", "0.00"),
+            InputGroupSamples::textAddon (true, "USD")
+        ],
+        InputGroup::root [
+            InputGroupSamples::textAddon (false, "https://"),
+            Elements::styled (InputGroup::input ("example.com", "example.com"), "pl-0.5!"),
+            InputGroupSamples::textAddon (true, ".com")
+        ],
+        InputGroupSamples::bar ("Enter your username", "Enter your username", [InputGroupSamples::textAddon (true, "@company.com")]),
+        InputGroup::root [
+            InputGroup::textarea ("Enter your message", "Enter your message"),
+            InputGroup::addon ([InputGroup::blockEnd ()], [Elements::styled (InputGroup::text [Elements::said "120 characters left"], "text-xs text-muted-foreground")])
+        ]
+    ])

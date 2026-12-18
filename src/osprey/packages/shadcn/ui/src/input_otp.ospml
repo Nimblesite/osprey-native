@@ -1,0 +1,186 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/input-otp.tsx`.
+namespace shadcn_ui
+
+(** A one-time password input: boxes, one character each, that take the code a person types. *)
+module InputOtp
+    (** The character of `value` at `count`, or nothing. *)
+    letter (value, count) = if count < length value => substring (value, count, satAdd count 1) ?: "" else ""
+
+    (** How many slots are in `one`. *)
+    slotsIn (one : Element) = foldList (one.kids, if listContains one.slots SlotInputOtpSlot => 1 else 0, \(all, kid) => satAdd all (slotsIn kid))
+
+    (** `one` with each slot in it, in reading order, showing the next character of `value` from `count`. *)
+    filling (value, count, one) =
+        mine = listContains one.slots SlotInputOtpSlot
+        inner = if !mine => one.kids else if letter (value, count) == "" => [] else [Elements::said (letter (value, count))]
+        one(kids = filled (value, if mine => satAdd count 1 else count, inner))
+
+    (** `kids` with their slots filled from `count` on. *)
+    filled (value, count, kids) = match kids
+        [] => []
+        [kid, ...rest] => listPrepend (filled (value, satAdd count (slotsIn kid), rest)) (filling (value, count, kid))
+
+    (** The input a form sends, as the library lays it over the boxes: invisible words in a layer of their own. *)
+    hidden (label, value, off) = Elements::plain (TagDiv, "absolute inset-0", [Elements::disabled (Elements::styled (Elements::entry (TagInput, SlotInputOtp, [], EntryRole, label, value, false), "absolute inset-0 w-full h-full bg-transparent text-left [font-family:monospace] [font-size:32px] [line-height:64px] [letter-spacing:-16px] text-transparent"), off)])
+
+    built (label, value, off, kids) = Elements::dressed (Elements::styled (Elements::plain (TagDiv, "", listConcat (filled (value, 0, kids)) [hidden (label, value, off)]), "relative flex items-center gap-2 has-disabled:opacity-50"), [CnInputOtp])
+
+    (** `<InputOTP defaultValue maxLength id>`: the boxes over slots that show `value`'s characters, called `label` by the hidden input that holds it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::labeled ("Continue", "details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export labeled (label, value, kids) = built (label, value, false, kids)
+
+    (** `<InputOTP defaultValue maxLength>`: a one-time password input, so called when nothing else names it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::root ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export root (value, kids) = labeled ("One-time password", value, kids)
+
+    (** `<InputOTP disabled value>`: cannot be used, and half transparent as `has-disabled:opacity-50` makes it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::disabled ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export disabled (value, kids) = built ("One-time password", value, true, kids)
+
+    (** `<InputOTPGroup className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::group ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpGroup]
+    ```
+    *)
+    export group (classes, kids) = Elements::styled (Slots::div (SlotInputOtpGroup, kids), classes)
+
+    (** `<InputOTPSlot index>`, showing the `index` character of the value.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::slot (0)
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpSlot]
+    ```
+    *)
+    export slot _index = Elements::part (TagDiv, SlotInputOtpSlot, [], [])
+
+    (** `<InputOTPSlot index aria-invalid>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::invalidSlot (0)
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpSlot]
+    ```
+    *)
+    export invalidSlot _index = Elements::so (slot _index, TraitAriaInvalid, ValTrue)
+
+    (** `<InputOTPSeparator className>`: a dash between groups.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputOtp::separator ("w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotInputOtpSeparator]
+    ```
+    *)
+    export separator classes = Elements::named (Elements::styled (Elements::part (TagDiv, SlotInputOtpSeparator, [], [Elements::icon (IconMinus, "")]), classes), OtherRole, "")
+
+    slotGroup (invalid, count) =
+        make = \index => if invalid => invalidSlot index else slot index
+        group ("", mapList (toList (range (0, max 0 count)), make))
+
+    (** One contiguous group with `count` slots.
+
+    # Examples
+
+    ```osprey
+    print (length (InputOtp::slots 4).kids)
+    ```
+
+    ```output
+    4
+    ```
+    *)
+    export slots count = slotGroup (false, count)
+
+    separated (invalid, sizes) = match sizes
+        [] => []
+        [count] => [slotGroup (invalid, count)]
+        [count, ...rest] =>
+            tail = listPrepend (separated (invalid, rest)) (separator "")
+            listPrepend tail (slotGroup (invalid, count))
+
+    (** Groups of the given sizes, with a dash between groups. The caller can mark all slots invalid.
+
+    # Examples
+
+    ```osprey
+    print (mapList (InputOtp::groups (false, [3, 3]), \one => one.slots))
+    ```
+
+    ```output
+    [[SlotInputOtpGroup], [SlotInputOtpSeparator], [SlotInputOtpGroup]]
+    ```
+    *)
+    export groups (invalid, sizes) = separated (invalid, filterList (sizes, \count => count > 0))
+
+    (** A labelled six-slot field, with the supplied classes on the field wrapper.
+
+    # Examples
+
+    ```osprey
+    print (InputOtp::field ("Verification code", "123456", "w-fit")).slots
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
+    export field (label, value, classes) =
+        code = labeled (label, value, [slots 6])
+        Elements::styled (Field::root ([], [Field::label [Elements::said label], code]), classes)

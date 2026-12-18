@@ -40,7 +40,11 @@ fn flat(changed: usize, by: u8) -> Vec<u8> {
 
 /// The report `all` answers when each of `names` has its line from `says`.
 fn report(names: &[String], says: impl Fn(&str) -> String) -> String {
-    names.iter().map(|name| says(name)).collect::<Vec<_>>().join("\n")
+    names
+        .iter()
+        .map(|name| says(name))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn pixels(path: &Path) -> Vec<u8> {
@@ -148,14 +152,17 @@ fn a_channel_counts_only_beyond_its_allowed_shade_whatever_holds_the_colour() {
         )
         .unwrap()
     };
-    let apart = |differing, worst, area| {
+    let drawn = |differing, worst, area, inked| {
         Verdict::Compared(Difference {
             total: 4,
             differing,
             worst,
             area,
+            inked,
         })
     };
+    // Here a pixel is drawn exactly when it differs, apart from the faded picture below.
+    let apart = |differing, worst, area| drawn(differing, worst, area, differing);
     let plain = [10; 12];
     for channel in 0..3 {
         let mut other = plain;
@@ -203,7 +210,7 @@ fn a_channel_counts_only_beyond_its_allowed_shade_whatever_holds_the_colour() {
     faded[3] = 55;
     assert_eq!(
         found((ColorType::Rgba, &solid), (ColorType::Rgba, &faded), 4),
-        apart(1, 200, Some([0, 0, 0, 0]))
+        drawn(1, 200, Some([0, 0, 0, 0]), 4)
     );
     assert_eq!(
         found((ColorType::Rgb, &plain), (ColorType::Rgb, &plain), 0),
@@ -323,10 +330,15 @@ fn a_folder_passes_only_when_every_shot_and_every_golden_has_its_pair() {
         40,
         "each shot without a golden is named"
     );
-    assert_eq!(all(true).unwrap(), report(&names, |name| format!("{name}: golden saved")));
+    assert_eq!(
+        all(true).unwrap(),
+        report(&names, |name| format!("{name}: golden saved"))
+    );
     assert_eq!(
         all(false).unwrap(),
-        report(&names, |name| format!("{name}: 0.0000% of pixels differ (0 of 10000)"))
+        report(&names, |name| format!(
+            "{name}: 0.0000% of pixels differ (0 of 10000)"
+        ))
     );
 
     save(&shots.join("07.png"), 100, ColorType::Rgb, &flat(11, 5));
@@ -408,5 +420,50 @@ fn a_folder_that_cannot_be_written_or_holds_an_interlaced_picture_is_reported() 
     bytes[29..33].copy_from_slice(&sum.sum().to_be_bytes());
     std::fs::write(&golden, &bytes).unwrap();
     assert!(held(&golden, false).ends_with("an interlaced picture is not a screenshot"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_share_of_ink_fails_a_sparse_shot_that_lost_what_it_draws_where_a_share_of_the_frame_passes_it()
+{
+    let root = folder("ink");
+    let (shot, golden) = (root.join("shot.png"), root.join("golden.png"));
+    // A 10 by 10 white frame with four dark pixels drawn on it, and the same frame with none, one, two or all four.
+    let frame = |dark: usize| {
+        let mut bytes = [255; 300].to_vec();
+        for pixel in 0..dark {
+            bytes[(44 + pixel) * 3..(45 + pixel) * 3].copy_from_slice(&[20, 20, 20]);
+        }
+        bytes
+    };
+    save(&golden, 10, ColorType::Rgb, &frame(4));
+    let whole = Allowance::new(5.0, 16).unwrap();
+    let inked = whole.of_ink();
+    for (dark, frame_passes, ink_passes, says) in [
+        // The same file is never unpacked, so it counts no pixels at all.
+        (4, true, true, "0.0000% of drawn pixels differ (0 of 0)"),
+        (3, true, false, "25.0000% of drawn pixels differ (1 of 4)"),
+        (0, true, false, "100.0000% of drawn pixels differ (4 of 4)"),
+    ] {
+        save(&shot, 10, ColorType::Rgb, &frame(dark));
+        assert_eq!(
+            check(&shot, &golden, &whole, false).is_ok(),
+            frame_passes,
+            "{dark} drawn, share of the frame"
+        );
+        let held = check(&shot, &golden, &inked, false);
+        assert_eq!(held.is_ok(), ink_passes, "{dark} drawn, share of ink");
+        let words = held.unwrap_or_else(|problem| problem);
+        assert!(words.contains(says), "{words}");
+    }
+    assert!(Allowance::new(30.0, 16).unwrap().of_ink().percent() > 29.0);
+    save(&shot, 10, ColorType::Rgb, &frame(3));
+    assert!(check(
+        &shot,
+        &golden,
+        &Allowance::new(30.0, 16).unwrap().of_ink(),
+        false
+    )
+    .is_ok());
     std::fs::remove_dir_all(root).unwrap();
 }

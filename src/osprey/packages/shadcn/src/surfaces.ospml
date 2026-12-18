@@ -3,22 +3,20 @@ namespace shadcn
 
 (** Cards, alerts, popups, tables and toasts: each part with the classes upstream gives it. *)
 module Surfaces
+    bordered (part, parent, base, borderCls) = Anatomy::partOf (part, Some(value = parent), design::Group, ReachSelf, "", base, [Anatomy::choice (BorderIs(_0 = true), borderCls)])
+
     // `action` is true when the header holds a card-action, and `border` when the app rules off the header with `border-b` and the footer with `border-t`.
     card () =
         root = OfCard(_0 = CardRoot)
         header = OfCard(_0 = CardHeader)
         Anatomy::sheet (CompCard, design::Box, design::Nothing, [], [
         Anatomy::part (root, None, design::Group, "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm"),
-        Anatomy::partOf (header, Some(value = root), design::Group, ReachSelf, "", "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6", [
-        Anatomy::choice (BorderIs(_0 = true), "border-b")
-        ]),
+        bordered (header, root, "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6", "border-b"),
         Anatomy::child (OfCard(_0 = CardTitle), header, design::PlainText, "leading-none font-semibold"),
         Anatomy::child (OfCard(_0 = CardDescription), header, design::PlainText, "text-sm text-muted-foreground"),
         Anatomy::child (OfCard(_0 = CardAction), header, design::Group, "col-start-2 row-span-2 row-start-1 self-start justify-self-end"),
         Anatomy::child (OfCard(_0 = CardContent), root, design::Group, "px-6"),
-        Anatomy::partOf (OfCard(_0 = CardFooter), Some(value = root), design::Group, ReachSelf, "", "flex items-center px-6 [.border-t]:pt-6", [
-        Anatomy::choice (BorderIs(_0 = true), "border-t")
-        ])
+        bordered (OfCard(_0 = CardFooter), root, "flex items-center px-6 [.border-t]:pt-6", "border-t")
         ])
 
     // `icon` is true when the alert starts with an icon.
@@ -40,11 +38,9 @@ module Surfaces
     popover () =
         content = OfPopover(_0 = PopoverContent)
         header = OfPopover(_0 = PopoverHeader)
-        Anatomy::sheet (CompPopover, design::Overlay, design::Dismissed, [design::Open], [
-        Anatomy::part (content, None, design::Dialog, "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"),
-        Anatomy::child (header, content, design::Group, "flex flex-col gap-1 text-sm"),
-        Anatomy::child (OfPopover(_0 = PopoverTitle), header, design::Heading, "font-medium"),
-        Anatomy::child (OfPopover(_0 = PopoverDescription), header, design::PlainText, "text-muted-foreground")
+        Anatomy::sheet (CompPopover, design::Overlay, design::Dismissed, [design::Open], Anatomy::joined [
+            [Anatomy::part (content, None, design::Dialog, "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95")],
+            Anatomy::headed (header, content, "flex flex-col gap-1 text-sm", OfPopover(_0 = PopoverTitle), design::Heading, "font-medium", OfPopover(_0 = PopoverDescription), "text-muted-foreground")
         ])
 
     // Opens at once, with an arrow.
@@ -55,45 +51,50 @@ module Surfaces
         Anatomy::svg (OfTooltip(_0 = TooltipArrow), content, "z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground")
         ])
 
+    tableRow (part, parent) = Anatomy::partOf (part, Some(value = parent), design::TableRow, ReachTr, "", "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted", [])
+
     // `last` is true for the last row of the body or the footer; `checkbox` is true for a cell that holds one, and `table-checkbox` is how far the cell moves it.
     table () =
-        container = OfTable(_0 = TableContainer)
-        root = OfTable(_0 = TableRoot)
-        header = OfTable(_0 = TableHeader)
-        body = OfTable(_0 = TableBody)
-        footer = OfTable(_0 = TableFooter)
-        row = OfTable(_0 = TableRow)
-        cell = OfTable(_0 = TableCell)
-        footerRow = OfTable(_0 = TableFooterRow)
-        rowCls = "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted"
+        of = \p => OfTable(_0 = p)
+        container = of TableContainer
+        root = of TableRoot
+        header = of TableHeader
+        body = of TableBody
+        footer = of TableFooter
+        row = of TableRow
+        cell = of TableCell
+        footerRow = of TableFooterRow
         cellCls = "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]"
         Anatomy::sheet (CompTable, design::Lines, design::Tapped, [design::Hover, design::Selected, design::Open], [
         Anatomy::part (container, None, design::Group, "relative w-full overflow-x-auto"),
         Anatomy::child (root, container, design::Table, "w-full caption-bottom text-sm"),
-        Anatomy::centred (OfTable(_0 = TableCaption), root, design::Caption, "mt-4 text-sm text-muted-foreground"),
+        Anatomy::centred (of TableCaption, root, design::Caption, "mt-4 text-sm text-muted-foreground"),
         Anatomy::child (header, root, design::RowGroup, "[&_tr]:border-b"),
         Anatomy::child (body, root, design::RowGroup, "[&_tr:last-child]:border-0"),
         Anatomy::child (footer, root, design::RowGroup, "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0"),
-        Anatomy::partOf (row, Some(value = body), design::TableRow, ReachTr, "", rowCls, []),
-        Anatomy::child (OfTable(_0 = TableHead), header, design::ColumnHeader, "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]"),
+        tableRow (row, body),
+        Anatomy::child (of TableHead, header, design::ColumnHeader, "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]"),
         Anatomy::child (cell, row, design::TableCell, cellCls),
-        Anatomy::partOf (footerRow, Some(value = footer), design::TableRow, ReachTr, "", rowCls, []),
-        Anatomy::child (OfTable(_0 = TableFooterCell), footerRow, design::TableCell, cellCls),
-        Anatomy::bare (OfTable(_0 = TableCheckbox), cell, design::Group, ReachCheckbox)
+        tableRow (footerRow, footer),
+        Anatomy::child (of TableFooterCell, footerRow, design::TableCell, cellCls),
+        Anatomy::bare (of TableCheckbox, cell, design::Group, ReachCheckbox)
         ])
 
     // shadcn's Toaster is sonner 2.0.0 with shadcn's tokens. Its CSS is written here as the same classes.
     sonner () =
         root = OfSonner(_0 = Toast)
         content = OfSonner(_0 = ToastContent)
-        Anatomy::sheet (CompSonner, design::Overlay, design::Dismissed, [design::Hover, design::Pressed, design::FocusVisible], [
-        Anatomy::part (root, None, design::Status, "flex items-center gap-1.5 w-[356px] rounded-lg border border-border bg-popover p-4 text-[13px] leading-[1.5] text-popover-foreground shadow-toast transition-[transform,opacity,height,box-shadow] duration-400 ease-[ease]"),
-        Anatomy::child (OfSonner(_0 = ToastIcon), root, design::Presentation, "flex items-center size-4 -ml-[3px] mr-1 transition-[opacity] duration-400 ease-[ease]"),
-        Anatomy::child (content, root, design::Group, "flex flex-col gap-0.5 transition-[opacity] duration-400 ease-[ease]"),
-        Anatomy::child (OfSonner(_0 = ToastTitle), content, design::PlainText, "font-medium leading-[1.5]"),
-        Anatomy::child (OfSonner(_0 = ToastDescription), content, design::PlainText, "font-normal leading-[1.4] text-sonner-description"),
-        Anatomy::centred (OfSonner(_0 = ToastCancel), root, design::Button, "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover-foreground bg-sonner-cancel transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40"),
-        Anatomy::centred (OfSonner(_0 = ToastAction), root, design::Button, "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover bg-popover-foreground transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40")
+        toastBtn = "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40"
+        Anatomy::sheet (CompSonner, design::Overlay, design::Dismissed, [design::Hover, design::Pressed, design::FocusVisible], Anatomy::joined [
+            [
+                Anatomy::part (root, None, design::Status, "flex items-center gap-1.5 w-[356px] rounded-lg border border-border bg-popover p-4 text-[13px] leading-[1.5] text-popover-foreground shadow-toast transition-[transform,opacity,height,box-shadow] duration-400 ease-[ease]"),
+                Anatomy::child (OfSonner(_0 = ToastIcon), root, design::Presentation, "flex items-center size-4 -ml-[3px] mr-1 transition-[opacity] duration-400 ease-[ease]")
+            ],
+            Anatomy::headed (content, root, "flex flex-col gap-0.5 transition-[opacity] duration-400 ease-[ease]", OfSonner(_0 = ToastTitle), design::PlainText, "font-medium leading-[1.5]", OfSonner(_0 = ToastDescription), "font-normal leading-[1.4] text-sonner-description"),
+            [
+                Anatomy::centred (OfSonner(_0 = ToastCancel), root, design::Button, "${toastBtn} text-popover-foreground bg-sonner-cancel"),
+                Anatomy::centred (OfSonner(_0 = ToastAction), root, design::Button, "${toastBtn} text-popover bg-popover-foreground")
+            ]
         ])
 
     (** Every component in this file.

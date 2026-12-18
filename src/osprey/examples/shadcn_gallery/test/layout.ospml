@@ -3,13 +3,15 @@ namespace shadcngallerytests
 
 (** Checks the gallery article layouts. *)
 module Layout
-    laid (family, slug, wide, dark) =
+    (** The page `slug` of `family` laid out `wide` points wide. *)
+    export laid (family, slug, wide, dark) =
         use page <- andThen (shadcn_content::Pages::find (family, slug))
-        use theme <- andThen (shadcn::Shadcn::theme design::Light)
+        use theme <- andThen (shadcn::Themes::documentation design::Light)
         location = shadcn_content::Location(prefix = "", route = shadcn_content::ComponentPage(family = family, slug = slug))
-        gallery::Body::laid (page, location, family, slug, gallery::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, theme, dark, [])
+        gallery::Body::laid (page, location, family, slug, shadcn_ui::Area(left = 20.0, top = 0.0, wide = wide, tall = 0.0), 100.0, gallery::Showing::setting (theme, dark, 1280.0, 900.0), [])
 
-    names (flow : gallery::Flow) = mapList (flow.frames, \one => one.name)
+    (** The names of the examples in `flow`'s frames. *)
+    export names (flow : gallery::Flow) = mapList (flow.frames, \one => one.name)
 
     // How far down `flow`'s frames go, each below the one before it.
     descended (flow : gallery::Flow) = foldList (flow.frames, 0.0, \(above, one) =>
@@ -42,7 +44,7 @@ module Layout
         shadcnsAccordion wide
         shadcnsAccordion narrow
         // Upstream's first preview asks for 300 points and has a border; it starts 16 under the tabs.
-        expect (firstPlace wide, [gallery::Area(left = 20.0, top = 162.0, wide = 640.0, tall = 302.0)])
+        expect (firstPlace wide, [shadcn_ui::Area(left = 20.0, top = 162.0, wide = 640.0, tall = 302.0)])
         expect (bottom narrow > bottom wide, true)
 
     // Whether the page has no preview; one that cannot be laid out counts as none, so it fails the list below.
@@ -58,14 +60,24 @@ module Layout
         expect (without shadcn_content::RadixUI, ["toast"])
         forEachList [shadcn_content::ReactAria, shadcn_content::RadixUI] (\family => expect (bottom (laid (family, "toast", 640.0, false)) > 146.0, true))
 
-    (** The published Select example supplies its real captured input to the source panel. *)
+    (** A shown example's panel holds its own Osprey file, the one the gallery draws. *)
     export source () =
-        area = gallery::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 300.0)
-        name = "select-demo"
+        area = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 640.0, tall = 300.0)
+        name = "button-demo"
         expect (gallery::CodePanels::panel (name, area, true, []), None)
         expect (gallery::CodePanels::panel ("no-such-preview", area, false, []), None)
         match gallery::CodePanels::panel (name, area, false, [name])
             Some shown =>
                 expect (shown.open, true)
-                expect (contains (join shown.source "\n", "Sources::read (\"select-demo\""), true)
+                expect (join shown.source "\n", trim (readFile "../examples/src/button_demo.ospml" ?: ""))
+                expect (contains (join shown.source "\n", "module ButtonDemo"), true)
+                // [SHADCN-GALLERY-CODE] Highlighted runs keep every character and colour as upstream's highlighter does.
+                runs = gallery::Highlight::lines shown.source
+                expect (mapList (runs, \line => join (mapList (line, \one => one.text)) ""), shown.source)
+                kinds = mapList (runs, \line => mapList (line, \one => one.kind))
+                expect (listGet kinds 0 ?: [], [gallery::CodeComment])
+                expect (listGet kinds 1 ?: [], [gallery::CodeKeyword, gallery::CodePlain])
+                expect (listGet kinds 3 ?: [], [gallery::CodeKeyword, gallery::CodePlain, gallery::CodeType, gallery::CodePlain, gallery::CodeType])
+                expect (listGet kinds 6 ?: [], [gallery::CodeComment])
+                expect (mapList (gallery::Highlight::lines ["(** a", "mid", "b *) x = \"q\\\"r\" 12"], \line => mapList (line, \one => "${toString one.kind}:${one.text}")), [["CodeComment:(** a"], ["CodeComment:mid"], ["CodeComment:b *)", "CodePlain: x = ", "CodeString:\"q\\\"r\"", "CodePlain: ", "CodeNumber:12"]])
             None => expect (name, "")

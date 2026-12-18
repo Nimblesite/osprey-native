@@ -133,6 +133,22 @@ fn a_scrolling_viewport_frame_mounts_scroll_viewer_and_renders_tiled_scenes() {
     });
 }
 
+fn layout_frame_height(
+    win: FerroHandle,
+    host: &std::rc::Rc<Host>,
+    node: Value,
+    scrollers: usize,
+    label: &str,
+) -> f64 {
+    adopt(host, node, HashMap::new());
+    headless_layout_window(win, 400.0, 300.0).expect(label);
+    let handles = collect_handles(win);
+    assert_eq!(handles_of(&handles, "ScrollViewer").len(), scrollers, "{label}");
+    let (_, height) = cabi::layout_bounds(frame_border(&handles, 0xF3F4F6));
+    release_all(handles);
+    height
+}
+
 /// `viewportHeightInset > 0`, height floors, fixed-height scroll frames, stacked headers, and
 /// toggling `scrollY` off all lay out cleanly across both initial and resized frames.
 #[test]
@@ -140,48 +156,18 @@ fn viewport_insets_height_floors_and_scroll_toggles_lay_out_in_ferroui() {
     let _serial = crate::ffi::test_support::serial();
     with_window(|win, host| {
         let tall_body = || json!({"kind": "framed", "style": {"height": 600}, "body": {"kind": "text", "text": "Tall"}});
+        let framed = |style: Value, body: Value| json!({"kind": "framed", "style": style, "body": body});
 
-        // 1. Frame 1 (before root layout): viewportHeightInset=80 reserves 80pt of the 300pt window -> 220pt.
-        let inset_scroll = json!({
-            "kind": "framed",
-            "style": {"fill": "button", "viewportHeightInset": 80, "scrollY": true},
-            "body": tall_body()
-        });
-        adopt(host, inset_scroll.clone(), HashMap::new());
-        headless_layout_window(win, 400.0, 300.0).expect("layout frame 1");
-        let h1 = collect_handles(win);
-        assert_eq!(handles_of(&h1, "ScrollViewer").len(), 1);
-        let (_, frame1_h) = cabi::layout_bounds(frame_border(&h1, 0xF3F4F6));
-        assert!((frame1_h - 220.0).abs() <= 1.0, "frame 1 inset=80 height={frame1_h}");
-        release_all(h1);
-
-        // 2. Frame 2 (after root layout bounds are 400x300): inset=80 with floor height=250 -> max(250, 220) = 250pt.
-        let floored = json!({
-            "kind": "framed",
-            "style": {"fill": "button", "viewportHeightInset": 80, "height": 250, "scrollY": false},
-            "body": {"kind": "text", "text": "Floored"}
-        });
-        adopt(host, floored, HashMap::new());
-        headless_layout_window(win, 400.0, 300.0).expect("layout floored frame");
-        let h2 = collect_handles(win);
-        assert!(handles_of(&h2, "ScrollViewer").is_empty(), "scrollY=false must drop ScrollViewer");
-        let (_, floored_h) = cabi::layout_bounds(frame_border(&h2, 0xF3F4F6));
-        assert!((floored_h - 250.0).abs() <= 1.0, "floor height=250 must win over 300-80: {floored_h}");
-        release_all(h2);
-
-        // 3. Fixed-height scrolling frame (viewportHeightInset=-1, height=180, scrollY=true) -> 180pt.
-        let fixed_scroll = json!({
-            "kind": "framed",
-            "style": {"fill": "button", "viewportHeightInset": -1, "height": 180, "scrollY": true},
-            "body": tall_body()
-        });
-        adopt(host, fixed_scroll, HashMap::new());
-        headless_layout_window(win, 400.0, 300.0).expect("layout fixed scroll");
-        let h3 = collect_handles(win);
-        assert_eq!(handles_of(&h3, "ScrollViewer").len(), 1);
-        let (_, fixed_h) = cabi::layout_bounds(frame_border(&h3, 0xF3F4F6));
-        assert!((fixed_h - 180.0).abs() <= 1.0, "fixed height=180 scroll frame height={fixed_h}");
-        release_all(h3);
+        // 1-3: inset=80 -> 220pt; inset=80 with floor=250 and scrollY=false -> 250pt; fixed height=180 scroll -> 180pt.
+        let cases = [
+            (framed(json!({"fill": "button", "viewportHeightInset": 80, "scrollY": true}), tall_body()), 1, 220.0, "frame 1 inset=80"),
+            (framed(json!({"fill": "button", "viewportHeightInset": 80, "height": 250, "scrollY": false}), json!({"kind": "text", "text": "Floored"})), 0, 250.0, "floor height=250"),
+            (framed(json!({"fill": "button", "viewportHeightInset": -1, "height": 180, "scrollY": true}), tall_body()), 1, 180.0, "fixed height=180 scroll"),
+        ];
+        for (node, scrollers, want, label) in cases {
+            let actual = layout_frame_height(win, host, node, scrollers, label);
+            assert!((actual - want).abs() <= 1.0, "{label} height={actual}");
+        }
 
         // 4. Stacked below a 40pt header: viewportHeightInset=0 + scrollY=true grows into the remaining * row.
         let stacked = json!({
@@ -189,15 +175,10 @@ fn viewport_insets_height_floors_and_scroll_toggles_lay_out_in_ferroui() {
             "axis": "vertical",
             "children": [
                 {"kind": "framed", "style": {"height": 40}, "body": {"kind": "text", "text": "Header"}},
-                {"kind": "framed", "style": {"fill": "button", "viewportHeightInset": 0, "scrollY": true}, "body": tall_body()}
+                framed(json!({"fill": "button", "viewportHeightInset": 0, "scrollY": true}), tall_body())
             ]
         });
-        adopt(host, stacked, HashMap::new());
-        headless_layout_window(win, 400.0, 300.0).expect("layout stacked viewport scroll");
-        let h4 = collect_handles(win);
-        assert_eq!(handles_of(&h4, "ScrollViewer").len(), 1);
-        let (_, stacked_h) = cabi::layout_bounds(frame_border(&h4, 0xF3F4F6));
+        let stacked_h = layout_frame_height(win, host, stacked, 1, "stacked viewport scroll");
         assert!(stacked_h > 200.0 && stacked_h <= 260.0, "stacked scroll frame should fill remaining height, got {stacked_h}");
-        release_all(h4);
     });
 }

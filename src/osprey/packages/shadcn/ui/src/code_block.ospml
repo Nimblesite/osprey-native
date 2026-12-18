@@ -1,0 +1,399 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/code-block.tsx`.
+namespace shadcn_ui
+
+(** A block of code with a header, actions, numbered lines and a footer. *)
+module CodeBlock
+    (** `variant="destructive"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::CodeBlock::destructive ())
+    ```
+
+    ```output
+    PropCodeBlockVariant { _0: CodeBlockVariantDestructive }
+    ```
+    *)
+    export destructive () = PropCodeBlockVariant(_0 = CodeBlockVariantDestructive)
+
+    usual () = [PropCodeBlockVariant(_0 = CodeBlockVariantDefault)]
+
+    (** `<CodeBlock variant>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlock]
+    ```
+    *)
+    export root (props, kids) = Slots::rooted (SlotCodeBlock, usual (), props, kids)
+
+    (** `<CodeBlock size="sm">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::small ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlock]
+    ```
+    *)
+    export small (props, kids) = Elements::so (root (props, kids), TraitDataSize, ValSm)
+
+    (** `<CodeBlockHeader>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::header ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockHeader]
+    ```
+    *)
+    export header kids = Slots::div (SlotCodeBlockHeader, kids)
+
+    (** `<CodeBlockTitle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockTitle]
+    ```
+    *)
+    export title kids = Slots::div (SlotCodeBlockTitle, kids)
+
+    (** `<CodeBlockActions>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::actions ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockActions]
+    ```
+    *)
+    export actions kids = Slots::div (SlotCodeBlockActions, kids)
+
+    (** `<CodeBlockFooter>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::footer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockFooter]
+    ```
+    *)
+    export footer kids = Slots::div (SlotCodeBlockFooter, kids)
+
+    keeper () = Nearest(part = ComponentCodeBlock)
+
+    // A ghost icon button named Copy, whose state holds the text it has copied, empty until then.
+    copying (value, off) =
+        one = Elements::called (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], []), SlotCodeBlockCopyButton), "Copy")
+        kept = Elements::keeping (one, keeper (), [Typed(text = "")])
+        done = Elements::pressing (kept, keeper (), Choose, Typed(text = value))
+        told = Elements::marked (done, keeper (), Typed(text = value), Unspoken, [Trait(name = TraitDataCopied, value = ValPresent)], [])
+        idle = Elements::shownWhile (Elements::icon (IconCopy, ""), keeper (), Typed(text = ""))
+        tick = Elements::shownWhile (Elements::icon (IconCheck, ""), keeper (), Typed(text = value))
+        Elements::disabled (told(kids = [idle, tick]), off)
+
+    (** `<CodeBlockCopyButton value>`: copies `value`, and shows a tick once it has.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::copyButton ("details")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotCodeBlockCopyButton]
+    ```
+    *)
+    export copyButton value = copying (value, false)
+
+    (** `<CodeBlockCopyButton value disabled={off}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::copyButtonOff ("details", true)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotCodeBlockCopyButton]
+    ```
+    *)
+    export copyButtonOff (value, off) = copying (value, off)
+
+    wrapping () = Own(index = 0)
+
+    (** Gives this code block and its controls their wrapping state, initially set to `wrapped`.
+
+    # Examples
+
+    ```osprey
+    block = shadcn_ui::CodeBlock::root ([], [])
+    print (length (shadcn_ui::CodeBlock::withWrapping (block, true)).keeps)
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export withWrapping (one, wrapped) = Elements::keeping (one, wrapping (), if wrapped => [On] else [])
+
+    (** Toggles wrapping in the enclosing code block and announces whether wrapping is on.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::CodeBlock::wrapButton ()).label
+    ```
+
+    ```output
+    Wrap lines
+    ```
+    *)
+    export wrapButton () =
+        control = Button::iconed ([Button::ghost (), Button::iconXs ()], IconWrapText, "Wrap lines")
+        one = Elements::styled (control, "aria-pressed:text-foreground")
+        pressed = Elements::pressing (one, wrapping (), Flip, On)
+        Elements::marked (pressed, wrapping (), On, Selected, [Trait(name = TraitAriaPressed, value = ValTrue)], [Trait(name = TraitAriaPressed, value = ValFalse)])
+
+    (** Applies the wrapping state to plain or numbered code content.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::content [shadcn_ui::Elements::said "Details"]
+    print (shadcn_ui::CodeBlock::wrapContent view).slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export wrapContent one = Elements::marked (one, wrapping (), On, Unspoken, [Trait(name = TraitDataWrap, value = ValPresent)], [])
+
+    disclosure () = Own(index = 1)
+
+    folded () = Named(name = "closed")
+
+    unfolded () = Named(name = "open")
+
+    (** Gives a code block its initially collapsed disclosure state.
+
+    # Examples
+
+    ```osprey
+    block = shadcn_ui::CodeBlock::root ([], [])
+    print (length (shadcn_ui::CodeBlock::withDisclosure block).keeps)
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export withDisclosure one = Elements::keeping (one, disclosure (), [folded ()])
+
+    (** Reveals the rest of the code and announces the expanded state.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::CodeBlock::showMoreButton ()).role
+    ```
+
+    ```output
+    ButtonRole
+    ```
+    *)
+    export showMoreButton () =
+        arrow = Elements::icon (IconChevronDown, "transition-transform in-aria-expanded:rotate-180")
+        one = Button::root ([Button::ghost (), Button::xs ()], [arrow, Elements::said "Show more"])
+        pressed = Elements::pressing (one, disclosure (), Choose, unfolded ())
+        expanded = Elements::marked (pressed, disclosure (), unfolded (), Opened, [Trait(name = TraitAriaExpanded, value = ValTrue)], [Trait(name = TraitAriaExpanded, value = ValFalse)])
+        Elements::popping expanded
+
+    (** Limits code height until expanded, then applies the caller's `expandedClasses`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::content [shadcn_ui::Elements::said "Details"]
+    print (shadcn_ui::CodeBlock::disclosureContent (view, "max-h-96")).slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export disclosureContent (one, expandedClasses) =
+        collapsed = Elements::wearing (one, disclosure (), folded (), "max-h-64 scroll-fade-y overflow-y-hidden")
+        Elements::wearing (collapsed, disclosure (), unfolded (), expandedClasses)
+
+    (** `<CodeBlockLine variant>`: one line around its words; an empty line holds a newline, so copying keeps it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::line ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockLine]
+    ```
+    *)
+    export line kids = lined (CodeBlockLineVariantDefault, kids)
+
+    (** `<CodeBlockLine variant="added">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::added ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockLine]
+    ```
+    *)
+    export added kids = lined (CodeBlockLineVariantAdded, kids)
+
+    (** `<CodeBlockLine variant="removed">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::removed ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockLine]
+    ```
+    *)
+    export removed kids = lined (CodeBlockLineVariantRemoved, kids)
+
+    (** `<CodeBlockLine variant="highlighted">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::highlighted ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockLine]
+    ```
+    *)
+    export highlighted kids = lined (CodeBlockLineVariantHighlighted, kids)
+
+    lined (variant, kids) =
+        words = if isEmpty kids || structuralEquals (kids, [Elements::said ""]) => [Elements::said "\n"] else kids
+        Elements::part (TagSpan, SlotCodeBlockLine, [PropCodeBlockLineVariant(_0 = variant)], [Elements::part (TagSpan, SlotCodeBlockLineContent, [], words)])
+
+    // The lines of one run of words, without the one trailing newline upstream takes off.
+    rows text =
+        all = split text "\n" ?: []
+        least = satSub (listLength all) 1
+        if least > 0 && ((listGet all least ?: "") == "") => listReverse (listDrop (listReverse all) 1) else all
+
+    // One run of words becomes a line each, as upstream numbers them; anything else stands as written.
+    numberedLines kids = match kids
+        [one] => if one.kind == Said => mapList (rows one.text, \text => line [Elements::said text]) else kids
+        _ => kids
+
+    // `<pre><code>` with upstream's `data-wrap` and `data-numbered`.
+    written (traits, kids) =
+        pre = Elements::part (TagPre, SlotCodeBlockContent, [], [Slots::tagged (TagCode, SlotCodeBlockCode, kids)])
+        pre(traits = traits)
+
+    (** `<CodeBlockContent>`: the code as it was written.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export content kids = written ([], kids)
+
+    (** `<CodeBlockContent wrap>`: long lines wrap.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::wrapped ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export wrapped kids = written ([Trait(name = TraitDataWrap, value = ValPresent)], kids)
+
+    (** `<CodeBlockContent lineNumbers>`: one `CodeBlockLine` per line of a string, numbered.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::numbered ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export numbered kids = written ([Trait(name = TraitDataNumbered, value = ValPresent)], numberedLines kids)
+
+    (** `<CodeBlockContent lineNumbers startLine={first}>`: the numbering starts at `first`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::CodeBlock::numberedFrom (2, [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCodeBlockContent]
+    ```
+    *)
+    export numberedFrom (first, kids) = Elements::styled (numbered kids, "[counter-reset:line_${satSub first 1}]")

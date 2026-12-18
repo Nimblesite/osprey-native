@@ -1,0 +1,30 @@
+// Upstream's examples/base/message-actions.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Message
+
+(** Upstream's `message-actions`. *)
+module MessageActions
+    tool (icon, label) = Button::iconed ([Button::ghost (), Button::icon ()], icon, label)
+
+    retry () = Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconRefreshCcw, "Retry")
+
+    failed () = Elements::styled (Message::footer [
+        TypographySamples::spanStyled ("font-normal text-destructive", "Failed to send"),
+        retry ()
+    ], "gap-2")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
+    Message::root ([], [Message::content [
+        BubbleSamples::said ([Bubble::muted ()], "The install failure is coming from the workspace package."),
+        Message::footer [tool (shadcn_ui::IconCopy, "Copy"), tool (shadcn_ui::IconThumbsUp, "Like"), tool (shadcn_ui::IconThumbsDown, "Dislike")]
+    ]]),
+    Message::root ([Message::end ()], [Message::content [
+        BubbleSamples::said ([], "Okay drop me a link. Taking a look..."),
+        failed ()
+    ]])
+    ])

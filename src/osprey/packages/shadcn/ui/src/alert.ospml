@@ -1,0 +1,67 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/alert.tsx`.
+namespace shadcn_ui
+
+(** A callout for user attention. *)
+module Alert
+    (** `variant="destructive"`.
+    # Examples
+    ```osprey
+    prop = Alert::destructive ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-variant=destructive
+    ```
+    *)
+    export destructive () = PropAlertVariant(_0 = AlertVariantDestructive)
+
+    usual () = [PropAlertVariant(_0 = AlertVariantDefault)]
+
+    (** `<Alert variant>`: a live region, `role="alert"`, whose words name it.
+    # Examples
+    ```osprey
+    alert = Alert::root ([], [Alert::title [Elements::said "Payment failed"]])
+    variant = listGet alert.props 0 ?: PropAlertVariant(_0 = AlertVariantDestructive)
+    print "${alert.tag} ${alert.slots} ${alert.role} ${StyleTables::traitValue (StyleTables::propTraitValue variant)} ${Elements::heard alert}"
+    ```
+    ```output
+    TagDiv [SlotAlert] OtherRole default Payment failed
+    ```
+    *)
+    export root (props, kids) = Elements::named (Slots::rooted (SlotAlert, usual (), props, kids), OtherRole, "")
+
+    (** `<AlertTitle>`.
+    # Examples
+    ```osprey
+    title = Alert::title [Elements::said "Payment successful"]
+    print "${title.tag} ${title.slots} ${title.role} ${Elements::heard title}"
+    ```
+    ```output
+    TagDiv [SlotAlertTitle] NoRole Payment successful
+    ```
+    *)
+    export title kids = Slots::div (SlotAlertTitle, kids)
+
+    (** `<AlertDescription>`.
+    # Examples
+    ```osprey
+    description = Alert::description [Elements::said "Your card was declined."]
+    print "${description.tag} ${description.slots} ${description.role} ${Elements::heard description}"
+    ```
+    ```output
+    TagDiv [SlotAlertDescription] NoRole Your card was declined.
+    ```
+    *)
+    export description kids = Slots::div (SlotAlertDescription, kids)
+
+    (** `<AlertAction>`.
+    # Examples
+    ```osprey
+    action = Alert::action [Elements::said "Retry"]
+    print "${action.tag} ${action.slots} ${action.role} ${Elements::heard action}"
+    ```
+    ```output
+    TagDiv [SlotAlertAction] NoRole Retry
+    ```
+    *)
+    export action kids = Slots::div (SlotAlertAction, kids)

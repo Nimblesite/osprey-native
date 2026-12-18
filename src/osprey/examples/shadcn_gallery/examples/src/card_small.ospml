@@ -1,0 +1,27 @@
+// Upstream's examples/base/card-small.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Elements
+
+(** Upstream's `card-small`. *)
+module CardSmall
+    feature text = Elements::plain (shadcn_ui::TagRow, "flex gap-2", [
+    Elements::icon (shadcn_ui::IconChevronRight, "mt-0.5 size-4 shrink-0 text-muted-foreground"),
+    Elements::plain (shadcn_ui::TagSpan, "", [Elements::said text])
+    ])
+
+    action (variant, text) = Elements::styled (Button::root (listAppend variant (Button::sm ()), [Elements::said text]), "w-full")
+
+    (** What the example shows. *)
+    export view () =
+        body = Elements::plain (shadcn_ui::TagList, "grid gap-2 py-2 text-sm", mapList ([
+        "Choose a schedule (daily, or weekly).", "Send to channels or specific teammates.", "Include charts, tables, and key metrics."
+        ], feature))
+        card = Card::root ([Card::sm ()], [
+        Card::headed ("Scheduled reports", "Weekly snapshots. No more manual exports."),
+        Card::content [body],
+        Elements::styled (Card::footer [action ([], "Set up scheduled reports"), action ([Button::outline ()], "See what's new")], "flex-col gap-2")
+        ])
+        Elements::styled (card, "mx-auto w-full max-w-xs")

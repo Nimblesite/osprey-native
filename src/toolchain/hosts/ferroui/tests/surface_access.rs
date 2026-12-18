@@ -16,6 +16,8 @@ use crate::surface_access::{automation, queried};
 
 extern "C" {
     fn ferro_headless_key(window: FerroHandle, action: i32, key: i64, physical: i64, modifiers: i64, device: i64) -> FerroStatus;
+    fn ferro_headless_pointer(window: FerroHandle, action: i32, x: f64, y: f64, button: i64, modifiers: i64) -> FerroStatus;
+    fn ferro_headless_text(window: FerroHandle, text: *const std::ffi::c_char, length: i64) -> FerroStatus;
     fn ferro_get_bool_or(object: FerroHandle, property: i64, fallback: bool) -> bool;
 }
 
@@ -26,6 +28,7 @@ const ESCAPE: i64 = 13;
 const SPACE: i64 = 18;
 const LEFT: i64 = 23;
 const RIGHT: i64 = 25;
+const KEY_A: i64 = 44;
 const SCENE: i64 = 7;
 
 fn control(role: Role, label: &str, y: f64, value: f64) -> Access {
@@ -74,6 +77,26 @@ fn strike(window: FerroHandle, host: &std::rc::Rc<Host>, key: i64) -> Vec<Touch>
     host.listen()
 }
 
+/// Types `text` in `window`, as a keyboard layout or an input method commits it, and returns what the application was sent.
+fn typed(window: FerroHandle, host: &std::rc::Rc<Host>, text: &str) -> Vec<Touch> {
+    let _ = host.listen();
+    // SAFETY: a live headless window on its UI thread, and a string that outlives the call.
+    assert_eq!(unsafe { ferro_headless_text(window, text.as_ptr().cast(), text.len() as i64) }, FERRO_OK, "{}", cabi::last_error());
+    cabi::run_jobs().expect("run what the text posted");
+    host.listen()
+}
+
+/// Clicks the window at (`x`, `y`) and returns what the application was sent.
+fn click(window: FerroHandle, host: &std::rc::Rc<Host>, x: f64, y: f64) -> Vec<Touch> {
+    let _ = host.listen();
+    for action in [1, 3] {
+        // SAFETY: a live headless window on its UI thread.
+        assert_eq!(unsafe { ferro_headless_pointer(window, action, x, y, 1, 0) }, FERRO_OK, "{}", cabi::last_error());
+    }
+    cabi::run_jobs().expect("run what the pointer posted");
+    host.listen()
+}
+
 fn focused(handles: &[FerroHandle]) -> Option<String> {
     let found = handles.iter().find(|handle| {
         // SAFETY: a live control of this UI thread.
@@ -119,13 +142,21 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         for key in [ENTER, SPACE] {
             assert_eq!(strike(window, &host, key), clicked(60.0, 10.0), "key {key} presses the button once");
         }
+        // Text reaches the scene whole and once, whatever made it; the key that made it is heard by itself.
+        for text in ["A", "!", "é", " ", "日本"] {
+            assert_eq!(typed(window, &host, text), [Touch::written(SCENE, text)], "{text} is typed into the focused control");
+        }
+        assert_eq!(strike(window, &host, KEY_A), [true, false].map(|down| Touch::key(SCENE, "a", down)));
         let heard = strike(window, &host, ESCAPE);
         assert_eq!(heard, [true, false].map(|down| Touch::key(SCENE, "escape", down)), "the application hears Escape");
         assert!(heard.iter().all(|touch| touch.kind == kind::KEY));
 
-        adopt(&host, described(5.0, false));
-        let _ = strike(window, &host, TAB);
-        assert_eq!(focused(&handles).as_deref(), Some("Volume"));
+        let tab_to = |val: f64, sel: bool, want: &str, msg: &str| {
+            adopt(&host, described(val, sel));
+            let _ = strike(window, &host, TAB);
+            assert_eq!(focused(&handles).as_deref(), Some(want), "{msg}");
+        };
+        tab_to(5.0, false, "Volume", "Tab moves to slider");
         let pressed = |touches: &[Touch]| touches.first().map(|touch| (touch.x, touch.y, touch.down));
         let up = pressed(&strike(window, &host, RIGHT)).expect("Right steps the slider");
         let at = described(5.0, false).access[1].along(5.5).expect("the slider has a range");
@@ -135,13 +166,15 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         let down = pressed(&strike(window, &host, LEFT)).expect("Left steps it back");
         assert!(down.0 < up.0, "{down:?} is left of {up:?}");
 
-        adopt(&host, described(5.5, true));
-        let _ = strike(window, &host, TAB);
-        assert_eq!(focused(&handles).as_deref(), Some("Copy"));
+        tab_to(5.5, true, "Copy", "Tab moves to menu item");
         assert_eq!(strike(window, &host, ENTER), clicked(60.0, 50.0));
-        adopt(&host, described(5.5, true));
-        let _ = strike(window, &host, TAB);
-        assert_eq!(focused(&handles).as_deref(), Some("Is it accessible?"), "a label and a picture take no focus");
+        tab_to(5.5, true, "Is it accessible?", "a label and a picture take no focus");
+
+        // A click gives the focus to what it is on, so typing and Tab go on from there (WCAG 2.4.3); a label takes it from the last control.
+        for (y, name) in [(100.0, "Copy"), (20.0, "Is it accessible?"), (60.0, "Volume"), (140.0, "")] {
+            assert_eq!(click(window, &host, 120.0, y), clicked(60.0, y / 2.0), "a click is heard once");
+            assert_eq!(focused(&handles).as_deref(), Some(name), "clicked at {y}");
+        }
 
         // A screen reader, a voice or an agent reads every range/selection property and invokes actions through the peer.
         let slider_access = &described(5.5, true).access[1];
@@ -186,6 +219,7 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         for ordinal in [SCENE, 9] {
             let _ = strike(window, &host, TAB);
             assert_eq!(strike(window, &host, SPACE), [true, false].map(|down| Touch::key(ordinal, "space", down)));
+            assert_eq!(typed(window, &host, "Ñ"), [Touch::written(ordinal, "Ñ")]);
         }
         release_all(handles);
         cabi::frame_clear(window);

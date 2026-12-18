@@ -1,0 +1,26 @@
+// Upstream's examples/base/scroll-area-horizontal-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::ScrollArea
+
+(** Upstream's `scroll-area-horizontal-demo`. *)
+module ScrollAreaHorizontalDemo
+
+    (** One `<figure>`: a photo over who took it. *)
+    figure (artist, art) = Elements::plain (shadcn_ui::TagDiv, "shrink-0", [
+        Elements::box ("overflow-hidden rounded-md", [Elements::photo (art, "Photo by ${artist}", "aspect-[3/4] h-fit w-fit object-cover")]),
+        Elements::plain (shadcn_ui::TagParagraph, "pt-2 text-xs text-muted-foreground", [
+            Elements::said "Photo by ",
+            TypographySamples::spanStyled ("font-semibold text-foreground", artist)
+        ])
+    ])
+
+    (** What the example shows: nothing scrolls upright, so the library leaves that scrollbar out and only the crosswise one is there. *)
+    export view () = ScrollArea::sideways ("w-96 rounded-md border whitespace-nowrap", [
+        Elements::box ("flex w-max space-x-4 p-4", [
+            figure ("Ornella Binni", "https://images.unsplash.com/photo-1465869185982-5a1a7522cbcb?auto=format&fit=crop&w=300&q=80"),
+            figure ("Tom Byrom", "https://images.unsplash.com/photo-1548516173-3cabfa4607e9?auto=format&fit=crop&w=300&q=80"),
+            figure ("Vladimir Malyavko", "https://images.unsplash.com/photo-1494337480532-3725c85fd2ab?auto=format&fit=crop&w=300&q=80")
+        ])
+    ])

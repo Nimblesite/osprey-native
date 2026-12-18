@@ -1,0 +1,56 @@
+// [SHADCN-COMPONENTS] Upstream's interactive bar chart card.
+namespace shadcn_ui
+
+(** A card that switches among interactive charts and shows a total for each choice. *)
+module ChartCard
+    keeper () = Nearest(part = ComponentChart)
+
+    total (plot : ChartPlot) =
+        foldList (plot.data, 0.0, \(sum, datum) => foldList (datum.values, sum, \(subtotal, value) => subtotal + value))
+
+    trigger (choice, label, amount) =
+        name = Elements::plain (TagSpan, "text-xs text-muted-foreground", [Elements::said label])
+        count = Elements::plain (TagSpan, "text-lg leading-none font-bold sm:text-3xl", [Elements::said amount])
+        classes = "relative z-30 flex flex-1 flex-col justify-center gap-1 border-t px-6 py-4 text-left even:border-l data-[active=true]:bg-muted/50 sm:border-t-0 sm:border-l sm:px-8 sm:py-6"
+        button = Elements::named (Elements::plain (TagButton, classes, [name, count]), ButtonRole, "${label} ${amount}")
+        pressed = Elements::pressing (button, keeper (), Choose, choice)
+        Elements::marked (pressed, keeper (), choice, Selected, [Trait(name = TraitDataActive, value = ValTrue)], [])
+
+    added (parts : ChartCardParts, view : ChartCardPlot) =
+        choice = ChartPlotChoice(index = parts.index)
+        plot = Chart::interactive (view.plot, false, view.accessibleLabel, "aspect-auto h-[250px] w-full")
+        button = trigger (choice, view.label, ChartTooltip::amount (total view.plot))
+        panel = Elements::shownWhile (plot, keeper (), choice)
+        ChartCardParts(index = satAdd parts.index 1, buttons = listPrepend parts.buttons button, plots = listPrepend parts.plots panel)
+
+    heading (title, description, buttons) =
+        words = Elements::box ("flex flex-1 flex-col justify-center gap-1 px-6 pt-4 pb-3 sm:py-0!", [
+            Card::title [Elements::said title],
+            Card::description [Elements::said description]
+        ])
+        choices = Elements::box ("flex", buttons)
+        Elements::styled (Card::header [words, choices], "flex flex-col items-stretch border-b p-0! sm:flex-row")
+
+    (** Build a chart card with the first plot selected.
+
+    # Examples
+
+    ```osprey
+    series = [shadcn_ui::ChartSeries(label = "Visits", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))]
+    data = [shadcn_ui::ChartDatum(label = "Monday", title = None, values = [20.0])]
+    axis = shadcn_ui::ChartAxis(labels = true, tall = 28.0, tickMargin = 8.0, minimumGap = 20.0)
+    margins = shadcn_ui::ChartMargins(top = 0.0, right = 8.0, bottom = 0.0, left = 8.0)
+    plot = shadcn_ui::ChartPlot(series = series, data = data, margins = margins, axis = axis, grid = false, radius = 0.0, mirrored = false, least = 0.0, most = 25.0, ticks = [])
+    first = shadcn_ui::ChartCardPlot(label = "Desktop", accessibleLabel = "Monday desktop visits", plot = plot)
+    print (shadcn_ui::ChartCard::root ("Visits", "This week", first, [])).slots
+    ```
+
+    ```output
+    [SlotCard]
+    ```
+    *)
+    export root (title, description, first, rest) =
+        parts = foldList (listPrepend rest first, ChartCardParts(index = 0, buttons = [], plots = []), added)
+        body = Elements::styled (Card::content (listReverse parts.plots), "px-2 sm:p-6")
+        card = Elements::styled (Card::root ([], [heading (title, description, listReverse parts.buttons), body]), "py-0 pb-4")
+        Elements::keeping (card, keeper (), [ChartPlotChoice(index = 0)])

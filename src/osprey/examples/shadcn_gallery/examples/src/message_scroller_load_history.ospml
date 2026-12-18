@@ -1,0 +1,42 @@
+// Upstream's examples/base/message-scroller-load-history.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Marker
+import shadcn_ui::MessageScroller
+
+(** Upstream's `message-scroller-load-history`. *)
+module MessageScrollerLoadHistory
+    (** The last five turns of the conversation, ending with a marker that is not a turn. *)
+    scroller () =
+        turns = mapList ([
+            { mine = false, lines = [
+                "Only the export queue worker changed. The deploy moved large CSV jobs onto the shared retry policy, which made each failed attempt hold a worker slot longer than before.",
+                "The app deploy did not include checkout, pricing, or billing API changes."
+            ] },
+            { mine = true, lines = ["Do we need to roll back?"] },
+            { mine = false, lines = [
+                "Not yet. Queue depth is recovering after we reduced retry concurrency, and the oldest pending job is now under five minutes old.",
+                "Keep rollback ready if the queue starts climbing again, but the current trend points toward recovery."
+            ] },
+            { mine = true, lines = ["Keep watching for customer-visible issues."] },
+            { mine = false, lines = [
+                "I will watch the queue and support tags for another 15 minutes. I am tracking export failures, delayed download requests, and any support thread that mentions missing reports.",
+                "If those stay quiet through the next batch window, we can close this as an internal degradation."
+            ] }
+        ], \e => MessageScrollerDemo::sayTurn (e.mine, e.lines))
+        ending = MessageScroller::item [Marker::root ([Marker::separator ()], [Marker::content [Elements::said "End of Conversation"]])]
+        MessageScrollerDemo::scroller (listAppend turns ending, true)
+
+    (** What the example shows: earlier messages can be loaded while the reader keeps their place. *)
+    export view () = MessageScrollerDemo::providerCard (
+        "Load History",
+        "Prepended messages keep your place.",
+        Card::action [MessageScrollerDemo::reset ("\"Reset loaded messages\"", true)],
+        "flex-1 overflow-hidden p-0",
+        scroller (),
+        [MessageScrollerDemo::actionFooter ("Load History", "Restore earlier messages while keeping your place.")],
+        "mx-auto max-w-sm px-0.5 text-center text-xs text-balance text-muted-foreground",
+        "Click Load History to load the entire conversation"
+    )

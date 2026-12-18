@@ -1,0 +1,23 @@
+// Upstream's examples/base/menubar-submenu.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Menubar
+import shadcn_ui::Menus
+
+(** Upstream's `menubar-submenu`. *)
+module MenubarSubmenu
+    (** What the example shows. *)
+    export view () = Menubar::root ("w-72", [
+        MenubarSamples::menu ("File", "", false, [
+            MenubarSamples::sub ("Share", MenuSamples::texts (shadcn_ui::MenuBar, ["Email link", "Messages", "Notes"])),
+            Menus::separator shadcn_ui::MenuBar,
+            MenubarSamples::shortcut ("Print...", "⌘P")
+        ]),
+        MenubarSamples::menu ("Edit", "", false, listConcat [
+            MenubarSamples::shortcut ("Undo", "⌘Z"),
+            MenubarSamples::shortcut ("Redo", "⇧⌘Z"),
+            Menus::separator shadcn_ui::MenuBar,
+            MenubarSamples::sub ("Find", MenuSamples::texts (shadcn_ui::MenuBar, ["Find...", "Find Next", "Find Previous"])),
+            Menus::separator shadcn_ui::MenuBar
+        ] (MenuSamples::texts (shadcn_ui::MenuBar, ["Cut", "Copy", "Paste"])))
+    ])

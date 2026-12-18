@@ -1,0 +1,154 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/carousel.tsx`.
+namespace shadcn_ui
+
+(** Slides that scroll sideways or downwards, with a button at each end. *)
+module Carousel
+    ends () = [PropButtonVariant(_0 = ButtonVariantOutline), PropButtonSize(_0 = ButtonSizeIconSm)]
+
+    (** `base` and then `classes`, when there are any. *)
+    placed (base, classes) = if classes == "" => base else "${base} ${classes}"
+
+    (** `<Carousel className>`: a region a screen reader calls a carousel.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::root ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCarousel]
+    ```
+    *)
+    export root (classes, kids) = Elements::named (Elements::styled (Slots::div (SlotCarousel, kids), classes), OtherRole, "")
+
+    (** The overflow-hidden window over the strip of slides, which is laid out with `strip` and then `classes`. *)
+    window (strip, classes, kids) = Elements::part (TagDiv, SlotCarouselContent, [], [Elements::styled (Elements::box (strip, kids), classes)])
+
+    (** `<CarouselContent className>`: the row of slides, pulled back by the padding of the first.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCarouselContent]
+    ```
+    *)
+    export content (classes, kids) = window ("flex -ml-4", classes, kids)
+
+    (** `<CarouselContent className orientation="vertical">`: the column of slides, pulled up by the padding of the first.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::verticalContent ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCarouselContent]
+    ```
+    *)
+    export verticalContent (classes, kids) = window ("flex -mt-4 flex-col", classes, kids)
+
+    slide (pad, classes, kids) = Elements::styled (Elements::named (Slots::div (SlotCarouselItem, kids), OtherRole, ""), placed (pad, classes))
+
+    (** `<CarouselItem className>`: one slide, as wide as the carousel, padded on its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::item ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCarouselItem]
+    ```
+    *)
+    export item (classes, kids) = slide ("pl-4", classes, kids)
+
+    (** `<CarouselItem className orientation="vertical">`: one slide, padded on its top.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::verticalItem ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCarouselItem]
+    ```
+    *)
+    export verticalItem (classes, kids) = slide ("pt-4", classes, kids)
+
+    (** The button at one end: an outline icon button named `label` for a screen reader, standing at `place`. *)
+    end (slot, icon, label, place, classes) =
+        one = Elements::also (Button::root (ends (), [Elements::icon (icon, "rtl:rotate-180"), Elements::plain (TagSpan, "sr-only", [Elements::said label])]), slot)
+        Elements::called (Elements::styled (one, placed ("rounded-full ${place}", classes)), label)
+
+    (** `<CarouselPrevious className>`: at the start, unable to go further back than the first slide.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::previous ("w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotCarouselPrevious]
+    ```
+    *)
+    export previous classes = Elements::disabled (end (SlotCarouselPrevious, IconChevronLeft, "Previous slide", "inset-y-0 -left-12 my-auto", classes), true)
+
+    (** `<CarouselNext className>`: at the end, which scrolls to the next slide.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::next ("w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotCarouselNext]
+    ```
+    *)
+    export next classes = end (SlotCarouselNext, IconChevronRight, "Next slide", "inset-y-0 -right-12 my-auto", classes)
+
+    (** `<CarouselPrevious className orientation="vertical">`: above the column, turned on its side.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::previousAbove ("w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotCarouselPrevious]
+    ```
+    *)
+    export previousAbove classes = Elements::disabled (end (SlotCarouselPrevious, IconChevronLeft, "Previous slide", "-top-12 left-1/2 -translate-x-1/2 rotate-90", classes), true)
+
+    (** `<CarouselNext className orientation="vertical">`: below the column, turned on its side.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Carousel::nextBelow ("w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotCarouselNext]
+    ```
+    *)
+    export nextBelow classes = end (SlotCarouselNext, IconChevronRight, "Next slide", "-bottom-12 left-1/2 -translate-x-1/2 rotate-90", classes)

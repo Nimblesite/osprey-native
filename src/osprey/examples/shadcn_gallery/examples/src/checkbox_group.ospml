@@ -1,0 +1,25 @@
+// Upstream's examples/base/checkbox-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Checkbox
+import shadcn_ui::Elements
+import shadcn_ui::Field
+
+(** Upstream's `checkbox-group`. *)
+module CheckboxGroup
+    row (label, on) = Field::root ([Field::horizontal ()], [
+        if on => Checkbox::checked label else Checkbox::root label,
+        Elements::styled (Field::label [Elements::said label], "font-normal")
+    ])
+
+    (** What the example shows. *)
+    export view () = Field::set [
+        Field::legend ([Field::labelLegend ()], [Elements::said "Show these items on the desktop:"]),
+        Field::description [Elements::said "Select the items you want to show on the desktop."],
+        Elements::styled (Field::group [
+            row ("Hard disks", true),
+            row ("External disks", true),
+            row ("CDs, DVDs, and iPods", false),
+            row ("Connected servers", false)
+        ], "gap-3")
+    ]

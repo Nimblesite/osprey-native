@@ -1,0 +1,23 @@
+// Upstream's examples/base/context-menu-sides.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::ContextMenu
+import shadcn_ui::Elements
+import shadcn_ui::Menus
+
+(** Upstream's `context-menu-sides`. *)
+module ContextMenuSides
+    one (side, word) = Menus::root shadcn_ui::MenuContext [
+        ContextMenuSamples::targetWith ("Right click (${word})", "Long press (${word})"),
+        ContextMenu::beside (side, shadcn_ui::AtStart, 0.0, 4.0, "", [
+            Menus::group shadcn_ui::MenuContext (MenuSamples::texts (shadcn_ui::MenuContext, ["Back", "Forward", "Reload"]))
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-sm grid-cols-2 gap-4", [
+        one (shadcn_ui::Above, "top"),
+        one (shadcn_ui::Beyond, "right"),
+        one (shadcn_ui::Below, "bottom"),
+        one (shadcn_ui::Before, "left")
+    ])

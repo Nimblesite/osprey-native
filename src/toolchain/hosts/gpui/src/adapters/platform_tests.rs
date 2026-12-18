@@ -105,13 +105,12 @@ fn chosen_save_writes_atomically_and_reports_refusals() {
     assert_eq!(write_chosen(&path, "new\n🦀"), Ok(()));
     assert_eq!(std::fs::read_to_string(&path).ok().as_deref(), Some("new\n🦀"));
     assert!(!store::temporary(&path).exists(), "staged sibling renamed away");
-    let missing = dir.join("absent/child");
-    let expected = std::fs::write(store::temporary(&missing), "x").expect_err("no parent").to_string();
-    assert_eq!(write_chosen(&missing, "x").err().as_deref(), Some(expected.as_str()));
     let staged_folder = dir.join("staged");
     std::fs::create_dir(store::temporary(&staged_folder)).expect("staging folder");
-    let expected = std::fs::write(store::temporary(&staged_folder), "x").expect_err("folder stage").to_string();
-    assert_eq!(write_chosen(&staged_folder, "x").err().as_deref(), Some(expected.as_str()));
+    for (target, why) in [(dir.join("absent/child"), "no parent"), (staged_folder, "folder stage")] {
+        let expected = std::fs::write(store::temporary(&target), "x").expect_err(why).to_string();
+        assert_eq!(write_chosen(&target, "x").err().as_deref(), Some(expected.as_str()));
+    }
     let destination = dir.join("destination");
     std::fs::create_dir(&destination).expect("destination folder");
     let staged = store::temporary(&destination);
@@ -166,22 +165,20 @@ fn native_dispatch_covers_reveal_prompt_choices_cancellation_and_save(app: &mut 
         window.update(cx, |_, window, cx| {
             let mut relative = ask(17, "relative-reveal");
             relative.fields[0].text = "relative/path".to_owned();
-            let touch = dispatch(&relative, window, cx).expect("synchronous refusal");
-            assert_eq!(touch.detail, "Reveal needs an absolute path");
-            assert!(!touch.down);
-            let unsupported = dispatch(&ask(19, "unsupported"), window, cx).expect("refusal");
-            assert_eq!(unsupported.detail, "unsupported capability cancel");
             let mut invalid = ask(13, "invalid-choice");
             invalid.fields[0].text = ".TXT".to_owned();
-            let touch = dispatch(&invalid, window, cx).expect("validation refusal");
-            assert_eq!(touch.detail, "choose-file has no valid limit");
             let mut save = ask(15, "missing-save-input");
-            save.fields = vec![
-                field(1, 0, "name.txt"),
-                field(2, 0, "absent-save-slice"),
-            ];
-            let touch = dispatch(&save, window, cx).expect("save refusal");
-            assert_eq!(touch.detail, "save-file slice is missing");
+            save.fields = vec![field(1, 0, "name.txt"), field(2, 0, "absent-save-slice")];
+            for (req, why, want) in [
+                (&relative, "synchronous refusal", "Reveal needs an absolute path"),
+                (&ask(19, "unsupported"), "refusal", "unsupported capability cancel"),
+                (&invalid, "validation refusal", "choose-file has no valid limit"),
+                (&save, "save refusal", "save-file slice is missing"),
+            ] {
+                let touch = dispatch(req, window, cx).expect(why);
+                assert_eq!(touch.detail, want);
+                assert!(!touch.down);
+            }
         }).expect("host window")
     });
     let dispatch_prompt = |app: &mut TestAppContext, request: &Ask| {

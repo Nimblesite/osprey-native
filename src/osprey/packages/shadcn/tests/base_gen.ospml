@@ -1,0 +1,430 @@
+// [SHADCN-TYPED] [SHADCN-GALLERY-OSPREY] Extracts all `cn-*` rules from `style-nova.css` and `style-rhea.css`,
+// plus every component, slot, base class list and typed CVA/data prop from all `apps/v4/registry/bases/base/ui/*.tsx`
+// files at pinned `e6e247e855b0a72d056db5645541a39399ddf6da`.
+namespace shadcntests
+
+type CnRule =
+    name : string
+    ctor : string
+    nova : string
+    rhea : string
+
+type CvaDef =
+    name : string
+    baseClasses : string
+    body : string
+
+type BaseSlot =
+    name : string
+    ctor : string
+    comp : string
+    compCtor : string
+    rawClasses : string
+
+type BasePropVal =
+    val : string
+    ctor : string
+    rawClasses : string
+
+type BasePropGroup =
+    comp : string
+    prop : string
+    typeName : string
+    ctorPrefix : string
+    isCva : bool
+    values : List<BasePropVal>
+
+type TraitItem =
+    spelling : string
+    ctor : string
+
+type BaseSpec =
+    cns : List<CnRule>
+    components : List<string>
+    slots : List<BaseSlot>
+    props : List<BasePropGroup>
+    traitNames : List<TraitItem>
+    traitValues : List<TraitItem>
+
+(** Reads pinned `e6e247e8` (`base/ui` + `style-nova.css` + `style-rhea.css`) into a typed `BaseSpec`. *)
+module BaseGen
+    emptyStr () = ""
+    quoteMark () = "\""
+    space () = " "
+
+    cmpAt (a, b, i) =
+        la = length a
+        lb = length b
+        if
+            i >= la && i >= lb => 0
+            i >= la => 0 - 1
+            i >= lb => 1
+            else =>
+                ca = codePointAt a i ?: 0
+                cb = codePointAt b i ?: 0
+                if ca != cb => satSub ca cb else cmpAt (a, b, satAdd i 1)
+
+    (** Lexicographic comparator for ASCII identifiers. *)
+    export compareText (a, b) = cmpAt (a, b, 0)
+
+    cleanLines text = join (filterList (split text "\n" ?: [], \line => !(startsWith (trim line, "/*")))) "\n"
+
+    collapse text = join (words text) (space ())
+
+    applyBody block =
+        chunks = mapList (Upstream::afterPrefix (block, "@apply "), \piece => collapse (Upstream::beforeDelim (piece, ";")))
+        collapse (join (filterList (chunks, \s => s != emptyStr ())) (space ()))
+
+    addRule (acc, piece) =
+        name = trim (Upstream::beforeDelim (Upstream::beforeDelim (piece, "{"), space ()))
+        rest = match split piece "{" ?: []
+            [_, ...tail] => join tail "{"
+            [] => emptyStr ()
+        body = Upstream::balanced (rest, "{", "}")
+        if name == emptyStr () => acc else mapSet acc "cn-${name}" (applyBody body)
+
+    parseStyleCss text = foldList (Upstream::afterPrefix (cleanLines text, ".cn-"), Map (), addRule)
+
+    // Upstream's solid menu surface wins over the translucent backdrop; keep its item/separator/trigger focus rules.
+    solidMenu classes = join (filterList (words classes, \w => w != "relative" && w != "bg-popover/70" && !(startsWith (w, "before:")))) (space ())
+
+    // Upstream's `cn(...)` (`tailwind-merge`) drops an unprefixed `leading-*` when an unprefixed `text-<size>` follows it.
+    isTextSize w = listContains ["text-xs", "text-sm", "text-base", "text-lg", "text-xl", "text-2xl", "text-3xl", "text-4xl", "text-5xl", "text-6xl", "text-7xl", "text-8xl", "text-9xl"] w
+
+    mergeLeadingStep (rest, acc) = match rest
+        [] => acc
+        [w, ...tail] =>
+            overridden = startsWith (w, "leading-") && !isEmpty (filterList (tail, isTextSize))
+            mergeLeadingStep (tail, if overridden => acc else listAppend acc w)
+
+    mergeLeading classes = join (mergeLeadingStep (words classes, [])) (space ())
+
+    buildCnRules (novaMap, rheaMap) =
+        keys = listSortBy (Upstream::dedup (listConcat (mapKeys novaMap) (mapKeys rheaMap)), compareText)
+        mapList (keys, \k => if
+            k == "cn-menu-translucent" => CnRule(name = k, ctor = CatalogGen::pascal k, nova = solidMenu (mapGet novaMap k ?: emptyStr ()), rhea = solidMenu (mapGet rheaMap k ?: emptyStr ()))
+            k == "cn-menu-translucent-aria" => CnRule(name = k, ctor = CatalogGen::pascal k, nova = emptyStr (), rhea = emptyStr ())
+            else => CnRule(name = k, ctor = CatalogGen::pascal k, nova = mergeLeading (mapGet novaMap k ?: emptyStr ()), rhea = mergeLeading (mapGet rheaMap k ?: emptyStr ())))
+
+    unquote text = replace (trim text) (quoteMark ()) (emptyStr ()) ?: trim text
+
+    // Reads the first `"..."` string literal from `text`.
+    firstQuoted text = match split text (quoteMark ()) ?: []
+        [_, lit, ..._] => lit
+        _ => emptyStr ()
+
+    // Splits `text` into comma-separated top-level arguments (ignoring commas inside `(...)`, `{...}` or `"..."`).
+    splitTopStep (text, at, pd, bd, inStr, cur, acc) = if at >= length text => listAppend acc (trim cur) else
+        ch = substring (text, at, satAdd at 1) ?: emptyStr ()
+        next = satAdd at 1
+        if
+            ch == quoteMark () => splitTopStep (text, next, pd, bd, !inStr, "${cur}${ch}", acc)
+            inStr => splitTopStep (text, next, pd, bd, true, "${cur}${ch}", acc)
+            ch == "(" => splitTopStep (text, next, satAdd pd 1, bd, false, "${cur}${ch}", acc)
+            ch == ")" => splitTopStep (text, next, satSub pd 1, bd, false, "${cur}${ch}", acc)
+            ch == "{" => splitTopStep (text, next, pd, satAdd bd 1, false, "${cur}${ch}", acc)
+            ch == "}" => splitTopStep (text, next, pd, satSub bd 1, false, "${cur}${ch}", acc)
+            ch == "," && pd == 0 && bd == 0 => splitTopStep (text, next, 0, 0, false, emptyStr (), listAppend acc (trim cur))
+            else => splitTopStep (text, next, pd, bd, false, "${cur}${ch}", acc)
+
+    splitTop text = splitTopStep (text, 0, 0, 0, false, emptyStr (), [])
+
+    lastWord text = match listReverse (words text)
+        [w, ..._] => w
+        [] => emptyStr ()
+
+    cvaAt (parts, i) =
+        before = listGet parts i ?: emptyStr ()
+        after = listGet parts (satAdd i 1) ?: emptyStr ()
+        body = Upstream::balanced (after, "(", ")")
+        CvaDef(name = lastWord before, baseClasses = collapse (firstQuoted body), body = body)
+
+    extractCvas src =
+        parts = split src "= cva(" ?: []
+        n = satSub (listLength parts) 1
+        if n <= 0 => [] else mapList (range (0, n) |> toList, \i => cvaAt (parts, i))
+
+    stripVariants name =
+        trimmed = if endsWith (name, "Variants") => substring (name, 0, satSub (length name) 8) ?: name else name
+        CatalogGen::pascal trimmed
+
+    // Walks balanced `<prop>: { ... }` entries inside a `variants: { ... }` block.
+    parseVariantValues (prefix, pBody) =
+        entries = splitTop pBody
+        filterMapVal (prefix, entries)
+
+    addVariantVal prefix = \(acc, entry) => match split entry ":" ?: []
+        [rawKey, ...rest] =>
+            key = unquote rawKey
+            val = collapse (firstQuoted (join rest ":"))
+            if key == emptyStr () => acc else listAppend acc (BasePropVal(val = key, ctor = "${prefix}${CatalogGen::pascal key}", rawClasses = val))
+        [] => acc
+
+    filterMapVal (prefix, entries) = foldList (entries, [], addVariantVal prefix)
+
+    addVariantProp (comp, stem) = \(acc, entry) => match split entry ": {" ?: []
+        [rawProp, ...rest] =>
+            prop = trim rawProp
+            pBody = Upstream::balanced (join rest ": {", "{", "}")
+            typeName = "${stem}${CatalogGen::pascal prop}"
+            vals = parseVariantValues (typeName, pBody)
+            if prop == emptyStr () || isEmpty vals => acc else listAppend acc (BasePropGroup(comp = comp, prop = prop, typeName = typeName, ctorPrefix = typeName, isCva = true, values = vals))
+        [] => acc
+
+    parseVariantProps (comp, stem, vBlock) = foldList (splitTop vBlock, [], addVariantProp (comp, stem))
+
+    cvaPropGroups (comp, def : CvaDef) = match split def.body "variants: {" ?: []
+        [_, ...rest] =>
+            vBlock = Upstream::balanced (join rest "variants: {", "{", "}")
+            parseVariantProps (comp, stripVariants def.name, vBlock)
+        _ => []
+
+    // Finds the index of the last occurrence of `needle` in `text`, or 0.
+    lastStart (text, needle) =
+        parts = split text needle ?: []
+        n = listLength parts
+        if n <= 1 => 0 else
+            prefix = join (Upstream::take (parts, satSub n 1)) needle
+            length prefix
+
+    // Walks forward from `at` until a `>` outside `{...}` braces.
+    tagEnd (text, at, depth) = if at >= length text => at else
+        ch = substring (text, at, satAdd at 1) ?: emptyStr ()
+        next = satAdd at 1
+        if
+            ch == "{" => tagEnd (text, next, satAdd depth 1)
+            ch == "}" => tagEnd (text, next, satSub depth 1)
+            ch == ">" && depth == 0 => next
+            else => tagEnd (text, next, depth)
+
+    unconditionalLiteral arg =
+        t = trim arg
+        if startsWith (t, quoteMark ()) && endsWith (t, quoteMark ()) && length t >= 2 =>
+            inner = substring (t, 1, satSub (length t) 1) ?: emptyStr ()
+            if contains (inner, quoteMark ()) => emptyStr () else collapse inner
+        else emptyStr ()
+
+    cvaBaseIn (cvas, cnArg) =
+        matched = filterList (cvas, \(c : CvaDef) => contains (cnArg, "${c.name}("))
+        mapList (matched, \c => c.baseClasses)
+
+    classesFromCnCall (cvas, afterCn) =
+        cnArg = Upstream::balanced (afterCn, "(", ")")
+        fromCvas = cvaBaseIn (cvas, cnArg)
+        fromLits = filterList (mapList (splitTop cnArg, unconditionalLiteral), \s => s != emptyStr ())
+        collapse (join (listConcat fromCvas fromLits) (space ()))
+
+    classesInChunk (cvas, chunk) = match split chunk "className" ?: []
+        [_, after, ..._] =>
+            t = trim after
+            if
+                contains (t, "cn(") => classesFromCnCall (cvas, join (listDrop (split t "cn(" ?: []) 1) "cn(")
+                startsWith (t, "=\"") || startsWith (t, ": \"") => collapse (firstQuoted t)
+                else => emptyStr ()
+        _ => emptyStr ()
+
+    slotFromJsx (cvas, before, after) =
+        slot = Upstream::beforeDelim (after, quoteMark ())
+        tagStart = lastStart (before, "<")
+        head = substring (before, tagStart, length before) ?: emptyStr ()
+        tail = substring (after, 0, tagEnd (after, 0, 0)) ?: emptyStr ()
+        BaseSlot(name = slot, ctor = "Slot${CatalogGen::pascal slot}", comp = emptyStr (), compCtor = emptyStr (), rawClasses = classesInChunk (cvas, "${head}data-slot=\"${tail}"))
+
+    slotFromRender (cvas, before, after) =
+        slot = Upstream::beforeDelim (after, quoteMark ())
+        callStart = lastStart (before, "useRender(")
+        head = substring (before, callStart, length before) ?: emptyStr ()
+        BaseSlot(name = slot, ctor = "Slot${CatalogGen::pascal slot}", comp = emptyStr (), compCtor = emptyStr (), rawClasses = classesInChunk (cvas, head))
+
+    scanMarkers (src, marker, make) =
+        parts = split src marker ?: []
+        n = satSub (listLength parts) 1
+        if n <= 0 => [] else mapList (range (0, n) |> toList, \i =>
+            before = join (Upstream::take (parts, satAdd i 1)) marker
+            after = join (listDrop parts (satAdd i 1)) marker
+            make (before, after))
+
+    mergeSlot (acc, one : BaseSlot) =
+        existing = filterList (acc, \s => s.ctor == one.ctor)
+        if
+            one.ctor == emptyStr () => acc
+            isEmpty existing => listAppend acc one
+            else => mapList (acc, \s => if s.ctor == one.ctor && s.rawClasses == emptyStr () && one.rawClasses != emptyStr () => s(rawClasses = one.rawClasses) else s)
+
+    slotByCn (cvas, src, cnToken, ctor, slotName, comp, compCtor) = match split src cnToken ?: []
+        [before, after, ..._] =>
+            tagStart = lastStart (before, "<")
+            head = substring (before, tagStart, length before) ?: emptyStr ()
+            tail = substring (after, 0, tagEnd (after, 0, 0)) ?: emptyStr ()
+            [BaseSlot(name = slotName, ctor = ctor, comp = comp, compCtor = compCtor, rawClasses = classesInChunk (cvas, "${head}${cnToken}${tail}"))]
+        _ => []
+
+    extraSlots (comp, src, cvas, compCtor) = match comp
+        "field" => slotByCn (cvas, src, "cn-field-title", "SlotFieldTitle", "field-label", comp, compCtor)
+        "input-group" =>
+            btn = match filterList (cvas, \c => c.name == "inputGroupButtonVariants")
+                [def, ..._] => [BaseSlot(name = "input-group-button", ctor = "SlotInputGroupButton", comp = comp, compCtor = compCtor, rawClasses = def.baseClasses)]
+                [] => []
+            txt = slotByCn (cvas, src, "cn-input-group-text", "SlotInputGroupText", emptyStr (), comp, compCtor)
+            ta = slotByCn (cvas, src, "cn-input-group-textarea", "SlotInputGroupTextarea", "input-group-control", comp, compCtor)
+            listConcat (listConcat btn txt) ta
+        "menubar" =>
+            cb = slotByCn (cvas, src, "cn-menubar-checkbox-item-indicator", "SlotMenubarCheckboxItemIndicator", emptyStr (), comp, compCtor)
+            rd = slotByCn (cvas, src, "cn-menubar-radio-item-indicator", "SlotMenubarRadioItemIndicator", emptyStr (), comp, compCtor)
+            listConcat cb rd
+        "radio-group" => slotByCn (cvas, src, "cn-radio-group-indicator-icon", "SlotRadioGroupIndicatorIcon", emptyStr (), comp, compCtor)
+        "select" =>
+            ti = slotByCn (cvas, src, "cn-select-trigger-icon", "SlotSelectTriggerIcon", emptyStr (), comp, compCtor)
+            it = slotByCn (cvas, src, "cn-select-item-text", "SlotSelectItemText", emptyStr (), comp, compCtor)
+            ii = slotByCn (cvas, src, "cn-select-item-indicator\"", "SlotSelectItemIndicator", emptyStr (), comp, compCtor)
+            iic = slotByCn (cvas, src, "cn-select-item-indicator-icon", "SlotSelectItemIndicatorIcon", emptyStr (), comp, compCtor)
+            listConcat (listConcat ti it) (listConcat ii iic)
+        "slider" => slotByCn (cvas, src, "cn-slider ", "SlotSliderControl", emptyStr (), comp, compCtor)
+        "sonner" => slotByCn (cvas, src, "toaster group", "SlotSonner", "sonner", comp, compCtor)
+        _ => []
+
+    slotsOfFile (comp, src, cvas) =
+        compCtor = "Component${CatalogGen::pascal comp}"
+        jsx = scanMarkers (src, "data-slot=\"", \(b, a) => slotFromJsx (cvas, b, a))
+        rendered = scanMarkers (src, "slot: \"", \(b, a) => slotFromRender (cvas, b, a))
+        raw = listConcat (listConcat jsx rendered) (extraSlots (comp, src, cvas, compCtor))
+        owned = filterList (raw, \(s : BaseSlot) => !(comp == "combobox" && s.name == "input-group-button"))
+        merged = foldList (owned, [], mergeSlot)
+        mapList (merged, \s => s(comp = comp, compCtor = compCtor))
+
+    // Non-CVA data-* union props declared on base/ui components, verified verbatim against upstream tsx + style CSS.
+    dataGroup (comp, checkText, prop, typeName, vals) =
+        missing = filterList (vals, \v => !(contains (checkText, "\"${v}\"") || contains (checkText, "=${v}]")))
+        if isEmpty missing => Success(value = BasePropGroup(comp = comp, prop = prop, typeName = typeName, ctorPrefix = typeName, isCva = false, values = mapList (vals, \v => BasePropVal(val = v, ctor = "${typeName}${CatalogGen::pascal v}", rawClasses = emptyStr ())))) else Error(message = "${comp}.tsx missing data prop value `${listGet missing 0 ?: emptyStr ()}`")
+
+    valsDefaultSm () = ["default", "sm"]
+    valsDestructive () = ["default", "destructive"]
+
+    dataPropsFor (comp, src, novaCss) = match comp
+        "alert-dialog" => [dataGroup (comp, src, "size", "AlertDialogSize", valsDefaultSm ())]
+        "attachment" => [dataGroup (comp, src, "state", "AttachmentState", ["idle", "uploading", "processing", "error", "done"])]
+        "avatar" => [dataGroup (comp, src, "size", "AvatarSize", ["default", "sm", "lg"])]
+        "card" => [dataGroup (comp, src, "size", "CardSize", valsDefaultSm ())]
+        "context-menu" => [dataGroup (comp, src, "variant", "ContextMenuItemVariant", valsDestructive ())]
+        "dropdown-menu" => [dataGroup (comp, src, "variant", "DropdownMenuItemVariant", valsDestructive ())]
+        "field" => [dataGroup (comp, src, "variant", "FieldLegendVariant", ["legend", "label"])]
+        "menubar" => [dataGroup (comp, "${src}\n${novaCss}", "variant", "MenubarItemVariant", valsDestructive ())]
+        "message" => [dataGroup (comp, src, "align", "MessageAlign", ["start", "end"])]
+        "message-scroller" => [dataGroup (comp, src, "direction", "MessageScrollerDirection", ["start", "end"])]
+        "native-select" => [dataGroup (comp, src, "size", "NativeSelectSize", valsDefaultSm ())]
+        "select" => [dataGroup (comp, src, "size", "SelectTriggerSize", valsDefaultSm ())]
+        "sheet" => [dataGroup (comp, src, "side", "SheetSide", ["top", "right", "bottom", "left"])]
+        "sidebar" => [
+            dataGroup (comp, src, "side", "SidebarSide", ["left", "right"]),
+            dataGroup (comp, src, "variant", "SidebarVariant", ["sidebar", "floating", "inset"]),
+            dataGroup (comp, src, "collapsible", "SidebarCollapsible", ["offcanvas", "icon", "none"])]
+        "switch" => [dataGroup (comp, src, "size", "SwitchSize", valsDefaultSm ())]
+        "trace" => [dataGroup (comp, src, "status", "TraceStatus", ["running", "error", "pending"])]
+        _ => []
+
+    collectResults items = foldList (items, Success(value = []), \(acc, item) =>
+        use xs <- Upstream::then acc
+        use v <- Upstream::then item
+        Success(value = listAppend xs v))
+
+    readComponent (dir, comp, novaCss) =
+        use src <- Upstream::then (Upstream::baseTsx (dir, comp))
+        cvas = extractCvas src
+        slots = slotsOfFile (comp, src, cvas)
+        cvaProps = Upstream::flat (mapList (cvas, \def => cvaPropGroups (comp, def)))
+        use dProps <- Upstream::then (collectResults (dataPropsFor (comp, src, novaCss)))
+        Success(value = BaseSpec(cns = [], components = [comp], slots = slots, props = listConcat cvaProps dProps, traitNames = [], traitValues = []))
+
+    mergeSpec (acc : BaseSpec, one : BaseSpec) = BaseSpec(
+        cns = acc.cns,
+        components = listConcat acc.components one.components,
+        slots = listConcat acc.slots one.slots,
+        props = listConcat acc.props one.props,
+        traitNames = acc.traitNames,
+        traitValues = acc.traitValues)
+
+    isLower c = c >= 97 && c <= 122
+    isDigit c = c >= 48 && c <= 57
+    isIdentChar c = isLower c || isDigit c || c == 45
+
+    identEnd (text, at) = if at >= length text => at else
+        c = codePointAt text at ?: 0
+        if isIdentChar c => identEnd (text, satAdd at 1) else at
+
+    isValidIdent text =
+        n = length text
+        n > 0 && isLower (codePointAt text 0 ?: 0) && identEnd (text, 0) == n
+
+    cleanVal raw =
+        s1 = replace (trim raw) (quoteMark ()) (emptyStr ()) ?: trim raw
+        replace s1 "'" (emptyStr ()) ?: s1
+
+    validVal text = text != emptyStr () && !(contains (text, "$")) && !(contains (text, space ()))
+
+    // Extracts (names, vals) from `<prefix>-[...]` or `[<prefix>-...]` slices.
+    parseBracket (prefix, inner) = match split inner "=" ?: []
+        [lhs, rhs] =>
+            attr = replace lhs "$" (emptyStr ()) ?: lhs
+            v = cleanVal rhs
+            names = if isValidIdent attr => ["${prefix}-${attr}"] else []
+            vals = if validVal v => [v] else []
+            [names, vals]
+        [lhs] => if isValidIdent lhs => [["${prefix}-${lhs}"], []] else [[], []]
+        _ => [[], []]
+
+    scanBrackets (text, marker, prefix) =
+        pieces = Upstream::afterPrefix (text, marker)
+        pairs = mapList (pieces, \p => parseBracket (prefix, Upstream::beforeDelim (p, "]")))
+        [Upstream::flat (mapList (pairs, \p => listGet p 0 ?: [])), Upstream::flat (mapList (pairs, \p => listGet p 1 ?: []))]
+
+    isBoundary ch = ch == emptyStr () || ch == space () || ch == "\n" || ch == "\t" || ch == ":" || ch == "/" || ch == "!" || ch == "(" || ch == "[" || ch == quoteMark () || ch == "-"
+
+    scanBare (text, prefix) =
+        marker = "${prefix}-"
+        parts = split text marker ?: []
+        n = satSub (listLength parts) 1
+        if n <= 0 => [] else Upstream::flat (mapList (range (0, n) |> toList, \i =>
+            before = listGet parts i ?: emptyStr ()
+            after = listGet parts (satAdd i 1) ?: emptyStr ()
+            prevCh = if length before == 0 => emptyStr () else substring (before, satSub (length before) 1, length before) ?: emptyStr ()
+            endAt = identEnd (after, 0)
+            ident = substring (after, 0, endAt) ?: emptyStr ()
+            nextCh = if endAt >= length after => emptyStr () else substring (after, endAt, satAdd endAt 1) ?: emptyStr ()
+            if isBoundary prevCh && isValidIdent ident && (nextCh == ":" || nextCh == "/" || nextCh == "=") => ["${prefix}-${ident}"] else []))
+
+    (** Value constructor name for a trait value (`0` -> `ValZero`, `-x` -> `ValSuffixX`). *)
+    export traitValCtor text = if
+        text == "0" => "ValZero"
+        startsWith (text, "-") => "ValSuffix${CatalogGen::pascal (drop (text, 1))}"
+        else => "Val${CatalogGen::pascal text}"
+
+    extractTraits (allText, props) =
+        b1 = scanBrackets (allText, "data-[", "data")
+        b2 = scanBrackets (allText, "aria-[", "aria")
+        b3 = scanBrackets (allText, "[data-", "data")
+        b4 = scanBrackets (allText, "[aria-", "aria")
+        bare = listConcat (scanBare (allText, "data")) (scanBare (allText, "aria"))
+        propNames = mapList (props, \g => "data-${g.prop}")
+        propVals = Upstream::flat (mapList (props, \g => mapList (g.values, \v => v.val)))
+        rawNames = Upstream::flat [listGet b1 0 ?: [], listGet b2 0 ?: [], listGet b3 0 ?: [], listGet b4 0 ?: [], bare, propNames]
+        rawVals = Upstream::flat [listGet b1 1 ?: [], listGet b2 1 ?: [], listGet b3 1 ?: [], listGet b4 1 ?: [], propVals, ["true", "false", "expanded"]]
+        names = listSortBy (Upstream::dedup rawNames, compareText)
+        vals = listSortBy (Upstream::dedup rawVals, compareText)
+        [mapList (names, \n => TraitItem(spelling = n, ctor = "Trait${CatalogGen::pascal n}")),
+         mapList (vals, \v => TraitItem(spelling = v, ctor = traitValCtor v))]
+
+    (** Extracts the complete `BaseSpec` (`nova` + `rhea` + all 64 `base/ui` components + traits) from `dir`. *)
+    export extract dir =
+        use novaCss <- Upstream::then (Upstream::styleCss (dir, "nova"))
+        use rheaCss <- Upstream::then (Upstream::styleCss (dir, "rhea"))
+        use comps <- Upstream::then (Upstream::baseComponents dir)
+        use tsxList <- Upstream::then (collectResults (mapList (comps, \c => Upstream::baseTsx (dir, c))))
+        cns = buildCnRules (parseStyleCss novaCss, parseStyleCss rheaCss)
+        seed = BaseSpec(cns = cns, components = [], slots = [], props = [], traitNames = [], traitValues = [])
+        use built <- Upstream::then (foldList (comps, Success(value = seed), \(acc, comp) =>
+            use cur <- Upstream::then acc
+            use one <- Upstream::then (readComponent (dir, comp, novaCss))
+            Success(value = mergeSpec (cur, one))))
+        allText = join (listConcat [novaCss, rheaCss] tsxList) "\n"
+        traits = extractTraits (allText, built.props)
+        Success(value = built(traitNames = listGet traits 0 ?: [], traitValues = listGet traits 1 ?: []))

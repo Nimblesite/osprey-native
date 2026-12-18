@@ -1,0 +1,50 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/radio-group.tsx`.
+namespace shadcn_ui
+
+(** A set of mutually exclusive radio options. *)
+module RadioGroup
+    keeper () = Nearest(part = ComponentRadioGroup)
+
+    onTraits () = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
+
+    indicator value =
+        dot = Elements::part (TagSpan, SlotRadioGroupIndicatorIcon, [], [])
+        box = Elements::part (TagSpan, SlotRadioGroupIndicator, [], [dot])
+        Elements::shownWhile (box, keeper (), Named(name = value))
+
+    (** `<RadioGroup defaultValue>`: keeps the chosen item's value.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::RadioGroup::root ("comfortable", [])).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export root (chosen, kids) =
+        start = if chosen == "" => [] else [Named(name = chosen)]
+        base = Elements::named (Slots::div (SlotRadioGroup, kids), OtherRole, "")
+        Elements::keeping (base, keeper (), start)
+
+    (** `<RadioGroupItem value>`: chooses `value` in its enclosing `RadioGroup`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::RadioGroup::item ("default", "Default")).role
+    ```
+
+    ```output
+    RadioRole
+    ```
+    *)
+    export item (value, label) =
+        chosen = Named(name = value)
+        base = Elements::named (Elements::part (TagSpan, SlotRadioGroupItem, [], [indicator value]), RadioRole, label)
+        clickable = Elements::pressing (base, keeper (), Choose, chosen)
+        Elements::marked (clickable, keeper (), chosen, Selected, onTraits (), offTraits ())

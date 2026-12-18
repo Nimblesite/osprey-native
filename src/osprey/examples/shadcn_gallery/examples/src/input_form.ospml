@@ -1,0 +1,33 @@
+// Upstream's examples/base/input-form.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Select
+
+(** Upstream's `input-form`. *)
+module InputForm
+    country () = Select::chosen ("us", [
+        Elements::called (Select::trigger ([], "", [Select::value [Elements::said "United States"]]), "Country"),
+        Select::content ("", [
+            Select::group [
+                Select::textItem ("us", "United States"),
+                Select::textItem ("uk", "United Kingdom"),
+                Select::textItem ("ca", "Canada")
+            ]
+        ])
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::plain (shadcn_ui::TagForm, "w-full max-w-sm", [
+        Field::group [
+            FieldSamples::text ("Name", "Evil Rabbit", ""),
+            FieldSamples::text ("Email", "john@example.com", "We'll never share your email with anyone."),
+            Elements::box ("grid grid-cols-2 gap-4", [
+                FieldSamples::text ("Phone", "+1 (555) 123-4567", ""),
+                FieldSamples::labeled ("Country", country (), "")
+            ]),
+            FieldSamples::text ("Address", "123 Main St", ""),
+            FieldSamples::actions ("Cancel", "Submit")
+        ]
+    ])

@@ -1,0 +1,21 @@
+// Upstream's examples/base/radio-group-invalid.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::RadioGroup
+
+(** Upstream's `radio-group-invalid`. *)
+module RadioGroupInvalid
+    (** A choice marked invalid. *)
+    row (value, label) = Field::invalid (Field::root ([Field::horizontal ()], [
+        Elements::so (RadioGroup::item (value, label), shadcn_ui::TraitAriaInvalid, shadcn_ui::ValTrue),
+        Elements::styled (Field::label [Elements::said label], "font-normal")
+    ]))
+
+    (** What the example shows. *)
+    export view () = RadioGroupFieldset::set ("Notification Preferences", "Choose how you want to receive notifications.", "email", [
+        row ("email", "Email only"),
+        row ("sms", "SMS only"),
+        row ("both", "Both Email & SMS")
+    ])

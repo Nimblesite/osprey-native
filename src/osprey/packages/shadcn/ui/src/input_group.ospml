@@ -1,0 +1,248 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/input-group.tsx`.
+namespace shadcn_ui
+
+(** Inputs and textareas paired with inline or block addons, buttons and text. *)
+module InputGroup
+    (** `align="inline-end"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::inlineEnd ())
+    ```
+
+    ```output
+    PropInputGroupAddonAlign { _0: InputGroupAddonAlignInlineEnd }
+    ```
+    *)
+    export inlineEnd () = PropInputGroupAddonAlign(_0 = InputGroupAddonAlignInlineEnd)
+
+    (** `align="block-start"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::blockStart ())
+    ```
+
+    ```output
+    PropInputGroupAddonAlign { _0: InputGroupAddonAlignBlockStart }
+    ```
+    *)
+    export blockStart () = PropInputGroupAddonAlign(_0 = InputGroupAddonAlignBlockStart)
+
+    (** `align="block-end"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::blockEnd ())
+    ```
+
+    ```output
+    PropInputGroupAddonAlign { _0: InputGroupAddonAlignBlockEnd }
+    ```
+    *)
+    export blockEnd () = PropInputGroupAddonAlign(_0 = InputGroupAddonAlignBlockEnd)
+
+    (** `size="sm"` on `InputGroupButton`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::sm ())
+    ```
+
+    ```output
+    PropInputGroupButtonSize { _0: InputGroupButtonSizeSm }
+    ```
+    *)
+    export sm () = PropInputGroupButtonSize(_0 = InputGroupButtonSizeSm)
+
+    (** `size="icon-xs"` on `InputGroupButton`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::iconXs ())
+    ```
+
+    ```output
+    PropInputGroupButtonSize { _0: InputGroupButtonSizeIconXs }
+    ```
+    *)
+    export iconXs () = PropInputGroupButtonSize(_0 = InputGroupButtonSizeIconXs)
+
+    (** `size="icon-sm"` on `InputGroupButton`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::iconSm ())
+    ```
+
+    ```output
+    PropInputGroupButtonSize { _0: InputGroupButtonSizeIconSm }
+    ```
+    *)
+    export iconSm () = PropInputGroupButtonSize(_0 = InputGroupButtonSizeIconSm)
+
+    (** `<InputGroup>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::root []).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export root kids = Elements::named (Slots::div (SlotInputGroup, kids), OtherRole, "")
+
+    (** `<InputGroupAddon align>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::addon ([], [])).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export addon (props, kids) = Elements::named (Slots::rooted (SlotInputGroupAddon, [PropInputGroupAddonAlign(_0 = InputGroupAddonAlignInlineStart)], props, kids), OtherRole, "")
+
+    (** `<InputGroupButton variant size>`: a button inside an `InputGroupAddon`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::button ([], [shadcn_ui::Elements::said "Copy"])).role
+    ```
+
+    ```output
+    ButtonRole
+    ```
+    *)
+    export button (props, kids) =
+        variants = filterList (props, \one => StyleTables::propTraitName one == TraitDataVariant)
+        sizes = filterList (props, \one => StyleTables::propTraitName one == TraitDataSize)
+        btn = Button::root (Elements::orElse (variants, [Button::ghost ()]), kids)
+        sized = Elements::orElse (sizes, [PropInputGroupButtonSize(_0 = InputGroupButtonSizeXs)])
+        merged = btn(props = listConcat btn.props sized)
+        slotted = Elements::also (merged, SlotInputGroupButton)
+        match sized
+            [PropInputGroupButtonSize(_0 = InputGroupButtonSizeSm)] => Elements::styled (slotted, "gap-2")
+            _ => slotted
+
+    (** An icon button inside an addon, with a name for assistive technology.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputGroup::iconed ([], shadcn_ui::IconAudioLines, "Voice mode")
+    print "${view.slots} ${view.label}"
+    ```
+
+    ```output
+    [SlotButton, SlotInputGroupButton] Voice mode
+    ```
+    *)
+    export iconed (props, icon, label) = Elements::called (button (props, [Elements::icon (icon, "")]), label)
+
+    (** A toggle inside an addon, with `activeClasses` applied to its icon while pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputGroup::toggleIcon ([], shadcn_ui::TablerStar, "Favorite", "fill-blue-600")
+    print view.label
+    ```
+
+    ```output
+    Favorite
+    ```
+    *)
+    export toggleIcon (props, icon, label, activeClasses) =
+        keeper = Own(index = 0)
+        art = Elements::wearing (Elements::icon (icon, ""), keeper, On, activeClasses)
+        control = Elements::called (button (props, [art]), label)
+        kept = Elements::keeping (control, keeper, [])
+        pressed = Elements::pressing (kept, keeper, Flip, On)
+        Elements::marked (pressed, keeper, On, Selected, [Trait(name = TraitAriaPressed, value = ValTrue)], [Trait(name = TraitAriaPressed, value = ValFalse)])
+
+    (** `<InputGroupText>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::text [shadcn_ui::Elements::said "https://"]).tag
+    ```
+
+    ```output
+    TagSpan
+    ```
+    *)
+    export text kids = Slots::span (SlotInputGroupText, kids)
+
+    (** `<InputGroupInput placeholder>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::input ("Search", "Search...")).role
+    ```
+
+    ```output
+    EntryRole
+    ```
+    *)
+    export input (label, placeholder) = Elements::also (Input::root (label, placeholder), SlotInputGroupControl)
+
+    (** `<InputGroupInput defaultValue>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::filledInput ("URL", "example.com")).facts.hint
+    ```
+
+    ```output
+    false
+    ```
+    *)
+    export filledInput (label, value) = Elements::also (Input::filled (label, value), SlotInputGroupControl)
+
+    (** `<InputGroupTextarea placeholder>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::InputGroup::textarea ("Code", "console.log()")).tag
+    ```
+
+    ```output
+    TagArea
+    ```
+    *)
+    export textarea (label, placeholder) = Elements::also (Textarea::root (label, placeholder), SlotInputGroupTextarea)
+
+    (** An input-group control rendered as a content-sized textarea.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::InputGroup::autosizingTextarea ("Message", "Write a message")
+    print "${view.tag} ${view.slots} ${view.label}"
+    ```
+
+    ```output
+    TagArea [SlotInputGroupControl] Message
+    ```
+    *)
+    export autosizingTextarea (label, placeholder) =
+        control = Elements::entry (TagArea, SlotInputGroupControl, [], EntryRole, label, placeholder, true)
+        Elements::styled (control, "flex field-sizing-content min-h-16 w-full resize-none rounded-md bg-transparent px-3 py-2.5 text-base transition-[color,box-shadow] outline-none md:text-sm")

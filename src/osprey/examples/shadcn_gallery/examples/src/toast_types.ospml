@@ -1,0 +1,31 @@
+// Upstream's examples/base/toast-types.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Toast
+
+(** Upstream's `toast-types`. *)
+module ToastTypes
+    (** `<Button variant="outline" onClick={() => toast.add({type, description})}>` over the toast it adds. *)
+    kind (word, id) = Toast::showing (Button::says ([Button::outline ()], word), id)
+
+    (** The toasts the five buttons add, each named by its description. *)
+    notices () = [
+        Toast::notice ("default", [], "", "Event has been created.", []),
+        Toast::notice ("success", [Toast::success ()], "", "Event has been created.", []),
+        Toast::notice ("info", [Toast::info ()], "", "Arrive 10 minutes before the event.", []),
+        Toast::notice ("warning", [Toast::warning ()], "", "The event cannot start before 8:00 AM.", []),
+        Toast::notice ("error", [Toast::error ()], "", "The event could not be created.", [])
+    ]
+
+    (** What the example shows. *)
+    export view () = Toast::toaster (notices (), [
+        Elements::box ("flex flex-wrap gap-2", [
+            kind ("Default", "default"),
+            kind ("Success", "success"),
+            kind ("Info", "info"),
+            kind ("Warning", "warning"),
+            kind ("Error", "error")
+        ])
+    ])

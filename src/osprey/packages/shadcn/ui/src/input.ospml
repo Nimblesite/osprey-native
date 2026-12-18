@@ -1,0 +1,46 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/input.tsx`.
+namespace shadcn_ui
+
+(** A single-line text input control. *)
+module Input
+    (** `<Input placeholder>`: an empty input showing a placeholder hint.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Input::root ("Email", "you@example.com")).role
+    ```
+
+    ```output
+    EntryRole
+    ```
+    *)
+    export root (label, placeholder) = Elements::entry (TagInput, SlotInput, [], EntryRole, label, placeholder, true)
+
+    (** `<Input defaultValue>`: an input showing an entered value.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Input::filled ("Email", "ada@example.com")).facts.hint
+    ```
+
+    ```output
+    false
+    ```
+    *)
+    export filled (label, value) = Elements::entry (TagInput, SlotInput, [], EntryRole, label, value, false)
+
+    (** `<Input type="file">`: a file chooser input.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Input::file ("Picture", "No file chosen")).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export file (label, text) = Elements::entry (TagInput, SlotInput, [], OtherRole, label, text, false)

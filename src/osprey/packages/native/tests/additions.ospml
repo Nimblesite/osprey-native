@@ -34,10 +34,10 @@ module AdditionCases
     afterButton node = Ui::column [Ui::button ("Before", "", probe::Increment), node]
 
     // The bindings an editor control delivers: its text, then its cursor.
-    editorEvents () = [ui::TextInput(action = probe::Typed), ui::PlaceInput(action = probe::Load)]
+    editorEvents () = [textOf probe::Typed, placeOf probe::Load]
 
     // The bindings a panning board control delivers: stroke, lasso, then camera.
-    cameraEvents () = [ui::StrokeInput(action = probe::Increment), ui::LassoInput(action = probe::Typed), ui::TextInput(action = probe::Load)]
+    cameraEvents () = [strokeOf probe::Increment, lassoOf probe::Typed, textOf probe::Load]
 
     // The editor node of the sample, read as the typed record it is.
     editorSample () = Editors::editor ("Proof", "one\ntwo", 3, [Editors::mark (2, true, ui::Danger, "E", "Expected a premise")], probe::Typed, probe::Load)
@@ -64,7 +64,7 @@ module AdditionCases
         expect (editorSpelled sample, "Proof|one\ntwo|false|3|0|2|true|danger|E|Expected a premise")
         binds (drawnOf (afterButton sample), 3)
         expectTold (sample, "{kind=\"editor\",label=\"Proof\",value=\"one\ntwo\",inline=?false,cursor=#3,focusEpoch=#0,marks=[{line=#2,underlined=?true,tone=\"danger\",badge=\"E\",note=\"Expected a premise\"}],event=#0,placeEvent=#1}")
-        delivers (afterButton sample, listPrepend (editorEvents ()) (ui::Tap(action = probe::Increment)))
+        delivers (afterButton sample, listPrepend (editorEvents ()) (tapOf probe::Increment))
 
     // `node` spells `nodeSpelled` as an editor, and tells `toldSpelled` with the text binding before the cursor's.
     editorDrawn (node, nodeSpelled, toldSpelled) =
@@ -75,7 +75,7 @@ module AdditionCases
         editorDrawn (Editors::focused ("Formula", "p\u2192q", length "p\u2192", 3, probe::Typed, probe::Load), "Formula|p\u2192q|true|${length "p\u2192"}|3|0|false|primary||", "{kind=\"editor\",label=\"Formula\",value=\"p\u2192q\",inline=?true,cursor=#${length "p\u2192"},focusEpoch=#3,marks=[],event=#0,placeEvent=#1}")
 
     // The selection a caret report `words` carries, as start..reach.
-    reached words = match Surfaces::told (ui::PlaceInput(action = probe::Typed), words)
+    reached words = match Surfaces::told (placeOf probe::Typed, words)
         Success message => spannedOf message
         Error reason => reason
 
@@ -83,7 +83,7 @@ module AdditionCases
         ui::Placed _ start reach => "${start}..${reach}"
         _ => "not placed"
 
-    placed words = delivered (Surfaces::told (ui::PlaceInput(action = probe::Typed), words))
+    placed words = delivered (Surfaces::told (placeOf probe::Typed, words))
 
     (** [UI-COMPONENTS-EDITOR]: cursor offsets arrive as placed integers, clamp at zero and read non-numbers as zero. *)
     export cursorValues () =
@@ -111,7 +111,7 @@ module AdditionCases
         expect (boardSpelled board, "proof/strokes|2|true|chalk-study.png|false|false")
         expectTold (board, "{kind=\"board\",slice=\"proof/strokes\",count=#2,lasso=?true,backdrop=\"chalk-study.png\",panning=?false,event=#0,lassoEvent=#1}")
         binds (drawnOf (afterButton board), 3)
-        delivers (afterButton board, [ui::Tap(action = probe::Increment), ui::StrokeInput(action = probe::Typed), ui::LassoInput(action = probe::Load)])
+        delivers (afterButton board, [tapOf probe::Increment, strokeOf probe::Typed, lassoOf probe::Load])
         boardCamera ()
 
     (** [UI-COMPONENTS-BOARD]: a valid stroke retains both ordered points, its width and its completion time. *)
@@ -138,9 +138,11 @@ module AdditionCases
     export strokeRefusals () =
         forEachList (malformedStrokes (), \probe => expect (malformed (probe.points, probe.width, probe.at), "A board control sent a malformed stroke"))
 
+    expectLassoLoad () = expect (delivered (Strokes::lasso (probe::Load, [0, 2])), lassoLoad02)
+
     (** [UI-COMPONENTS-BOARD]: a lasso delivers non-negative stroke indices and refuses negative indices. *)
     export lassoValues () =
-        expect (delivered (Strokes::lasso (probe::Load, [0, 2])), lassoLoad02)
+        expectLassoLoad ()
         expect (refusal (Strokes::lasso (probe::Load, [])), "accepted")
         expect (refusal (Strokes::lasso (probe::Load, [0, 0 - 1])), "A board control sent a lasso that is not a list of strokes")
 
@@ -152,7 +154,7 @@ module AdditionCases
     export messageRouting () =
         expect (delivered (Strokes::bind (probe::Typed, samplePoints (), 2, 9)), "stroke typed:2/2/9")
         expect (refusal (Strokes::bind (probe::Typed, [], 2, 9)), "A board control sent a malformed stroke")
-        expect (delivered (Strokes::lasso (probe::Load, [0, 2])), lassoLoad02)
+        expectLassoLoad ()
         expect (routed (ui::Placed(placer = probe::Typed, placed = 7, reach = 7)), "integer typed:7")
         expect (routed (ui::Stroked(stroker = probe::Typed, stroked = sampleStroke ())), "stroke typed:2/2/9")
         expect (routed (ui::Lassoed(lassoer = probe::Load, lassoed = [0, 2])), lassoLoad02)
@@ -180,19 +182,23 @@ module AdditionCases
 
     faulty (source, expected) = { source = source, expected = expected }
 
+    missing (kind, role, key, body) = faulty ("{\"kind\":\"${kind}\"${body}}", "a math node of kind `${kind}` is missing its ${role}`${key}`")
+
+    missingChild (kind, key, body) = missing (kind, "child ", key, body)
+
     (** [UI-COMPONENTS-MATH]: decoding refuses an unknown kind, a missing kind, field or child, a non-array `items`, a non-object node and non-string text or symbol with the exact diagnostic. *)
     export mathRefusals () = forEachList ([
-    faulty ("{\"kind\":\"foo\"}", "a math node has the unknown kind `foo`"), faulty ("{\"kind\":\"root\"}", "a math node of kind `root` is missing its child `body`"),
+    faulty ("{\"kind\":\"foo\"}", "a math node has the unknown kind `foo`"), missingChild ("root", "body", ""),
     faulty ("{\"kind\":\"seq\",\"items\":7}", "a math node of kind `seq` has a non-array `items`"), faulty ("7", "a math node must be an object"),
     faulty ("{\"kind\":\"sym\",\"text\":7}", "a math node of kind `sym` has a non-string `text`"), faulty ("{\"kind\":\"op\",\"symbol\":7,\"left\":{\"kind\":\"sym\",\"text\":\"x\"},\"right\":{\"kind\":\"num\",\"text\":\"2\"}}", "a math node of kind `op` has a non-string `symbol`"),
     faulty ("{}", aMathNodeIs), faulty ("{\"kind\":7}", aMathNodeIs),
-    faulty ("{\"kind\":\"sym\"}", "a math node of kind `sym` is missing its `text`"), faulty ("{\"kind\":\"seq\"}", "a math node of kind `seq` is missing its `items`"),
-    faulty ("{\"kind\":\"seq\",\"items\":[{},{}]}", aMathNodeIs), faulty ("{\"kind\":\"binder\"}", "a math node of kind `binder` is missing its `symbol`"),
-    faulty ("{\"kind\":\"binder\",\"symbol\":\"∀\"}", "a math node of kind `binder` is missing its `names`"), faulty ("{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[]}", "a math node of kind `binder` is missing its child `body`"),
-    faulty ("{\"kind\":\"sup\"}", "a math node of kind `sup` is missing its child `base`"), faulty ("{\"kind\":\"sup\",\"base\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `sup` is missing its child `script`"),
-    faulty ("{\"kind\":\"op\",\"symbol\":\"=\"}", "a math node of kind `op` is missing its child `left`"), faulty ("{\"kind\":\"op\",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `op` is missing its child `right`"),
-    faulty ("{\"kind\":\"big\"}", "a math node of kind `big` is missing its `symbol`"), faulty ("{\"kind\":\"big\",\"symbol\":\"∑\"}", "a math node of kind `big` is missing its child `lower`"),
-    faulty ("{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}}", "a math node of kind `big` is missing its child `upper`"), faulty ("{\"kind\":\"big\",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}}", "a math node of kind `big` is missing its child `body`"),
+    missing ("sym", "", "text", ""), missing ("seq", "", "items", ""),
+    faulty ("{\"kind\":\"seq\",\"items\":[{},{}]}", aMathNodeIs), missing ("binder", "", "symbol", ""),
+    missing ("binder", "", "names", ",\"symbol\":\"∀\""), missingChild ("binder", "body", ",\"symbol\":\"∀\",\"names\":[]"),
+    missingChild ("sup", "base", ""), missingChild ("sup", "script", ",\"base\":{\"kind\":\"num\",\"text\":\"1\"}"),
+    missingChild ("op", "left", ",\"symbol\":\"=\""), missingChild ("op", "right", ",\"symbol\":\"=\",\"left\":{\"kind\":\"num\",\"text\":\"1\"}"),
+    missing ("big", "", "symbol", ""), missingChild ("big", "lower", ",\"symbol\":\"∑\""),
+    missingChild ("big", "upper", ",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"}"), missingChild ("big", "body", ",\"symbol\":\"∑\",\"lower\":{\"kind\":\"num\",\"text\":\"1\"},\"upper\":{\"kind\":\"num\",\"text\":\"2\"}"),
     ], refusedCase)
 
     (** [UI-COMPONENTS-MEDIA]: an image and a video tell as leaves with their media fields and take no control ordinal. *)
@@ -203,35 +209,36 @@ module AdditionCases
         { index = 1, wanted = "{kind=\"image\",source=\"media/a.jpg\",alt=\"A chain\",width=#1920,height=#1080}" },
         { index = 2, wanted = "{kind=\"video\",source=\"media/a.mp4\",poster=\"media/a.jpg\",captions=\"media/a.vtt\",alt=\"A film\",seconds=#40}" }])
         // Neither leaf binds a control, so both spell no event member.
-        expect (childEvent (media, 1), 0 - 1)
-        expect (childEvent (media, 2), 0 - 1)
+        forEachList ([1, 2], \i => expect (childEvent (media, i), 0 - 1))
 
     (** [UI-COMPONENTS-FRAME] A frame's authored fields, each read back as the frame tells it. *)
     export frameTypography style =
         members = frameMembers style
-        expectTexts (members, [{ name = "font", value = "serif" }, { name = "align", value = "center" }, { name = "cross", value = "end" }, { name = "shadow", value = "floating" }])
-        expectCounts (members, [{ name = "textSize", value = 27 }, { name = "controlHeight", value = 40 }, { name = "controlPadding", value = 12 }])
-        expectFlags (members, [{ name = "italic", value = true }, { name = "hug", value = true }, { name = "quietControls", value = true }, { name = "fadeBackdrop", value = true }, { name = "trailingSymbols", value = true }])
-        expectReals (members, [{ name = "lineHeight", value = 34.72 }, { name = "tracking", value = 0.0 - 0.6 }, { name = "mathScale", value = 1.08 }])
+        expectTexts (members, [textEntry ("font", "serif"), textEntry ("align", "center"), textEntry ("cross", "end"), textEntry ("shadow", "floating")])
+        expectCounts (members, [intEntry ("textSize", 27), intEntry ("controlHeight", 40), intEntry ("controlPadding", 12)])
+        expectFlags (members, [flagEntry ("italic", true), flagEntry ("hug", true), flagEntry ("quietControls", true), flagEntry ("fadeBackdrop", true), flagEntry ("trailingSymbols", true)])
+        expectReals (members, [realEntry ("lineHeight", 34.72), { name = "tracking", value = 0.0 - 0.6 }, realEntry ("mathScale", 1.08)])
         filledButton ()
         frameHelpers ()
 
     // The frame helpers `inset`, `bar` and `text` each set the members they name, as the frame tells them.
     frameHelpers () =
-        expectCounts (frameMembers (inset (3, 5, 7, 11)), [{ name = "top", value = 3 }, { name = "right", value = 5 }, { name = "bottom", value = 7 }, { name = "left", value = 11 }])
+        expectCounts (frameMembers (inset (3, 5, 7, 11)), [intEntry ("top", 3), intEntry ("right", 5), intEntry ("bottom", 7), intEntry ("left", 11)])
         strip = frameMembers (bar 75)
         expect (memberCount (strip, "height", 0), 75)
         expect (memberFlag (strip, "grow", true), false)
         typography = frameMembers (text ("serif", 29, true))
         expect (memberText (typography, "font"), "serif")
         expect (memberCount (typography, "textSize", 0), 29)
-        expectFlags (typography, [{ name = "italic", value = true }, { name = "hug", value = true }])
+        expectFlags (typography, [flagEntry ("italic", true), flagEntry ("hug", true)])
+
+    interactiveBoard (count, bg) = Boards::interactive ("board", count, true, bg, true, probe::Increment, probe::Typed, probe::Load)
 
     boardCamera () =
-        board = Boards::interactive ("board", 0, true, "chalk-study.png", true, probe::Increment, probe::Typed, probe::Load)
+        board = interactiveBoard (0, "chalk-study.png")
         expect (boardSpelled board, "board|0|true|chalk-study.png|true|true")
         checked (board, 3, "{kind=\"board\",slice=\"board\",count=#0,lasso=?true,backdrop=\"chalk-study.png\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}", cameraEvents ())
-        expect (delivered (Surfaces::told (ui::TextInput(action = probe::Load), "{x:12}")), "text load:{x:12}")
+        expect (delivered (Surfaces::told (textOf probe::Load, "{x:12}")), "text load:{x:12}")
         narrowMargin ()
 
     narrowMargin () =
@@ -303,10 +310,12 @@ module AdditionCases
 
     (** [NATIVE-SHM-NODES] Stacks, splits and layers keep their axis and children; the theme's spacing scale tells the gap a host lays them with. *)
     export toldStacksCase () =
-        expectPair (Ui::column [Ui::text "One", Ui::text "Two"], "kind=\"stack\",axis=\"vertical\"", "One", "Two")
-        expectPair (Ui::row [Ui::text "A", Ui::text "B"], "kind=\"stack\",axis=\"horizontal\"", "A", "B")
-        expectPair (Ui::split [Ui::text "List", Ui::text "Detail"], "kind=\"split\"", "List", "Detail")
-        expectPair (Ui::layer [Ui::text "Back", Ui::text "Front"], "kind=\"layer\"", "Back", "Front")
+        forEachList ([
+        { node = Ui::column [Ui::text "One", Ui::text "Two"], head = "kind=\"stack\",axis=\"vertical\"", a = "One", b = "Two" },
+        { node = Ui::row [Ui::text "A", Ui::text "B"], head = "kind=\"stack\",axis=\"horizontal\"", a = "A", b = "B" },
+        { node = Ui::split [Ui::text "List", Ui::text "Detail"], head = "kind=\"split\"", a = "List", b = "Detail" },
+        { node = Ui::layer [Ui::text "Back", Ui::text "Front"], head = "kind=\"layer\"", a = "Back", b = "Front" },
+        ], \r => expectPair (r.node, r.head, r.a, r.b))
         expect (toldSpacing (), "spacing=[#4,#10,#16]")
         // Spaced layouts are framed stacks: the gap, line alignment, own-width hug and growth each set once.
         parts = [Ui::text "A", Ui::text "B"]
@@ -322,7 +331,7 @@ module AdditionCases
         expectTold (Ui::section ("Sides", "Feeds four", [Ui::text "Batter"]), "{kind=\"section\",title=\"Sides\",footer=\"Feeds four\",children=[{kind=\"text\",text=\"Batter\",role=\"body\",tone=\"primary\"}]}")
         screen = Ui::screen ("Kitchen", "Spring", [Ui::button ("Bake", "", probe::Increment)], [Ui::text "Steps"])
         expectTold (screen, "{kind=\"screen\",title=\"Kitchen\",subtitle=\"Spring\",toolbar=[{kind=\"button\",label=\"Bake\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}],children=[{kind=\"text\",text=\"Steps\",role=\"body\",tone=\"primary\"}]}")
-        delivers (screen, [ui::Tap(action = probe::Increment)])
+        delivers (screen, [tapOf probe::Increment])
 
     (** [NATIVE-SHM-NODES] Frames tell their whole style record; a scoped theme tells its own tokens with the subtree it inks. *)
     export toldFramesCase () =
@@ -334,29 +343,33 @@ module AdditionCases
 
     (** [NATIVE-SHM-NODES] Dialogs and alerts keep their dismissal binding; menus tell their body before their actions. *)
     export toldOverlaysCase () =
-        toldAndDelivered (Ui::dialog ("Review", Ui::button ("Insert", "", probe::Increment), probe::Load), "{kind=\"dialog\",title=\"Review\",event=#0,body={kind=\"button\",label=\"Insert\",symbol=\"\",role=\"plain\",enabled=?true,event=#1}}", [ui::Tap(action = probe::Load), ui::Tap(action = probe::Increment)])
+        toldAndDelivered (Ui::dialog ("Review", Ui::button ("Insert", "", probe::Increment), probe::Load), "{kind=\"dialog\",title=\"Review\",event=#0,body={kind=\"button\",label=\"Insert\",symbol=\"\",role=\"plain\",enabled=?true,event=#1}}", [tapOf probe::Load, tapOf probe::Increment])
         forEachList ([{ on = true }, { on = false }], \alert =>
             shown = ui::Alert(title = "Empty", message = "Nothing left", visible = alert.on, dismiss = probe::Typed)
             expectTold (shown, "{kind=\"alert\",title=\"Empty\",message=\"Nothing left\",visible=?${alert.on},event=#0}")
-            delivers (shown, [ui::Tap(action = probe::Typed)]))
+            delivers (shown, [tapOf probe::Typed]))
         expectTold (Ui::contextMenu (Ui::text "Body", [Ui::button ("Copy", "", probe::Increment)]), "{kind=\"context-menu\",body={kind=\"text\",text=\"Body\",role=\"body\",tone=\"primary\"},items=[{kind=\"button\",label=\"Copy\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}]}")
+
+    asideSample (side, w) = Ui::aside (Ui::text "Pane", side, Ui::text "Column", w, probe::Typed)
 
     (** [NATIVE-SHM-NODES] Asides tell their side, both columns and the splitter's width and limits; the host orders the columns by the side. *)
     export toldAsideCase () =
-        toldAndDelivered (Ui::aside (Ui::text "Pane", ui::Trailing, Ui::text "Column", 420, probe::Typed), "{kind=\"aside\",side=\"trailing\",pane={kind=\"text\",text=\"Pane\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"Column\",role=\"body\",tone=\"primary\"},width=#420,least=#260,most=#640,keep=#340,event=#0}", [ui::SizeInput(action = probe::Typed)])
-        leading = Ui::aside (Ui::text "Pane", ui::Leading, Ui::text "Column", 300, probe::Typed)
+        toldAndDelivered (asideSample (ui::Trailing, 420), "{kind=\"aside\",side=\"trailing\",pane={kind=\"text\",text=\"Pane\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"Column\",role=\"body\",tone=\"primary\"},width=#420,least=#260,most=#640,keep=#340,event=#0}", [sizeOf probe::Typed])
+        leading = asideSample (ui::Leading, 300)
         members = membersOf leading
         expect (memberText (members, "side"), "leading")
-        expectCounts (members, [{ name = "width", value = 300 }, { name = "least", value = Splitters::least }])
-        delivers (leading, [ui::SizeInput(action = probe::Typed)])
+        expectCounts (members, [intEntry ("width", 300), intEntry ("least", Splitters::least)])
+        delivers (leading, [sizeOf probe::Typed])
 
     (** [NATIVE-SHM-NODES] Tabs tell every page with its key; the chosen key names the page the host shows, and the choice binds after every page's controls. *)
     tabsSample () = [Ui::tab ("one", "First", "star", Ui::text "Page one"), Ui::tab ("two", "Second", "", Ui::button ("Go", "", probe::Increment))]
 
+    tabsWith sel = ui::Tabs(tabs = tabsSample (), selected = sel, bind = probe::Typed)
+
     (** [NATIVE-SHM-NODES] Tabs tell every page with its key, and the choice binds after every page's controls. *)
     export toldTabsCase () =
-        toldAndDelivered (ui::Tabs(tabs = tabsSample (), selected = "two", bind = probe::Typed), "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"First\",symbol=\"star\",child={kind=\"text\",text=\"Page one\",role=\"body\",tone=\"primary\"}},{key=\"two\",label=\"Second\",symbol=\"\",child={kind=\"button\",label=\"Go\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}}],event=#1}", [ui::Tap(action = probe::Increment), ui::ChoiceInput(action = probe::Typed)])
-        strayed = ui::Tabs(tabs = tabsSample (), selected = "nine", bind = probe::Typed)
+        toldAndDelivered (tabsWith "two", "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"First\",symbol=\"star\",child={kind=\"text\",text=\"Page one\",role=\"body\",tone=\"primary\"}},{key=\"two\",label=\"Second\",symbol=\"\",child={kind=\"button\",label=\"Go\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}}],event=#1}", [tapOf probe::Increment, choiceOf probe::Typed])
+        strayed = tabsWith "nine"
         expect (memberText (membersOf strayed, "selected"), "nine")
         // Every page is told with its own controls, so the choice binds after them all.
         binds (drawnOf strayed, 2)
@@ -366,7 +379,7 @@ module AdditionCases
 
     (** [NATIVE-SHM-NODES] Rows tell every row with its key, symbol and group, and the selected key names the chosen one. *)
     export toldRowsCase () =
-        toldAndDelivered (ui::Rows(rows = rowsSample (), selected = "b", bind = probe::Load), "{kind=\"rows\",selected=\"b\",rows=[{key=\"a\",symbol=\"star\",group=\"Recent\",child={kind=\"text\",text=\"Alpha\",role=\"body\",tone=\"primary\"}},{key=\"b\",symbol=\"\",group=\"Recent\",child={kind=\"text\",text=\"Beta\",role=\"body\",tone=\"primary\"}},{key=\"c\",symbol=\"\",group=\"\",child={kind=\"text\",text=\"Gamma\",role=\"body\",tone=\"primary\"}}],event=#0}", [ui::ChoiceInput(action = probe::Load)])
+        toldAndDelivered (ui::Rows(rows = rowsSample (), selected = "b", bind = probe::Load), "{kind=\"rows\",selected=\"b\",rows=[{key=\"a\",symbol=\"star\",group=\"Recent\",child={kind=\"text\",text=\"Alpha\",role=\"body\",tone=\"primary\"}},{key=\"b\",symbol=\"\",group=\"Recent\",child={kind=\"text\",text=\"Beta\",role=\"body\",tone=\"primary\"}},{key=\"c\",symbol=\"\",group=\"\",child={kind=\"text\",text=\"Gamma\",role=\"body\",tone=\"primary\"}}],event=#0}", [choiceOf probe::Load])
 
     (** [NATIVE-SHM-NODES] A slot tells the key of the region it names; the regions themselves tell under their keys. *)
     // The slot region's own view: naming the action union keeps the keyed snapshot's type concrete.
@@ -379,27 +392,28 @@ module AdditionCases
         expect (length told.nodes, 1)
         expect (spelled (toldAt (told.nodes, 0)), "region={key=\"side\",node={kind=\"text\",text=\"Region text\",role=\"title\",tone=\"good\"}}")
         expect (length told.bindings, 0)
-        expectTold ((Ui::slot "side"), "{kind=\"slot\",key=\"side\"}")
-        expectTold ((Ui::slot "missing"), "{kind=\"slot\",key=\"missing\"}")
+        forEachList (["side", "missing"], \k => expectTold (Ui::slot k, "{kind=\"slot\",key=\"${k}\"}"))
 
     (** [NATIVE-SHM-NODES] Buttons tell their role and enabled state; the theme's tokens carry the colours a host draws them with. *)
     export toldButtonsCase () =
-        toldAndDelivered (Ui::action ("Bake", "play", ui::Prominent, true, probe::Increment), "{kind=\"button\",label=\"Bake\",symbol=\"play\",role=\"prominent\",enabled=?true,event=#0}", [ui::Tap(action = probe::Increment)])
+        toldAndDelivered (Ui::action ("Bake", "play", ui::Prominent, true, probe::Increment), "{kind=\"button\",label=\"Bake\",symbol=\"play\",role=\"prominent\",enabled=?true,event=#0}", [tapOf probe::Increment])
         expectTold (Ui::button ("Keep", "", probe::Increment), "{kind=\"button\",label=\"Keep\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}")
-        toldAndDelivered (Ui::action ("Remove", "", ui::Destructive, true, probe::Load), "{kind=\"button\",label=\"Remove\",symbol=\"\",role=\"destructive\",enabled=?true,event=#0}", [ui::Tap(action = probe::Load)])
+        toldAndDelivered (Ui::action ("Remove", "", ui::Destructive, true, probe::Load), "{kind=\"button\",label=\"Remove\",symbol=\"\",role=\"destructive\",enabled=?true,event=#0}", [tapOf probe::Load])
         expectTold (Ui::action ("Stop", "", ui::Plain, false, probe::Load), "{kind=\"button\",label=\"Stop\",symbol=\"\",role=\"plain\",enabled=?false,event=#0}")
 
     (** [NATIVE-SHM-NODES] Fields tell their prompt, hiding and commit policy, and carry their text binding; toggles tell their state. *)
     export toldFieldsCase () =
-        toldAndDelivered (ui::Field(label = "Name", value = "Ada", prompt = "Your name", secure = true, multiline = false, commit = ui::OnSubmit, bind = probe::Typed), "{kind=\"field\",label=\"Name\",value=\"Ada\",prompt=\"Your name\",secure=?true,multiline=?false,commit=\"submit\",event=#0}", [ui::TextInput(action = probe::Typed)])
-        toldAndDelivered (Ui::multiline ("Notes", "Two lines", "Add", probe::Typed), "{kind=\"field\",label=\"Notes\",value=\"Two lines\",prompt=\"Add\",secure=?false,multiline=?true,commit=\"edit\",event=#0}", [ui::TextInput(action = probe::Typed)])
-        toldAndDelivered (Ui::toggle ("Nightly", true, probe::Load), "{kind=\"toggle\",label=\"Nightly\",on=?true,event=#0}", [ui::FlagInput(action = probe::Load)])
+        toldAndDelivered (ui::Field(label = "Name", value = "Ada", prompt = "Your name", secure = true, multiline = false, commit = ui::OnSubmit, bind = probe::Typed), "{kind=\"field\",label=\"Name\",value=\"Ada\",prompt=\"Your name\",secure=?true,multiline=?false,commit=\"submit\",event=#0}", [textOf probe::Typed])
+        toldAndDelivered (Ui::multiline ("Notes", "Two lines", "Add", probe::Typed), "{kind=\"field\",label=\"Notes\",value=\"Two lines\",prompt=\"Add\",secure=?false,multiline=?true,commit=\"edit\",event=#0}", [textOf probe::Typed])
+        toldAndDelivered (Ui::toggle ("Nightly", true, probe::Load), "{kind=\"toggle\",label=\"Nightly\",on=?true,event=#0}", [flagOf probe::Load])
+
+    limitsDisclosure expanded = Ui::disclosure ("Limits", expanded, probe::Load, [Ui::text "Scope"])
 
     (** [NATIVE-SHM-NODES] Pickers tell every option with its key and the selected one; disclosures tell their flag and their children whether open or closed. *)
     export toldPickersCase () =
-        toldAndDelivered (ui::Picker(label = "Sort", choices = [Ui::choice ("a", "Alpha"), Ui::choice ("b", "Beta")], selected = "b", bind = probe::Load), "{kind=\"picker\",label=\"Sort\",choices=[{key=\"a\",label=\"Alpha\"},{key=\"b\",label=\"Beta\"}],selected=\"b\",event=#0}", [ui::ChoiceInput(action = probe::Load)])
-        toldAndDelivered (Ui::disclosure ("Limits", false, probe::Load, [Ui::text "Scope"]), "{kind=\"disclosure\",title=\"Limits\",expanded=?false,event=#0,children=[{kind=\"text\",text=\"Scope\",role=\"body\",tone=\"primary\"}]}", [ui::FlagInput(action = probe::Load)])
-        open = Ui::disclosure ("Limits", true, probe::Load, [Ui::text "Scope"])
+        toldAndDelivered (ui::Picker(label = "Sort", choices = [Ui::choice ("a", "Alpha"), Ui::choice ("b", "Beta")], selected = "b", bind = probe::Load), "{kind=\"picker\",label=\"Sort\",choices=[{key=\"a\",label=\"Alpha\"},{key=\"b\",label=\"Beta\"}],selected=\"b\",event=#0}", [choiceOf probe::Load])
+        toldAndDelivered (limitsDisclosure false, "{kind=\"disclosure\",title=\"Limits\",expanded=?false,event=#0,children=[{kind=\"text\",text=\"Scope\",role=\"body\",tone=\"primary\"}]}", [flagOf probe::Load])
+        open = limitsDisclosure true
         members = membersOf open
         expect (memberFlag (members, "expanded", false), true)
         expect (length (memberItems (members, "children")), 1)
@@ -428,11 +442,13 @@ module AdditionCases
         expectTold (ui::Video(videoSource = "v.mp4", videoPoster = "p.png", videoCaptions = "", videoAlt = "A talk", videoSeconds = 90), "{kind=\"video\",source=\"v.mp4\",poster=\"p.png\",captions=\"\",alt=\"A talk\",seconds=#90}")
         expectTold (ui::Typeset(math = ui::Sym "x", spoken = "x equals two"), "{kind=\"math\",math={kind=\"sym\",text=\"x\"},spoken=\"x equals two\"}")
         toldAndDelivered (Editors::editor ("Proof", "one", 3, [], probe::Typed, probe::Load), "{kind=\"editor\",label=\"Proof\",value=\"one\",inline=?false,cursor=#3,focusEpoch=#0,marks=[],event=#0,placeEvent=#1}", editorEvents ())
-        toldAndDelivered (Boards::interactive ("board", 2, true, "background", true, probe::Increment, probe::Typed, probe::Load), "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"background\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}", cameraEvents ())
-        expectTold (Boards::board ("board", 2, true, probe::Increment, probe::Typed), "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"\",panning=?false,event=#0,lassoEvent=#1}")
-        binds (drawnOf (Boards::board ("board", 2, true, probe::Increment, probe::Typed)), 2)
-        toldAndDelivered (Ui::zoomed (2.0, 100.0, 50.0, [], [], probe::Typed), "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0}", [ui::SceneInput(action = probe::Typed)])
-        expect (memberReal (membersOf (Ui::zoomed (0.0, 100.0, 50.0, [], [], probe::Typed)), "zoom", 1.0), 0.0)
+        toldAndDelivered (interactiveBoard (2, "background"), "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"background\",panning=?true,event=#0,lassoEvent=#1,panEvent=#2}", cameraEvents ())
+        board = Boards::board ("board", 2, true, probe::Increment, probe::Typed)
+        expectTold (board, "{kind=\"board\",slice=\"board\",count=#2,lasso=?true,backdrop=\"\",panning=?false,event=#0,lassoEvent=#1}")
+        binds (drawnOf board, 2)
+        zoom = \factor => Ui::zoomed (factor, 100.0, 50.0, [], [], probe::Typed)
+        toldAndDelivered (zoom 2.0, "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0}", [sceneOf probe::Typed])
+        expect (memberReal (membersOf (zoom 0.0), "zoom", 1.0), 0.0)
 
     rowTexts cap = join (mapList (Requests::rows (Requests::ask ("t", cap)), \row => "${row.askedField}:${row.askedNumber}:${row.askedText}")) "|"
 

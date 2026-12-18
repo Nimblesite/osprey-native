@@ -118,9 +118,13 @@ fn lock_free_ring_wraparound_clocks_and_concurrent_spsc_transfer() {
     assert_eq!(ring.free_frames(), 512);
     assert_eq!(ring.write_frames(&[]), 0);
 
+    let write_ramp = |start: usize, end: usize| -> Vec<f32> {
+        let block: Vec<f32> = (start..end).map(|i| i as f32 * 0.001).collect();
+        assert_eq!(ring.write_frames(&block), (end - start) / 2);
+        block
+    };
     // Fill 400 frames, drain 300, fill 400 more (forcing wrap-around across boundary 512).
-    let block1: Vec<f32> = (0..800).map(|i| i as f32 * 0.001).collect();
-    assert_eq!(ring.write_frames(&block1), 400);
+    let block1 = write_ramp(0, 800);
     assert_eq!(ring.available_frames(), 400);
     assert_eq!(ring.free_frames(), 112);
 
@@ -129,8 +133,7 @@ fn lock_free_ring_wraparound_clocks_and_concurrent_spsc_transfer() {
     assert_eq!(out1, block1[..600]);
     assert_eq!(ring.available_frames(), 100);
 
-    let block2: Vec<f32> = (1000..1800).map(|i| i as f32 * 0.001).collect();
-    assert_eq!(ring.write_frames(&block2), 400);
+    let block2 = write_ramp(1000, 1800);
     assert_eq!(ring.available_frames(), 500);
     // Overflow write caps at remaining 12 frames.
     assert_eq!(ring.write_frames(&[0.5_f32; 64]), 12);

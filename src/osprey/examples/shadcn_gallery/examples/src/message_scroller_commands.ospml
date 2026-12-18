@@ -1,0 +1,64 @@
+// Upstream's examples/base/message-scroller-commands.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Menus
+
+(** Upstream's `message-scroller-commands`. *)
+module MessageScrollerCommands
+    command words = Menus::item shadcn_ui::MenuDropdown ([], [TypographySamples::spanStyled ("line-clamp-1 min-w-0", words)])
+
+    (** A menu of the person's messages, each cut short, that jumps the transcript to one of them. *)
+    menu () =
+        prompts = [
+            "We're seeing activation dip after works...",
+            "What should I compare before we change ...",
+            "Can you turn that into an experiment?",
+            "What's the risk if we delay the invite ..."
+        ]
+        Menus::root shadcn_ui::MenuDropdown [
+            DropdownMenu::trigger (Button::says ([Button::secondary ()], "Jump to...")),
+            DropdownMenu::aligned (shadcn_ui::AtEnd, "w-64", [
+                MenuSamples::labeled (shadcn_ui::MenuDropdown, "Conversations", mapList (prompts, command))
+            ])
+        ]
+
+    (** The whole conversation, opened at its end, so the button back to it is not showing. *)
+    scroller () = MessageScrollerDemo::transcript ([
+        { mine = true, lines = ["We're seeing activation dip after workspace creation. Can you help me find the likely step?"] },
+        { mine = false, lines = [
+            "The sharpest drop is between creating the workspace and inviting the first teammate.",
+            "Workspace creation is still healthy, but the invite step is where users pause. That suggests the product is asking for collaboration before the user has enough confidence in the workspace."
+        ] },
+        { mine = true, lines = ["What should I compare before we change the onboarding flow?"] },
+        { mine = false, lines = [
+            "Compare three cohorts:",
+            "1. Users who choose a template before inviting teammates.\n2. Users who start from a blank workspace.\n3. Users who skip invites and return within 24 hours.",
+            "If template users invite faster, the fix is probably better first-run guidance rather than a louder invite prompt."
+        ] },
+        { mine = true, lines = ["Can you turn that into an experiment?"] },
+        { mine = false, lines = [
+            "Yes. Create a variant that shows a short checklist after workspace creation:",
+            "- Pick a template.\n- Add one project detail.\n- Invite a teammate when the workspace has context.",
+            "Measure first invite completion, 24-hour return rate, and whether teams create a second project."
+        ] },
+        { mine = true, lines = ["What's the risk if we delay the invite prompt?"] },
+        { mine = false, lines = [
+            "The main risk is reducing team creation for accounts that already know who they want to invite.",
+            "To protect that path, keep the invite action visible in the header and only change the primary empty-state guidance. That gives confident teams a direct route without forcing uncertain users through the invite step too early."
+        ] }
+    ], false)
+
+    (** What the example shows: the transcript driven from a menu outside it. *)
+    export view () = MessageScrollerDemo::providerCard (
+        "Commands",
+        "Drive the transcript from outside.",
+        Card::action [menu ()],
+        "flex-1 overflow-hidden p-0",
+        scroller (),
+        [],
+        "mx-auto max-w-sm px-0.5 text-center text-xs text-balance text-muted-foreground",
+        "Use the controls to jump to any message in the conversation."
+    )

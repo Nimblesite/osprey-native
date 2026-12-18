@@ -1,0 +1,36 @@
+// Upstream's examples/base/pagination-icons-only.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Pagination
+import shadcn_ui::Select
+
+(** Upstream's `pagination-icons-only`. *)
+module PaginationIconsOnly
+    (** How many rows a page holds. *)
+    rows () = Elements::styled (Field::root ([Field::horizontal ()], [
+        Field::label [Elements::said "Rows per page"],
+        Select::chosen ("25", [
+            Elements::called (Select::trigger ([], "w-20", [Select::value []]), "Rows per page"),
+            Select::content ("", [
+                Select::group [
+                    Select::item ("10", [Elements::said "10"]),
+                    Select::item ("25", [Elements::said "25"]),
+                    Select::item ("50", [Elements::said "50"]),
+                    Select::item ("100", [Elements::said "100"])
+                ]
+            ])
+        ])
+    ]), "w-fit")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex items-center justify-between gap-4", [
+        rows (),
+        Elements::styled (Pagination::root [
+            Pagination::content [
+                Pagination::item [Pagination::previous ("#", "Previous")],
+                Pagination::item [Pagination::next ("#", "Next")]
+            ]
+        ], "mx-0 w-auto")
+    ])

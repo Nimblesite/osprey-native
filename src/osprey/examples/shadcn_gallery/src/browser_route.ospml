@@ -13,6 +13,9 @@ module BrowserRoute
     (** Ask where the browser opened the gallery. *)
     export address () = requested ("gallery-address", "address", [])
 
+    (** Write an exact block of text to the browser clipboard. *)
+    export clipboard (ticket, text) = requested (ticket, "clipboard", [ui::Header(headerName = text, headerValue = "")])
+
     destination (ticket, operation, known) = requested (ticket, operation, [ui::Header(headerName = known, headerValue = "")])
 
     heading route = match route
@@ -35,7 +38,7 @@ module BrowserRoute
 
     cleared (store, navigation, samePage) =
         next = store(navigation = navigation)
-        if samePage => next else next(expanded = Accordion::initial (), openCode = [], armed = "", down = false)
+        if samePage => next else next(openCode = [], copiedPage = false, armed = None, down = false)
 
     same (prior, next) = shadcn_content::Paths::href prior == shadcn_content::Paths::href next
 
@@ -45,7 +48,16 @@ module BrowserRoute
             _ => false
         cleared (store, Viewing(location = found, address = address), samePage)
 
-    moved (store, address) = match location address
+    // `?example=button-demo` asks for that example alone, as its goldens draw it.
+    alone address = match indexOf address "?example="
+        Success at => Some(value = drop address (satAdd at 9))
+        Error _ => None
+
+    moved (store, address) = match alone address
+        Some name => ui::Runtime::asking (store(navigation = Alone(name = name)), [visited (address, name)])
+        None => paged (store, address)
+
+    paged (store, address) = match location address
         Success found =>
             title = match address
                 "/" => ""
@@ -63,7 +75,7 @@ module BrowserRoute
             if
                 same (prior, next) => ui::Runtime::step store
                 else => ui::Runtime::asking (store, [destination ("gallery-visit", "visit", shadcn_content::Paths::href next)])
-        Opening | AddressFailed _ => ui::Runtime::step store
+        Opening | AddressFailed _ | Alone _ => ui::Runtime::step store
 
     (** Advance the app's location and wait for the next history move. *)
     export received (store, ticket, result) = match ticket

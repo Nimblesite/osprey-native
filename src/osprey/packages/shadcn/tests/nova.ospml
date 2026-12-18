@@ -18,6 +18,10 @@ module NovaTests
         Error _ => true
         Success _ => false
 
+    withTheme (tone, run) = match Themes::standard tone
+        Error msg => expect (msg, "")
+        Success theme => run theme
+
     applyAll (theme, classes) =
         start = Styles::plain (Colours::solid (10, 10, 10))
         edits = foldList (words classes, [], \(all, cls) => listConcat all (Utilities::read (theme, cls) ?: []))
@@ -33,199 +37,134 @@ module NovaTests
 
     shadowSummary (s : design::Shadow) = "${s.x},${s.y},${s.blur},${s.spread},${Colours::hex s.colour},${s.inset}"
 
-    lenPts text =
-        found = Lengths::read text ?: design::Length(share = 0.0, points = 0.0)
-        found.points
+    lenPts text = (Lengths::read text ?: design::Length(share = 0.0, points = 0.0)).points
 
-    topLeftOf (theme, cls) =
-        b = applyAll (theme, cls)
-        b.corners.topLeft
+    cornersOf (theme, cls) =
+        c = (applyAll (theme, cls)).corners
+        [c.topLeft, c.topRight, c.bottomRight, c.bottomLeft]
 
-    shadowsOf (theme, cls) =
-        b = applyAll (theme, cls)
-        length b.shadows
+    badList (items, read) = forEachList (items, \item => expect (isErr (read item), true))
+
+    checkGradient (theme, cls, want) = expect (gradientSummary (applyAll (theme, cls)).paint, want)
 
     checkArbitrary theme =
         c1 = applyAll (theme, "[color:#1a2b3c] [background-color:#1a2b3c/40] [border-color:muted/50] [outline-color:#fff]")
-        expect (Colours::hex c1.ink, "#1A2B3C")
-        expect (solidHex c1.paint, "#1A2B3C66")
-        expect (Colours::hex c1.border.colour, "#F5F5F580")
-        expect (Colours::hex c1.outline.colour, "#FFFFFF")
+        expect ([Colours::hex c1.ink, solidHex c1.paint, Colours::hex c1.border.colour, Colours::hex c1.outline.colour], ["#1A2B3C", "#1A2B3C66", "#F5F5F580", "#FFFFFF"])
         c2 = applyAll (theme, "[fill:#000] [stroke:transparent] [border-top-color:muted] [border-right-color:muted] [border-bottom-color:muted] [border-left-color:muted]")
-        expect (Colours::hex c2.ink, "#00000000")
-        expect (Colours::hex c2.border.colour, "#F5F5F5")
+        expect ([Colours::hex c2.ink, Colours::hex c2.border.colour], ["#00000000", "#F5F5F5"])
         c3 = applyAll (theme, "[color:#1a2b3c] [color:current] [background-color:current] [border-color:current] [outline-color:current] [fill:current] [stroke:current]")
-        expect (Colours::hex c3.ink, "#1A2B3C")
-        expect (solidHex c3.paint, "")
+        expect ([Colours::hex c3.ink, solidHex c3.paint], ["#1A2B3C", ""])
         expect (Colours::hex (ColourExpr::hex "#1a2b3c80" ?: Colours::clear ()), "#1A2B3C80")
-        expect (isErr (ColourExpr::hex "123456"), true)
-        expect (isErr (ColourExpr::hex "#12345"), true)
-        expect (isErr (ColourExpr::hex "#12345z"), true)
+        badList (["123456", "#12345", "#12345z"], ColourExpr::hex)
         expect (isErr (Arbitrary::colour (theme, "muted/bad")), true)
-        expect (isErr (Arbitrary::read (theme, "not-bracketed")), true)
-        expect (isErr (Arbitrary::read (theme, "[no-colon]")), true)
-        expect (isErr (Arbitrary::read (theme, "[unknown-prop:1px]")), true)
-        expect (isErr (Arbitrary::read (theme, "[border-radius:bad]")), true)
-        gBadStop = applyAll (theme, "[background-image:linear-gradient(to_bottom,_#fff_50px,_#000_100%)] [background-image:linear-gradient(to_bottom,_a_b_c,_#000)]")
-        expect (solidHex gBadStop.paint, "")
-        rFull = applyAll (theme, "[border-radius:3.35544e+07px]")
-        expect ([rFull.corners.topLeft, rFull.corners.bottomRight], [9999.0, 9999.0])
-        rEach = applyAll (theme, "[border-radius:10px] [border-top-left-radius:2px] [border-top-right-radius:4px] [border-bottom-right-radius:6px] [border-bottom-left-radius:8px]")
-        expect ([rEach.corners.topLeft, rEach.corners.topRight, rEach.corners.bottomRight, rEach.corners.bottomLeft], [2.0, 4.0, 6.0, 8.0])
+        badList (["not-bracketed", "[no-colon]", "[unknown-prop:1px]", "[border-radius:bad]"], \item => Arbitrary::read (theme, item))
+        expect (solidHex (applyAll (theme, "[background-image:linear-gradient(to_bottom,_#fff_50px,_#000_100%)] [background-image:linear-gradient(to_bottom,_a_b_c,_#000)]")).paint, "")
+        expect (cornersOf (theme, "[border-radius:3.35544e+07px]"), [9999.0, 9999.0, 9999.0, 9999.0])
+        expect (cornersOf (theme, "[border-radius:10px] [border-top-left-radius:2px] [border-top-right-radius:4px] [border-bottom-right-radius:6px] [border-bottom-left-radius:8px]"), [2.0, 4.0, 6.0, 8.0])
         t1 = applyAll (theme, "[font-size:12.8px] [line-height:20px] [letter-spacing:-0.4px] [font-weight:500] [font-family:mono] [font-style:italic]")
         expect ([t1.text.size, t1.text.lineHeight, t1.text.tracking], [12.8, 20.0, -0.4])
-        expect (t1.text.weight, 500)
-        expect (t1.text.family, "Geist Mono")
-        t2 = applyAll (theme, "[font-size:10px] [line-height:normal] [letter-spacing:normal] [font-family:sans]")
-        expect ([t2.text.lineHeight, t2.text.tracking], [13.0, 0.0])
-        expect (t2.text.family, "sans")
-        t3 = applyAll (theme, "[font-size:10px] [line-height:1.5] [letter-spacing:0.1em] [font-family:Inter_Tight]")
-        expect ([t3.text.lineHeight, t3.text.tracking], [15.0, 1.0])
-        expect (t3.text.family, "Inter Tight")
+        expect ([toString t1.text.weight, t1.text.family], ["500", "Geist Mono"])
+        forEachList ([
+            { cls = "[font-size:10px] [line-height:normal] [letter-spacing:normal] [font-family:sans]", lh = 13.0, tr = 0.0, fam = "sans" },
+            { cls = "[font-size:10px] [line-height:1.5] [letter-spacing:0.1em] [font-family:Inter_Tight]", lh = 15.0, tr = 1.0, fam = "Inter Tight" }
+        ], \row =>
+            box = applyAll (theme, row.cls)
+            expect ([box.text.lineHeight, box.text.tracking], [row.lh, row.tr])
+            expect (box.text.family, row.fam))
         t4 = applyAll (theme, "[text-align:center] [text-decoration-line:underline] [text-underline-offset:4px] [white-space:nowrap] [opacity:0.5] [text-transform:uppercase] [text-overflow:ellipsis] [-webkit-line-clamp:2]")
         expect ("${t4.text.align} ${t4.text.underline} ${t4.text.underlineOffset} ${t4.text.wrap} ${t4.opacity}", "Center true 4.0 false 0.5")
         t5 = applyAll (theme, "[text-align:left] [text-align:start] [text-align:right] [text-align:end] [text-decoration-line:line-through] [text-decoration-line:none] [white-space:pre] [white-space:normal]")
         expect ("${t5.text.align} ${t5.text.underline} ${t5.text.wrap}", "End false true")
-        expect (isErr (Utilities::read (theme, "[text-align:justify]")), true)
-        expect (isErr (Utilities::read (theme, "[text-decoration-line:wavy]")), true)
-        expect (isErr (Utilities::read (theme, "[white-space:break-spaces]")), true)
+        forEachList ([
+            { cls = "[text-decoration-line:underline_line-through]", want = "true true" },
+            { cls = "[text-decoration-line:line-through_underline]", want = "true true" },
+            { cls = "line-through", want = "false true" },
+            { cls = "underline no-underline", want = "false false" }
+        ], \row =>
+            box = applyAll (theme, row.cls)
+            expect ("${box.text.underline} ${box.text.strikeThrough}", row.want))
+        badList (["[text-align:justify]", "[text-decoration-line:wavy]", "[white-space:break-spaces]", "[box-shadow:bad]"], \item => Utilities::read (theme, item))
         sh = applyAll (theme, "[box-shadow:0,1,2,0,#000000/5|0,0,0,1,#000000/10,i]")
         expect (mapList (sh.shadows, shadowSummary), ["0.0,1.0,2.0,0.0,#0000000D,false", "0.0,0.0,0.0,1.0,#0000001A,true"])
-        expect (shadowsOf (theme, "[box-shadow:none]"), 0)
-        expect (isErr (Utilities::read (theme, "[box-shadow:bad]")), true)
-        g1 = applyAll (theme, "[background-image:linear-gradient(to_bottom,_#fff_0%,_#000_100%)]")
-        expect (gradientSummary g1.paint, "180.0:0.0@#FFFFFF,1.0@#000000")
-        g2 = applyAll (theme, "[background-image:linear-gradient(to_top,_#fff,_#000)]")
-        expect (gradientSummary g2.paint, "0.0:0.0@#FFFFFF,1.0@#000000")
-        g3 = applyAll (theme, "[background-image:linear-gradient(135deg,_#fff_0%,_#000_100%)]")
-        expect (gradientSummary g3.paint, "135.0:0.0@#FFFFFF,1.0@#000000")
-        g4 = applyAll (theme, "[background-image:linear-gradient(_#fff_0%,_#000_100%)]")
-        expect (gradientSummary g4.paint, "180.0:0.0@#FFFFFF,1.0@#000000")
+        expect (length (applyAll (theme, "[box-shadow:none]")).shadows, 0)
+        checkGradient (theme, "[background-image:linear-gradient(to_bottom,_#fff_0%,_#000_100%)]", "180.0:0.0@#FFFFFF,1.0@#000000")
+        checkGradient (theme, "[background-image:linear-gradient(to_top,_#fff,_#000)]", "0.0:0.0@#FFFFFF,1.0@#000000")
+        checkGradient (theme, "[background-image:linear-gradient(135deg,_#fff_0%,_#000_100%)]", "135.0:0.0@#FFFFFF,1.0@#000000")
+        checkGradient (theme, "[background-image:linear-gradient(_#fff_0%,_#000_100%)]", "180.0:0.0@#FFFFFF,1.0@#000000")
         forEachList (["to_top_right", "to_right", "to_bottom_right", "to_bottom_left", "to_left", "to_top_left"], \dir =>
-            gd = applyAll (theme, "[background-image:linear-gradient(${dir},_#fff_0%,_#000_100%)]")
-            expect (gradientSummary gd.paint != "", true))
-        gBad = applyAll (theme, "[background-image:none] [background-image:linear-gradient(bad)] [background-image:linear-gradient(to_bottom,_#fff)]")
-        expect (solidHex gBad.paint, "")
+            expect (gradientSummary (applyAll (theme, "[background-image:linear-gradient(${dir},_#fff_0%,_#000_100%)]")).paint != "", true))
+        expect (solidHex (applyAll (theme, "[background-image:none] [background-image:linear-gradient(bad)] [background-image:linear-gradient(to_bottom,_#fff)]")).paint, "")
         expect (Cascade::unknown (theme, "text-current bg-current border-current fill-current bg-chart-1 bg-chart-2 bg-chart-3 bg-chart-4 bg-chart-5 text-sidebar-foreground bg-sidebar-accent border-sidebar-border opacity-50 font-light font-bold font-extrabold italic line-through uppercase lowercase capitalize normal-case"), [])
         named = applyAll (theme, "font-bold opacity-50 bg-chart-1")
         expect ([named.text.weight, floatToInt (named.opacity * 100.0) ?: 0], [700, 50])
         expect (solidHex named.paint != "", true)
 
     checkNova theme =
-        expect (lenPts "[--spacing(0.45)]", 1.8)
-        expect (lenPts "[calc(--spacing(5.25))]", 21.0)
-        expect (lenPts "[calc(--spacing(2)-1px)]", 7.0)
-        expect (lenPts "[min(calc(--spacing(72)---spacing(9)),calc(var(--available-height)---spacing(9)))]", 252.0)
-        expect (lenPts "[min(12px,8px)]", 8.0)
-        expect (lenPts "[min(8px,12px)]", 8.0)
-        expect (lenPts "(--card-spacing)", 16.0)
-        expect (isErr (Lengths::read "[--spacing(bad)]"), true)
-        expect (isErr (Lengths::read "[min(bad,nope)]"), true)
-        mixBox = applyAll (theme, "bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]")
-        expect (solidHex mixBox.paint, "#E7E7E7")
-        relBox = applyAll (theme, "bg-[oklch(from_var(--primary)_0.93_calc(c*0.4)_h)]")
-        expect (solidHex relBox.paint, "#E8E8E8")
-        chrMix = applyAll (theme, "bg-[color-mix(in_oklch,var(--destructive),var(--sidebar-primary)_50%)]")
-        expect (solidHex chrMix.paint != "", true)
-        chrMix2 = applyAll (theme, "bg-[color-mix(in_oklch,var(--destructive),var(--primary)_50%)]")
-        expect (solidHex chrMix2.paint != "", true)
-        chrRel = applyAll (theme, "bg-[oklch(from_var(--destructive)_0.8_0.1_h)]")
-        expect (solidHex chrRel.paint != "", true)
-        match Themes::standard design::Dark
-            Error msg => expect (msg, "")
-            Success darkTheme =>
-                // Dark mode: destructive (~22 deg) + sidebar-primary (~264 deg) exercises both chromatic hue wrapping paths.
-                dMix1 = applyAll (darkTheme, "bg-[color-mix(in_oklch,var(--destructive),var(--sidebar-primary)_50%)]")
-                dMix2 = applyAll (darkTheme, "bg-[color-mix(in_oklch,var(--sidebar-primary),var(--destructive)_50%)]")
-                dMix3 = applyAll (darkTheme, "bg-[color-mix(in_oklch,var(--destructive),var(--destructive)_50%)]")
-                expect (solidHex dMix1.paint != "" && solidHex dMix2.paint != "" && solidHex dMix3.paint != "", true)
-        forEachList (["[color-mix(bad)]", "[color-mix(in_oklch,bad,var(--primary)_5%)]", "[color-mix(in_oklch,var(--primary),bad_5%)]", "[color-mix(in_oklch,var(--primary),var(--secondary)_bad)]", "[color-mix(in_oklch,var(--primary),var(--secondary)_x%)]", "[color-mix(in_oklch,var(--primary),only)]", "[oklch(bad)]", "[oklch(from_var(--primary)_bad_0.1_h)]", "[oklch(from_var(--primary)_0.5_bad_h)]", "[other]"], \bad =>
-            expect (isErr (ColourExpr::read (theme, bad)), true))
-        expect (topLeftOf (theme, "rounded-2xl"), 18.0)
-        expect (topLeftOf (theme, "rounded-3xl"), 22.0)
-        expect (topLeftOf (theme, "rounded-4xl"), 26.0)
-        expect (topLeftOf (theme, "rounded-[min(var(--radius-sm),var(--radius-lg))]"), 6.0)
-        expect (topLeftOf (theme, "rounded-[min(var(--radius),10px)]"), 10.0)
-        expect (topLeftOf (theme, "rounded-[min(var(--radius-md),10px)]"), 8.0)
-        expect (topLeftOf (theme, "rounded-[min(var(--radius-xl),12px)]"), 12.0)
-        expect (topLeftOf (theme, "rounded-[calc(var(--radius)-3px)]"), 7.0)
-        expect (topLeftOf (theme, "rounded-[calc(var(--radius)-5px)]"), 5.0)
-        expect (topLeftOf (theme, "rounded-[inherit]"), 0.0)
-        dirR = applyAll (theme, "rounded-t-lg rounded-b-xl")
-        expect ([dirR.corners.topLeft, dirR.corners.topRight, dirR.corners.bottomRight, dirR.corners.bottomLeft], [10.0, 10.0, 14.0, 14.0])
-        dirLR = applyAll (theme, "rounded-l-sm rounded-r-md rounded-tl-xs rounded-tr-xs rounded-br-xs rounded-bl-xs")
-        expect ([dirLR.corners.topLeft, dirLR.corners.topRight, dirLR.corners.bottomRight, dirLR.corners.bottomLeft], [2.0, 2.0, 2.0, 2.0])
-        expect (isErr (Utilities::read (theme, "rounded-[min(var(--radius-sm))]")), true)
-        expect (shadowsOf (theme, "shadow"), 2)
-        expect (shadowsOf (theme, "shadow-xl"), 2)
-        expect (shadowsOf (theme, "shadow-[0_0_0_1px_var(--sidebar-border)]"), 1)
-        expect (shadowsOf (theme, "shadow-[0_0_0_1px_#123456]"), 1)
-        expect (isErr (Utilities::read (theme, "shadow-[bad]")), true)
-        expect (isErr (Utilities::read (theme, "shadow-[bad_0_0_1px_#000]")), true)
-        ez = applyAll (theme, "ease-[cubic-bezier(0.22,1,0.36,1)]")
-        expect (ez.motion.transition.easing, [0.22, 1.0, 0.36, 1.0])
-        expect (isErr (Utilities::read (theme, "ease-[cubic-bezier(a,b,c,d)]")), true)
-        expect (isErr (Utilities::read (theme, "ease-[cubic-bezier(1,2)]")), true)
+        expect (mapList (["[--spacing(0.45)]", "[calc(--spacing(5.25))]", "[calc(--spacing(2)-1px)]", "[min(calc(--spacing(72)---spacing(9)),calc(var(--available-height)---spacing(9)))]", "[min(12px,8px)]", "[min(8px,12px)]", "(--card-spacing)"], lenPts), [1.8, 21.0, 7.0, 252.0, 8.0, 8.0, 16.0])
+        badList (["[--spacing(bad)]", "[min(bad,nope)]"], Lengths::read)
+        expect ([solidHex (applyAll (theme, "bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]")).paint, solidHex (applyAll (theme, "bg-[oklch(from_var(--primary)_0.93_calc(c*0.4)_h)]")).paint], ["#E7E7E7", "#E8E8E8"])
+        forEachList (["bg-[color-mix(in_oklch,var(--destructive),var(--sidebar-primary)_50%)]", "bg-[color-mix(in_oklch,var(--destructive),var(--primary)_50%)]", "bg-[oklch(from_var(--destructive)_0.8_0.1_h)]"], \cls =>
+            expect (solidHex (applyAll (theme, cls)).paint != "", true))
+        withTheme (design::Dark, \darkTheme =>
+            // Dark mode: destructive (~22 deg) + sidebar-primary (~264 deg) exercises both chromatic hue wrapping paths.
+            forEachList (["bg-[color-mix(in_oklch,var(--destructive),var(--sidebar-primary)_50%)]", "bg-[color-mix(in_oklch,var(--sidebar-primary),var(--destructive)_50%)]", "bg-[color-mix(in_oklch,var(--destructive),var(--destructive)_50%)]"], \cls =>
+                expect (solidHex (applyAll (darkTheme, cls)).paint != "", true)))
+        badList (["[color-mix(bad)]", "[color-mix(in_oklch,bad,var(--primary)_5%)]", "[color-mix(in_oklch,var(--primary),bad_5%)]", "[color-mix(in_oklch,var(--primary),var(--secondary)_bad)]", "[color-mix(in_oklch,var(--primary),var(--secondary)_x%)]", "[color-mix(in_oklch,var(--primary),only)]", "[oklch(bad)]", "[oklch(from_var(--primary)_bad_0.1_h)]", "[oklch(from_var(--primary)_0.5_bad_h)]", "[other]"], \bad => ColourExpr::read (theme, bad))
+        expect (mapList (["rounded-2xl", "rounded-3xl", "rounded-4xl", "rounded-[min(var(--radius-sm),var(--radius-lg))]", "rounded-[min(var(--radius),10px)]", "rounded-[min(var(--radius-md),10px)]", "rounded-[min(var(--radius-xl),12px)]", "rounded-[calc(var(--radius)-3px)]", "rounded-[calc(var(--radius)-5px)]", "rounded-[inherit]"], \cls => (applyAll (theme, cls)).corners.topLeft), [18.0, 22.0, 26.0, 6.0, 10.0, 8.0, 12.0, 7.0, 5.0, 0.0])
+        expect (cornersOf (theme, "rounded-t-lg rounded-b-xl"), [10.0, 10.0, 14.0, 14.0])
+        expect (cornersOf (theme, "rounded-l-sm rounded-r-md rounded-tl-xs rounded-tr-xs rounded-br-xs rounded-bl-xs"), [2.0, 2.0, 2.0, 2.0])
+        expect (mapList (["shadow", "shadow-xl", "shadow-[0_0_0_1px_var(--sidebar-border)]", "shadow-[0_0_0_1px_#123456]"], \cls => length (applyAll (theme, cls)).shadows), [2, 2, 1, 1])
+        expect ((applyAll (theme, "ease-[cubic-bezier(0.22,1,0.36,1)]")).motion.transition.easing, [0.22, 1.0, 0.36, 1.0])
         tl = applyAll (theme, "text-xs/tight text-base/snug text-lg/loose text-sm/relaxed text-end")
         expect ([tl.text.size, tl.text.lineHeight], [14.0, 22.75])
         expect ("${tl.text.align}", "End")
-        expect (isErr (Utilities::read (theme, "text-sm/bogus")), true)
+        expect (mapList (["text-4xl", "text-5xl", "text-6xl", "text-7xl", "text-8xl", "text-9xl"], \cls => [(applyAll (theme, cls)).text.size, (applyAll (theme, cls)).text.lineHeight]), [[36.0, 40.0], [48.0, 48.0], [60.0, 60.0], [72.0, 72.0], [96.0, 96.0], [128.0, 128.0]])
+        badList (["rounded-[min(var(--radius-sm))]", "shadow-[bad]", "shadow-[bad_0_0_1px_#000]", "ease-[cubic-bezier(a,b,c,d)]", "ease-[cubic-bezier(1,2)]", "text-sm/bogus"], \item => Utilities::read (theme, item))
         expect (Cascade::unknown (theme, "text-pretty max-w-sm max-w-md max-w-xl max-w-2xl max-w-max h-auto h-[calc(--spacing(5.25))] ml-[calc(--spacing(2)-1px)] translate-y-[--spacing(0.45)] gap-(--card-spacing) p-(--card-spacing) px-(--card-spacing) py-(--card-spacing) pb-(--card-spacing) me-1.5 -me-1.5 ms-2 start-1 end-2 border-r border-l border-x border-y border-t-0 border-r-0 border-l-0 border-none border-t-transparent border-l-transparent border-dashed border-inherit flex-wrap flex-none self-end mx-auto hidden no-scrollbar bg-clip-padding object-cover appearance-none tabular-nums isolate fade-in fade-out slide-out-to-right-52 scale-90 font-sans font-mono backdrop-blur-xs backdrop-saturate-150 -z-1 [--card-spacing:--spacing(4)] content-['+']"), [])
-        fm = applyAll (theme, "font-mono")
-        fs = applyAll (theme, "font-sans")
-        sc = applyAll (theme, "scale-90")
-        fi = applyAll (theme, "fade-in")
-        expect ([fm.text.family, fs.text.family], ["Geist Mono", "sans"])
-        expect ([sc.motion.animation.scale, fi.motion.animation.opacity], [0.9, 0.0])
+        expect ([(applyAll (theme, "font-mono")).text.family, (applyAll (theme, "font-sans")).text.family], ["Geist Mono", "sans"])
+        expect ([(applyAll (theme, "scale-90")).motion.animation.scale, (applyAll (theme, "fade-in")).motion.animation.opacity], [0.9, 0.0])
 
-    export runArbitrary () = match Themes::standard design::Light
-        Error msg => expect (msg, "")
-        Success theme => checkArbitrary theme
+    export runArbitrary () = withTheme (design::Light, checkArbitrary)
 
-    export runNova () = match Themes::standard design::Light
-        Error msg => expect (msg, "")
-        Success theme => checkNova theme
+    export runNova () = withTheme (design::Light, checkNova)
 
     export runVariants () =
         allVars = [
-        ["not-last"], ["first"], ["active"], ["active", "not-aria-[haspopup]"], ["supports-backdrop-filter"],
-        ["data-open"], ["data-closed"], ["data-popup-open"], ["data-entering"], ["data-exiting"],
-        ["data-starting-style"], ["data-ending-style"], ["data-checked"], ["aria-checked"], ["data-unchecked"],
-        ["not-data-checked"], ["data-selected"], ["data-[selected]"], ["not-data-selected"], ["data-active"],
-        ["data-[active=true]"], ["aria-pressed"], ["aria-expanded"], ["data-disabled"], ["peer-data-disabled"],
-        ["has-disabled"], ["data-invalid"], ["data-[invalid=true]"], ["has-aria-invalid"], ["data-focus-visible"],
-        ["data-focused"], ["data-highlighted"], ["focus-within"], ["has-focus"], ["has-[:focus-visible]"],
-        ["data-horizontal"], ["data-vertical"], ["data-inset"], ["data-placeholder"], ["data-empty"],
-        ["data-[placement=bottom]"], ["data-[state=hidden]"], ["data-[state=delayed-open]"], ["data-[state=collapsed]"],
-        ["has-data-checked"], ["has-data-selected"], ["has-[>input:focus-visible]"], ["has-[[data-slot][aria-invalid=true]]"],
-        ["has-[>button]"], ["not-data-[variant=destructive]"], ["not-has-[:disabled,[data-disabled]]"],
-        ["in-data-[slot=dialog-content]"], ["in-data-numbered"],
-        ["group-focus/dropdown-menu-item"], ["group-hover/item"], ["group-data-open/navigation-menu-trigger"],
-        ["group-data-closed/nav"], ["group-data-checked/questionnaire-choice"], ["group-data-unchecked/switch"],
-        ["group-data-focused/command-item"], ["group-data-empty/combobox-content"],
-        ["group-data-horizontal/tabs"], ["group-data-vertical/toggle-group"],
-        ["group-has-disabled/field"], ["group-has-[:focus-visible]/field-label"], ["group-has-[>svg]/alert"],
-        ["group-has-[>input]/input-group"], ["peer-hover/menu-button"], ["peer-data-active/menu-button"],
-        ["peer-data-[size=sm]/menu-button"], ["group-data-[variant=floating]"],
-        ["before"], ["**", "data-[slot=accordion-trigger-icon]"], ["*", "data-[slot=spinner]"],
-        ["*", "data-[slot=bubble-content]"], ["**", "data-[slot$=-item]"], ["*", "data-slot"],
-        ["[&>svg:not([class*='size-'])]"], ["[&_p:not(:last-child)]"], ["[&:has([data-slot=checkbox])]"],
-        ["[&_img]"], ["[a]"], ["[button]"], ["[button,a]"], ["[&>input]"], ["[&>kbd]"],
-        ["[&>[data-slot=bubble-content]:is(button,a):hover]"], ["[&:not(:has([popover]_:disabled))]"],
-        ["[[data-slot=code-block]>&]"], ["[[cmdk-group-heading]]"]]
-        skipped = filterList (allVars, \vs => (Variants::read (shadcn::CompAccordion, design::Dark, vs)).skipped)
-        expect (length skipped, 0)
-        expect ((Variants::read (shadcn::CompButton, design::Dark, ["bogus-variant"])).skipped, true)
-        expect ((Variants::read (shadcn::CompButton, design::Dark, ["group-bogus/x"])).skipped, true)
-        match Themes::standard design::Light
-            Error msg => expect (msg, "")
-            Success theme =>
-                btn = shadcn::Anatomy::part (shadcn::OfButton(_0 = shadcn::ButtonRoot), None, design::Button, "active:translate-y-px not-last:border-b")
-                prep = Cascade::prepare (theme, 1024, shadcn::CompAccordion, [btn], btn, [shadcn::LastIs(_0 = false)])
-                restStyle = Cascade::paint (prep, States::rest ())
-                pressedStyle = Cascade::paint (prep, States::pressed)
-                expect ([restStyle.shift.y.points, pressedStyle.shift.y.points, restStyle.border.widths.bottom], [0.0, 1.0, 1.0])
-                attrPart = shadcn::Anatomy::part (shadcn::OfLabel, None, design::Group, "data-[foo=bar]:p-4 not-data-[foo=bar]:p-2")
-                attrPrep = Cascade::prepare (theme, 1024, shadcn::CompLabel, [attrPart], attrPart, [])
-                attrPainted = Cascade::paint (attrPrep, States::rest ())
-                expect (attrPainted.padding.top, 8.0)
+            ["not-last"], ["first"], ["active"], ["active", "not-aria-[haspopup]"], ["supports-backdrop-filter"],
+            ["data-open"], ["data-closed"], ["data-popup-open"], ["data-entering"], ["data-exiting"],
+            ["data-starting-style"], ["data-ending-style"], ["data-checked"], ["aria-checked"], ["data-unchecked"],
+            ["not-data-checked"], ["data-selected"], ["data-[selected]"], ["not-data-selected"], ["data-active"],
+            ["data-[active=true]"], ["aria-pressed"], ["aria-expanded"], ["data-disabled"], ["peer-data-disabled"],
+            ["has-disabled"], ["data-invalid"], ["data-[invalid=true]"], ["has-aria-invalid"], ["data-focus-visible"],
+            ["data-focused"], ["data-highlighted"], ["focus-within"], ["has-focus"], ["has-[:focus-visible]"],
+            ["data-horizontal"], ["data-vertical"], ["data-inset"], ["data-placeholder"], ["data-empty"],
+            ["data-[placement=bottom]"], ["data-[state=hidden]"], ["data-[state=delayed-open]"], ["data-[state=collapsed]"],
+            ["has-data-checked"], ["has-data-selected"], ["has-[>input:focus-visible]"], ["has-[[data-slot][aria-invalid=true]]"],
+            ["has-[>button]"], ["not-data-[variant=destructive]"], ["not-has-[:disabled,[data-disabled]]"],
+            ["in-data-[slot=dialog-content]"], ["in-data-numbered"],
+            ["group-focus/dropdown-menu-item"], ["group-hover/item"], ["group-data-open/navigation-menu-trigger"],
+            ["group-data-closed/nav"], ["group-data-checked/questionnaire-choice"], ["group-data-unchecked/switch"],
+            ["group-data-focused/command-item"], ["group-data-empty/combobox-content"],
+            ["group-data-horizontal/tabs"], ["group-data-vertical/toggle-group"],
+            ["group-has-disabled/field"], ["group-has-[:focus-visible]/field-label"], ["group-has-[>svg]/alert"],
+            ["group-has-[>input]/input-group"], ["peer-hover/menu-button"], ["peer-data-active/menu-button"],
+            ["peer-data-[size=sm]/menu-button"], ["group-data-[variant=floating]"],
+            ["before"], ["**", "data-[slot=accordion-trigger-icon]"], ["*", "data-[slot=spinner]"],
+            ["*", "data-[slot=bubble-content]"], ["**", "data-[slot$=-item]"], ["*", "data-slot"],
+            ["[&>svg:not([class*='size-'])]"], ["[&_p:not(:last-child)]"], ["[&:has([data-slot=checkbox])]"],
+            ["[&_img]"], ["[a]"], ["[button]"], ["[button,a]"], ["[&>input]"], ["[&>kbd]"],
+            ["[&>[data-slot=bubble-content]:is(button,a):hover]"], ["[&:not(:has([popover]_:disabled))]"],
+            ["[[data-slot=code-block]>&]"], ["[[cmdk-group-heading]]"]
+        ]
+        expect (length (filterList (allVars, \vs => (Variants::read (shadcn::CompAccordion, design::Dark, vs)).skipped)), 0)
+        forEachList ([["bogus-variant"], ["group-bogus/x"]], \vs =>
+            expect ((Variants::read (shadcn::CompButton, design::Dark, vs)).skipped, true))
+        withTheme (design::Light, \theme =>
+            btn = shadcn::Anatomy::part (shadcn::OfButton(_0 = shadcn::ButtonRoot), None, design::Button, "active:translate-y-px not-last:border-b")
+            prep = Cascade::prepare (theme, 1024, shadcn::CompAccordion, [btn], btn, [shadcn::LastIs(_0 = false)])
+            restStyle = Cascade::paint (prep, States::rest ())
+            pressedStyle = Cascade::paint (prep, States::pressed)
+            expect ([restStyle.shift.y.points, pressedStyle.shift.y.points, restStyle.border.widths.bottom], [0.0, 1.0, 1.0])
+            attrPart = shadcn::Anatomy::part (shadcn::OfLabel, None, design::Group, "data-[foo=bar]:p-4 not-data-[foo=bar]:p-2")
+            attrPainted = Cascade::paint (Cascade::prepare (theme, 1024, shadcn::CompLabel, [attrPart], attrPart, []), States::rest ())
+            expect (attrPainted.padding.top, 8.0))

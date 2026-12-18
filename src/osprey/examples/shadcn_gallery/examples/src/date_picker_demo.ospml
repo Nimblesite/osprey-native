@@ -1,0 +1,14 @@
+// Upstream's examples/base/date-picker-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::DatePicker
+import shadcn_ui::Elements
+
+(** A date picker with a trailing chevron. *)
+module DatePickerDemo
+    (** What the example shows. *)
+    export view () =
+        chevron = Elements::so (Elements::icon (shadcn_ui::IconChevronDown, ""), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)
+        match DatePicker::popup (CalendarBasic::example (), "Pick a date", "w-[212px] justify-between text-left data-[empty=true]:text-muted-foreground", [chevron], [])
+            Success date => date
+            Error message => Elements::said message

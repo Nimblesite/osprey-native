@@ -1,0 +1,52 @@
+// Upstream's examples/base/command-scrollable.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Command
+
+(** Upstream's `command-scrollable`. *)
+module CommandScrollable
+    (** The `Navigation` group. *)
+    navigation () = Command::group ("Navigation", [
+        CommandLocalized::withShortcut (shadcn_ui::IconHouse, "Home", "⌘H"),
+        CommandLocalized::withShortcut (shadcn_ui::IconInbox, "Inbox", "⌘I"),
+        CommandLocalized::withShortcut (shadcn_ui::IconFileText, "Documents", "⌘D"),
+        CommandLocalized::withShortcut (shadcn_ui::IconFolder, "Folders", "⌘F")
+    ])
+
+    (** The `Actions` group. *)
+    actions () = Command::group ("Actions", [
+        CommandLocalized::withShortcut (shadcn_ui::IconPlus, "New File", "⌘N"),
+        CommandLocalized::withShortcut (shadcn_ui::IconFolderPlus, "New Folder", "⇧⌘N"),
+        CommandLocalized::withShortcut (shadcn_ui::IconCopy, "Copy", "⌘C"),
+        CommandLocalized::withShortcut (shadcn_ui::IconScissors, "Cut", "⌘X"),
+        CommandLocalized::withShortcut (shadcn_ui::IconClipboardPaste, "Paste", "⌘V"),
+        CommandLocalized::withShortcut (shadcn_ui::IconTrash, "Delete", "⌫")
+    ])
+
+    (** The `View` group. *)
+    seeing () = Command::group ("View", [
+        CommandLocalized::withIcon (shadcn_ui::IconLayoutGrid, "Grid View"),
+        CommandLocalized::withIcon (shadcn_ui::IconList, "List View"),
+        CommandLocalized::withShortcut (shadcn_ui::IconZoomIn, "Zoom In", "⌘+"),
+        CommandLocalized::withShortcut (shadcn_ui::IconZoomOut, "Zoom Out", "⌘-")
+    ])
+
+    (** The `Account` group. *)
+    account () = Command::group ("Account", [
+        CommandLocalized::withShortcut (shadcn_ui::IconUser, "Profile", "⌘P"),
+        CommandLocalized::withShortcut (shadcn_ui::IconCreditCard, "Billing", "⌘B"),
+        CommandLocalized::withShortcut (shadcn_ui::IconSettings, "Settings", "⌘S"),
+        CommandLocalized::withIcon (shadcn_ui::IconBell, "Notifications"),
+        CommandLocalized::withIcon (shadcn_ui::IconCircleHelp, "Help & Support")
+    ])
+
+    (** The `Tools` group. *)
+    tools () = Command::group ("Tools", [
+        CommandLocalized::withIcon (shadcn_ui::IconCalculator, "Calculator"),
+        CommandLocalized::withIcon (shadcn_ui::IconCalendar, "Calendar"),
+        CommandLocalized::withIcon (shadcn_ui::IconImage, "Image Editor"),
+        CommandLocalized::withIcon (shadcn_ui::IconCode, "Code Editor")
+    ])
+
+    (** What the example shows. *)
+    export view () = CommandLocalized::dialog [navigation (), actions (), seeing (), account (), tools ()]

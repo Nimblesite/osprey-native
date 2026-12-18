@@ -1,0 +1,113 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/breadcrumb.tsx`.
+namespace shadcn_ui
+
+(** The way back up through the pages. *)
+module Breadcrumb
+    (** `<Breadcrumb>`: the list of the way, called "breadcrumb".
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Breadcrumb::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBreadcrumb]
+    ```
+    *)
+    export root kids = Elements::called (Slots::tagged (TagNav, SlotBreadcrumb, kids), "breadcrumb")
+
+    (** `<BreadcrumbList>`: the way, step by step.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Breadcrumb::list ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBreadcrumbList]
+    ```
+    *)
+    export list kids = Slots::tagged (TagOrdered, SlotBreadcrumbList, kids)
+
+    (** `<BreadcrumbItem>`: one step.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Breadcrumb::item ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBreadcrumbItem]
+    ```
+    *)
+    export item kids = Slots::tagged (TagRow, SlotBreadcrumbItem, kids)
+
+    (** `<BreadcrumbLink href>`: a step one can go back to.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Breadcrumb::link ("/docs/", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBreadcrumbLink]
+    ```
+    *)
+    export link (href, kids) =
+        one = Slots::tagged (TagLink, SlotBreadcrumbLink, kids)
+        Elements::named (one(href = href), LinkRole, "")
+
+    (** `<BreadcrumbPage>`: the step one stands on, which cannot be followed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Breadcrumb::page ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBreadcrumbPage]
+    ```
+    *)
+    export page kids =
+        one = Elements::named (Slots::span (SlotBreadcrumbPage, kids), LinkRole, "")
+        Elements::so (Elements::disabled (one, true), TraitAriaDisabled, ValTrue)
+
+    (** `<BreadcrumbSeparator>`: the mark between steps, a chevron right unless it holds one.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Breadcrumb::separator ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBreadcrumbSeparator]
+    ```
+    *)
+    export separator kids = Elements::so (Elements::named (Elements::part (TagRow, SlotBreadcrumbSeparator, [], if isEmpty kids => [Elements::icon (IconChevronRight, "rtl:rotate-180")] else kids), OtherRole, ""), TraitAriaHidden, ValTrue)
+
+    (** `<BreadcrumbEllipsis>`: steps left out, "More" to a screen reader.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Breadcrumb::ellipsis ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotBreadcrumbEllipsis]
+    ```
+    *)
+    export ellipsis () = Elements::so (Elements::named (Elements::part (TagSpan, SlotBreadcrumbEllipsis, [], [Elements::icon (IconEllipsis, ""), Elements::plain (TagSpan, "sr-only", [Elements::said "More"])]), OtherRole, ""), TraitAriaHidden, ValTrue)

@@ -1,0 +1,46 @@
+// [SHADCN-GALLERY-SAME] The frame upstream's page draws around an example.
+namespace shadcn_examples
+
+(** Puts an example in its frame. *)
+module Frame
+    (** The preview frame's default centering class. *)
+    export centered = "items-center "
+
+    framed classes = "relative flex h-72 w-full justify-center p-10 ${classes}"
+
+    (** The outer classes of the example at its occurrence on a page. *)
+    export classes (align, classes) =
+        placement = match align
+            "start" => "items-start"
+            "end" => "items-end"
+            _ => "items-center"
+        surface = replace classes "bg-surface" "[background-color:#f8f8f8]" ?: classes
+        "${placement} ${surface}"
+
+    (** `view` in the frame that upstream gives `classes`. *)
+    export around (preset, mirrored, classes, view) = Some(value = Exhibited(view = shadcn_ui::Elements::box (framed classes, [view]), preset = preset, mirrored = mirrored))
+
+    parseFrame spec =
+        parts = split spec "|" ?: []
+        kind = listGet parts 0 ?: ""
+        classes = listGet parts 1 ?: ""
+        preset = if kind == "rhea" || kind == "rheaRtl" => shadcn_ui::Rhea else shadcn_ui::Nova
+        mirrored = kind == "rtl" || kind == "rheaRtl"
+        PreviewFrame(preset = preset, mirrored = mirrored, classes = if classes == "" => centered else classes)
+
+    (** Builds the example at `slot` from compact frame specs, per-slot frame indices, and view constructors. *)
+    export at (specs : List<string>, indices : List<int>, views, slot) =
+        match listGet indices slot
+            Error _ => None
+            Success index => match listGet specs index
+                Error _ => None
+                Success spec => match listGet views slot
+                    Error _ => None
+                    Success build =>
+                        outfit = parseFrame spec
+                        around (outfit.preset, outfit.mirrored, outfit.classes, build ())
+
+    (** The same example in the frame, preset and direction of a particular page. *)
+    export presented (one : Exhibited, preset, mirrored, classes) =
+        view = one.view
+        one(view = view(classes = framed classes), preset = preset, mirrored = mirrored)

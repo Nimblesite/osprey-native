@@ -1,0 +1,32 @@
+// Upstream's examples/base/message-scroller-animation.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Select
+
+(** Upstream's `message-scroller-animation`. *)
+module MessageScrollerAnimation
+    (** The list of animation presets, with Fade chosen. *)
+    presets () = Select::chosen ("fade", [
+        Elements::called (Select::trigger ([], "", [Select::value [Elements::said "Fade"]]), "Animation preset"),
+        Select::beside (shadcn_ui::Above, shadcn_ui::AtStart, 4.0, 0.0, "", [
+            Select::group [
+                Select::textItem ("fade", "Fade"), Select::textItem ("slide-up", "Slide Up"), Select::textItem ("slide-side", "Slide Side"),
+                Select::textItem ("pop", "Pop"), Select::textItem ("spring-bounce", "Spring Bounce"), Select::textItem ("blur-fade", "Blur Fade"), Select::textItem ("scale-fade", "Scale Fade")
+            ]
+        ])
+    ])
+
+    (** What the example shows: no messages yet; the footer picks how the next one enters and sends it. *)
+    export view () = MessageScrollerDemo::cardDemo (
+        "Animation",
+        "Choose how user messages are animated when they are added to the conversation.",
+        Elements::styled (Card::action [Elements::disabled (Button::outlineIcon (shadcn_ui::IconRotateCcw, "Reset animated messages"), true)], "flex items-center gap-2"),
+        "No Messages Yet",
+        "Click the button below to send the first message.",
+        Elements::styled (Card::footer [presets (), MessageScrollerDemo::sendIconButton ()], "border-t"),
+        "mx-auto max-w-sm px-0.5 text-center text-xs text-balance text-muted-foreground",
+        "Select an animation then click send to see it in action."
+    )

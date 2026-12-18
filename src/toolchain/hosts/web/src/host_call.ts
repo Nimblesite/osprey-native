@@ -22,9 +22,8 @@ function openUrl(ask: Ask): Completion {
     throw new Error("open-url has no valid url");
   }
   if (url.protocol !== "https:") throw new Error("Only https URLs open");
-  if (window.open(url.href, "_blank", "noopener,noreferrer") === null) {
-    throw new Error(`Could not open ${address}`);
-  }
+  // The call completes when dispatched. A successful noopener open also returns null.
+  window.open(url.href, "_blank", "noopener,noreferrer");
   return { detail: "{}" };
 }
 

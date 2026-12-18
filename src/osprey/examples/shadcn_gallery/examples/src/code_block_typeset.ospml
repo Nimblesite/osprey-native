@@ -1,0 +1,18 @@
+// Upstream's examples/base/code-block-typeset.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-typeset`. *)
+module CodeBlockTypeset
+    (** What the example shows: prose set around a block of code. *)
+    export view () = Elements::box ("typeset w-full max-w-md", [
+        TypographySamples::heading ("", "Stream a response"),
+        CodeSamples::proseCode ("Create a route handler that calls ", "streamText", " and returns the stream to the client."),
+        CodeBlock::root ([], [
+            CodeSamples::iconCopyHeader (shadcn_ui::IconFileCode, "app/api/chat/route.ts", CodeSamples::route ()),
+            CodeBlock::numbered (CodeSamples::routeLines ())
+        ]),
+        CodeSamples::proseCode ("The ", "useChat", " hook reads the stream on the client and renders the answer while it is written.")
+    ])

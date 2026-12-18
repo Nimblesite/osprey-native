@@ -4,11 +4,7 @@ namespace shadcn
 (** Dropdown Menu and Context Menu, which upstream styles alike but for a label's ink and a submenu's gap. *)
 module Menus
     // An item that shows `mark.icon` while it is chosen.
-    marked (mark : MenuMark, content, role, iconCls) = [
-    Anatomy::child (mark.item, content, role, "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"),
-    Anatomy::child (mark.indicator, mark.item, design::Presentation, "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center"),
-    Anatomy::svg (mark.icon, mark.item, iconCls)
-    ]
+    marked (mark : MenuMark, content, role, iconCls) = listPrepend (Anatomy::marked (mark.indicator, mark.item, "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center", mark.icon, iconCls)) (Anatomy::child (mark.item, content, role, "relative flex cursor-default items-center gap-2 rounded-sm py-1.5 pr-2 pl-8 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"))
 
     // Pointing at an item focuses it. `inset` lines an item up with those that have an indicator.
     menuSheet (comp, slots : MenuSlots, labelCls, triggerCls, arrowCls) = Anatomy::sheet (comp, design::Overlay, design::Tapped, [design::Hover, design::FocusVisible, design::Selected, design::Open, design::Disabled], Anatomy::joined [
@@ -29,13 +25,14 @@ module Menus
     ]
     ])
 
-    dropdownSlots () =
-        of = \p => OfDropdownMenu(_0 = p)
-        MenuSlots(content = of DropdownMenuContent, item = of DropdownMenuItem, itemIcon = of DropdownMenuItemIcon, shortcut = of DropdownMenuShortcut, checkbox = MenuMark(item = of DropdownMenuCheckboxItem, indicator = of DropdownMenuCheckboxItemIndicator, icon = of DropdownMenuCheckboxItemIcon), radio = MenuMark(item = of DropdownMenuRadioItem, indicator = of DropdownMenuRadioItemIndicator, icon = of DropdownMenuRadioItemIcon), label = of DropdownMenuLabel, separator = of DropdownMenuSeparator, subTrigger = of DropdownMenuSubTrigger, subTriggerIcon = of DropdownMenuSubTriggerIcon, subContent = of DropdownMenuSubContent)
+    slotsOf parts =
+        fallback = OfDropdownMenu(_0 = DropdownMenuContent)
+        at = \i => listGet parts i ?: fallback
+        MenuSlots(content = at 0, item = at 1, itemIcon = at 2, shortcut = at 3, checkbox = MenuMark(item = at 4, indicator = at 5, icon = at 6), radio = MenuMark(item = at 7, indicator = at 8, icon = at 9), label = at 10, separator = at 11, subTrigger = at 12, subTriggerIcon = at 13, subContent = at 14)
 
-    contextSlots () =
-        of = \p => OfContextMenu(_0 = p)
-        MenuSlots(content = of ContextMenuContent, item = of ContextMenuItem, itemIcon = of ContextMenuItemIcon, shortcut = of ContextMenuShortcut, checkbox = MenuMark(item = of ContextMenuCheckboxItem, indicator = of ContextMenuCheckboxItemIndicator, icon = of ContextMenuCheckboxItemIcon), radio = MenuMark(item = of ContextMenuRadioItem, indicator = of ContextMenuRadioItemIndicator, icon = of ContextMenuRadioItemIcon), label = of ContextMenuLabel, separator = of ContextMenuSeparator, subTrigger = of ContextMenuSubTrigger, subTriggerIcon = of ContextMenuSubTriggerIcon, subContent = of ContextMenuSubContent)
+    dropdownSlots () = slotsOf (mapList ([DropdownMenuContent, DropdownMenuItem, DropdownMenuItemIcon, DropdownMenuShortcut, DropdownMenuCheckboxItem, DropdownMenuCheckboxItemIndicator, DropdownMenuCheckboxItemIcon, DropdownMenuRadioItem, DropdownMenuRadioItemIndicator, DropdownMenuRadioItemIcon, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSubTrigger, DropdownMenuSubTriggerIcon, DropdownMenuSubContent], \p => OfDropdownMenu(_0 = p)))
+
+    contextSlots () = slotsOf (mapList ([ContextMenuContent, ContextMenuItem, ContextMenuItemIcon, ContextMenuShortcut, ContextMenuCheckboxItem, ContextMenuCheckboxItemIndicator, ContextMenuCheckboxItemIcon, ContextMenuRadioItem, ContextMenuRadioItemIndicator, ContextMenuRadioItemIcon, ContextMenuLabel, ContextMenuSeparator, ContextMenuSubTrigger, ContextMenuSubTriggerIcon, ContextMenuSubContent], \p => OfContextMenu(_0 = p)))
 
     dropdownMenu () = menuSheet (CompDropdownMenu, dropdownSlots (), "px-2 py-1.5 text-sm font-medium data-[inset]:pl-8", "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[inset]:pl-8 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground", "ml-auto size-4")
 

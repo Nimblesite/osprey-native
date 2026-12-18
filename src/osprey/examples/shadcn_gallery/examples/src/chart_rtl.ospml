@@ -1,0 +1,23 @@
+// Upstream's examples/base/chart-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Chart
+
+(** Monthly desktop and mobile visits in the Arabic preview. *)
+module ChartRtl
+    localized (rows : List<shadcn_ui::ChartDatum>, labels) = match rows
+        [] => []
+        [one, ...rest] => match labels
+            [[title, short], ...others] =>
+                listPrepend (localized (rest, others)) (one(label = short, title = Some(value = title)))
+            _ => rows
+
+    (** What the example shows. *)
+    export view () =
+        original = ChartExample::model (true, true)
+        series = [
+        shadcn_ui::ChartSeries(label = "سطح المكتب", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart2)),
+        shadcn_ui::ChartSeries(label = "الجوال", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1))
+        ]
+        data = localized (original.data, [["يناير", "ينا"], ["فبراير", "فبر"], ["مارس", "مار"], ["أبريل", "أبر"], ["مايو", "ماي"], ["يونيو", "يون"]])
+        Chart::interactive (original(series = series, data = data, mirrored = true), true, "زيارات سطح المكتب والجوال", ChartExample::classes ())

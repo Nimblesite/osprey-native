@@ -41,7 +41,7 @@ A golden test compares the new screenshot with the saved one. A stated percentag
 test **fails**.
 
 - **[NATIVE-GOLDENS-COMPARE-ONE]** One comparison serves every host and suite: the Rust crate
-  `src/toolchain/hosts/goldens`. `osprey-native goldens <shots> <goldens> [--allow 0.1%] [--shade 4] [--update]` runs it
+  `src/toolchain/hosts/goldens`. `osprey-native goldens <shots> <goldens> [--allow 0.1%] [--shade 4] [--of-ink] [--update]` runs it
   from any script; `uitest::Goldens` in `@osprey/uitest` runs it from an Osprey test; FerroUI's host links it. ❌ a second
   comparer in any language. WinUI (`goldens.ps1`), SwiftUI (`SelfTest.swift`), Android and iOS (ospreylang's
   `scripts/mobile/goldens.mjs`) and Talon's Playwright suite still carry their own.
@@ -49,6 +49,9 @@ test **fails**.
   when a suite states none. `--shade` is how far, of 255, a channel may move before its pixel counts; 4 when unstated. A
   suite states the smallest allowance that holds on its pinned environment, and raising one is a reviewed change. FerroUI's
   headless platform draws the same pixels every time, so its host allows 0.
+- **[NATIVE-GOLDENS-COMPARE-INK]** `--of-ink` takes the percentage of the pixels either picture draws on (a channel more than
+  `--shade` from the golden's first pixel, its ground), not of the whole frame: a sparse picture that lost what it draws
+  then fails. The shadcn gallery holds every shown example to upstream's own pixels this way ([SHADCN-GALLERY-GOLDENS]).
 - **[NATIVE-GOLDENS-COMPARE-FAILS]** These fail whatever the allowance: a shot with no golden, a golden with no shot, a
   changed size, a missing or damaged file, a folder with no shots, and a comparison that cannot run.
 - A failure says the percentage, the pixel count, the furthest channel and the area that differs, and writes

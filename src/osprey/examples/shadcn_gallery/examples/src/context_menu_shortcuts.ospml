@@ -1,0 +1,21 @@
+// Upstream's examples/base/context-menu-shortcuts.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Menus
+
+(** Upstream's `context-menu-shortcuts`. *)
+module ContextMenuShortcuts
+    (** What the example shows. *)
+    export view () = ContextMenuSamples::box ("", [
+        Menus::group shadcn_ui::MenuContext [
+            ContextMenuSamples::shortcut ("Back", "⌘["),
+            Elements::disabled (ContextMenuSamples::shortcut ("Forward", "⌘]"), true),
+            ContextMenuSamples::shortcut ("Reload", "⌘R")
+        ],
+        Menus::separator shadcn_ui::MenuContext,
+        Menus::group shadcn_ui::MenuContext [
+            ContextMenuSamples::shortcut ("Save", "⌘S"),
+            ContextMenuSamples::shortcut ("Save As...", "⇧⌘S")
+        ]
+    ])

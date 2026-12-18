@@ -1,0 +1,30 @@
+// Upstream's examples/base/drawer-dialog.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Label
+import shadcn_ui::Modals
+
+(** Upstream's `drawer-dialog` at desktop width. *)
+module DrawerDialog
+    (** What the example shows. *)
+    export view () = Modals::root shadcn_ui::ModalDialog [
+        Modals::trigger shadcn_ui::ModalDialog (Button::root ([Button::outline ()], [Elements::said "Edit Profile"])),
+        Dialog::content ("shadow-none sm:max-w-[425px]", [
+            Modals::headed shadcn_ui::ModalDialog ("Edit profile", "Make changes to your profile here. Click save when you're done."),
+            Elements::plain (shadcn_ui::TagForm, "grid items-start gap-6", [
+                Elements::box ("grid gap-3", [
+                    Label::root [Elements::said "Email"],
+                    Input::filled ("Email", "shadcn@example.com")
+                ]),
+                Elements::box ("grid gap-3", [
+                    Label::root [Elements::said "Username"],
+                    Input::filled ("Username", "@shadcn")
+                ]),
+                Button::root ([], [Elements::said "Save changes"])
+            ])
+        ])
+    ]

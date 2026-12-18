@@ -1,0 +1,50 @@
+// Upstream's examples/base/questionnaire-validation.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
+
+(** A response form that requires complete answers for a public audience. *)
+module QuestionnaireValidation
+    step (key, name, notes, options) =
+        meter = Card::action [Elements::styled (Questionnaire::compactProgress (), "min-w-0")]
+        heading = Card::header [Questionnaire::title [Elements::said name], Questionnaire::description [Elements::said notes], meter]
+        contents = Card::content [Questionnaire::choices options, Questionnaire::validation ()]
+        item = Questionnaire::flagIssue (Questionnaire::item [heading, contents])
+        Questionnaire::panel (item, key)
+
+    detail () = step (1, "How much detail should the answer include?", "Choose the response depth.", [
+        Questionnaire::choiceFor (1, 10, "Concise summary"), Questionnaire::choiceFor (1, 11, "Complete answer")
+    ])
+
+    audience () = step (2, "Who will read the answer?", "Public answers require complete context.", [
+        Questionnaire::choiceFor (2, 20, "My team"), Questionnaire::choiceFor (2, 21, "Public audience")
+    ])
+
+    footer () = Card::footer [
+        Questionnaire::panel (Questionnaire::actions [QuestionnaireSteps::next ()], 1),
+        Questionnaire::panel (Questionnaire::actions [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Validate answers"], 2)
+    ]
+
+    notice () =
+        value = Questionnaire::summaryChoice
+        Questionnaire::notification ("Agent response configured", [
+            Questionnaire::summaryField (1, "Detail", [value (10, "summary"), value (11, "complete")]),
+            Questionnaire::summaryField (2, "Audience", [value (20, "team"), value (21, "public")])
+        ])
+
+    requiresContext () =
+        short = shadcn_ui::QuestionnaireCondition(question = 1, choice = 10)
+        world = shadcn_ui::QuestionnaireCondition(question = 2, choice = 21)
+        shadcn_ui::QuestionnaireRule(whenever = [short, world], revise = 1, message = "Public answers need enough context. Choose a complete answer.")
+
+    (** What the example shows. *)
+    export view () =
+        questions = [Questionnaire::singleQuestion (1, true, [10, 11]), Questionnaire::singleQuestion (2, true, [20, 21])]
+        card = Elements::styled (Card::root ([], [detail (), audience (), footer ()]), "w-full")
+        form = Elements::styled (Questionnaire::root [card, notice ()], "mx-auto max-w-md")
+        match Questionnaire::withRules (questions, 1, [], [requiresContext ()], form)
+            Error message => Elements::said message
+            Success field => field

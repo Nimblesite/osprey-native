@@ -91,22 +91,21 @@ test ("every choice changes the theme it names and nothing else", \() => ui::Run
         check mood mood (recipe ()).mood)
     expect ((recipe ()).picked, "Default button")
     expect ((recipe ()).dark, false)
-    choose ("Dark appearance", "true")
-    expect ((recipe ()).dark, true)
-    choose ("Dark appearance", "false")
-    expect ((recipe ()).dark, false)
+    forEachList ([true, false], \dark =>
+        choose ("Dark appearance", toString dark)
+        expect ((recipe ()).dark, dark))
     expect ((recipe ()).hue, 135)))
+
+expectShown (label, want) = expect (shown label, want)
 
 test ("a brand nobody can read is named, offered a mend, and mended to the nearest lightness", \() => ui::Runtime::checked (\() =>
     started ()
     choose ("Hue", "90")
     choose ("Lightness", "60")
-    expect (shown "Too faint", true)
-    expect (shown mendIt, true)
+    forEachList (["Too faint", mendIt], \s => expectShown (s, true))
     tap mendIt
-    expect (shown mendIt, false)
-    expect (shown "Readable", true)
-    expect (shown "Every component is readable", true)
+    expectShown (mendIt, false)
+    forEachList (["Readable", "Every component is readable"], \s => expectShown (s, true))
     expect ((recipe ()).hue, 90)
     expect ((recipe ()).chroma, 20)
     expect ((recipe ()).lightness < 60 && (recipe ()).lightness > 40, true)

@@ -1,0 +1,88 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/toggle.tsx`.
+namespace shadcn_ui
+
+(** A two-state button that can be pressed or unpressed. *)
+module Toggle
+    (** `variant="outline"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Toggle::outline ())
+    ```
+
+    ```output
+    PropToggleVariant { _0: ToggleVariantOutline }
+    ```
+    *)
+    export outline () = PropToggleVariant(_0 = ToggleVariantOutline)
+
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Toggle::sm ())
+    ```
+
+    ```output
+    PropToggleSize { _0: ToggleSizeSm }
+    ```
+    *)
+    export sm () = PropToggleSize(_0 = ToggleSizeSm)
+
+    (** `size="lg"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Toggle::lg ())
+    ```
+
+    ```output
+    PropToggleSize { _0: ToggleSizeLg }
+    ```
+    *)
+    export lg () = PropToggleSize(_0 = ToggleSizeLg)
+
+    usual () = [PropToggleVariant(_0 = ToggleVariantDefault), PropToggleSize(_0 = ToggleSizeDefault)]
+
+    keeper () = Nearest(part = ComponentToggle)
+
+    onTraits () = [Trait(name = TraitDataPressed, value = ValPresent), Trait(name = TraitAriaPressed, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitAriaPressed, value = ValFalse)]
+
+    build (props, start, kids) =
+        base = Elements::named (Elements::part (TagButton, SlotToggle, Elements::orElse (props, usual ()), kids), ButtonRole, "")
+        kept = Elements::keeping (base, keeper (), start)
+        clickable = Elements::pressing (kept, keeper (), Flip, On)
+        Elements::marked (clickable, keeper (), On, Selected, onTraits (), offTraits ())
+
+    (** `<Toggle variant size>`: starts unpressed and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Toggle::root ([], [shadcn_ui::Elements::said "Bold"])).role
+    ```
+
+    ```output
+    ButtonRole
+    ```
+    *)
+    export root (props, kids) = build (props, [], kids)
+
+    (** `<Toggle defaultPressed variant size>`: starts pressed and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Toggle::pressed ([shadcn_ui::Toggle::outline ()], [shadcn_ui::Elements::said "Bold"])).role
+    ```
+
+    ```output
+    ButtonRole
+    ```
+    *)
+    export pressed (props, kids) = build (props, [On], kids)

@@ -1,0 +1,156 @@
+// [SHADCN-COMPONENTS] A package consumer lays out the same chart at two widths.
+namespace shadcnuitests
+
+module ChartJourney
+    export settingOf (theme : shadcn::Theme, wide, tall) = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = theme.appearance == design::Dark, wide = wide, tall = tall, mirrored = false)
+
+    export areaOf (wide, tall) = shadcn_ui::Area(left = 0.0, top = 0.0, wide = wide, tall = tall)
+
+    export tapPoint (mounted, window, x, y) =
+        down = shadcn_ui::Mounting::pointed (mounted, window, x, y, false, true)
+        shadcn_ui::Mounting::pointed (down, window, x, y, true, false)
+
+    export tapControl (mounted, window, control : ui::Accessible) = tapPoint (mounted, window, control.accessLeft + control.accessWidth / 2.0, control.accessTop + control.accessHeight / 2.0)
+
+    datum (label, values) = shadcn_ui::ChartDatum(label = label, title = None, values = values)
+
+    sample () =
+        points = [datum ("May", [120.0, 60.0]), datum ("June", [90.0, 150.0])]
+        accent = shadcn_ui::ChartAppearance(light = design::Colours::solid (37, 99, 235), dark = design::Colours::solid (96, 165, 250))
+        series = [shadcn_ui::ChartSeries(label = "Desktop", colour = shadcn_ui::ChartToken(token = shadcn::TokenChart1)), shadcn_ui::ChartSeries(label = "Mobile", colour = accent)]
+        axis = shadcn_ui::ChartAxis(labels = true, tall = 26.0, tickMargin = 10.0, minimumGap = 0.0)
+        margins = shadcn_ui::ChartMargins(top = 5.0, right = 5.0, bottom = 5.0, left = 5.0)
+        shadcn_ui::ChartPlot(series = series, data = points, margins = margins, axis = axis, grid = true, radius = 4.0, mirrored = false, least = 0.0, most = 200.0, ticks = [0.0, 100.0, 200.0])
+
+    render (theme, model, width, legend) =
+        figure = shadcn_ui::Living::numbered (shadcn_ui::Chart::figure (model, legend, "Visits in May and June", "w-full h-[200px] aspect-auto"), 0)
+        setting = settingOf (theme, width, 900.0)
+        wardrobe = shadcn_ui::Dressing::wardrobe (setting, figure, [])
+        piece = shadcn_ui::Dressing::piece (setting, figure, wardrobe)
+        ink = design::Colours::clear ()
+        grown = shadcn_ui::Growing::grown (wardrobe, ink, design::Styles::plain ink, piece)
+        box = shadcn_ui::Arranging::stage (grown, width, None)
+        touch = shadcn_ui::Touch(over = [], held = -1, clock = 0.0, point = None)
+        expect (box.wide, width)
+        expect (box.tall, 200.0)
+        shadcn_ui::Panes::drawn (theme, shadcn_ui::Dressing::arts figure, touch, box, 0.0, 0.0, 0)
+
+    geometry (model, width) =
+        frame = areaOf (width, 200.0)
+        match shadcn_ui::Chart::laid (model, frame)
+            Error message => expect (message, "chart geometry at the supplied width")
+            Success place =>
+                expect (place.plot.wide, width - 10.0)
+                expect (structuralEquals (shadcn_ui::Chart::band (place, 6.0, 6.0), Some(value = 0)), true)
+                expect (structuralEquals (shadcn_ui::Chart::band (place, width - 6.0, 6.0), Some(value = 1)), true)
+                expect (length place.bars, 4)
+
+    rejected (model, expected) =
+        frame = areaOf (310.0, 146.0)
+        match shadcn_ui::Chart::laid (model, frame)
+            Error message => expect (message, expected)
+            Success _ => expect ("accepted", expected)
+
+    invalidCases model =
+        rejected (model(least = 10.0), "the domain from 10.0 to 200.0 leaves out zero, where a bar begins")
+        rejected (model(most = 0.0), "the domain from 0.0 to 0.0 is empty")
+        rejected (model(ticks = [201.0]), "the tick 201.0 lies outside the domain")
+        rejected (model(data = [datum ("May", [1.0])]), "the row `May` has 1 values for 2 series")
+        rejected (model(data = [datum ("May", [1.0, 2.0, 3.0])]), "the row `May` has 3 values for 2 series")
+        rejected (model(series = []), "the chart has rows but no series")
+
+    hoverAt (mounted, window, x) = shadcn_ui::Mounting::pointed (mounted, window, x, 30.0, false, false)
+
+    hovered (theme, model) =
+        chart = shadcn_ui::Chart::interactive (model, false, "Visits in May and June", "w-full h-[200px] aspect-auto")
+        setting = settingOf (theme, 240.0, 240.0)
+        window = areaOf (240.0, 240.0)
+        mounted = shadcn_ui::Mounting::begun (setting, "Chart of visits", chart, 0.0, 0.0, 240.0)
+        resting = shadcn_ui::Mounting::drawn (mounted, 0.0)
+        first = hoverAt (mounted, window, 25.0)
+        shown = shadcn_ui::Mounting::drawn (first, 0.0)
+        expect (length shown > length resting, true)
+        second = hoverAt (first, window, 205.0)
+        expect (structuralEquals (shadcn_ui::Mounting::drawn (second, 0.0), shown), false)
+        outside = hoverAt (second, window, 245.0)
+        expect (structuralEquals (shadcn_ui::Mounting::drawn (outside, 0.0), resting), true)
+
+    denseAxis (theme, model : shadcn_ui::ChartPlot) =
+        axis = model.axis
+        sparse = model(axis = axis(minimumGap = 300.0))
+        expect (length (render (theme, sparse, 240.0, false)), 8)
+
+    tooltip (theme, tip) =
+        name = "Monthly visits by browser"
+        view = shadcn_ui::ChartTooltip::view (tip, name, "h-16 w-32")
+        setting = settingOf (theme, 128.0, 96.0)
+        surface = shadcn_ui::Mounting::begun (setting, name, view, 0.0, 0.0, 128.0)
+        expect (surface.root.label, name)
+        shadcn_ui::Mounting::drawn (surface, 0.0)
+
+    indicators (theme, model : shadcn_ui::ChartPlot) =
+        tip = shadcn_ui::ChartTooltipView(heading = None, indicator = shadcn_ui::ChartDot, series = model.series, values = [1286.0, 1000.0])
+        dots = tooltip (theme, tip)
+        lines = tooltip (theme, tip(indicator = shadcn_ui::ChartLine))
+        dashed = tooltip (theme, tip(indicator = shadcn_ui::ChartDash))
+        expect (!isEmpty dots, true)
+        expect (length dots, length lines)
+        expect (length dashed, satAdd (length dots) 2)
+        expect (structuralEquals (dots, lines), false)
+        expect (shadcn_ui::ChartTooltip::amount 1286.0, "1,286")
+        expect (shadcn_ui::ChartTooltip::amount (-1000200.0), "-1,000,200")
+
+    selected mounted = mapList (filterList (shadcn_ui::Mounting::controls mounted, \control => control.accessSelected), \control => control.accessLabel)
+
+    press (mounted, window, label) = match filterList (shadcn_ui::Mounting::controls mounted, \control => control.accessLabel == label)
+        [control] => tapControl (mounted, window, control)
+        _ =>
+            expect (label, "an accessible chart choice")
+            mounted
+
+    marks mounted = foldList (mounted.arts, [], \(all, art : shadcn_ui::NumberedArt) => listConcat all art.art.marks)
+
+    expectPlot (mounted, expected) = match marks mounted
+        [shadcn_ui::ChartDrawing plot _ true] => expect (structuralEquals (plot, expected), true)
+        _ => expect ("the card drew a different set of marks", "one interactive chart")
+
+    expectChart (mounted, label, expected) =
+        expect (selected mounted, [label])
+        expectPlot (mounted, expected)
+
+    switchChart (mounted, window, label, expected) =
+        next = press (mounted, window, label)
+        expectChart (next, label, expected)
+        next
+
+    switching (theme, model) =
+        narrow = model(data = [datum ("May", [12.0, 24.0])])
+        desktop = shadcn_ui::ChartCardPlot(label = "Desktop", accessibleLabel = "Desktop visits", plot = model)
+        mobile = shadcn_ui::ChartCardPlot(label = "Mobile", accessibleLabel = "Mobile visits", plot = narrow)
+        card = shadcn_ui::ChartCard::root ("Visits", "A month of traffic", desktop, [mobile])
+        setting = settingOf (theme, 638.0, 900.0)
+        window = areaOf (setting.wide, setting.tall)
+        first = shadcn_ui::Mounting::begun (setting, "Visits", card, 0.0, 0.0, setting.wide)
+        desktopLabel = "Desktop 420"
+        mobileLabel = "Mobile 36"
+        expectChart (first, desktopLabel, model)
+        second = switchChart (first, window, mobileLabel, narrow)
+        expect (selected (press (second, window, mobileLabel)), [mobileLabel])
+        _ = switchChart (second, window, desktopLabel, model)
+
+    themed (model, appearance) = match shadcn::Themes::standard appearance
+        Error message => expect (message, "a light theme")
+        Success theme =>
+            hovered (theme, model)
+            switching (theme, model)
+            denseAxis (theme, model)
+            indicators (theme, model)
+            forEachList [240.0, 480.0] (\width =>
+                geometry (model, width)
+                forEachList ([{ legend = false, n = 9 }, { legend = true, n = 13 }], \row =>
+                    expect (length (render (theme, model, width, row.legend)), row.n)))
+
+    export run () =
+        model = sample ()
+        invalidCases model
+        forEachList [design::Light, design::Dark] (\appearance => themed (model, appearance))

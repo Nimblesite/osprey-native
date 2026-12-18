@@ -35,7 +35,7 @@ const USAGE: &str = "usage:
   osprey-native run [--host <host>] [-- args]    build the application and open it in the host
   osprey-native build [--host <host>]            build the application for the host
   osprey-native hosts [list|add <host>|remove <host>]
-  osprey-native goldens <shots> <goldens> [--allow 0.1%] [--shade 4] [--update]
+  osprey-native goldens <shots> <goldens> [--allow 0.1%] [--shade 4] [--of-ink] [--update]
                                                  hold new screenshots to saved ones
   osprey-native doctor                           say what each host needs on this machine
   osprey-native --version";

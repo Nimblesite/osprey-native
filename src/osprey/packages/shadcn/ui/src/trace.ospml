@@ -1,0 +1,270 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/trace.tsx`.
+namespace shadcn_ui
+
+(** The steps of a run: lines with an icon, a title and how long each took, some opening onto their output. *)
+module Trace
+    disclosure () = Nearest(part = ComponentCollapsible)
+
+    (** `<Trace>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTrace]
+    ```
+    *)
+    export root kids = Slots::div (SlotTrace, kids)
+
+    (** `<TraceLine>`: a step that is neither running, failed nor waiting.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::line ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceLine]
+    ```
+    *)
+    export line kids = Slots::span (SlotTraceLine, kids)
+
+    (** `<TraceLine status="running">`: its title shimmers while it runs.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::running ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceLine]
+    ```
+    *)
+    export running kids = Elements::so (line kids, TraitDataStatus, ValRunning)
+
+    (** `<TraceLine status="error">`: in the colour of a failure.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::failed ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceLine]
+    ```
+    *)
+    export failed kids = Elements::so (line kids, TraitDataStatus, ValError)
+
+    (** `<TraceLine status="pending">`: faint until its turn comes.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::pending ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceLine]
+    ```
+    *)
+    export pending kids = Elements::so (line kids, TraitDataStatus, ValPending)
+
+    (** `<TraceIcon aria-hidden>`: the step's picture, which a screen reader passes over.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::icon ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceIcon]
+    ```
+    *)
+    export icon kids = Elements::so (Slots::span (SlotTraceIcon, kids), TraitAriaHidden, ValTrue)
+
+    (** `<TraceTitle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceTitle]
+    ```
+    *)
+    export title kids = Slots::span (SlotTraceTitle, kids)
+
+    (** `<TraceDescription>`: how long the step took.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceDescription]
+    ```
+    *)
+    export description kids = Slots::span (SlotTraceDescription, kids)
+
+    (** `<TraceCollapsible>`: a step whose output shows when it is opened.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::collapsible ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCollapsible, SlotTraceCollapsible]
+    ```
+    *)
+    export collapsible kids = Elements::also (Collapsible::root ("", kids), SlotTraceCollapsible)
+
+    (** `<TraceCollapsible open={open}>`: a step whose output follows the state kept around it, as a controlled one does.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::lifted ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTraceCollapsible]
+    ```
+    *)
+    export lifted kids = Slots::div (SlotTraceCollapsible, kids)
+
+    (** Place controlled trace steps and their disclosure button in one scope.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::controlled ("flex flex-col", [shadcn_ui::Elements::said "Details"])
+    print view.classes
+    ```
+
+    ```output
+    flex flex-col
+    ```
+    *)
+    export controlled (classes, kids) = Elements::keeping (Elements::box (classes, kids), disclosure (), [])
+
+    (** A button for the controlled steps. The first two labels alternate before the shared suffix.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::opener ("Show", "Hide", " the build output")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export opener (closed, opened, suffix) =
+        button = Button::root ([Button::outline (), Button::sm ()], [
+            Collapsible::untilOpen (Elements::said closed),
+            Collapsible::whenOpen (Elements::said opened),
+            Elements::said suffix
+        ])
+        Elements::pressing (button, disclosure (), Flip, On)
+
+    (** Reveal a scripted question and its answer trace when the send button is pressed.
+
+    # Examples
+
+    ```osprey
+    demo () =
+        answer = shadcn_ui::Trace::line [shadcn_ui::Trace::title [shadcn_ui::Elements::said "Checked the logs"]]
+        page = shadcn_ui::Trace::conversation ("Send message", "What failed?", answer)
+        shadcn_ui::Elements::heard (shadcn_ui::Living::shown ([], page))
+    print (demo ())
+    ```
+
+    ```output
+    Send message
+    ```
+    *)
+    export conversation (sendLabel, questionText, answerTrace) =
+        question = Message::root ([Message::end ()], [
+            Message::content [Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said questionText]])]
+        ])
+        answer = Message::root ([], [Elements::styled (Message::content [root [answerTrace]], "gap-4")])
+        button = Elements::styled (Button::says ([Button::outline (), Button::sm ()], sendLabel), "mt-auto self-start")
+        submit = Elements::pressing (button, disclosure (), Choose, On)
+        controlled ("flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm", [
+            Collapsible::whenOpen question,
+            Collapsible::whenOpen answer,
+            Collapsible::untilOpen submit
+        ])
+
+    (** `<TraceCollapsible defaultOpen>`: a step whose output shows from the start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::openCollapsible ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCollapsible, SlotTraceCollapsible]
+    ```
+    *)
+    export openCollapsible kids = Elements::also (Collapsible::open ("", kids), SlotTraceCollapsible)
+
+    (** `<TraceCollapsibleTrigger>`: the line that opens the step, with a chevron that turns while it is open.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::trigger ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCollapsibleTrigger, SlotTraceCollapsibleTrigger]
+    ```
+    *)
+    export trigger kids =
+        chevron = Elements::styled (icon [Elements::icon (IconChevronRight, "")], "transition-transform group-aria-expanded/trace-collapsible-trigger:rotate-90")
+        Elements::also (Collapsible::trigger (Elements::named (Elements::plain (TagButton, "", listAppend kids chevron), ButtonRole, "")), SlotTraceCollapsibleTrigger)
+
+    (** `<TraceCollapsibleContent className>`: the output in a box of its own with `classes`, in the words of the trace's colour.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Trace::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotCollapsibleContent, SlotTraceCollapsibleContent]
+    ```
+    *)
+    export content (classes, kids) =
+        inner = Elements::styled (Slots::div (SlotTraceCollapsibleContentInner, kids), classes)
+        Elements::also (Collapsible::content ("", [inner]), SlotTraceCollapsibleContent)

@@ -1,0 +1,104 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `typography-*` and `bubble-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Elements
+
+(** Shared Typography builders for `typography-demo`, `typography-rtl`, and `typography-table`. *)
+module TypographySamples
+    (** Heading with explicit classes. *)
+    export heading (cls, text) = Elements::named (Elements::plain (shadcn_ui::TagHeading, cls, [Elements::said text]), shadcn_ui::OtherRole, "")
+
+    (** Paragraph with explicit classes. *)
+    export paraStyled (cls, text) = Elements::plain (shadcn_ui::TagParagraph, cls, [Elements::said text])
+
+    (** Span with explicit classes. *)
+    export spanStyled (cls, text) = Elements::plain (shadcn_ui::TagSpan, cls, [Elements::said text])
+
+    (** Inline code with explicit classes. *)
+    export codeStyled (cls, text) = Elements::plain (shadcn_ui::TagCode, cls, [Elements::said text])
+
+    (** Standard prose paragraph. *)
+    export para text = paraStyled ("leading-7 [&:not(:first-child)]:mt-6", text)
+
+    (** Standard section heading (`h3`). *)
+    export h3 text = heading ("mt-8 scroll-m-20 text-2xl font-semibold tracking-tight", text)
+
+    tableRow (rowCls, cellCls, a, b) = Elements::plain (shadcn_ui::TagTableRow, rowCls, [
+        Elements::plain (shadcn_ui::TagTableCell, cellCls, [Elements::said a]),
+        Elements::plain (shadcn_ui::TagTableCell, cellCls, [Elements::said b])
+    ])
+
+    (** Shared Joke Tax table in English or Arabic. *)
+    export table rtl =
+        rowCls = "m-0 border-t p-0 even:bg-muted"
+        headCls = if rtl => "border px-4 py-2 text-start font-bold" else "border px-4 py-2 text-left font-bold [&[align=center]]:text-center [&[align=right]]:text-right"
+        cellCls = if rtl => "border px-4 py-2 text-start" else "border px-4 py-2 text-left [&[align=center]]:text-center [&[align=right]]:text-right"
+        Elements::box ("my-6 w-full overflow-y-auto", [
+            Elements::plain (shadcn_ui::TagTable, "w-full", [
+                Elements::plain (shadcn_ui::TagTableHead, "", [
+                    Elements::plain (shadcn_ui::TagTableRow, rowCls, [
+                        Elements::plain (shadcn_ui::TagTableHeading, headCls, [Elements::said (pickText (rtl, "King's Treasury", "خزينة الملك"))]),
+                        Elements::plain (shadcn_ui::TagTableHeading, headCls, [Elements::said (pickText (rtl, "People's happiness", "سعادة الشعب"))])
+                    ])
+                ]),
+                Elements::plain (shadcn_ui::TagTableBody, "", [
+                    tableRow (rowCls, cellCls, pickText (rtl, "Empty", "فارغة"), pickText (rtl, "Overflowing", "فائضة")),
+                    tableRow (rowCls, cellCls, pickText (rtl, "Modest", "متواضعة"), pickText (rtl, "Satisfied", "راضٍ")),
+                    tableRow (rowCls, cellCls, pickText (rtl, "Full", "ممتلئة"), pickText (rtl, "Ecstatic", "منتشٍ"))
+                ])
+            ])
+        ])
+
+    (** Shared `typography-demo` and `typography-rtl`. *)
+    export demo rtl =
+        quote = if rtl => TypographyBlockquote::quoted ("border-s-2 ps-6", "\"في النهاية,\" قال, \"الجميع يستمتع بنكتة جيدة، لذا من العدل أن يدفعوا مقابل هذا الامتياز.\"") else TypographyBlockquote::view ()
+        bullets = if rtl => TypographyList::listed ("ms-6", ["المستوى الأول من التورية: 5 قطع ذهبية", "المستوى الثاني من النكات: 10 قطع ذهبية", "المستوى الثالث من النكات القصيرة: 20 قطعة ذهبية"]) else TypographyList::view ()
+        Elements::box ("", [
+            heading ("scroll-m-20 text-4xl font-extrabold tracking-tight text-balance", pickText (rtl, "Taxing Laughter: The Joke Tax Chronicles", "فرض الضرائب على الضحك: سجلات ضريبة النكتة")),
+            paraStyled ("text-xl leading-7 text-muted-foreground [&:not(:first-child)]:mt-6", pickText (rtl, "Once upon a time, in a far-off land, there was a very lazy king who spent all day lounging on his throne. One day, his advisors came to him with a problem: the kingdom was running out of money.", "في قديم الزمان، في أرض بعيدة، كان هناك ملك كسول جداً يقضي يومه كله مستلقياً على عرشه. في أحد الأيام، جاءه مستشاروه بمشكلة: المملكة كانت تنفد من المال.")),
+            heading ("mt-10 scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight transition-colors first:mt-0", pickText (rtl, "The King's Plan", "خطة الملك")),
+            Elements::plain (shadcn_ui::TagParagraph, "leading-7 [&:not(:first-child)]:mt-6", [
+                Elements::said (pickText (rtl, "The king thought long and hard, and finally came up with ", "فكر الملك طويلاً وبجد، وأخيراً توصل إلى ")),
+                Elements::asLink (Elements::plain (shadcn_ui::TagLink, "font-medium text-primary underline underline-offset-4", [Elements::said (pickText (rtl, "a brilliant plan", "خطة عبقرية"))]), "#"),
+                Elements::said (pickText (rtl, ": he would tax the jokes in the kingdom.", ": سيفرض ضريبة على النكات في المملكة."))
+            ]),
+            quote,
+            h3 (pickText (rtl, "The Joke Tax", "ضريبة النكتة")),
+            para (pickText (rtl, "The king's subjects were not amused. They grumbled and complained, but the king was firm:", "لم يكن رعايا الملك سعداء. تذمروا واشتكوا، لكن الملك كان حازماً:")),
+            bullets,
+            para (pickText (rtl, "As a result, people stopped telling jokes, and the kingdom fell into a gloom. But there was one person who refused to let the king's foolishness get him down: a court jester named Jokester.", "نتيجة لذلك، توقف الناس عن رواية النكات، وغرقت المملكة في الكآبة. لكن كان هناك شخص واحد رفض أن تحبطه حماقة الملك: مهرج البلاط المسمى المازح.")),
+            h3 (pickText (rtl, "Jokester's Revolt", "ثورة المازح")),
+            para (pickText (rtl, "Jokester began sneaking into the castle in the middle of the night and leaving jokes all over the place: under the king's pillow, in his soup, even in the royal toilet. The king was furious, but he couldn't seem to stop Jokester.", "بدأ المازح يتسلل إلى القلعة في منتصف الليل ويترك النكات في كل مكان: تحت وسادة الملك، في حسائه، حتى في المرحاض الملكي. كان الملك غاضباً، لكنه لم يستطع إيقاف المازح.")),
+            para (pickText (rtl, "And then, one day, the people of the kingdom discovered that the jokes left by Jokester were so funny that they couldn't help but laugh. And once they started laughing, they couldn't stop.", "وبعد ذلك، في يوم من الأيام، اكتشف سكان المملكة أن النكات التي تركها المازح كانت مضحكة جداً لدرجة أنهم لم يستطيعوا منع أنفسهم من الضحك. وبمجرد أن بدأوا بالضحك، لم يستطيعوا التوقف.")),
+            h3 (pickText (rtl, "The People's Rebellion", "ثورة الشعب")),
+            para (pickText (rtl, "The people of the kingdom, feeling uplifted by the laughter, started to tell jokes and puns again, and soon the entire kingdom was in on the joke.", "شعر سكان المملكة بالبهجة من الضحك، وبدأوا في رواية النكات والتورية مرة أخرى، وسرعان ما أصبحت المملكة بأكملها جزءاً من النكتة.")),
+            table rtl,
+            para (pickText (rtl, "The king, seeing how much happier his subjects were, realized the error of his ways and repealed the joke tax. Jokester was declared a hero, and the kingdom lived happily ever after.", "الملك، عندما رأى مدى سعادة رعاياه، أدرك خطأ طرقه وألغى ضريبة النكتة. أُعلن المازح بطلاً، وعاشت المملكة في سعادة دائمة.")),
+            para (pickText (rtl, "The moral of the story is: never underestimate the power of a good laugh and always be careful of bad ideas.", "مغزى القصة هو: لا تستهن أبداً بقوة الضحك الجيد وكن دائماً حذراً من الأفكار السيئة."))
+        ])
+
+(** Shared Bubble builders. *)
+module BubbleSamples
+    (** Single emoji span. *)
+    export emoji one = Elements::plain (shadcn_ui::TagSpan, "", [Elements::emoji one])
+
+    (** Standard "+2" reaction overflow count span. *)
+    export more () = Elements::plain (shadcn_ui::TagSpan, "", [Elements::said "+2"])
+
+    (** Start-aligned bubble with plain text content. *)
+    export said (props, words) = Bubble::root (props, [Bubble::content [Elements::said words]])
+
+    (** End-aligned bubble with plain text content. *)
+    export endSaid (props, words) = Bubble::alignEnd (props, [Bubble::content [Elements::said words]])
+
+    (** `role="img"` reaction pill labelled for screen readers. *)
+    export reactions (props, label, kids) = Elements::named (Bubble::reactions (props, kids), shadcn_ui::OtherRole, label)
+
+    (** Text bubble paired with a reaction bar. *)
+    export reacted (alignEnd, props, words, label, chips) =
+        kids = [Bubble::content [Elements::said words], reactions ([], label, chips)]
+        if alignEnd => Bubble::alignEnd (props, kids) else Bubble::root (props, kids)
+
+    (** Standard chat-bubble demo column. *)
+    export column (gap, kids) = Elements::box ("flex w-full max-w-sm flex-col ${gap} py-12", kids)

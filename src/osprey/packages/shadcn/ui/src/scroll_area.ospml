@@ -1,0 +1,74 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/scroll-area.tsx`.
+namespace shadcn_ui
+
+(** A box that scrolls its content, with a scrollbar of its own. *)
+module ScrollArea
+    (** The thumb of a scrollbar. *)
+    thumb () = Elements::part (TagDiv, SlotScrollAreaThumb, [], [])
+
+    (** A scrollbar told which way it runs: the library stands it over the content on the viewport's right or bottom edge. *)
+    facing value =
+        edge = if value == ValVertical => "absolute top-0 end-0" else "absolute bottom-0 inset-x-0"
+        one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotScrollAreaScrollbar, [], [thumb ()]), edge), OtherRole, "")
+        way = Elements::so (Elements::so (one, TraitDataOrientation, value), if value == ValVertical => TraitDataVertical else TraitDataHorizontal, ValPresent)
+        Elements::so (way, TraitAriaOrientation, value)
+
+    (** `<ScrollBar>`: upright, upstream's default.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::bar ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollAreaScrollbar]
+    ```
+    *)
+    export bar () = facing ValVertical
+
+    (** `<ScrollBar orientation="horizontal">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::horizontalBar ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollAreaScrollbar]
+    ```
+    *)
+    export horizontalBar () = facing ValHorizontal
+
+    (** `<ScrollArea className>`: its kids in the viewport, with a scrollbar beside them.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::root ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollArea]
+    ```
+    *)
+    export root (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotScrollArea, [], [Slots::div (SlotScrollAreaViewport, kids), bar ()]), classes)
+
+    (** `<ScrollArea className>` with a scrollbar under the content instead, as upstream's horizontal example adds one and leaves the upright one out.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ScrollArea::sideways ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotScrollArea]
+    ```
+    *)
+    export sideways (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotScrollArea, [], [Slots::div (SlotScrollAreaViewport, kids), horizontalBar ()]), classes)

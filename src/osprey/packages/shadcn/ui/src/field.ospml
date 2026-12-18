@@ -1,0 +1,237 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/field.tsx`.
+namespace shadcn_ui
+
+(** Composable form fields, legends, descriptions, separators and errors. *)
+module Field
+    (** `orientation="horizontal"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::horizontal ())
+    ```
+
+    ```output
+    PropFieldOrientation { _0: FieldOrientationHorizontal }
+    ```
+    *)
+    export horizontal () = PropFieldOrientation(_0 = FieldOrientationHorizontal)
+
+    (** `orientation="responsive"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::responsive ())
+    ```
+
+    ```output
+    PropFieldOrientation { _0: FieldOrientationResponsive }
+    ```
+    *)
+    export responsive () = PropFieldOrientation(_0 = FieldOrientationResponsive)
+
+    (** `variant="label"` on `FieldLegend`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::labelLegend ())
+    ```
+
+    ```output
+    PropFieldLegendVariant { _0: FieldLegendVariantLabel }
+    ```
+    *)
+    export labelLegend () = PropFieldLegendVariant(_0 = FieldLegendVariantLabel)
+
+    (** `<FieldSet>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::set []).tag
+    ```
+
+    ```output
+    TagFieldset
+    ```
+    *)
+    export set kids = Slots::tagged (TagFieldset, SlotFieldSet, kids)
+
+    (** `<FieldLegend variant>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::legend ([], [shadcn_ui::Elements::said "Billing"])).tag
+    ```
+
+    ```output
+    TagLegend
+    ```
+    *)
+    export legend (props, kids) = Elements::part (TagLegend, SlotFieldLegend, Elements::orElse (props, [PropFieldLegendVariant(_0 = FieldLegendVariantLegend)]), kids)
+
+    (** `<FieldGroup>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::group []).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export group kids = Slots::div (SlotFieldGroup, kids)
+
+    (** `<FieldGroup data-slot="checkbox-group">`: a compact group of checkboxes.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::checkboxGroup []).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export checkboxGroup kids =
+        raw = Elements::styled (Elements::plain (TagDiv, "group/field-group @container/field-group flex w-full flex-col", kids), "")
+        Elements::so (raw(styles = [CnFieldGroup]), TraitDataSlot, ValCheckboxGroup)
+
+    (** `<Field orientation>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::root ([], [])).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export root (props, kids) = Elements::named (Slots::rooted (SlotField, [PropFieldOrientation(_0 = FieldOrientationVertical)], props, kids), OtherRole, "")
+
+    (** `<FieldContent>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::content []).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export content kids = Slots::div (SlotFieldContent, kids)
+
+    (** `<FieldLabel>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::label [shadcn_ui::Elements::said "Email"]).tag
+    ```
+
+    ```output
+    TagLabel
+    ```
+    *)
+    export label kids = Elements::also (Label::root kids, SlotFieldLabel)
+
+    (** `<FieldTitle>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::title [shadcn_ui::Elements::said "Notifications"]).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export title kids = Slots::div (SlotFieldTitle, kids)
+
+    (** `<FieldDescription>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::description [shadcn_ui::Elements::said "Help text"]).tag
+    ```
+
+    ```output
+    TagParagraph
+    ```
+    *)
+    export description kids = Slots::tagged (TagParagraph, SlotFieldDescription, kids)
+
+    line () = Elements::styled (Elements::named (Elements::so (Elements::part (TagDiv, SlotSeparator, [], []), TraitDataHorizontal, ValPresent), OtherRole, ""), "absolute inset-0 top-1/2")
+
+    (** `<FieldSeparator>`: draws a divider with optional centered content.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::separator []).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export separator kids =
+        empty = isEmpty kids
+        inner = if empty => [line ()] else [line (), Slots::span (SlotFieldSeparatorContent, kids)]
+        Elements::so (Elements::part (TagDiv, SlotFieldSeparator, [], inner), TraitDataContent, if empty => ValFalse else ValTrue)
+
+    (** `<FieldError>`: an alert-role error message block.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::error [shadcn_ui::Elements::said "Required"]).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export error kids = Elements::named (Slots::div (SlotFieldError, kids), OtherRole, "")
+
+    (** Marks a `Field` disabled (`data-disabled="true"` and disabled accessibility state).
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::disabled (shadcn_ui::Field::root ([], []))).facts.disabled
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export disabled (one : Element) =
+        facts = one.facts
+        Elements::so (one(facts = facts(disabled = true)), TraitDataDisabled, ValTrue)
+
+    (** Marks a `Field` invalid (`data-invalid="true"`).
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Field::invalid (shadcn_ui::Field::root ([], []))).role
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export invalid (one : Element) = Elements::so (one, TraitDataInvalid, ValTrue)

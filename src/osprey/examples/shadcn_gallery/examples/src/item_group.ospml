@@ -1,0 +1,20 @@
+// Upstream's examples/base/item-group.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Item
+
+(** Upstream's `item-group`. *)
+module ItemGroup
+    one (person : SampleMember) = Item::root ([Item::outline ()], [
+        Item::media ([], [ItemSamples::memberAvatar (person, "")]),
+        Elements::styled (Item::content [
+            Item::title [Elements::said person.username],
+            Item::description [Elements::said person.email]
+        ], "gap-1"),
+        Item::actions [Elements::styled (Button::iconed ([Button::ghost (), Button::icon ()], shadcn_ui::IconPlus, "Add ${person.username}"), "rounded-full")]
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Item::group (mapList (ItemSamples::members (), one)), "max-w-sm")

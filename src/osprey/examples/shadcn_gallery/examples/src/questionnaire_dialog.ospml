@@ -1,0 +1,45 @@
+// Upstream's examples/base/questionnaire-dialog.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+import shadcn_ui::Modals
+import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
+
+(** An agent clarification form presented as a dialog. *)
+module QuestionnaireDialog
+    outline label = Button::root ([Button::outline ()], [Elements::said label])
+
+    footer actions = Modals::footer shadcn_ui::ModalDialog [Modals::close shadcn_ui::ModalDialog (outline "Cancel"), Questionnaire::actions actions]
+
+    page (key, title, notes, choices, actions) =
+        heading = Elements::also (Modals::title shadcn_ui::ModalDialog [Elements::said title], shadcn_ui::SlotQuestionnaireTitle)
+        detail = Elements::also (Modals::description shadcn_ui::ModalDialog [Elements::said notes], shadcn_ui::SlotQuestionnaireDescription)
+        header = Modals::header shadcn_ui::ModalDialog [Questionnaire::currentProgress (), heading, detail]
+        item = Questionnaire::item [header, Questionnaire::choices choices, Questionnaire::validation ()]
+        Questionnaire::panel (Elements::group [item, footer actions], key)
+
+    scope () =
+        options = [Questionnaire::choiceFor (1, 10, "Component only"), Questionnaire::choiceFor (1, 11, "Complete feature directory"), Questionnaire::choiceFor (1, 12, "Any related workspace file")]
+        page (1, "Which files are in scope?", "Choose how broadly the agent can update the workspace.", options, [QuestionnaireSteps::next ()])
+
+    tests () =
+        options = [Questionnaire::choiceFor (2, 20, "Targeted tests"), Questionnaire::choiceFor (2, 21, "Package tests"), Questionnaire::choiceFor (2, 22, "Full workspace verification")]
+        submit = Questionnaire::submitDialog (Questionnaire::submit ([], [Elements::said "Send answer"]))
+        page (2, "How much verification is needed?", "Choose the checks the agent should run before handoff.", options, [QuestionnaireSteps::back (), submit])
+
+    sent () =
+        value = Questionnaire::summaryChoice
+        Questionnaire::notification ("Clarification sent", [
+            Questionnaire::summaryField (1, "Scope", [value (10, "component"), value (11, "feature"), value (12, "workspace")]),
+            Questionnaire::summaryField (2, "Verification", [value (20, "targeted"), value (21, "package"), value (22, "full")])
+        ])
+
+    (** What the example shows. *)
+    export view () =
+        questions = [Questionnaire::singleQuestion (1, true, [10, 11, 12]), Questionnaire::singleQuestion (2, true, [20, 21, 22])]
+        trigger = Questionnaire::control (Modals::trigger shadcn_ui::ModalDialog (outline "Open clarification"), shadcn_ui::QuestionnaireReset)
+        form = Questionnaire::root [scope (), tests ()]
+        QuestionnaireSteps::hosted (questions, 1, [], Elements::group [Modals::root shadcn_ui::ModalDialog [trigger, Dialog::content ("", [form])], sent ()])

@@ -1,0 +1,24 @@
+// Upstream's examples/base/tooltip-sides.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Tooltip
+
+(** A side a tooltip opens on, and the word on its control. *)
+type TooltipSidesPlaced =
+    side : shadcn_ui::Side
+    word : String
+
+(** Upstream's `tooltip-sides`. *)
+module TooltipSides
+    (** Upstream's sides: left, top, bottom and right. *)
+    sides () = [TooltipSidesPlaced(side = shadcn_ui::Before, word = "left"), TooltipSidesPlaced(side = shadcn_ui::Above, word = "top"), TooltipSidesPlaced(side = shadcn_ui::Below, word = "bottom"), TooltipSidesPlaced(side = shadcn_ui::Beyond, word = "right")]
+
+    one (placed : TooltipSidesPlaced) = Tooltip::root [
+        Tooltip::trigger (Elements::styled (Button::says ([Button::outline ()], placed.word), "w-fit capitalize")),
+        Tooltip::sided (placed.side, "", [TypographySamples::paraStyled ("", "Add to library")])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex flex-wrap gap-2", mapList (sides (), one))

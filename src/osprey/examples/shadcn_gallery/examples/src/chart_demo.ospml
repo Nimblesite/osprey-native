@@ -1,0 +1,40 @@
+// Upstream's examples/base/chart-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::ChartCard
+
+(** An interactive chart of April visits, with desktop and mobile views. *)
+module ChartDemo
+    amount (index, desktop, mobile) = if index == 0 => desktop else mobile
+
+    datum index = \(day, desktop, mobile) =>
+        label = "Apr ${day}"
+        shadcn_ui::ChartDatum(label = label, title = Some(value = "${label}, 2024"), values = [amount (index, desktop, mobile)])
+
+    visits make = [
+    make (1, 222.0, 150.0), make (2, 97.0, 180.0), make (3, 167.0, 120.0),
+    make (4, 242.0, 260.0), make (5, 373.0, 290.0), make (6, 301.0, 340.0),
+    make (7, 245.0, 180.0), make (8, 409.0, 320.0), make (9, 59.0, 110.0),
+    make (10, 261.0, 190.0), make (11, 327.0, 350.0), make (12, 292.0, 210.0),
+    make (13, 342.0, 380.0), make (14, 137.0, 220.0), make (15, 120.0, 170.0),
+    make (16, 138.0, 190.0), make (17, 446.0, 360.0), make (18, 364.0, 410.0),
+    make (19, 243.0, 180.0), make (20, 89.0, 150.0), make (21, 137.0, 200.0),
+    make (22, 224.0, 170.0), make (23, 138.0, 230.0), make (24, 387.0, 290.0),
+    make (25, 215.0, 250.0), make (26, 75.0, 130.0), make (27, 383.0, 420.0),
+    make (28, 122.0, 180.0), make (29, 315.0, 240.0), make (30, 454.0, 380.0)
+    ]
+
+    plot (index, token) =
+        series = [shadcn_ui::ChartSeries(label = "Page Views", colour = shadcn_ui::ChartToken(token = token))]
+        margins = shadcn_ui::ChartMargins(left = 12.0, right = 12.0, top = 0.0, bottom = 0.0)
+        axis = shadcn_ui::ChartAxis(labels = true, tall = 30.0, tickMargin = 8.0, minimumGap = 32.0)
+        shadcn_ui::ChartPlot(series = series, data = visits (datum index), margins = margins, axis = axis, grid = true, radius = 0.0, mirrored = false, least = 0.0, most = 600.0, ticks = [0.0, 150.0, 300.0, 450.0, 600.0])
+
+    choice (index, token, name) =
+        shadcn_ui::ChartCardPlot(label = name, accessibleLabel = "${name} page views in April 2024", plot = plot (index, token))
+
+    (** What the example shows. *)
+    export view () =
+        desktop = choice (0, shadcn::TokenChart2, "Desktop")
+        mobile = choice (1, shadcn::TokenChart1, "Mobile")
+        ChartCard::root ("Bar Chart - Interactive", "Showing total visitors for the last 3 months", desktop, [mobile])

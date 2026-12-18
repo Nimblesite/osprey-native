@@ -1,0 +1,32 @@
+// Upstream's examples/base/carousel-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Carousel
+import shadcn_ui::Elements
+
+(** Upstream's `carousel-demo`. *)
+module CarouselDemo
+    (** A card showing the slide's number at `text` size, laid out by `layout`. *)
+    export card (text, layout, number) = Card::root ([], [Elements::styled (Card::content [
+        TypographySamples::spanStyled ("${text} font-semibold", number)
+    ], layout)])
+
+    (** A square card showing the slide's number at `text` size. *)
+    export square (text, number) = card (text, "flex aspect-square items-center justify-center p-6", number)
+
+    (** A square slide of `basis` in its padding. *)
+    export padded (basis, text, number) = Carousel::item (basis, [Elements::box ("p-1", [square (text, number)])])
+
+    (** The carousel's five slides counted in `numbers`, shown by `slide`. *)
+    export carousel (wide, start, numbers, slide) = Carousel::root (wide, [
+    Carousel::content (start, mapList (numbers, slide)),
+    Carousel::previous "",
+    Carousel::next ""
+    ])
+
+    (** One to five, in Western digits. *)
+    export five () = ["1", "2", "3", "4", "5"]
+
+    (** What the example shows. *)
+    export view () = carousel ("w-full max-w-[12rem] sm:max-w-xs", "", five (), \n => padded ("", "text-4xl", n))

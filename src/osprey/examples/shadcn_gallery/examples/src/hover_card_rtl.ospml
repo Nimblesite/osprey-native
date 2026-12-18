@@ -1,0 +1,30 @@
+// Upstream's examples/base/hover-card-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::HoverCard
+
+(** Upstream's `hover-card-rtl`. *)
+module HoverCardRtl
+    one (side, label) = HoverCard::root [
+        HoverCard::trigger (Button::says ([Button::outline ()], label)),
+        HoverCard::sided (side, "flex flex-col gap-1", [
+            Elements::box ("font-semibold", [Elements::said "سماعات لاسلكية"]),
+            Elements::box ("text-sm text-muted-foreground", [Elements::said "٩٩.٩٩ $"])
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("grid gap-4", [
+        Elements::box ("flex flex-wrap justify-center gap-2", [
+            one (shadcn_ui::Before, "يسار"),
+            one (shadcn_ui::Above, "أعلى"),
+            one (shadcn_ui::Below, "أسفل"),
+            one (shadcn_ui::Beyond, "يمين")
+        ]),
+        Elements::box ("flex flex-wrap justify-center gap-2", [
+            one (shadcn_ui::Beyond, "بداية السطر"),
+            one (shadcn_ui::Before, "نهاية السطر")
+        ])
+    ])

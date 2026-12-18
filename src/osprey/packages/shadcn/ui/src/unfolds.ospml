@@ -1,0 +1,183 @@
+// [SHADCN-COMPONENTS] Panels that open and close as upstream's `animate-accordion-down` and `animate-accordion-up` play them.
+namespace shadcn_ui
+
+(** Plays a panel's height from where it is to where it goes, on the host's display frames. *)
+module Unfolds
+    // tw-animate-css: `accordion-down var(--tw-duration, 200ms) var(--tw-ease, ease-out)`.
+    lasting = 200.0
+
+    // CSS's `ease-out`.
+    easing = [0.0, 0.0, 0.58, 1.0]
+
+    curve (a, b, t) =
+        left = 1.0 - t
+        3.0 * left * left * t * a + 3.0 * left * t * t * b + t * t * t
+
+    solved (a, b, x, low, high, steps) =
+        middle = (low + high) / 2.0
+        if
+            steps == 0 => middle
+            curve (a, b, middle) < x => solved (a, b, x, middle, high, satSub steps 1)
+            else => solved (a, b, x, low, middle, satSub steps 1)
+
+    (** CSS's `cubic-bezier` at `x`; any list other than four numbers is linear.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Unfolds::eased ([], 0.25))
+    ```
+
+    ```output
+    0.25
+    ```
+    *)
+    export eased (bezier, x) = if
+        x <= 0.0 => 0.0
+        x >= 1.0 => 1.0
+        else => match bezier
+            [ax, ay, bx, by] => curve (ay, by, solved (ax, bx, x, 0.0, 1.0, 20))
+            _ => x
+
+    progress (one : Unfold, clock) = match one.began
+        None => 0.0
+        Some began => min 1.0 ((clock - began) / lasting)
+
+    at (one, clock) = one.from + (one.toward - one.from) * eased (easing, progress (one, clock))
+
+    resting open = if open => 1.0 else 0.0
+
+    (** How much of the panel `number` shows at `clock`: all of it or none when it is still and `open` or not.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Unfolds::share ([], 0.0, 4, true))
+    ```
+
+    ```output
+    1.0
+    ```
+    *)
+    export share (unfolds : List<Unfold>, clock, number, open) = match filterList (unfolds, \(one) => one.number == number)
+        [one, ..._] => at (one, clock)
+        [] => resting open
+
+    (** The pieces in `node` that open and close as panels.
+
+    # Examples
+
+    ```osprey
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (length (shadcn_ui::Unfolds::panels (mounted.box.node)))
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export panels (node : Grown) = foldList (node.kids, if node.dress.lay.motion == Unfolding => [node.piece.number] else [], \(all, kid) => listConcat all (panels kid))
+
+    turned (unfolds, clock, toward) = \number => Unfold(number = number, from = share (unfolds, clock, number, toward == 0.0), toward = toward, began = None)
+
+    (** What moves once the panels `was` open are those `now`: each that opened or closed turns from where it is at `clock`.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Unfolds::turning ([], 2.0, [2, 3], [2, 3])))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export turning (unfolds : List<Unfold>, clock, was, now) =
+        opening = filterList (now, \number => !listContains was number)
+        closing = filterList (was, \number => !listContains now number)
+        changed = listConcat opening closing
+        kept = filterList (unfolds, \(one) => !listContains changed one.number)
+        listConcat kept (listConcat (mapList (opening, turned (unfolds, clock, 1.0))) (mapList (closing, turned (unfolds, clock, 0.0))))
+
+    started clock = \(one : Unfold) => match one.began
+        None => one(began = Some(value = clock))
+        Some _ => one
+
+    (** What still moves at `clock`: each begins on the first frame it sees, and stops once it has played.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Unfolds::played ([], 2.0)))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export played (unfolds : List<Unfold>, clock) = filterList (mapList (unfolds, started clock), \(one) => progress (one, clock) < 1.0)
+
+    (** The panels that are closing, there until they have closed.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Unfolds::closing ([])))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export closing (unfolds : List<Unfold>) = mapList (filterList (unfolds, \(one) => one.toward == 0.0), \(one) => one.number)
+
+    later (found, box, number) = match found
+        Some _ => found
+        None => tallOf (box, number)
+
+    // How tall the piece `number` stands in `box`.
+    tallOf (box : Boxed, number) = if box.node.piece.number == number => Some(value = box.tall) else foldList (box.spots, None, \(found, spot) => later (found, spot.box, number))
+
+    // The panel `node` as tall as its share at `clock` of the height `box` gave it, hiding the rest.
+    shrunk (node : Grown, box, unfolds, clock) = match tallOf (box, node.piece.number)
+        Some tall =>
+            dress = node.dress
+            lay = dress.lay
+            dress(lay = lay(tall = Exact(share = 0.0, points = tall * share (unfolds, clock, node.piece.number, true)), clips = true))
+        None => node.dress
+
+    cut (node, box, unfolds, clock) =
+        kids = mapList (node.kids, \kid => cut (kid, box, unfolds, clock))
+        moving = listContains (mapList (unfolds, \(one) => one.number)) node.piece.number
+        node(kids = kids, dress = if moving => shrunk (node, box, unfolds, clock) else node.dress)
+
+    (** `node` with each moving panel cut to its share at `clock` of the height `box` gave it, and hiding the rest.
+
+    # Examples
+
+    ```osprey
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (shadcn_ui::Unfolds::folded (mounted.box.node, mounted.box, [], 2.0)).piece.label
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
+    export folded (node : Grown, box : Boxed, unfolds : List<Unfold>, clock) = if isEmpty unfolds => node else cut (node, box, unfolds, clock)

@@ -1,0 +1,31 @@
+// Upstream's examples/base/code-block-start-line.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-start-line`. *)
+module CodeBlockStartLine
+
+    (** The code, line by line as the highlighter paints it. *)
+    lines () = CodeSamples::rows [
+        ["  ", "if", " (", "!", "session) {"],
+        ["    ", "redirect", "(", "\"/login\"", ")"],
+        ["  }"],
+        [],
+        ["  ", "const", " ", "projects", " ", "=", " ", "await", " db.project.", "findMany", "({"],
+        ["    where: { ownerId: session.user.id },"],
+        ["    orderBy: { updatedAt: ", "\"desc\"", " },"],
+        ["  })"],
+        [],
+        ["  ", "return", " <", "ProjectList", " ", "projects", "=", "{projects} />"],
+        ["}"]
+    ]
+
+    (** What the example shows: the same code, numbered from 995. *)
+    export view () = Elements::box ("w-full max-w-md", [
+        CodeBlock::root ([], [
+            CodeBlock::header [CodeBlock::title [Elements::said "app/dashboard/page.tsx"]],
+            CodeBlock::numberedFrom (995, lines ())
+        ])
+    ])

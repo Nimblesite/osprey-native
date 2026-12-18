@@ -1,0 +1,21 @@
+// Upstream's examples/base/bubble-group-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Elements
+
+(** Upstream's `bubble-group-demo`. *)
+module BubbleGroupDemo
+    (** What the example shows. *)
+    export view () = BubbleSamples::column ("gap-8", [
+        BubbleSamples::said ([Bubble::muted ()], "Can you tell me what's the issue?"),
+        Bubble::group [
+            BubbleSamples::endSaid ([], "You tell me!"),
+            BubbleSamples::endSaid ([], "It worked yesterday. You broke it!"),
+            Bubble::alignEnd ([], [
+                Bubble::content [Elements::said "Find the bug and fix it."],
+                Elements::called (Bubble::reactions ([Bubble::start ()], [BubbleSamples::emoji shadcn_ui::EmojiEyes]), "Reactions: eyes")
+            ])
+        ],
+        BubbleSamples::said ([Bubble::muted ()], "Want me to diff yesterday's you against today's you? It's a bit embarrassing.")
+    ])

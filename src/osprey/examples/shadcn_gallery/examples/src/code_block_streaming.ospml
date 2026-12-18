@@ -1,0 +1,58 @@
+// Upstream's examples/base/code-block-streaming.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-streaming`. *)
+module CodeBlockStreaming
+    (** The first block of the stream: a hook, numbered. *)
+    hook () = CodeBlock::root ([], [
+        CodeSamples::copyHeader ("hooks/use-debounce.ts", CodeSamples::debounceCode ()),
+        CodeBlock::numbered (CodeSamples::debounceLines ())
+    ])
+
+    (** The second block: a command, as it was written. *)
+    command () = CodeBlock::root ([], [CodeBlock::content [
+        CodeSamples::tokens ["pnpm", " ", "dlx", " ", "shadcn@latest", " ", "add", " ", "code-block"]
+    ]])
+
+    (** The third block: a patch, each row marked added or removed by its first character. *)
+    patch () =
+        source = join ["export function Search() {", "  const [query, setQuery] = React.useState(\"\")", "  const results = useSearch(query)", "  const debounced = useDebounce(query, 300)", "  const results = useSearch(debounced)", "", "  return <SearchResults results={results} />", "}"] "\n"
+        CodeBlock::root ([], [
+            CodeSamples::copyHeader ("components/search.tsx", source),
+            CodeBlock::numbered [
+                CodeSamples::tokens ["export", " ", "function", " ", "Search", "() {"],
+                CodeSamples::tokens ["  ", "const", " [", "query", ", ", "setQuery", "] ", "=", " React.", "useState", "(", "\"\"", ")"],
+                CodeSamples::removedTokens ["  ", "const", " ", "results", " ", "=", " ", "useSearch", "(query)"],
+                CodeSamples::addedTokens ["  ", "const", " ", "debounced", " ", "=", " ", "useDebounce", "(query, ", "300", ")"],
+                CodeSamples::addedTokens ["  ", "const", " ", "results", " ", "=", " ", "useSearch", "(debounced)"],
+                CodeSamples::blank (),
+                CodeSamples::tokens ["  ", "return", " <", "SearchResults", " ", "results", "=", "{results} />"],
+                CodeSamples::tokens ["}"]
+            ]
+        ])
+
+    (** The fourth block: a route, rows 5 to 8 highlighted. *)
+    route () = CodeBlock::root ([], [
+        CodeSamples::copyHeader ("app/api/chat/route.ts", CodeSamples::streamRouteCode ""),
+        CodeBlock::numbered (CodeSamples::streamRouteLines (true, ""))
+    ])
+
+    (** The fifth block: a setting, as it was written. *)
+    setting () = CodeBlock::root ([], [
+        CodeSamples::copyHeader (".env.local", "AI_GATEWAY_API_KEY=your-api-key"),
+        CodeBlock::content [CodeSamples::tokens ["AI_GATEWAY_API_KEY", "=", "your-api-key"]]
+    ])
+
+    (** What the example shows: the whole stream, and the button that plays it again. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-4", [
+        hook (),
+        command (),
+        patch (),
+        route (),
+        setting (),
+        Elements::styled (Button::root ([Button::outline (), Button::sm ()], Elements::withIcon (shadcn_ui::IconRotateCcw, "Replay")), "self-start")
+    ])

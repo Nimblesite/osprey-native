@@ -1,0 +1,28 @@
+// Upstream's examples/base/code-block-chat.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Message
+
+(** Upstream's `code-block-chat`. *)
+module CodeBlockChat
+    (** What the example shows: a question, and an answer with a block of code in it. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-4 text-sm", [
+        Message::root ([Message::end ()], [
+            Message::content [
+                BubbleSamples::said ([Bubble::muted ()], "How do I stream a response?")
+            ]
+        ]),
+        Message::root ([], [
+            Elements::styled (Message::content [
+                TypographySamples::paraStyled ("", "Create a route handler that returns the stream:"),
+                CodeBlock::root ([], [
+                    CodeSamples::copyHeader ("app/api/chat/route.ts", CodeSamples::streamRouteCode ""),
+                    CodeBlock::content (CodeSamples::streamRouteLines (false, ""))
+                ]),
+                TypographySamples::paraStyled ("", "The client reads it with useChat.")
+            ], "gap-3")
+        ])
+    ])

@@ -1,0 +1,20 @@
+// Upstream's examples/base/code-block-show-more-scroll.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-show-more-scroll`. *)
+module CodeBlockShowMoreScroll
+    (** What the example shows: the code cut to a few lines while the state is "closed", whole once the button makes it "open". *)
+    export view () =
+        block = CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::said "components/chat.tsx"],
+                CodeBlock::actions [CodeBlock::copyButton (CodeBlockShowMore::code ())]
+            ],
+            // The code is cut while "closed" and scrollable a little further once "open", as upstream's two class names say.
+            CodeBlock::disclosureContent (CodeBlock::numbered (CodeBlockShowMore::lines ()), "max-h-96 scroll-fade-y"),
+            Elements::styled (CodeBlock::footer [CodeBlock::showMoreButton ()], "justify-center")
+        ])
+        CodeBlock::withDisclosure (Elements::box ("w-full max-w-md", [block]))

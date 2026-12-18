@@ -1,0 +1,115 @@
+namespace previewtests
+
+sampleText = join [
+    "0\td\t0\t\t\t\t\t\t",
+    "1\td\t0\tbutton\t\tOpen\t\ta0\t",
+    "2\t#\t0\t\t\t\tChoose\t\t",
+    "1\te\t0\tcombobox\t\tSearch\tPick\t\t",
+    "1\td\t0\tbutton\td\tLocked\t\t\t",
+    "1\td\t0\tbutton\t\tPlain\t\t\t",
+    "1\td\t0\t\t\t\t\t\t",
+    "2\td\t0\ttab\ts\tFirst\t\t\t",
+    "2\td\t0\ttab\t\tSecond\t\t\t",
+    "1\td\t0\tbutton\to\tAlpha\t\t\t",
+    "1\td\t0\tbutton\t\tBeta\t\t\t",
+    "1\td\t0\tcheckbox\t\tAgree\t\t\t",
+    "1\ti\t0\tlink\t\tGo\t\t\t",
+    "1\td\t0\tswitch\t\tSw\t\t\t",
+    "1\td\t0\tradio\t\tRd\t\t\t",
+    "1\td\t0\tgridcell\t\tGc\t\t\t",
+    "1\td\t0\tmenuitem\t\tMi\t\t\t",
+    "1\td\t0\tmenuitemcheckbox\t\tMc\t\t\t",
+    "1\td\t0\tmenuitemradio\t\tMr\t\t\t",
+    "1\td\t0\tslider\t\tSl\t\t\t",
+    "1\td\t0\ttextbox\t\tTb\t\t\t",
+    "1\td\t0\tstatus\t\tSt\t\t\t",
+    "+ 0,0,1280,0",
+    "0\td\t0\t\t\tBanner\t\t\t",
+    "= ignored",
+    "? 1 press",
+    "+ 10,20,200,80 0,0,100,32",
+    "0\td\t0\t\t\tMenu\t\t\t",
+    "1\td\t0\toption\t\tApple\t\t\t",
+    "2\t#\t0\t\t\t\tApple\t\t",
+    "1\td\t0\tbutton\t\tClose\t\t\t",
+    "1\td\t0\t\t\tNote\t\t\t",
+    "? 3 over",
+    "+ 10,20,200,80",
+    "0\td\t0\t\t\tPicker\t\t\t",
+    "1\td\t0\toption\t\tMango\t\t\t",
+    "1\td\t0\toption\t\t\t\t\t",
+    "? 8 press",
+    "- 8",
+    "0\td\t0\ttab\ts\tSecond\t\t\t",
+    "? 9 press",
+    "- 9",
+    "0\td\t0\tbutton\t\tAlpha\t\t\t",
+    "? 10 press",
+    "- 9",
+    "0\td\t0\tbutton\t\tAlpha\t\t\t",
+    "- 10",
+    "0\td\t0\tbutton\to\tBeta\t\t\t",
+    "? 11 menu",
+    "- 11",
+    "0\td\t0\tcheckbox\ts\tAgree\t\t\t"
+] "\n"
+
+type UseCheck =
+    control : int
+    way : preview::Way
+    expected : List<int>
+
+checkUses (base, checks : List<UseCheck>) = forEachList checks (\c => expect ((preview::Exhibits::used (base, c.control, c.way)).used, c.expected))
+
+checkChain (start, checks : List<UseCheck>) = foldList (checks, start, \(cur, c) =>
+    next = preview::Exhibits::used (cur, c.control, c.way)
+    expect (next.used, c.expected)
+    next)
+
+checkViewport (found, want) = match found
+    Success one => expect (preview::Exhibits::viewport one, want)
+    Error _ => expect ("missing", "")
+
+test ("a style's layout is read", \() =>
+    lay = shadcn_ui::Dresses::layout "d=g;w=50%-12;gc=repeat(2,_minmax(0px,_1fr))_auto;p=1,2,3,4"
+    expect ("${lay.wide} ${length lay.columns} ${lay.pad.left}", "Exact { share: 0.5, points: -12.0 } 3 4.0"))
+
+test ("recorded previews read trees, react to controls, pick options and resolve wardrobe", \() => ui::Runtime::checked (\() =>
+    expect ((preview::Sources::tree ([], 0)).number, 0 - 1)
+    source = preview::Sources::read ("sample", sampleText)
+    expect ([listLength source.layers, listLength source.changes], [1, 6])
+    checkViewport (listGet source.layers 0, Some(value = 900.0))
+    match listGet source.changes 0
+        Success firstChange => checkViewport (listGet firstChange.layers 0, None)
+        Error _ => expect ("missing", "")
+    exhibit = preview::Exhibits::begun (source, 0.0, 0.0)
+    // Unknown and disabled controls leave the exhibit unchanged.
+    checkUses (exhibit, [UseCheck(control = 999, way = preview::Press, expected = []), UseCheck(control = 4, way = preview::Press, expected = [])])
+    // Opening a layer, clicking a non-closing item, picking an option, and closing via button or unrecorded page control.
+    opened = checkChain (exhibit, [UseCheck(control = 1, way = preview::Press, expected = [1]), UseCheck(control = 100004, way = preview::Press, expected = [1])])
+    picked = preview::Exhibits::used (opened, 100001, preview::Press)
+    expect (shadcn_ui::Reaches::words (preview::Exhibits::current picked), "Apple Pick")
+    checkUses (opened, [UseCheck(control = 100003, way = preview::Press, expected = []), UseCheck(control = 5, way = preview::Press, expected = [])])
+    // Entry opener picks an option by label (and ignores an empty option label).
+    combo = preview::Exhibits::used (exhibit, 3, preview::Over)
+    forEachList [[100001, 1], [100002, 1]] (\pair =>
+        opt = listGet pair 0 ?: 0
+        want = if opt == 100001 => "Mango" else "Pick"
+        expect (contains (toString (preview::Exhibits::current (preview::Exhibits::used (combo, opt, preview::Press))), want), true))
+    // Grouped tab switches and returns to its initial tab; non-disclosure toggles on/off; disclosure peers shut each other.
+    _ = checkChain (exhibit, [
+        UseCheck(control = 8, way = preview::Press, expected = [8]),
+        UseCheck(control = 7, way = preview::Press, expected = []),
+        UseCheck(control = 11, way = preview::Menu, expected = [11]),
+        UseCheck(control = 11, way = preview::Menu, expected = []),
+        UseCheck(control = 10, way = preview::Press, expected = [10]),
+        UseCheck(control = 9, way = preview::Press, expected = []),
+        UseCheck(control = 9, way = preview::Press, expected = [9]),
+        UseCheck(control = 9, way = preview::Press, expected = [])
+    ])
+    // Shelf resolves the styles and arts referenced by the source.
+    match shadcn::Themes::documentation design::Light
+        Success theme =>
+            expect (mapContains (preview::Shelf::wardrobe (theme, false, source)) "0", true)
+            expect (mapContains (preview::Shelf::arts source) "0", true)
+        Error why => expect (why, "")))

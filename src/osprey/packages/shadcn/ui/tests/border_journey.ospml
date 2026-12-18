@@ -1,0 +1,48 @@
+// [SHADCN-TAILWIND] Unequal border widths preserve the rounded ends of OTP groups.
+namespace shadcnuitests
+
+(** Checks the contours drawn for the selected border widths. *)
+module BorderJourney
+    curved clockwise step = match step
+        ui::ArcTo rx ry _ _ sweep _ _ => sweep == clockwise && rx > 0.0 && ry > 0.0
+        _ => false
+
+    ring shape = match shape
+        ui::Path steps outline _ _ _ _ _ => outline == ui::Fill && listLength (filterList (steps, \step => step == ui::Close)) == 2
+        _ => false
+
+    radii step = match step
+        ui::ArcTo rx ry _ _ _ _ _ => "${rx}x${ry}"
+        _ => ""
+
+    expectEnd shape = match shape
+        ui::Path steps _ _ _ _ _ _ =>
+            expect (length (filterList (steps, curved true)), 2)
+            expect (length (filterList (steps, curved false)), 2)
+        _ => expect (0, 1)
+
+    layout (setting, view) =
+        scene = shadcn_ui::Mounting::begun (setting, "Code", view, 0.0, 0.0, 260.0)
+        shadcn_ui::Mounting::drawn (scene, 0.0)
+
+    sample () =
+        slots = [shadcn_ui::InputOtp::slot 0, shadcn_ui::InputOtp::slot 1, shadcn_ui::InputOtp::slot 2]
+        shadcn_ui::InputOtp::root ("123", [shadcn_ui::InputOtp::group ("", slots)])
+
+    inspect setting =
+        ends = filterList (layout (setting, sample ()), ring)
+        expect (length ends, 1)
+        forEachList ends expectEnd
+        unequal = shadcn_ui::Elements::box ("size-8 rounded-r-[8px] border-y-2 border-r", [])
+        match filterList (layout (setting, unequal), ring)
+            [ui::Path steps _ _ _ _ _ _] =>
+                expect (mapList (filterList (steps, curved true), radii), ["8.0x8.0", "8.0x8.0"])
+                expect (mapList (filterList (steps, curved false), radii), ["7.0x6.0", "7.0x6.0"])
+            _ => expect (0, 1)
+
+    check preset = match shadcn::Themes::standard design::Light
+        Error message => expect (message, "")
+        Success theme => inspect (shadcn_ui::Setting(preset = preset, theme = theme, dark = false, wide = 260.0, tall = 120.0, mirrored = false))
+
+    (** Paint both presets and check the outer and inner rounded contours. *)
+    export run () = ui::Runtime::checked (\() => forEachList [shadcn_ui::Nova, shadcn_ui::Rhea] check)

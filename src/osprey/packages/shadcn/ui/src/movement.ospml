@@ -1,0 +1,56 @@
+// [SHADCN-GALLERY-PAGE] What is opening or closing, and how far along it is. The time and the curve are the ones `@osprey/shadcn`
+// resolved; the host only tells each display frame ([UI-SCENE]).
+namespace shadcn_ui
+
+(** Plays a style's movement over display frames. *)
+module Movement
+    (** The request a told frame answers.
+
+    # Examples
+
+    ```osprey
+    print shadcn_ui::Movement::ticket
+    ```
+
+    ```output
+    gallery-frame
+    ```
+    *)
+    export ticket = "gallery-frame"
+
+    (** Asks the browser for its next display frame.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Movement::next ()).ticket
+    ```
+
+    ```output
+    gallery-frame
+    ```
+    *)
+    export next () = ui::Requests::ask (ticket, ui::HostCall(hostNamespace = "browser", hostOperation = "frame", hostArguments = [], hostTimeout = 10000, hostLimit = 4096, hostSlice = ""))
+
+    (** A told frame: its moment in milliseconds, and whether the person asked for less motion.
+
+    # Examples
+
+    ```osprey
+    match shadcn_ui::Movement::told (Success(value = "{\"now\":100,\"reduced\":false}"))
+        Success found => print found.now
+        Error message => print message
+    ```
+
+    ```output
+    100.0
+    ```
+    *)
+    export told result =
+        use detail <- andThen result
+        use document <- andThen (jsonDecode detail)
+        use now <- andThen (jsonField document "now")
+        use reduced <- andThen (jsonField document "reduced")
+        use moment <- andThen (jsonFloat now)
+        use still <- andThen (jsonBool reduced)
+        Success(value = Told(now = moment, reduced = still))

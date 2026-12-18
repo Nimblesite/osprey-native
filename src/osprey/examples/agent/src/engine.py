@@ -786,32 +786,49 @@ def windows(script, values):
     return Command(executable="C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", arguments=["-NoProfile", "-NonInteractive", "-Command", bound])
 
 
-def posix_tool(workspace, name, args_text):
+def tool_values(workspace, name, args_text):
     if name == "list_files":
-        return posix("cd \"$0\" && find . -type f -not -path './.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' | sort | head -500", [workspace])
+        return [workspace]
     elif name == "read_file":
-        return posix("cd \"$0\" && cat -- \"$1\" 2>&1", [workspace, arg(args_text, "path")])
+        return [workspace, arg(args_text, "path")]
     elif name == "write_file":
-        return posix("cd \"$0\" && mkdir -p \"$(dirname -- \"$1\")\" && printf '%s' \"$2\" > \"$1\" && printf 'wrote %s (%s bytes)\\n' \"$1\" \"$(wc -c < \"$1\" | tr -d ' ')\"", [workspace, arg(args_text, "path"), arg(args_text, "content")])
+        return [workspace, arg(args_text, "path"), arg(args_text, "content")]
     elif name == "run_command":
-        return posix("cd \"$0\" && /bin/sh -c \"$1\" 2>&1", [workspace, arg(args_text, "command")])
+        return [workspace, arg(args_text, "command")]
     else:
-        return posix("echo \"Unknown tool: $0\"; exit 127", [name])
+        return [name]
+
+
+def posix_tool(workspace, name, args_text):
+    values = tool_values(workspace, name, args_text)
+    if name == "list_files":
+        script = "cd \"$0\" && find . -type f -not -path './.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' | sort | head -500"
+    elif name == "read_file":
+        script = "cd \"$0\" && cat -- \"$1\" 2>&1"
+    elif name == "write_file":
+        script = "cd \"$0\" && mkdir -p \"$(dirname -- \"$1\")\" && printf '%s' \"$2\" > \"$1\" && printf 'wrote %s (%s bytes)\\n' \"$1\" \"$(wc -c < \"$1\" | tr -d ' ')\""
+    elif name == "run_command":
+        script = "cd \"$0\" && /bin/sh -c \"$1\" 2>&1"
+    else:
+        script = "echo \"Unknown tool: $0\"; exit 127"
+    return posix(script, values)
 
 
 def windows_tool(workspace, name, args_text):
+    values = tool_values(workspace, name, args_text)
     if name == "list_files":
-        return windows("Set-Location -LiteralPath $values[0]; Get-ChildItem -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\\\(\\.git|node_modules|__pycache__)\\\\' } | Select-Object -First 500 | ForEach-Object { Resolve-Path -Relative $_.FullName }", [workspace])
+        script = "Set-Location -LiteralPath $values[0]; Get-ChildItem -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\\\(\\.git|node_modules|__pycache__)\\\\' } | Select-Object -First 500 | ForEach-Object { Resolve-Path -Relative $_.FullName }"
     elif name == "read_file":
-        return windows("Set-Location -LiteralPath $values[0]; Get-Content -LiteralPath $values[1] -Raw -ErrorAction Stop", [workspace, arg(args_text, "path")])
+        script = "Set-Location -LiteralPath $values[0]; Get-Content -LiteralPath $values[1] -Raw -ErrorAction Stop"
     elif name == "write_file":
-        return windows("Set-Location -LiteralPath $values[0]; $folder = Split-Path -Parent $values[1]; if ($folder) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }; [IO.File]::WriteAllText((Join-Path (Get-Location) $values[1]), $values[2]); \"wrote $($values[1])\"", [workspace, arg(args_text, "path"), arg(args_text, "content")])
+        script = "Set-Location -LiteralPath $values[0]; $folder = Split-Path -Parent $values[1]; if ($folder) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }; [IO.File]::WriteAllText((Join-Path (Get-Location) $values[1]), $values[2]); \"wrote $($values[1])\""
     elif name == "run_command":
         # cmd reads the command exactly as written: PowerShell would rewrite a native argument's quotes, so the
         # command reaches cmd through a variable on a line PowerShell passes on verbatim (--%).
-        return windows("Set-Location -LiteralPath $values[0]; $env:OSPREY_COMMAND = $values[1]\n& cmd.exe --% /d /s /c \"%OSPREY_COMMAND% 2>&1\"\nexit $LASTEXITCODE", [workspace, arg(args_text, "command")])
+        script = "Set-Location -LiteralPath $values[0]; $env:OSPREY_COMMAND = $values[1]\n& cmd.exe --% /d /s /c \"%OSPREY_COMMAND% 2>&1\"\nexit $LASTEXITCODE"
     else:
-        return windows("\"Unknown tool: $($values[0])\"; exit 127", [name])
+        script = "\"Unknown tool: $($values[0])\"; exit 127"
+    return windows(script, values)
 
 
 def tool_command(platform, workspace, name, args_text):

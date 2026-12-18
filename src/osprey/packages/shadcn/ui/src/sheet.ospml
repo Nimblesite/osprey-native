@@ -1,0 +1,99 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/sheet.tsx`.
+namespace shadcn_ui
+
+(** A window that slides in over one edge of the page. *)
+module Sheet
+    keeper () = Nearest(part = ComponentSheet)
+
+    (** `side="top"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sheet::top ())
+    ```
+
+    ```output
+    PropSheetSide { _0: SheetSideTop }
+    ```
+    *)
+    export top () = PropSheetSide(_0 = SheetSideTop)
+
+    (** `side="left"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sheet::left ())
+    ```
+
+    ```output
+    PropSheetSide { _0: SheetSideLeft }
+    ```
+    *)
+    export left () = PropSheetSide(_0 = SheetSideLeft)
+
+    (** `side="bottom"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sheet::bottom ())
+    ```
+
+    ```output
+    PropSheetSide { _0: SheetSideBottom }
+    ```
+    *)
+    export bottom () = PropSheetSide(_0 = SheetSideBottom)
+
+    usual () = [PropSheetSide(_0 = SheetSideRight)]
+
+    cross () = Modals::close ModalSheet (Elements::also (Button::iconed ([Button::ghost (), Button::iconSm ()], IconX, "Close"), SlotSheetClose))
+
+    (** `<SheetContent side showCloseButton={false} className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::bare ([], "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export bare (props, classes, kids) =
+        window = Elements::styled (Elements::titled (Slots::rooted (SlotSheetContent, usual (), props, kids), SlotSheetTitle), classes)
+        Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotSheetOverlay, [], []), window]), keeper (), Covering)
+
+    (** `<SheetContent side className>`, with a cross to close it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::sided ([], "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export sided (props, classes, kids) = bare (props, classes, listAppend kids (cross ()))
+
+    (** `<SheetContent className>`: over the right edge, with a cross to close it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Sheet::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export content (classes, kids) = sided ([], classes, kids)

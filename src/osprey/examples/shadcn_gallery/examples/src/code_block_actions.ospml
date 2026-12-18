@@ -1,0 +1,24 @@
+// Upstream's examples/base/code-block-actions.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-actions`. *)
+module CodeBlockActions
+    output () = join ["$ pnpm lint", "apps/web/components/message-list.tsx", "  18:22  error  'messages' is possibly 'undefined'. Add a guard before calling map  @typescript-eslint/no-unsafe-call", "  42:7   warning  React Hook React.useEffect has a missing dependency: 'scrollToBottom'  react-hooks/exhaustive-deps", "", "✖ 2 problems (1 error, 1 warning)"] "\n"
+
+    (** The button that downloads the output as a file. *)
+    downloadButton () = Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconDownload, "Download")
+
+    (** What the example shows: the lines wrap until the toggle is pressed. *)
+    export view () =
+        block = CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title (Elements::withIcon (shadcn_ui::IconTerminal, "Terminal")),
+                CodeBlock::actions [CodeBlock::wrapButton (), downloadButton (), CodeBlock::copyButton (output ())]
+            ],
+            CodeBlock::wrapContent (CodeBlock::content [Elements::said (output ())])
+        ])
+        CodeBlock::withWrapping (Elements::box ("w-full max-w-md", [block]), true)

@@ -20,7 +20,7 @@ type NativePoint =
     nativeX : float
     nativeY : float
 
-withNativeFixture work = work (realMachine "src/osprey/packages/native/tests/fixture.machine.json")
+withNativeFixture work = work (realMachine "fixture.machine.json")
 
 // A Fire-acted node drawn as the rows of one root region. Monomorphic at the machine's action union: the telling walk is instantiated at one action type (Nimblesite/osprey#278).
 fireDrawn : ui::Node<ui::Lever> -> ui::Walk<ui::Binding<ui::Lever>>
@@ -51,7 +51,7 @@ nativeElement (machine, label) = match Lists::find (Canvases::semantics machine,
     Error _ => nativeBlank ()
 
 // The blank accessible element a missing label or unannounce scene entry reads as.
-nativeBlank () = ui::Accessible(accessRole = ui::Unannounced, accessLabel = "", accessLeft = 0.0, accessTop = 0.0, accessWidth = 0.0, accessHeight = 0.0, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0, accessSelected = false, accessMovable = false)
+nativeBlank () = accessItem (ui::Unannounced, "", 0.0, 0.0, 0.0, false)
 
 // Whether `e` is the element announcing `label`.
 nativeLabelled label = \e => e.accessLabel == label
@@ -60,16 +60,17 @@ nativeOffered (machine, label) = Lists::any (Canvases::semantics machine, native
 
 nativeRole (machine, label) = Canvases::roleName (nativeElement (machine, label)).accessRole
 
-nativeValue (machine, label) = (nativeElement (machine, label)).accessValue
+nativeAccess (machine, label) = nativeElement (machine, label)
 
-// Whether a listener is announced as the current choice of the input its lever sets.
-nativeSelected (machine, label) = (nativeElement (machine, label)).accessSelected
+nativeValue (machine, label) = (nativeAccess (machine, label)).accessValue
+
+nativeSelected (machine, label) = (nativeAccess (machine, label)).accessSelected
 
 nativePoint (element, fraction) = NativePoint(nativeX = element.accessLeft + element.accessWidth * fraction, nativeY = element.accessTop + element.accessHeight / 2.0)
 
 // `machine`, checked so `label`'s control reads back `fraction`.
 reading (machine, label, fraction) =
-    expect (nativeValue (machine, label), fraction)
+    expect ((nativeAccess (machine, label)).accessValue, fraction)
     machine
 
 nativeReleaseAt (machine, label, fraction) =
@@ -128,26 +129,24 @@ slidThrough (machine, fractions) = foldList (fractions, machine, \(before, fract
 
 machineCaseCanvasUseCase () = withNativeFixture (\fresh =>
     expect (nativeLabels fresh, menuPressLevel)
-    expectVia (nativeOffered, fresh, [{ name = "Menu", value = true }, { name = "Dismiss", value = false }])
-    expectVia (nativeRole, fresh, [{ name = "Menu", value = "popup" }, { name = "Press", value = "button" }, { name = "Level", value = "slider" }, { name = "Missing", value = "none" }])
-    expect (nativeValue (fresh, "Level"), 0.25)
-    expectVia (nativeLetters, fresh, [{ name = "Hello", value = true }])
+    expectVia (nativeOffered, fresh, [flagEntry ("Menu", true), flagEntry ("Dismiss", false)])
+    expectVia (nativeRole, fresh, [textEntry ("Menu", "popup"), textEntry ("Press", "button"), textEntry ("Level", "slider"), textEntry ("Missing", "none")])
+    expect ((nativeAccess (fresh, "Level")).accessValue, 0.25)
+    expectVia (nativeLetters, fresh, [flagEntry ("Hello", true)])
     slider = nativeElement (fresh, "Level")
-    start = nativePoint (slider, 0.0)
-    middle = nativePoint (slider, 0.5)
-    end = nativePoint (slider, 1.0)
+    stops = mapList ([0.0, 0.5, 1.0], \f => nativePoint (slider, f))
     // The slider's three stops run left to right at one height.
-    expect (join (mapList ([start, middle, end], \point => "${point.nativeX},${point.nativeY}")) ";", "20.0,315.0;120.0,315.0;220.0,315.0")
+    expect (join (mapList (stops, \point => "${point.nativeX},${point.nativeY}")) ";", "20.0,315.0;120.0,315.0;220.0,315.0")
     pressed = Canvases::act (fresh, "Press", 0.5)
-    expectVia (nativeLetters, pressed, [{ name = "Pressed", value = true }, { name = "Hello", value = false }])
+    expectVia (nativeLetters, pressed, [flagEntry ("Pressed", true), flagEntry ("Hello", false)])
     full = slidThrough (pressed, [0.0, 0.5, 1.0])
     released = nativeReleaseAt (full, "Level", 0.75)
     opened = Canvases::act (released, "Menu", 0.5)
     expect (nativeLabels opened, "One|Two|Three|Menu|Press|Level")
     expect (nativeOffered (opened, "Dismiss"), false)
     expect (nativeRole (opened, "One"), "menuitem")
-    expectVia (nativeLetters, opened, [{ name = "One", value = true }, { name = "Two", value = true }, { name = "Three", value = true }])
-    expectVia (nativeSelected, opened, [{ name = "One", value = false }, { name = "Two", value = false }, { name = "Three", value = false }, { name = "Menu", value = false }, { name = "Press", value = false }, { name = "Level", value = false }])
+    expectVia (nativeLetters, opened, [flagEntry ("One", true), flagEntry ("Two", true), flagEntry ("Three", true)])
+    expectVia (nativeSelected, opened, [flagEntry ("One", false), flagEntry ("Two", false), flagEntry ("Three", false), flagEntry ("Menu", false), flagEntry ("Press", false), flagEntry ("Level", false)])
     dismissed = Canvases::released (opened, 5.0, 5.0)
     expect (nativeLabels dismissed, menuPressLevel)
     reopened = Canvases::act (dismissed, "Menu", 0.5)
@@ -158,14 +157,14 @@ machineCaseCanvasUseCase () = withNativeFixture (\fresh =>
     expect (nativeLabels chosen, menuPressLevel)
     expect (nativeLetters (chosen, "Choice two"), true)
     againOpened = Canvases::act (chosen, "Menu", 0.5)
-    expectVia (nativeSelected, againOpened, [{ name = "Two", value = true }, { name = "One", value = false }, { name = "Three", value = false }, { name = "Menu", value = false }])
+    expectVia (nativeSelected, againOpened, [flagEntry ("Two", true), flagEntry ("One", false), flagEntry ("Three", false), flagEntry ("Menu", false)])
     expect (nativeSelected (chosen, "Menu"), false)
     // The scene's accessibility tree carries the chosen item with its bounds, read as typed records.
     access = Lists::find (Lists::flatten (mapList (nativeScenes againOpened, \scene => scene.sketchAccess)), \e => e.accessLabel == "Two") ?: nativeBlank ()
     expect ("${Canvases::roleName access.accessRole}/${access.accessLeft},${access.accessTop},${access.accessWidth},${access.accessHeight}/${access.accessValue}/${access.accessMin},${access.accessMax}/${access.accessSelected}/${access.accessMovable}", "menuitem/20.0,190.0,200.0,40.0/0.0/0.0,0.0/true/false")
     again = foldList (["Updated", "Second input"], chosen, \(before, text) => nativeFeed (before, "caption", text))
-    expectVia (nativeLetters, again, [{ name = "Second input", value = true }, { name = "Updated", value = false }, { name = "Pressed", value = false }])
-    expect (nativeValue (again, "Level"), 0.75)
+    expectVia (nativeLetters, again, [flagEntry ("Second input", true), flagEntry ("Updated", false), flagEntry ("Pressed", false)])
+    expect ((nativeAccess (again, "Level")).accessValue, 0.75)
     unchanged = Canvases::act (again, "Missing", 0.5)
     unchangedSnapshot (unchanged, again))
 
@@ -173,7 +172,7 @@ machineCaseNativeViews () = withNativeFixture (\fresh =>
     native = Machines::feed (fresh, [Machines::fact ("skin", Values::text "plain"), Machines::fact ("caption", Values::text "Native"), Machines::fact ("selected", Values::text "two")])
     walked = nativeTree native
     expect (length walked.walkBound, 2)
-    expectVia (nativeShows, native, [{ name = "Native", value = true }, { name = "Native action", value = true }, { name = "Pick", value = true }, { name = "Missing", value = false }])
+    expectVia (nativeShows, native, [flagEntry ("Native", true), flagEntry ("Native action", true), flagEntry ("Pick", true), flagEntry ("Missing", false)])
     pressed = Machines::pull (native, nativeBound (walked, 0), Values::none ())
     expect (Machines::text (pressed, "caption"), "Pressed")
     chosen = Machines::pull (pressed, nativeBound (walked, 1), Values::text "three")
@@ -182,11 +181,11 @@ machineCaseNativeViews () = withNativeFixture (\fresh =>
     expect (nativeChosen native, "Two")
     expect (nativeChosen chosen, "Three")
     expect (length (Machines::choicesOf (chosen, "choices")), 3)
-    expectVia (Machines::textual, chosen, [{ name = "caption", value = true }, { name = "level", value = false }])
-    expectVia (Machines::number, chosen, [{ name = "level", value = 0.25 }, { name = "caption", value = 0.0 }])
     expect (Machines::flag (chosen, "missing"), false)
-    expectVia (Machines::text, chosen, [{ name = "level", value = "0.25" }, { name = "toggleMenu", value = "false" }, { name = "choices", value = "" }])
-    expectVia (Machines::current, chosen, [{ name = "menu", value = "closed" }, { name = "missing", value = "" }]))
+    expectVia (Machines::textual, chosen, [flagEntry ("caption", true), flagEntry ("level", false)])
+    expectVia (Machines::number, chosen, [realEntry ("level", 0.25), realEntry ("caption", 0.0)])
+    expectVia (Machines::text, chosen, [textEntry ("level", "0.25"), textEntry ("toggleMenu", "false"), textEntry ("choices", "")])
+    expectVia (Machines::current, chosen, [textEntry ("menu", "closed"), textEntry ("missing", "")]))
 
 machineCaseBrokenDocuments () = ui::Runtime::checked (\() =>
     expect (problemOr (MachineDocs::load "not json", "loaded"), "the machine document is not JSON")
@@ -195,6 +194,4 @@ machineCaseBrokenDocuments () = ui::Runtime::checked (\() =>
     expect (faulty.machineFault, "boom")
     expect (nativeShows (faulty, "This interface could not load"), true)
     expect (Doc::text (MachineDocs::snapshot faulty, "fault"), "boom")
-    expect (MachineDocs::folder "C:\\Program Files\\Osprey\\app\\demo.machine.json", "C:/Program Files/Osprey/app")
-    expect (MachineDocs::folder "/opt/osprey/demo.machine.json", "/opt/osprey")
-    expect (MachineDocs::folder "demo.machine.json", ""))
+    forEachList ([{ path = "C:\\Program Files\\Osprey\\app\\demo.machine.json", want = "C:/Program Files/Osprey/app" }, { path = "/opt/osprey/demo.machine.json", want = "/opt/osprey" }, { path = "demo.machine.json", want = "" }], \row => expect (MachineDocs::folder row.path, row.want)))

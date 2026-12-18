@@ -1,0 +1,41 @@
+// Upstream's examples/base/bubble-collapsible.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Bubble
+import shadcn_ui::Button
+import shadcn_ui::Collapsible
+import shadcn_ui::Elements
+
+(** Upstream's `bubble-collapsible`. *)
+module BubbleCollapsible
+    previewLength = 180
+
+    (** Upstream's `text`: the review, in four paragraphs. *)
+    text () = "The accessibility review found two focus states that were visually too subtle in dark mode.\n\nI checked the dialog, menu, and drawer paths because each one renders focusable controls inside a layered surface.\n\nThe dialog and drawer are fine. The menu needs the hover and focus tokens split so keyboard focus stays visible when the pointer is not involved.\n\nI also recommend keeping the change in the style file instead of the primitive so the other themes can choose their own focus treatment later."
+
+    (** Upstream's `preview`: the start of the text, ended with an ellipsis. *)
+    preview () = "${substring (text (), 0, previewLength) ?: ""}..."
+
+    (** The words: all of them while the collapsible is open, the preview until then. *)
+    words () = Elements::box ("", [
+    Collapsible::whenOpen (Elements::said (text ())),
+    Collapsible::untilOpen (Elements::said (preview ()))
+    ])
+
+    (** The link button that shows the rest, and hides it again, with its chevron turned while open. *)
+    toggle () =
+        chevron = Elements::so (Elements::icon (shadcn_ui::IconChevronDown, "group-data-panel-open/button:rotate-180"), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)
+        said = Collapsible::whenOpen (Elements::said "Show less")
+        unsaid = Collapsible::untilOpen (Elements::said "Show more")
+        Collapsible::trigger (Elements::styled (Button::root ([Button::linked ()], [said, unsaid, chevron]), "gap-1 p-0 text-muted-foreground"))
+
+    (** The muted bubble at the end whose words fold. *)
+    folded () = Bubble::alignEnd ([Bubble::muted ()], [
+        Elements::styled (Bubble::content [Collapsible::root ("", [words (), toggle ()])], "whitespace-pre-line")
+    ])
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
+    BubbleSamples::said ([Bubble::muted ()], "How can I help you today?"),
+    folded ()
+    ])

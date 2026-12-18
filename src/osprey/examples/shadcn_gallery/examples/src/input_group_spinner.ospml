@@ -1,0 +1,19 @@
+// Upstream's examples/base/input-group-spinner.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Spinner
+
+(** Upstream's `input-group-spinner`. *)
+module InputGroupSpinner
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-sm gap-4", [
+        InputGroupSamples::spinnerRow ("Searching...", ""),
+        InputGroupSamples::bar ("Processing...", "Processing...", [InputGroup::addon ([], [Spinner::root ()])]),
+        InputGroupSamples::spinnerRow ("Saving changes...", "Saving..."),
+        InputGroupSamples::bar ("Refreshing data...", "Refreshing data...", [
+            InputGroupSamples::iconAddon (false, shadcn_ui::IconLoader, "animate-spin"),
+            InputGroup::addon ([InputGroup::inlineEnd ()], [Elements::styled (InputGroup::text [Elements::said "Please wait..."], "text-muted-foreground")])
+        ])
+    ])

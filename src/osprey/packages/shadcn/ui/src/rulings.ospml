@@ -1,0 +1,210 @@
+// [SHADCN-TAILWIND] Reads a whole Tailwind class, `group-data-[size=sm]/item:size-8`, into what it asks, the part it draws and its weight.
+namespace shadcn_ui
+
+(** Reads the variants in front of a class. *)
+module Rulings
+    begun class =
+        owner = Step(tests = [Owner], join = Inside)
+        Ruling(class = class, chain = Chain(steps = [owner]), layer = Whole, screens = [], weight = 0, rank = 0)
+
+    narrowed (chain : Chain, test) = match chain.steps
+        [step, ...rest] =>
+            tests = listAppend step.tests test
+            Chain(steps = listPrepend rest (step(tests = tests)))
+        [] => chain
+
+    // `one` asks `test` too, which weighs `weight` and comes at `rank` in Tailwind's order.
+    asking (one : Ruling, test, weight, rank) = one(chain = narrowed (one.chain, test), weight = satAdd one.weight weight, rank = satAdd one.rank rank)
+
+    // The element `one` draws is now any that stands `join` to the one it drew.
+    reaching (one : Ruling, join, rank) =
+        step = Step(tests = [Anything], join = join)
+        chain = one.chain
+        one(chain = Chain(steps = listPrepend chain.steps step), rank = satAdd one.rank rank)
+
+    drawing (one : Ruling, layer) = one(layer = layer)
+
+    screened (one : Ruling, screen, rank) = one(screens = listAppend one.screens screen, rank = satAdd one.rank rank)
+
+    inner text = substring (text, satAdd (indexOf text "[" ?: 0) 1, satSub (length text) 1) ?: ""
+
+    data (key, value) = Attributed(key = "data-${key}", likeness = Equals(wanted = value))
+
+    alone test = Chain(steps = [Step(tests = [test], join = Inside)])
+
+    either tests = Quietly(chains = mapList (tests, alone))
+
+    // Upstream's own variants: `data-open` is the state Radix writes or the attribute Base UI does.
+    flagged key = match key
+        "open" | "closed" | "checked" | "unchecked" | "active" => either [data ("state", key), Attributed(key = "data-${key}", likeness = Present)]
+        "horizontal" | "vertical" => either [data ("orientation", key), Attributed(key = "data-${key}", likeness = Present)]
+        _ => Attributed(key = "data-${key}", likeness = Present)
+
+    weightOf key = if listContains ["open", "closed", "checked", "unchecked", "active", "horizontal", "vertical"] key => 0 else 10
+
+    plain name = Selecting::plain name
+
+    played = ["hover", "focus", "focus-visible", "focus-within", "active", "disabled", "empty"]
+
+    // What a condition such as `data-[size=sm]`, `aria-expanded` or `hover` asks of one element; none when `text` is not one.
+    condition text = if
+        startsWith (text, "data-[") => Some(value = Selecting::attributed "data-${inner text}")
+        startsWith (text, "aria-[") => Some(value = Selecting::attributed "aria-${inner text}")
+        startsWith (text, "data-") => Some(value = flagged (drop (text, 5)))
+        startsWith (text, "aria-") => Some(value = Attributed(key = text, likeness = Equals(wanted = "true")))
+        listContains played text => Some(value = plain text)
+        startsWith (text, "has-[") => Some(value = Selecting::holding (inner text))
+        startsWith (text, "has-") => holds (drop (text, 4))
+        startsWith (text, "not-") => refused (drop (text, 4))
+        startsWith (text, "[") => Some(value = Either(chains = Selecting::chains (inner text)))
+        else => None
+
+    holds text = match condition text
+        Some test => Some(value = Holding(chains = [Chain(steps = [Step(tests = [test], join = Inside), Step(tests = [Scope], join = Inside)])]))
+        None => None
+
+    refused text = match condition text
+        Some test => Some(value = Neither(chains = [alone test]))
+        None => None
+
+    heaviest text = if startsWith (text, "data-") && !startsWith (text, "data-[") => weightOf (drop (text, 5)) else 10
+
+    ranks = ["hover=20", "focus=21", "focus-within=21", "focus-visible=22", "active=23", "disabled=24"]
+
+    rankOf text = match filterList (ranks, \one => startsWith (one, "${text}="))
+        [one, ..._] => parseInt (drop (one, satAdd (length text) 1)) ?: 20
+        [] => if
+            startsWith (text, "has-") => 30
+            startsWith (text, "aria-") => 31
+            startsWith (text, "not-") => 3
+            startsWith (text, "[") => 90
+            else => 32
+
+    // `hover/item` is the condition and the name of the group it is asked of.
+    halves text = match Selecting::parted (text, "/")
+        [condition_, name] => [condition_, "/${name}"]
+        _ => [text, ""]
+
+    // Asked of an ancestor marked `group/name`, or of an earlier sibling marked `peer/name`.
+    marked (one, mark, join, text, rank) =
+        pair = halves text
+        wanted = condition (listGet pair 0 ?: text)
+        class = Classed(class = "${mark}${listGet pair 1 ?: ""}")
+        match wanted
+            None => screened (one, Nowhere, 0)
+            Some test => asking (one, Quietly(chains = [Chain(steps = [Step(tests = [Anything], join = join), Step(tests = [class, test], join = Inside)])]), heaviest text, rank)
+
+    // `in-data-[slot=x]`: some ancestor is so.
+    within (one, text) = match condition text
+        Some test => asking (one, Quietly(chains = [Chain(steps = [Step(tests = [Anything], join = Inside), Step(tests = [test], join = Inside)])]), 0, 29)
+        None => screened (one, Nowhere, 0)
+
+    owns (steps) = !isEmpty (filterList (steps, \(step : Step) => !isEmpty (filterList (step.tests, ownerIn))))
+
+    inChains chains = !isEmpty (filterList (chains, \(one : Chain) => owns one.steps))
+
+    ownerIn test = match test
+        Owner => true
+        Neither chains => inChains chains
+        Either chains => inChains chains
+        Quietly chains => inChains chains
+        Holding chains => inChains chains
+        _ => false
+
+    // `&` in an arbitrary selector is all that was read before it.
+    settledTest (before) = \test => match test
+        Owner => Either(chains = [before])
+        Neither chains => Neither(chains = mapList (chains, settled before))
+        Either chains => Either(chains = mapList (chains, settled before))
+        Quietly chains => Quietly(chains = mapList (chains, settled before))
+        Holding chains => Holding(chains = mapList (chains, settled before))
+        _ => test
+
+    settled (before) = \(one : Chain) => Chain(steps = mapList (one.steps, \(step) => step(tests = mapList (step.tests, settledTest before))))
+
+    counted text = satAdd (count (text, "[")) (satAdd (count (text, ".")) (count (text, ":")))
+
+    count (text, mark) = satSub (listLength (split text mark ?: [])) 1
+
+    // A selector's attributes, classes and states each weigh ten, and its tags one.
+    weighed text = satAdd (satMul (counted text) 10) (count (text, "svg"))
+
+    free text = if contains (text, ":not(:has(") || !contains (text, "&") => satMul (counted text) 10 else weighed text
+
+    // In CSS nesting, a branch without `&` inside a nested selector list (`&>a,b`) is still scoped under `&`.
+    nested (before) = \(one) => if owns one.steps => settled before one else Chain(steps = listAppend one.steps (Step(tests = [Either(chains = [before])], join = Inside)))
+
+    arbitrary (one, text) =
+        chains = Selecting::chains text
+        read = if inChains chains => nested one.chain else \(chain) => chain
+        made = mapList (chains, read)
+        weight = satAdd one.weight (free text)
+        if !inChains chains => asking (one, Either(chains = chains), free text, 90) else match made
+            [only] => one(chain = only, weight = weight, rank = satAdd one.rank 90)
+            _ => one(chain = alone (Either(chains = made)), weight = weight, rank = satAdd one.rank 90)
+
+    widths = ["sm=640", "md=768", "lg=1024", "xl=1280", "2xl=1536"]
+
+    containers = ["xs=320", "sm=384", "md=448", "lg=512", "xl=576", "2xl=672"]
+
+    sized (known, text) = match filterList (known, \one => startsWith (one, "${text}="))
+        [one, ..._] => parseFloat (drop (one, satAdd (length text) 1))
+        [] => Error(message = text)
+
+    // A container's width, or a window's.
+    wider (one, text) = if
+        startsWith (text, "@") =>
+            pair = halves (drop (text, 1))
+            match sized (containers, listGet pair 0 ?: "")
+                Success points => screened (one, Roomier(container = "@container${listGet pair 1 ?: ""}", points = points), 40)
+                Error _ => screened (one, Nowhere, 0)
+        else => match sized (widths, text)
+            Success points => screened (one, WiderThan(points = points), satAdd 41 (floatToInt (points / 100.0) ?: 0))
+            Error _ => screened (one, Nowhere, 0)
+
+    word (one, text) = match text
+        "*" => reaching (one, ChildOf, 1)
+        "**" => reaching (one, Inside, 2)
+        "before" => drawing (one, BeforeIt)
+        "after" => drawing (one, AfterIt)
+        "placeholder" => drawing (one, Hint)
+        "file" | "selection" | "marker" => drawing (one, Other)
+        "dark" => screened (asking (one, Anything, 10, 80), InDark, 0)
+        "rtl" => screened (one, Mirrored, 70)
+        "first" => asking (one, FirstOne, 10, 10)
+        "last" => asking (one, LastOne, 10, 11)
+        "not-last" => asking (one, Neither(chains = [alone LastOne]), 10, 3)
+        "even" => asking (one, EvenOne, 10, 12)
+        "nth-last-2" => asking (one, NthLast(at = 2), 10, 13)
+        "pointer-fine" | "supports-backdrop-filter" | "ltr" => one
+        _ => phrase (one, text)
+
+    phrase (one, text) = if
+        startsWith (text, "group-") => marked (one, "group", Inside, drop (text, 6), 4)
+        startsWith (text, "peer-") => marked (one, "peer", After, drop (text, 5), 5)
+        startsWith (text, "in-") => within (one, drop (text, 3))
+        startsWith (text, "[") => arbitrary (one, inner text)
+        else => match condition text
+            Some test => asking (one, test, heaviest text, rankOf text)
+            None => wider (one, text)
+
+    important class = endsWith (class, "!") || startsWith (class, "!")
+
+    bare class = replace class "!" "" ?: class
+
+    (** The class `text` with its variants read.
+    # Examples
+    ```osprey
+    one = Rulings::read "dark:hover:bg-input/50"
+    print "${one.class} ${one.weight}"
+    ```
+    ```output
+    bg-input/50 20
+    ```
+    *)
+    export read text =
+        pieces = Selecting::parted (text, ":")
+        class = listGet (listReverse pieces) 0 ?: text
+        start = begun (bare class)
+        one = foldList (listReverse (listDrop (listReverse pieces) 1), start, word)
+        if important class => one(weight = satAdd one.weight 100000) else one

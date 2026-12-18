@@ -1,0 +1,111 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/tooltip.tsx`.
+namespace shadcn_ui
+
+(** A few words shown over a control while it is hovered or focused. *)
+module Tooltip
+    keeper () = Nearest(part = ComponentTooltip)
+
+    (** `<TooltipProvider>`: the tooltips of a page, with nothing of its own around them.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tooltip::provider ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export provider kids = Elements::group kids
+
+    (** `<Tooltip>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tooltip::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export root kids = Elements::keeping (Elements::group kids, keeper (), [])
+
+    (** `<TooltipTrigger render={one}>`: shows the tooltip while `one` is hovered or focused, and says nothing about being open, as upstream's does not.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tooltip::trigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotTooltipTrigger]
+    ```
+    *)
+    export trigger one =
+        slated = Elements::also (one, SlotTooltipTrigger)
+        slated(anchors = listAppend slated.anchors (keeper ()), deeds = listAppend slated.deeds (Deed(way = Over, keeper = keeper (), move = Flip, value = On)))
+
+    sideOf side = match side
+        Above => ValTop
+        Below => ValBottom
+        Before => ValLeft
+        Beyond => ValRight
+
+    // The library stands the arrow on the content's edge, centred along it: over or under, from the middle; beside, from the top edge to the middle.
+    resting side = if side == Above || side == Below => "absolute left-1/2 -translate-x-1/2" else "absolute"
+
+    arrow side = Elements::so (Elements::dressed (Elements::plain (TagDiv, "${resting side} z-50 bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5", []), [CnTooltipArrow, CnTooltipArrowLogical]), TraitDataSide, sideOf side)
+
+    (** `<TooltipContent side align sideOffset alignOffset className>`, with its arrow.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tooltip::beside (shadcn_ui::Below, shadcn_ui::AtStart, 2.0, 2.0, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTooltipContent]
+    ```
+    *)
+    export beside (side, lined, gap, shift, classes, kids) =
+        window = Elements::styled (Elements::named (Elements::part (TagDiv, SlotTooltipContent, [], listAppend kids (arrow side)), OtherRole, ""), classes)
+        Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
+
+    (** `<TooltipContent className>`: over the control, in its middle.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tooltip::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTooltipContent]
+    ```
+    *)
+    export content (classes, kids) = beside (Above, InMiddle, 4.0, 0.0, classes, kids)
+
+    (** `<TooltipContent side className>`: on that side of the control, in its middle.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Tooltip::sided (shadcn_ui::Below, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotTooltipContent]
+    ```
+    *)
+    export sided (side, classes, kids) = beside (side, InMiddle, 4.0, 0.0, classes, kids)

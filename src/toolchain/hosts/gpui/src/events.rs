@@ -27,6 +27,8 @@ pub mod kind {
     pub const FRAME: i64 = 10;
     pub const APPEARANCE: i64 = 11;
     pub const SECONDARY: i64 = 12;
+    #[cfg(any(not(gpui_host), test))]
+    pub const WRITTEN: i64 = 13;
 }
 
 impl Touch {
@@ -37,56 +39,60 @@ impl Touch {
         }
     }
 
-    /// The control numbered `ordinal` delivering `words`: empty for a tap, `true`/`false` for a
-    /// switch, a key for a picker, text for a field, a whole number for a splitter or caret.
-    pub fn control(ordinal: i64, words: &str) -> Self {
+    fn with_words(kind: i64, ordinal: i64, words: &str) -> Self {
         Self {
             ordinal,
             words: words.to_owned(),
-            ..Self::of(kind::CONTROL)
+            ..Self::of(kind)
         }
+    }
+
+    fn with_point(kind: i64, ordinal: i64, x: f64, y: f64) -> Self {
+        Self {
+            ordinal,
+            x,
+            y,
+            ..Self::of(kind)
+        }
+    }
+
+    /// The control numbered `ordinal` delivering `words`: empty for a tap, `true`/`false` for a
+    /// switch, a key for a picker, text for a field, a whole number for a splitter or caret.
+    pub fn control(ordinal: i64, words: &str) -> Self {
+        Self::with_words(kind::CONTROL, ordinal, words)
     }
 
     /// A key going down or up over the scene numbered `ordinal`.
     pub fn key(ordinal: i64, name: &str, down: bool) -> Self {
         Self {
-            ordinal,
-            words: name.to_owned(),
             down,
-            ..Self::of(kind::KEY)
+            ..Self::with_words(kind::KEY, ordinal, name)
         }
     }
 
     /// The pointer over the scene numbered `ordinal`, in scene units.
     pub fn pointer(ordinal: i64, x: f64, y: f64, down: bool, shift: bool) -> Self {
         Self {
-            ordinal,
-            x,
-            y,
             down,
             shift,
-            ..Self::of(kind::POINTER)
+            ..Self::with_point(kind::POINTER, ordinal, x, y)
         }
     }
 
     /// A secondary click, in scene units.
     pub fn secondary(ordinal: i64, x: f64, y: f64) -> Self {
-        Self {
-            ordinal,
-            x,
-            y,
-            ..Self::of(kind::SECONDARY)
-        }
+        Self::with_point(kind::SECONDARY, ordinal, x, y)
+    }
+
+    /// `text` typed over the scene numbered `ordinal`, as the keyboard layout or an input method made it.
+    #[cfg(any(not(gpui_host), test))]
+    pub fn written(ordinal: i64, text: &str) -> Self {
+        Self::with_words(kind::WRITTEN, ordinal, text)
     }
 
     /// The scene numbered `ordinal` measured in scene units.
     pub fn viewed(ordinal: i64, width: f64, height: f64) -> Self {
-        Self {
-            ordinal,
-            x: width,
-            y: height,
-            ..Self::of(kind::VIEWED)
-        }
+        Self::with_point(kind::VIEWED, ordinal, width, height)
     }
 
     /// The capability under `ticket` finished: its result text, or the reason it failed.
@@ -96,19 +102,15 @@ impl Touch {
             Err(reason) => (false, reason),
         };
         Self {
-            words: ticket.to_owned(),
             detail,
             down,
-            ..Self::of(kind::COMPLETED)
+            ..Self::with_words(kind::COMPLETED, 0, ticket)
         }
     }
 
     /// A lifecycle phase, such as `active`, `closed` or `open:<path>`.
     pub fn phase(name: &str) -> Self {
-        Self {
-            words: name.to_owned(),
-            ..Self::of(kind::PHASE)
-        }
+        Self::with_words(kind::PHASE, 0, name)
     }
 
     /// One display frame, `elapsed` seconds after the last.

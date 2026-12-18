@@ -15,8 +15,27 @@ jsonControlCase () =
 
 test "shared JSON encoder escapes control characters" jsonControlCase
 
+repoCheck row = Support::it row.label row.want (toString (Github::validRepository row.repo))
+
+viewAt (view, label, want, path) = Support::atCase view label want path
+
+sameItems (label, before, after) = Support::it label (toString before.model.items) (toString after.model.items)
+
+noCommands (label, step) = Support::it label "[]" step.commands
+
+flagTrue (label, ok) = Support::it label "true" (toString ok)
+
+dispatchedView (model, key, val) =
+    step = App::dispatch model (Support::value key val)
+    { step = step, view = View::render step.model }
+
+failedRefresh (code, body, err) =
+    loaded = Support::loaded ()
+    refresh = Support::refresh loaded
+    { loaded = loaded, failed = App::dispatch refresh.model (Support::http refresh.model.pending code body err) }
+
 repositoryCase () =
-    Support::each [Support::it "valid path" "true" (toString (Github::validRepository "rust-lang/rust")), Support::it "no traversal" "false" (toString (Github::validRepository "../rust")), Support::it "no query injection" "false" (toString (Github::validRepository "owner/repo?token=bad")), Support::it "exactly two components" "false" (toString (Github::validRepository "owner/repo/issues")), Support::it "no empty owner" "false" (toString (Github::validRepository "/repo")), Support::it "no spaces" "false" (toString (Github::validRepository "own er/repo"))]
+    Support::each (mapList ([{ label = "valid path", want = "true", repo = "rust-lang/rust" }, { label = "no traversal", want = "false", repo = "../rust" }, { label = "no query injection", want = "false", repo = "owner/repo?token=bad" }, { label = "exactly two components", want = "false", repo = "owner/repo/issues" }, { label = "no empty owner", want = "false", repo = "/repo" }, { label = "no spaces", want = "false", repo = "own er/repo" }], repoCheck))
 
 startupCase () =
     initial = App::initial ()
@@ -47,59 +66,52 @@ scopedRequestsCase () =
 loadedCase () =
     updated = Support::loaded ()
     view = View::render updated.model
-    Support::each [Support::atCase view "pull request excluded" "2" "total", Support::atCase view "scalar id" "101" "items[0].id", Support::atCase view "safe URL constructed in Osprey" "https://github.com/swiftlang/swift/issues/42" "items[0].url", Support::atCase view "loading finished" "false" "loading", Support::it "cache emitted" "sql" (Support::projected updated.commands "[0].kind")]
+    Support::each [viewAt (view, "pull request excluded", "2", "total"), viewAt (view, "scalar id", "101", "items[0].id"), viewAt (view, "safe URL constructed in Osprey", "https://github.com/swiftlang/swift/issues/42", "items[0].url"), viewAt (view, "loading finished", "false", "loading"), Support::it "cache emitted" "sql" (Support::projected updated.commands "[0].kind")]
 
 searchCase () =
-    loaded = Support::loaded ()
-    searched = App::dispatch loaded.model (Support::value "search" "ALICE")
-    view = View::render searched.model
-    Support::each [Support::atCase view "case insensitive author match" "101" "items[0].id", Support::atCase view "second item filtered" "MISSING" "items[1].id", Support::atCase view "total remains full inbox" "2" "total", Support::it "search is pure" "[]" searched.commands]
+    res = dispatchedView ((Support::loaded ()).model, "search", "ALICE")
+    Support::each [viewAt (res.view, "case insensitive author match", "101", "items[0].id"), viewAt (res.view, "second item filtered", "MISSING", "items[1].id"), viewAt (res.view, "total remains full inbox", "2", "total"), noCommands ("search is pure", res.step)]
 
 bookmarkCase () =
     saved = Support::bookmarked "102"
-    filtered = App::dispatch saved.model (Support::value "filter" "saved")
-    view = View::render filtered.model
-    Support::each [Support::atCase view "saved count changes immediately" "1" "bookmarked", Support::atCase view "saved filter" "102" "items[0].id", Support::atCase view "bookmark boolean" "true" "items[0].bookmarked", Support::it "prepared write" "INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)" (Support::projected saved.commands "[0].sql")]
+    res = dispatchedView (saved.model, "filter", "saved")
+    Support::each [viewAt (res.view, "saved count changes immediately", "1", "bookmarked"), viewAt (res.view, "saved filter", "102", "items[0].id"), viewAt (res.view, "bookmark boolean", "true", "items[0].bookmarked"), Support::it "prepared write" "INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)" (Support::projected saved.commands "[0].sql")]
 
 cacheCase () =
     saved = Support::bookmarked "101"
     snapshot = Model::snapshot saved.model
     schema = Support::schemaOf (App::initial ())
     restored = App::dispatch schema.model (Support::sql "load" true (Json::arr (Json::obj (Json::strField "value" snapshot))) "")
-    Support::each [Support::it "reopen restores issues" (toString saved.model.items) (toString restored.model.items), Support::it "reopen restores bookmarks" (toString saved.model.saved) (toString restored.model.saved), Support::it "cached launch stays offline" "[]" restored.commands, Support::it "transient filter resets" "all" restored.model.filter]
+    Support::each [sameItems ("reopen restores issues", saved, restored), Support::it "reopen restores bookmarks" (toString saved.model.saved) (toString restored.model.saved), noCommands ("cached launch stays offline", restored), Support::it "transient filter resets" "all" restored.model.filter]
 
 staleCase () =
     first = Support::awaiting ()
     second = App::dispatch first.model (Support::value "repository" "rust-lang/rust")
     stale = App::dispatch second.model (Support::http first.model.pending 200 (Support::fixture ()) "")
-    Support::each [Support::it "old response ignored" (Model::encode second.model) (Model::encode stale.model), Support::it "old response cannot persist" "[]" stale.commands]
+    Support::each [Support::it "old response ignored" (Model::encode second.model) (Model::encode stale.model), noCommands ("old response cannot persist", stale)]
 
 offlineCase () =
-    loaded = Support::loaded ()
-    refresh = Support::refresh loaded
-    failed = App::dispatch refresh.model (Support::http refresh.model.pending 0 "" "The internet connection is offline.")
-    Support::each [Support::it "offline retains issues" (toString loaded.model.items) (toString failed.model.items), Support::it "error is visible" "true" (toString (contains failed.model.error "offline")), Support::it "loading stops on failure" "false" failed.model.loading, Support::it "failed response never overwrites SQLite" "[]" failed.commands]
+    res = failedRefresh (0, "", "The internet connection is offline.")
+    Support::each [sameItems ("offline retains issues", res.loaded, res.failed), flagTrue ("error is visible", contains res.failed.model.error "offline"), Support::it "loading stops on failure" "false" res.failed.model.loading, noCommands ("failed response never overwrites SQLite", res.failed)]
 
 malformedCase () =
-    loaded = Support::loaded ()
-    refresh = Support::refresh loaded
-    failed = App::dispatch refresh.model (Support::http refresh.model.pending 200 "[{\"id\":7}]" "")
-    Support::each [Support::it "invalid issue rejected" "true" (toString (contains failed.model.error "missing a valid")), Support::it "invalid API cannot replace cache" (toString loaded.model.items) (toString failed.model.items), Support::it "invalid API cannot persist" "[]" failed.commands]
+    res = failedRefresh (200, "[{\"id\":7}]", "")
+    Support::each [flagTrue ("invalid issue rejected", contains res.failed.model.error "missing a valid"), sameItems ("invalid API cannot replace cache", res.loaded, res.failed), noCommands ("invalid API cannot persist", res.failed)]
 
 sqliteFailureCase () =
     loaded = Support::loaded ()
     failed = App::dispatch loaded.model (Support::sql loaded.model.write false "[]" "disk full")
-    Support::each [Support::it "save error visible" "true" (toString (contains (View::render failed.model) "disk full")), Support::it "save error retains data" (toString loaded.model.items) (toString failed.model.items), Support::it "failed save not retried silently" "[]" failed.commands]
+    Support::each [flagTrue ("save error visible", contains (View::render failed.model) "disk full"), sameItems ("save error retains data", loaded, failed), noCommands ("failed save not retried silently", failed)]
 
 injectionCase () =
     loaded = Support::loaded ()
     snapshot = Support::projected loaded.commands "[0].params[1]"
-    Support::each [Support::it "snapshot stays bound data" (Model::snapshot loaded.model) snapshot, Support::it "quotes preserved" "true" (toString (contains snapshot "Windows paths")), Support::it "SQL contains no issue title" "false" (toString (contains (Support::projected loaded.commands "[0].sql") "Windows"))]
+    Support::each [Support::it "snapshot stays bound data" (Model::snapshot loaded.model) snapshot, flagTrue ("quotes preserved", contains snapshot "Windows paths"), Support::it "SQL contains no issue title" "false" (toString (contains (Support::projected loaded.commands "[0].sql") "Windows"))]
 
 envelopeCase () =
     loaded = Support::loaded ()
     envelope = App::envelope loaded
-    Support::each [Support::it "opaque model round trip" (Model::encode loaded.model) (Support::projected envelope "model"), Support::atCase envelope "native neutral UI" "scroll" "ui.kind", Support::atCase envelope "view included" "2" "view.total"]
+    Support::each [Support::it "opaque model round trip" (Model::encode loaded.model) (Support::projected envelope "model"), viewAt (envelope, "native neutral UI", "scroll", "ui.kind"), viewAt (envelope, "view included", "2", "view.total")]
 
 testCases [
 { name = "repository validation prevents path and query injection", work = repositoryCase },

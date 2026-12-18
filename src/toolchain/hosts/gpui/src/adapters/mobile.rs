@@ -293,9 +293,13 @@ mod tests {
         let sent = applied(&encoded(&discover))
             .expect_err("a serialized request is not a boundary answer");
         assert!(sent.contains("no valid ok"), "{sent}");
-        let sent: Value = serde_json::from_str(&encoded(&discover)).expect("JSON serialization");
-        assert_eq!(sent["kind"], "run");
-        assert_eq!(sent["ticket"], "discover");
+        let decoded = |ask: &Ask, want_kind: &str, want_ticket: &str| -> Value {
+            let sent: Value = serde_json::from_str(&encoded(ask)).expect("JSON serialization");
+            assert_eq!(sent["kind"], want_kind);
+            assert_eq!(sent["ticket"], want_ticket);
+            sent
+        };
+        let sent = decoded(&discover, "run", "discover");
         assert_eq!(sent["slice"], "cast-browse");
         assert_eq!(sent["timeout"], 5000);
         assert_eq!(sent["limit"], 65536);
@@ -313,18 +317,14 @@ mod tests {
                 (3, 0, "chosen-media"),
             ],
         );
-        let sent: Value = serde_json::from_str(&encoded(&pick)).expect("JSON serialization");
-        assert_eq!(sent["kind"], "choose-file");
-        assert_eq!(sent["ticket"], "pick-media");
+        let sent = decoded(&pick, "choose-file", "pick-media");
         assert_eq!(sent["types"][0], "txt");
         assert_eq!(sent["types"][1], "md");
         assert_eq!(sent["limit"], 4096);
         assert_eq!(sent["slice"], "chosen-media");
 
         let shadowed = request(1, "discover", &[(1, 0, "reveal"), (2, 0, "x")]);
-        let sent: Value = serde_json::from_str(&encoded(&shadowed)).expect("JSON serialization");
-        assert_eq!(sent["kind"], "run");
-        assert_eq!(sent["ticket"], "discover");
+        let _ = decoded(&shadowed, "run", "discover");
     }
 
     /// A valid success publishes every slice and returns its result object.

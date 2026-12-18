@@ -1,0 +1,32 @@
+// [SHADCN-ICONS] Render every generated icon using the same primitives as the gallery.
+namespace shadcnuitests
+
+(** Checks the installed icon catalogue on the two gallery appearances. *)
+module IconJourney
+    valid (width, colour, depth, shape) = match shape
+        ui::Strip points ink stroke layer => length points >= 4 && ink == colour && stroke == width && layer == depth
+        _ => false
+
+    drawn (theme, colour, size) = \icon =>
+        art = shadcn_ui::Icons::art icon
+        bounds = shadcn_ui::Area(left = 10.0, top = 15.0, wide = size, tall = size)
+        shapes = shadcn_ui::Arts::drawn (theme, art, design::Styles::plain colour, bounds, 3)
+        ink = ui::Scenes::rgba (colour.red, colour.green, colour.blue, 255)
+        stroke = 2.0 * (size / 24.0)
+        expect (art.view.wide, 24.0)
+        expect (art.view.tall, 24.0)
+        expect (length shapes > 0, true)
+        expect (length shapes, length art.marks)
+        expect (length (filterList (shapes, \one => valid (stroke, ink, 3, one))), length shapes)
+
+    themed (appearance, size) = match shadcn::Shadcn::theme appearance
+        Error message => expect (message, "")
+        Success theme => match shadcn::Themes::colour (theme, shadcn::TokenForeground)
+            Error message => expect (message, "")
+            Success colour => forEachList (shadcn_ui::Icons::all ()) (drawn (theme, colour, size))
+
+    (** Renders every pinned icon with the foreground and sizing of each gallery appearance. *)
+    export run () =
+        expect (length (shadcn_ui::Icons::all ()), 174)
+        themed (design::Light, 16.0)
+        themed (design::Dark, 24.0)

@@ -1,0 +1,25 @@
+// Upstream's examples/base/code-block-highlighted-lines.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-highlighted-lines`. *)
+module CodeBlockHighlightedLines
+    (** The rows upstream highlights, counted from 0: 2 and 3. *)
+    rows () = [
+        CodeBlock::line [Elements::said "export default {"],
+        CodeBlock::line [Elements::said "  experimental: {"],
+        CodeBlock::highlighted [Elements::said "    reactCompiler: true,"],
+        CodeBlock::highlighted [Elements::said "    viewTransition: true,"],
+        CodeBlock::line [Elements::said "  },"],
+        CodeBlock::line [Elements::said "  images: {"],
+        CodeBlock::line [Elements::said "    remotePatterns: [{ hostname: \"avatars.githubusercontent.com\" }],"],
+        CodeBlock::line [Elements::said "  },"],
+        CodeBlock::line [Elements::said "}"]
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-md", [
+        CodeBlock::root ([], [CodeBlock::numbered (rows ())])
+    ])

@@ -1,0 +1,433 @@
+// [SHADCN-CALENDAR-DATES] The month grid in upstream's base/ui/calendar.tsx.
+namespace shadcn_ui
+
+(** A Gregorian month with selectable days. *)
+module Calendar
+    keeper () = Nearest(part = ComponentCalendar)
+
+    weekdays () = [CalendarSunday, CalendarMonday, CalendarTuesday, CalendarWednesday, CalendarThursday, CalendarFriday, CalendarSaturday]
+
+    starting (first, days, before) = match days
+        [] => listReverse before
+        [day, ...rest] => if day == first => listConcat days (listReverse before) else starting (first, rest, listPrepend before day)
+
+    weekday language = \kind =>
+        label = CalendarLocale::weekday (language, kind)
+        Elements::called (Elements::plain (TagTableHeading, "flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none", [Elements::said label.short]), label.long)
+
+    weekHead (spec : CalendarMonth) =
+        headings = mapList (starting (spec.first, weekdays (), []), weekday spec.language)
+        marker = Elements::plain (TagTableHeading, "w-(--cell-size) select-none", [])
+        row = if spec.weekNumbers => listPrepend headings marker else headings
+        Elements::plain (TagTableHead, "", [Elements::plain (TagTableRow, "flex", row)])
+
+    (** The typed selection value for a date.
+    # Examples
+    ```osprey
+    key = Calendar::dateKey (CalendarDate(year = 2026, month = 12, day = 17))
+    match key
+        SelectedDate date => print "${date.year}-${date.month}-${date.day}"
+        _ => print "not a date"
+    ```
+    ```output
+    2026-12-17
+    ```
+    *)
+    export dateKey (one : CalendarDate) = SelectedDate(date = one)
+
+    ordered (date : CalendarDate) = satAdd (satAdd (satMul date.year 10000) (satMul date.month 100)) date.day
+
+    interval (start, finish) = if ordered start <= ordered finish => CalendarInterval(start = start, end = Some(value = finish)) else CalendarInterval(start = finish, end = Some(value = start))
+
+    (** The typed result of adding a date to a range. A full range starts over on the next click.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Calendar::pickRange ([], shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17))))
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export pickRange (saved, date : CalendarDate) = match saved
+        [CalendarRangeValue old] => match old.end
+            None => [CalendarRangeValue(interval = interval (old.start, date))]
+            Some _ => [CalendarRangeValue(interval = CalendarInterval(start = date, end = None))]
+        _ => [CalendarRangeValue(interval = CalendarInterval(start = date, end = None))]
+
+    (** The selection state a month starts with.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    print (length (shadcn_ui::Calendar::initial (month)))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export initial (spec : CalendarMonth) = if spec.selection != DayRange => mapList (spec.selected, dateKey) else
+        match spec.selected
+            [start, finish, ..._] => [CalendarRangeValue(interval = interval (start, finish))]
+            [start] => [CalendarRangeValue(interval = CalendarInterval(start = start, end = None))]
+            [] => []
+
+    containsDate (dates : List<CalendarDate>, date) = !isEmpty (filterList (dates, \one => structuralEquals (one, date)))
+
+    unavailable (month : CalendarMonth, date) = containsDate (month.unavailable, date) || containsDate (month.booked, date)
+
+    today (month : CalendarMonth, date) = match month.today
+        Some one => structuralEquals (one, date)
+        None => false
+
+    suffix day = match day
+        1 | 21 | 31 => "st"
+        2 | 22 => "nd"
+        3 | 23 => "rd"
+        _ => "th"
+
+    (** An English label for a selected date.
+    # Examples
+    ```osprey
+    print (Calendar::dateLabel (CalendarDate(year = 2026, month = 12, day = 17)) ?: "invalid")
+    ```
+    ```output
+    December 17th, 2026
+    ```
+    *)
+    export dateLabel (date : CalendarDate) =
+        use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        use name <- andThen (CalendarLocale::month (CalendarEnglish, verified.month))
+        Success(value = "${name} ${verified.day}${suffix verified.day}, ${verified.year}")
+
+    (** Formats a date for a field that displays a numeric US date.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Calendar::numericDate (shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17)))
+    ```
+
+    ```output
+    Success(12/17/2026)
+    ```
+    *)
+    export numericDate (date : CalendarDate) =
+        use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        Success(value = "${verified.month}/${verified.day}/${verified.year}")
+
+    compact (date : CalendarDate) =
+        use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        use name <- andThen (CalendarLocale::month (CalendarEnglish, verified.month))
+        short = substring (name, 0, 3) ?: name
+        day = if verified.day < 10 => "0${verified.day}" else "${verified.day}"
+        Success(value = "${short} ${day}, ${verified.year}")
+
+    (** A date range displayed in a compact picker trigger.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Calendar::rangeLabel (shadcn_ui::CalendarInterval(start = shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17), end = None)))
+    ```
+
+    ```output
+    Success(Dec 17, 2026)
+    ```
+    *)
+    export rangeLabel (range : CalendarInterval) =
+        use first <- andThen (compact range.start)
+        match range.end
+            Some date => andThen (compact date, \last => Success(value = "${first} - ${last}"))
+            None => Success(value = first)
+
+    // A long name identifies the whole date when a month includes dates from neighbouring months.
+    dayName (month, date, kind) =
+        language = month.language
+        prepared = if language == CalendarArabic => CalendarLocale::spokenArabic date else dateLabel date
+        use name <- andThen prepared
+        label = CalendarLocale::weekday (language, kind)
+        when = if today (month, date) => "Today, " else ""
+        Success(value = "${when}${label.long}, ${name}")
+
+    selected () = [Trait(name = TraitDataSelectedSingle, value = ValTrue)]
+
+    rangeKind (range : CalendarInterval, day) = match range.end
+        None => if structuralEquals (range.start, day) => Some(value = TraitDataSelectedSingle) else None
+        Some finish => if
+            structuralEquals (range.start, day) => Some(value = TraitDataRangeStart)
+            structuralEquals (finish, day) => Some(value = TraitDataRangeEnd)
+            ordered day > ordered range.start && ordered day < ordered finish => Some(value = TraitDataRangeMiddle)
+            else => None
+
+    (** Reflects the interval on a day and its button.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Calendar::showRange (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::CalendarInterval(start = shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17), end = None), shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export showRange (one : Element, range, date) = match rangeKind (range, date)
+        None => one
+        Some feature =>
+            facts = one.facts
+            told = Elements::so (one(facts = facts(selected = true)), feature, ValTrue)
+            if one.tag == TagTableCell => Elements::so (Elements::so (told, TraitAriaSelected, ValTrue), TraitDataSelected, ValTrue) else told
+
+    dayWords (cell : CalendarCell, kind, notes) =
+        number = Elements::said "${cell.date.day}"
+        match notes
+            Some labels => if cell.outside => [number] else
+                text = if kind == CalendarSaturday || kind == CalendarSunday => labels.weekend else labels.weekday
+                [number, Elements::plain (TagSpan, "text-xs opacity-70", [Elements::said text])]
+            None => [number]
+
+    dayButton (home, month, cell : CalendarCell, kind, name) =
+        date = cell.date
+        base = Button::root ([Button::ghost (), Button::icon ()], dayWords (cell, kind, month.notes))
+        named = Elements::called (base, name)
+        baseStyle = "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground"
+        rangeStyle = "data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground"
+        style = if month.selection == DayRange => "${baseStyle} ${rangeStyle}" else baseStyle
+        decorated = if containsDate (month.booked, date) => "${style} line-through" else style
+        button = Elements::disabled (Elements::styled (named, decorated), unavailable (month, date))
+        key = dateKey date
+        if month.selection == DayRange =>
+            clicked = Elements::pressing (button, home, SelectRange, key)
+            clicked(content = Some(value = RangeContent(home = home, date = date)))
+        else
+            move = if month.selection == MultipleDays => Alternate else Flip
+            chosen = Elements::pressing (button, home, move, key)
+            marked = Elements::marked (chosen, home, key, Selected, selected (), [])
+            if month.commit == CloseDatePicker => Popover::closing marked else marked
+
+    dayCell (home, month) = \(cell) =>
+        use kind <- andThen (CalendarDates::weekday cell.date)
+        use name <- andThen (dayName (month, cell.date, kind))
+        edge = if month.weekNumbers => "[&:nth-child(2)[data-selected=true]_button]:rounded-l-(--cell-radius)" else "[&:first-child[data-selected=true]_button]:rounded-l-(--cell-radius)"
+        standard = "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-(--cell-radius) ${edge}"
+        withToday = if today (month, cell.date) => "${standard} bg-muted text-foreground data-[selected=true]:rounded-none" else standard
+        outside = if cell.outside => "${withToday} text-muted-foreground aria-selected:text-muted-foreground" else withToday
+        rangeStyle = "data-[range-start=true]:relative data-[range-start=true]:isolate data-[range-start=true]:z-0 data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-muted data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-end=true]:relative data-[range-end=true]:isolate data-[range-end=true]:z-0 data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-muted"
+        classes = if month.selection == DayRange => "${outside} ${rangeStyle}" else outside
+        blocked = if unavailable (month, cell.date) => if containsDate (month.booked, cell.date) => "${classes} text-muted-foreground opacity-100" else "${classes} text-muted-foreground opacity-50" else classes
+        day = Elements::named (Elements::plain (TagTableCell, blocked, [dayButton (home, month, cell, kind, name)]), GridCellRole, "${cell.date.day}")
+        item = Elements::disabled (day, unavailable (month, cell.date))
+        props = [Trait(name = TraitAriaSelected, value = ValTrue), Trait(name = TraitDataSelected, value = ValTrue)]
+        marked = if month.selection == DayRange => item(content = Some(value = RangeContent(home = home, date = cell.date))) else Elements::marked (item, home, dateKey cell.date, Selected, props, [])
+        Success(value = marked)
+
+    cells (home, month) = \(all, date) =>
+        use done <- andThen all
+        use cell <- andThen ((dayCell (home, month)) date)
+        Success(value = listAppend done cell)
+
+    weekNumber (month : CalendarMonth, first : CalendarCell, days) = if !month.weekNumbers => Success(value = days) else
+        use number <- andThen (CalendarDates::week (first.date, month.first))
+        text = if number < 10 => "0${number}" else "${number}"
+        label = Elements::box ("flex size-(--cell-size) items-center justify-center text-center", [Elements::said text])
+        marker = Elements::named (Elements::plain (TagTableHeading, "text-[0.8rem] text-muted-foreground select-none", [label]), OtherRole, "Week ${number}")
+        Success(value = listPrepend days marker)
+
+    weeks (home, month, remaining, all) = match remaining
+        [] => Success(value = all)
+        [first, second, third, fourth, fifth, sixth, seventh, ...rest] =>
+            use days <- andThen (foldList ([first, second, third, fourth, fifth, sixth, seventh], Success(value = []), cells (home, month)))
+            use row <- andThen (weekNumber (month, first, days))
+            weeks (home, month, rest, listAppend all (Elements::plain (TagTableRow, "mt-2 flex w-full", row)))
+        _ => Error(message = "calendar grid ends during a week")
+
+    monthTitle title = Elements::named (Elements::plain (TagSpan, "font-medium select-none text-sm", [Elements::said title]), OtherRole, title)
+
+    captionRoom label = Elements::box ("flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)", [label])
+
+    (** A month with a caption and day selection. The caller can supply its month navigation controls.
+    # Examples
+    ```osprey
+    month = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
+    match Calendar::month (month, "", [])
+        Error message => print message
+        Success calendar => print (listContains calendar.slots SlotCalendar)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export month (spec : CalendarMonth, classes, navigation) =
+        use grid <- andThen (bound (spec, keeper (), classes, navigation))
+        Success(value = Elements::keeping (grid, keeper (), initial spec))
+
+    (** A month whose selected dates are kept by the surrounding view.
+    # Examples
+    ```osprey
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
+    match Calendar::bound (spec, Own(index = 0), "", [])
+        Error message => print message
+        Success calendar => print (length calendar.keeps)
+    ```
+    ```output
+    0
+    ```
+    *)
+    export bound (spec : CalendarMonth, home, classes, navigation) = if spec.months < 1 || spec.months > 12 => Error(message = "a calendar displays between one and twelve months") else
+        use calendar <- andThen (foldList (range (0, spec.months) |> toList, Success(value = []), addMonth (spec, home)))
+        nav = Elements::plain (TagNav, "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1", navigation)
+        panes = if isEmpty navigation => calendar else listPrepend calendar nav
+        months = Elements::box ("relative flex flex-col gap-4 md:flex-row", panes)
+        one = Elements::part (TagDiv, SlotCalendar, [], [months])
+        style = "w-fit bg-background group/calendar in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent"
+        Success(value = Elements::dressed (Elements::styled (one, "${style} ${classes}"), [CnCalendar]))
+
+    addMonth (spec, home) = \(all, index) =>
+        use previous <- andThen all
+        use first <- andThen (CalendarDates::months (firstOf spec, index))
+        use month <- andThen (drawMonth (spec(year = first.year, month = first.month), home))
+        Success(value = listAppend previous month)
+
+    drawMonth (spec, home) =
+        use days <- andThen (CalendarDates::grid (spec.year, spec.month, spec.first, spec.fixedWeeks))
+        use name <- andThen (CalendarLocale::month (spec.language, spec.month))
+        use rows <- andThen (weeks (home, spec, days, []))
+        title = "${name} ${spec.year}"
+        body = Elements::plain (TagTableBody, "", rows)
+        table = Elements::named (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec, body]), OtherRole, title)
+        prepared = match spec.caption
+            None => Success(value = monthTitle title)
+            Some years => CalendarCaption::show (years, firstOf spec, CalendarLocale::months spec.language, pageKeeper ())
+        use heading <- andThen prepared
+        Success(value = Elements::box ("flex w-full flex-col gap-4", [captionRoom heading, table]))
+
+    (** The state holding the first date of the displayed month.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Calendar::pageKeeper ())
+    ```
+
+    ```output
+    Own { index: 1 }
+    ```
+    *)
+    export pageKeeper () = Own(index = 1)
+
+    firstOf (spec : CalendarMonth) = CalendarDate(year = spec.year, month = spec.month, day = 1)
+
+    turn (month, count, icon, name, caption) =
+        mark = Elements::icon (icon, "cn-rtl-flip size-4")
+        button = Elements::called (Elements::styled (Button::root ([Button::ghost ()], [mark]), "size-(--cell-size) p-0 select-none aria-disabled:opacity-50"), name)
+        match CalendarDates::months (month, count)
+            Success first =>
+                next = Elements::pressing (button, pageKeeper (), Choose, CalendarPage(first = first))
+                Elements::disabled (next, !CalendarCaption::available (caption, first))
+            Error _ => Elements::disabled (button, true)
+
+    (** The numbered calendar view for `spec`, with the previous and next month controls.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::Calendar::display (month, shadcn_ui::Own(index = 0), "w-full")
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotCalendar]
+    ```
+    *)
+    export display (spec : CalendarMonth, home, classes) =
+        month = firstOf spec
+        previous = turn (month, -1, IconChevronLeft, "Go to the Previous Month", spec.caption)
+        upcoming = turn (month, 1, IconChevronRight, "Go to the Next Month", spec.caption)
+        bound (spec, home, classes, [previous, upcoming])
+
+    contents (spec, home, classes) =
+        use initial <- andThen (display (spec, home, classes))
+        use longest <- andThen (display (spec(fixedWeeks = true), home, classes))
+        group = Elements::group [initial]
+        Success(value = group(content = Some(value = MonthContent(month = spec, home = home, classes = classes, capacity = Elements::count longest))))
+
+    showing (spec, one) = Elements::keeping (one, pageKeeper (), [CalendarPage(first = firstOf spec)])
+
+    (** A navigable month with date selection kept by the surrounding component.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::Calendar::pagedBound (month, shadcn_ui::Own(index = 0), "w-full")
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export pagedBound (spec : CalendarMonth, home, classes) = andThen (contents (spec, home, classes), \one => Success(value = showing (spec, one)))
+
+    (** Places a calendar inside `around` so sibling buttons there can choose dates with `preset`.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::Calendar::framed (month, "w-full", (\one => one))
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export framed (spec : CalendarMonth, classes, around) =
+        use view <- andThen (contents (spec, keeper (), classes))
+        frame = Elements::keeping (around view, keeper (), initial spec)
+        Success(value = showing (spec, frame))
+
+    (** A button that selects a day in a single-date calendar and opens its month.
+
+    # Examples
+
+    ```osprey
+    match shadcn_ui::Calendar::preset (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17))
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export preset (one, date : CalendarDate) =
+        use valid <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        chosen = Elements::pressing (one, keeper (), Choose, dateKey valid)
+        first = CalendarDate(year = valid.year, month = valid.month, day = 1)
+        Success(value = Elements::pressing (chosen, pageKeeper (), Choose, CalendarPage(first = first)))
+
+    (** A calendar that visits successive months and keeps the selected dates between them.
+    # Examples
+    ```osprey
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
+    match Calendar::paged (spec, "rounded-lg border")
+        Error message => print message
+        Success calendar => print (length calendar.keeps)
+    ```
+    ```output
+    2
+    ```
+    *)
+    export paged (spec : CalendarMonth, classes) = framed (spec, classes, \one => one)

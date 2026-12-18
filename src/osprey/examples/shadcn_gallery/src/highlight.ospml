@@ -1,0 +1,90 @@
+// [SHADCN-GALLERY-CODE] Osprey source in the colours of upstream's code blocks: Shiki's `github-light` and `github-dark`.
+namespace gallery
+
+(** Splits Osprey source into runs a highlighter colours. *)
+module Highlight
+    keywords = ["namespace", "import", "module", "export", "match", "if", "else", "use", "type", "union", "effect", "perform", "handle", "with", "in", "fn", "let", "mut", "true", "false", "try", "test", "extern"]
+
+    code (text, at) = codePointAt text at ?: 0 - 1
+
+    letter c = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95
+
+    digit c = c >= 48 && c <= 57
+
+    step (text, at) = satAdd at (codePointWidth (code (text, at)) ?: 1)
+
+    part (text, from, to) = substring (text, from, to) ?: ""
+
+    rest (text, from) = part (text, from, length text)
+
+    opens (text, at, mark) = startsWith (rest (text, at), mark)
+
+    // Where the code points from `at` that `keep` holds end.
+    ending (text, at, keep) = if at >= length text || !keep (code (text, at)) => at else ending (text, step (text, at), keep)
+
+    // Just past the quote that closes a string, any escaped quote skipped.
+    closing (text, at) = if
+        at >= length text => at
+        code (text, at) == 92 => closing (text, step (text, step (text, at)))
+        code (text, at) == 34 => satAdd at 1
+        else => closing (text, step (text, at))
+
+    // `done`, last run first, with `text` of `kind` after it: a run of the same kind grows.
+    added (done : List<Lexeme>, kind, text) = match done
+        [last, ...more] => if last.kind == kind => listPrepend more (last(text = last.text + text)) else listPrepend done (Lexeme(kind = kind, text = text))
+        [] => [Lexeme(kind = kind, text = text)]
+
+    named (text, word, to) = if
+        listContains keywords word => CodeKeyword
+        (code (word, 0) >= 65 && code (word, 0) <= 90) || opens (text, to, "::") => CodeType
+        opens (text, to, " (") || opens (text, to, "(") => CodeCall
+        else => CodePlain
+
+    taken (text, at, to, kind, done) = runs (text, to, added (done, kind, part (text, at, to)))
+
+    // A comment from `at` to its close, or to the line's end, where it stays open.
+    remark (text, at, done) = match indexOf (rest (text, at)) "*)"
+        Success close => taken (text, at, satAdd at (satAdd close 2), CodeComment, done)
+        Error _ => Highlighted(runs = added (done, CodeComment, rest (text, at)), open = true)
+
+    worded (text, at, done) =
+        to = ending (text, at, \c => letter c || digit c)
+        taken (text, at, to, named (text, part (text, at, to), to), done)
+
+    // The runs of `text` from `at`, after `done`, the last first.
+    runs (text, at, done) = if at >= length text => Highlighted(runs = done, open = false) else
+        c = code (text, at)
+        if
+            opens (text, at, "//") => Highlighted(runs = added (done, CodeComment, rest (text, at)), open = false)
+            opens (text, at, "(*") => remark (text, at, done)
+            c == 34 => taken (text, at, closing (text, satAdd at 1), CodeString, done)
+            letter c => worded (text, at, done)
+            digit c => taken (text, at, ending (text, at, \d => digit d || d == 46), CodeNumber, done)
+            else => taken (text, at, step (text, at), CodePlain, done)
+
+    // A line, begun inside a comment or not.
+    line (text, inside) = if !inside => runs (text, 0, []) else match indexOf text "*)"
+        Success close => runs (text, satAdd close 2, [Lexeme(kind = CodeComment, text = part (text, 0, satAdd close 2))])
+        Error _ => Highlighted(runs = [Lexeme(kind = CodeComment, text = text)], open = true)
+
+    (** Each line of `rows` in runs, in order, a comment carried from line to line.
+
+    # Examples
+
+    ```osprey
+    match gallery::Highlight::lines ["import x // y"]
+        [[one, two, three, four]] => print "${toString one.kind} ${two.text}|${toString four.kind}"
+        _ => print "other"
+    ```
+
+    ```output
+    CodeKeyword  x |CodeComment
+    ```
+    *)
+    carried (sofar : List<Highlighted>) = match sofar
+        [last, ..._] => last.open
+        [] => false
+
+    export lines (rows : List<String>) =
+        made = foldList (rows, [], \(sofar, row) => listPrepend sofar (line (row, carried sofar)))
+        mapList (listReverse made, \(one : Highlighted) => listReverse one.runs)

@@ -1,0 +1,16 @@
+// Upstream's examples/base/carousel-api.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Carousel
+import shadcn_ui::Elements
+
+(** Upstream's `carousel-api`. *)
+module CarouselApi
+    (** A slide whose square card has a hair of margin. *)
+    slide number = Carousel::item ("", [Elements::styled (CarouselDemo::square ("text-4xl", number), "m-px")])
+
+    (** What the example shows: the first of five slides. *)
+    export view () = Elements::box ("mx-auto max-w-[10rem] sm:max-w-xs", [
+    CarouselDemo::carousel ("w-full max-w-xs", "", CarouselDemo::five (), slide),
+    Elements::box ("py-2 text-center text-sm text-muted-foreground", [Elements::said "Slide 1 of 5"])
+    ])

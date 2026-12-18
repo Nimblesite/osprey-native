@@ -1,0 +1,43 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `select-*` and `combobox-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::ComboboxOptions
+import shadcn_ui::Elements
+import shadcn_ui::Select
+
+(** Shared country list and Select builders. *)
+module SelectSamples
+    (** Shared 19-country list used by `select-autocomplete` and `combobox-popup`. *)
+    export countries () = [
+        "Argentina", "Australia", "Brazil", "Canada", "China", "Colombia", "Egypt",
+        "France", "Germany", "Italy", "Japan", "Kenya", "Mexico", "New Zealand",
+        "Nigeria", "South Africa", "South Korea", "United Kingdom", "United States"
+    ]
+
+    (** Standard fruit options, optionally with placeholder, extra fruits, and disabled Grapes. *)
+    export fruits (withPlaceholder, allFive, disableGrapes) =
+        base = [Select::textItem ("apple", "Apple"), Select::textItem ("banana", "Banana"), Select::textItem ("blueberry", "Blueberry")]
+        tail = if allFive => [if disableGrapes => Elements::disabled (Select::textItem ("grapes", "Grapes"), true) else Select::textItem ("grapes", "Grapes"), Select::textItem ("pineapple", "Pineapple")] else []
+        head = if withPlaceholder => [Select::textItem ("", "Select a fruit")] else []
+        listConcat head (listConcat base tail)
+
+(** Shared Combobox builders. *)
+module ComboboxSamples
+    (** The five frameworks used across `combobox-*` examples. *)
+    export frameworks () = ["Next.js", "SvelteKit", "Nuxt.js", "Remix", "Astro"]
+
+    (** The framework options shared by the examples. *)
+    export frameworkBox (chosen, input) =
+        ComboboxOptions::picker (chosen, input, "No items found.", mapList (frameworks (), ComboboxOptions::textItem))
+
+    region (name, cities, divided) = ComboboxOptions::labelledGroup (name, mapList (cities, ComboboxOptions::textItem), divided)
+
+    (** The three timezone regions shared by `combobox-groups` and `combobox-input-group`. *)
+    export timezoneRegions divided = [
+        region ("Americas", ["(GMT-5) New York", "(GMT-8) Los Angeles", "(GMT-6) Chicago", "(GMT-5) Toronto", "(GMT-8) Vancouver", "(GMT-3) São Paulo"], divided),
+        region ("Europe", ["(GMT+0) London", "(GMT+1) Paris", "(GMT+1) Berlin", "(GMT+1) Rome", "(GMT+1) Madrid", "(GMT+1) Amsterdam"], divided),
+        region ("Asia/Pacific", ["(GMT+9) Tokyo", "(GMT+8) Shanghai", "(GMT+8) Singapore", "(GMT+4) Dubai", "(GMT+11) Sydney", "(GMT+9) Seoul"], false)
+    ]
+
+    (** Empty-state + region list for timezone combobox content. *)
+    export timezoneKids divided = ComboboxOptions::listing ("No timezones found.", timezoneRegions divided)

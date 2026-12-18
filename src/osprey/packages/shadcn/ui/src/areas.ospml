@@ -1,0 +1,36 @@
+namespace shadcn_ui
+
+(** Bounds shared by canvas drawing, pointer input and accessible controls. *)
+module Areas
+    (** Whether a pointer is inside the given control's bounds.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Areas::contains (shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0), 2.0, 2.0))
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export contains (area : Area, x : float, y : float) =
+        x >= area.left && x < area.left + area.wide && y >= area.top && y < area.top + area.tall
+
+    (** The host's semantic target over the same canvas bounds.
+
+    # Examples
+
+    ```osprey
+    control = shadcn_ui::Areas::pressable ("Continue", shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0), true)
+    print control.accessLabel
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
+    export pressable (label, area : Area, selected) =
+        ui::Accessible(accessRole = ui::Pressable, accessLabel = label, accessLeft = area.left, accessTop = area.top,
+        accessWidth = area.wide, accessHeight = area.tall, accessValue = 0.0, accessMin = 0.0, accessMax = 0.0,
+        accessMovable = false, accessSelected = selected)

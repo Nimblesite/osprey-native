@@ -1,0 +1,20 @@
+// Upstream's examples/base/breadcrumb-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Breadcrumb
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Menus
+
+(** Upstream's `breadcrumb-demo`. *)
+module BreadcrumbDemo
+    more () = Menus::root shadcn_ui::MenuDropdown [
+        DropdownMenu::trigger (Button::root ([Button::iconSm (), Button::ghost ()], [
+            Breadcrumb::ellipsis (),
+            TypographySamples::spanStyled ("sr-only", "Toggle menu")
+        ])),
+        BreadcrumbSamples::menu (shadcn_ui::AtStart, ["Documentation", "Themes", "GitHub"])
+    ]
+
+    (** What the example shows. *)
+    export view () = BreadcrumbSamples::triple (false, BreadcrumbSamples::link ("#", "Home"), more (), BreadcrumbSamples::link ("#", "Components"), "Breadcrumb")

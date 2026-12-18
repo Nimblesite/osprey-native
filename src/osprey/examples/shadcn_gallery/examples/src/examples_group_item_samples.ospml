@@ -1,0 +1,103 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `button-group-*` and `item-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Item
+import shadcn_ui::Menus
+
+(** A person entry shared by `item-dropdown` and `item-group`. *)
+type SampleMember =
+    username : String
+    avatar : String
+    email : String
+
+(** Shared ButtonGroup builders. *)
+module ButtonGroupSamples
+    tool (label, art, iconClasses) = Elements::called (Button::root ([Button::outline (), Button::icon ()], [Elements::icon (art, iconClasses)]), label)
+
+    (** Shared `button-group-demo` and `button-group-rtl`. *)
+    export demo rtl =
+        radioItems = mapList ([
+            ["personal", pickText (rtl, "Personal", "شخصي")],
+            ["work", pickText (rtl, "Work", "عمل")],
+            ["other", pickText (rtl, "Other", "آخر")]
+        ], \row => Menus::radioItem shadcn_ui::MenuDropdown (listGet row 0 ?: "", [Elements::said (listGet row 1 ?: "")]))
+        labels = Menus::sub shadcn_ui::MenuDropdown [
+            Menus::subTrigger shadcn_ui::MenuDropdown [Elements::icon (shadcn_ui::IconTag, ""), Elements::said (pickText (rtl, "Label As...", "تصنيف كـ..."))],
+            DropdownMenu::subContent ("", [Menus::radioGroup shadcn_ui::MenuDropdown ("personal", radioItems)])
+        ]
+        align = if rtl => shadcn_ui::AtStart else shadcn_ui::AtEnd
+        menu = DropdownMenu::aligned (align, "w-40", [
+            Menus::group shadcn_ui::MenuDropdown [
+                DropdownMenuSamples::icon (shadcn_ui::IconMailCheck, pickText (rtl, "Mark as Read", "وضع علامة كمقروء")),
+                DropdownMenuSamples::icon (shadcn_ui::IconArchive, pickText (rtl, "Archive", "أرشفة"))
+            ],
+            Menus::separator shadcn_ui::MenuDropdown,
+            Menus::group shadcn_ui::MenuDropdown [
+                DropdownMenuSamples::icon (shadcn_ui::IconClock, pickText (rtl, "Snooze", "تأجيل")),
+                DropdownMenuSamples::icon (shadcn_ui::IconCalendarPlus, pickText (rtl, "Add to Calendar", "إضافة إلى التقويم")),
+                DropdownMenuSamples::icon (shadcn_ui::IconListFilter, pickText (rtl, "Add to List", "إضافة إلى القائمة")),
+                labels
+            ],
+            Menus::separator shadcn_ui::MenuDropdown,
+            Menus::group shadcn_ui::MenuDropdown [DropdownMenuSamples::destructiveIcon (shadcn_ui::IconTrash2, pickText (rtl, "Trash", "سلة المهملات"))]
+        ])
+        backCls = if rtl => "rtl:rotate-180" else ""
+        row = ButtonGroup::root ([], [
+            Elements::styled (ButtonGroup::root ([], [tool ("Go Back", shadcn_ui::IconArrowLeft, backCls)]), "hidden sm:flex"),
+            ButtonGroup::root ([], [
+                Button::says ([Button::outline ()], pickText (rtl, "Archive", "أرشفة")),
+                Button::says ([Button::outline ()], pickText (rtl, "Report", "تقرير"))
+            ]),
+            ButtonGroup::root ([], [
+                Button::says ([Button::outline ()], pickText (rtl, "Snooze", "تأجيل")),
+                Menus::root shadcn_ui::MenuDropdown [DropdownMenu::trigger (tool ("More Options", shadcn_ui::IconEllipsis, "")), menu]
+            ])
+        ])
+        if rtl => Elements::box ("relative", [row]) else row
+
+(** Shared Item builders. *)
+module ItemSamples
+    (** The three members shared by `item-dropdown` and `item-group`. *)
+    export members () = [
+        SampleMember(username = "shadcn", avatar = "https://github.com/shadcn.png", email = "shadcn@vercel.com"),
+        SampleMember(username = "maxleiter", avatar = "https://github.com/maxleiter.png", email = "maxleiter@vercel.com"),
+        SampleMember(username = "evilrabbit", avatar = "https://github.com/evilrabbit.png", email = "evilrabbit@vercel.com")
+    ]
+
+    (** Grayscale avatar with initial fallback for a member. *)
+    export memberAvatar (person : SampleMember, classes) =
+        face = Avatar::root ([], [
+            Avatar::image (person.avatar, "", "grayscale"),
+            Avatar::fallback [Elements::said (substring (person.username, 0, 1) ?: "")]
+        ])
+        if classes == "" => face else Elements::styled (face, classes)
+
+    (** Inbox icon item used by `item-size` and `item-variant`. *)
+    export inbox (title, description, sizes, variants) = Item::root (listConcat variants sizes, [
+        Item::media ([Item::iconMedia ()], [Elements::icon (shadcn_ui::IconInbox, "")]),
+        Item::content [
+            Item::title [Elements::said title],
+            Item::description [Elements::said description]
+        ]
+    ])
+
+    (** Shared `item-demo` and `item-rtl`. *)
+    export demo rtl = Elements::box ("flex w-full max-w-md flex-col gap-6", [
+        Item::root ([Item::outline ()], [
+            Item::content [
+                Item::title [Elements::said (pickText (rtl, "Basic Item", "عنصر أساسي"))],
+                Item::description [Elements::said (pickText (rtl, "A simple item with title and description.", "عنصر بسيط يحتوي على عنوان ووصف."))]
+            ],
+            Item::actions [Button::says ([Button::outline (), Button::sm ()], pickText (rtl, "Action", "إجراء"))]
+        ]),
+        Item::link ([Item::outline (), Item::sm ()], "#", [
+            Item::media ([], [Elements::icon (shadcn_ui::IconBadgeCheck, "size-5")]),
+            Item::content [Item::title [Elements::said (pickText (rtl, "Your profile has been verified.", "تم التحقق من ملفك الشخصي."))]],
+            Item::actions [Elements::icon (shadcn_ui::IconChevronRight, "size-4")]
+        ])
+    ])

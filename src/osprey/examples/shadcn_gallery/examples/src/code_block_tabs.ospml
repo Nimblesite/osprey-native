@@ -1,0 +1,35 @@
+// Upstream's examples/base/code-block-tabs.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Tabs
+
+(** Upstream's `code-block-tabs`. *)
+module CodeBlockTabs
+    chat () = join ["\"use client\"", "", "import { useChat } from \"@ai-sdk/react\"", "", "export function Chat() {", "  const { messages } = useChat()", "", "  return <MessageList messages={messages} />", "}"] "\n"
+
+    env = "AI_GATEWAY_API_KEY=your-api-key"
+
+    (** One file's code, line by line, under its title. *)
+    file (title, code, lines) = CodeBlock::root ([], [
+        CodeSamples::copyHeader (title, code),
+        CodeBlock::numbered lines
+    ])
+
+    (** What the example shows: one file at a time, picked by its tab. *)
+    export view () = Elements::styled (Tabs::root ("route", [
+        Tabs::list ([], [
+            Tabs::textTrigger ("route", "route.ts"),
+            Tabs::textTrigger ("chat", "chat.tsx"),
+            Tabs::textTrigger ("env", ".env.local")
+        ]),
+        // The panel is named by its tab, as upstream's aria-labelledby does.
+        Elements::called (Tabs::content ("route", [file ("app/api/chat/route.ts", CodeSamples::route (), CodeSamples::routeLines ())]), "route.ts"),
+        Elements::called (Tabs::content ("chat", [file ("components/chat.tsx", chat (), CodeSamples::plainLines [
+            "\"use client\"", "", "import { useChat } from \"@ai-sdk/react\"", "",
+            "export function Chat() {", "  const { messages } = useChat()", "",
+            "  return <MessageList messages={messages} />", "}"
+        ])]), "chat.tsx"),
+        Elements::called (Tabs::content ("env", [file (".env.local", env, CodeSamples::plainLines [env])]), ".env.local")
+    ]), "w-full max-w-md")

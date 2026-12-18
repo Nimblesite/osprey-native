@@ -47,11 +47,13 @@ module States
     *)
     export maxRounds () = 32
 
+    tokAt (toks, idx) = listGet toks idx ?: ""
+    floatAt (toks, idx) = parseFloat (tokAt (toks, idx)) ?: 0.0
+    idxOf (toks, needle) = ListOps::indexWhere (toks, \t => t == needle)
+
     parsePhaseBody bodyNode =
         toks = Cst::tokenTexts bodyNode
-        head = listGet toks 0 ?: ""
-        cmd = listGet toks 1 ?: ""
-        { kind = head, cmd = cmd }
+        { kind = tokAt (toks, 0), cmd = tokAt (toks, 1) }
 
     parseStateDecl node =
         name = Cst::tokenAt (node, 1)
@@ -64,23 +66,20 @@ module States
 
     parseBlendPose node =
         toks = Cst::tokenTexts node
-        atVal = parseFloat (listGet toks 0 ?: "0.0") ?: 0.0
-        prop = listGet toks 2 ?: ""
-        val = parseFloat (listGet toks 4 ?: "0.0") ?: 0.0
-        BlendPose(poseAt = atVal, poseProperty = prop, poseValue = val)
+        BlendPose(poseAt = floatAt (toks, 0), poseProperty = tokAt (toks, 2), poseValue = floatAt (toks, 4))
 
     parseBlendDecl node =
         toks = Cst::headerTexts node
         poses = mapList (Cst::kidsOfKind (node, GkBlendPose), parseBlendPose)
-        BlendSpec(blendName = listGet toks 1 ?: "", blendInput = ListOps::after (toks, "by"), blendPoses = poses)
+        BlendSpec(blendName = tokAt (toks, 1), blendInput = ListOps::after (toks, "by"), blendPoses = poses)
 
     parseMoveLine node =
         toks = Cst::tokenTexts node
-        whenIdx = ListOps::indexWhere (toks, \t => t == "when")
-        easeIdx = ListOps::indexWhere (toks, \t => t == "ease")
+        whenIdx = idxOf (toks, "when")
+        easeIdx = idxOf (toks, "ease")
         guardEnd = ListOps::pick (easeIdx >= 0, easeIdx, length toks)
         guard = ListOps::pick (whenIdx >= 0, join (ListOps::slice (toks, satAdd whenIdx 1, guardEnd)) " ", "")
-        ParsedMove(pmFrom = listGet toks 0 ?: "", pmTo = ListOps::after (toks, "->"), pmTrigger = ListOps::after (toks, "on"), pmGuard = guard, pmEase = ListOps::after (toks, "ease"))
+        ParsedMove(pmFrom = tokAt (toks, 0), pmTo = ListOps::after (toks, "->"), pmTrigger = ListOps::after (toks, "on"), pmGuard = guard, pmEase = ListOps::after (toks, "ease"))
 
     allTextAt (node, idx) = (listGet (Cst::allTokens node) idx ?: GreenToken(tokKind = TkEof, tokText = "", tokLeading = [], tokTrailing = [])).tokText
 

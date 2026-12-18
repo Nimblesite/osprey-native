@@ -1,0 +1,38 @@
+// Upstream's examples/base/message-scroller-opening-position.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::MessageScroller
+import shadcn_ui::Tabs
+
+(** Upstream's `message-scroller-opening-position`. *)
+module MessageScrollerOpeningPosition
+    (** The transcript, opened at its last anchored turn so that the button to its end is showing. *)
+    scroller () = MessageScroller::provider [MessageScrollerDemo::transcript ([
+        { mine = true, lines = ["This is the first message the user sent in the conversation."] },
+        { mine = false, lines = ["Workspace creation rose 8%, but first invite completion only rose 2%."] },
+        { mine = true, lines = ["This is the last message the user sent in the conversation."] },
+        { mine = false, lines = [
+            "Start with the invite step. Teams are creating workspaces but waiting to add collaborators.",
+            "Recommended follow-up:",
+            "1. Compare invite drop-off by account size.\n2. Check whether users who skip invites still return within 24 hours.\n3. Review the empty-state copy on the first project screen.\n4. Segment activation by template, since template users may not need invites right away.",
+            "If that pattern holds, the next experiment should make collaboration useful earlier instead of prompting for invites harder."
+        ] }
+    ], true)]
+
+    (** What the example shows: where a saved transcript opens, picked by a tab. *)
+    export view () =
+        tabs = mapList (["start", "end", "last-anchor"], \name => Tabs::trigger (name, [Elements::said name]))
+        Elements::box ("relative flex flex-col gap-4", [
+            MessageScrollerDemo::headedCard (
+                "Opening Position",
+                "Choose where a saved transcript opens.",
+                scroller (),
+                [Elements::styled (Card::footer [Tabs::root ("last-anchor", [Elements::styled (Tabs::list ([], tabs), "w-full")])], "flex items-center justify-center border-t")],
+                "mx-auto h-140 w-full max-w-sm gap-0"
+            ),
+            Elements::box ("mx-auto max-w-sm px-0.5 text-center text-xs text-muted-foreground", [
+                Elements::said "Toggle the defaultScrollPosition to see where the transcript starts when you open the thread"
+            ])
+        ])

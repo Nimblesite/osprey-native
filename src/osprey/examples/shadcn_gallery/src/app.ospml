@@ -3,8 +3,12 @@ namespace gallery
 
 (** The gallery every Osprey Native host runs. *)
 module App
-    // Upstream's own Button example fills the sample at the site's root.
-    demo (store, theme) = Showing::centred (theme, store.dark, "button-demo", store.wide, store.tall)
+    // Upstream's own Button example fills the sample at the site's root; `?example=` shows one alone.
+    demo (store, theme) =
+        setting = Showing::setting (theme, store.dark, store.wide, store.tall)
+        match store.navigation
+            Alone name => Showing::alone (setting, name)
+            _ => Showing::centred (setting, "button-demo")
 
     page (store, ground) = Laying::grounded (store.wide, ground, store.tall)
 
@@ -34,66 +38,63 @@ module App
         white = design::Colours::solid (255, 255, 255)
         black = design::Colours::solid (0, 0, 0)
         ink = design::Styles::plain black
-        canvas (store, listConcat (page (store, white)) (Painter::words (ink, reason, 16.0, 16.0, 1)), [])
+        canvas (store, listConcat (page (store, white)) (shadcn_ui::Painter::words (ink, reason, 16.0, 16.0, 1)), [])
 
     visibleWindow store = match store.window
-        Some shown => Area(left = 0.0, top = shown.top, wide = store.wide, tall = max shown.tall 1.0)
-        None => Area(left = 0.0, top = 0.0, wide = store.wide, tall = store.tall)
+        Some shown => shadcn_ui::Area(left = 0.0, top = shown.top, wide = store.wide, tall = max shown.tall 1.0)
+        None => shadcn_ui::Area(left = 0.0, top = 0.0, wide = store.wide, tall = store.tall)
 
     sampleView store =
-        use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
+        use theme <- andThen (shadcn::Themes::documentation (Laying::appearance store))
         use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
-        use shows <- andThen (Showing::pointed (theme, store.dark, demo (store, theme), visibleWindow store, store.x, store.y, false, store.down))
-        drawn = Showing::seen shows
+        drawn = Showing::seen (Showing::pointed (demo (store, theme), visibleWindow store, store.x, store.y, false, store.down))
         Success(value = canvas (store, listConcat (page (store, ground)) drawn.shapes, drawn.controls))
 
     sample store = match sampleView store
         Success drawn => drawn
         Error reason => failure (store, reason)
 
-    anchored (location, anchor) = Areas::pressable (anchor.label, anchor.place, anchor.address == shadcn_content::Paths::href location)
+    anchored (location, anchor) = shadcn_ui::Areas::pressable (anchor.label, anchor.place, anchor.address == shadcn_content::Paths::href location)
 
     // The examples this page draws so far, and the controls in them.
-    examples (store, slug) = if !(Accordion::selected slug) => Success(value = Showing::seen store.page.shows) else moving store
-
-    moving store =
-        use theme <- andThen (shadcn::Shadcn::theme (Laying::appearance store))
-        placed = Accordion::placed store
-        use shapes <- andThen (Accordion::draw (theme, store, placed))
-        still = Showing::seenAlongside (store.page.shows, Accordion::controls (placed, store.expanded))
-        Success(value = still(shapes = listConcat still.shapes shapes))
+    examples store = Success(value = Showing::seen store.page.shows)
 
     // The index's link under the pointer is underlined, as upstream's is.
     live (store, location : shadcn_content::Location) = match location.route
         shadcn_content::Index => ComponentsIndex::hovered store
-        shadcn_content::ComponentPage _ slug => examples (store, slug)
+        shadcn_content::ComponentPage _ _ => examples store
+
+    article (store, location) =
+        use drawn <- andThen (live (store, location))
+        use actions <- andThen (PageActions::paint (store, location.route))
+        links = mapList (store.page.anchors, \anchor => anchored (location, anchor))
+        codes = mapList (store.page.codes, CodePanels::control)
+        controls = listConcat actions.controls (listConcat links (listConcat drawn.controls codes))
+        Success(value = drawn(shapes = listConcat drawn.shapes actions.shapes, controls = controls))
 
     shown (store, location) = match store.page.problem
-        "" => match live (store, location)
+        "" => match article (store, location)
             Error reason => failure (store, reason)
-            Success drawn =>
-                links = mapList (store.page.anchors, \anchor => anchored (location, anchor))
-                codes = mapList (store.page.codes, CodePanels::control)
-                scrolled (store, drawn(controls = listConcat links (listConcat drawn.controls codes)))
+            Success drawn => scrolled (store, drawn)
         reason => failure (store, reason)
 
     (** The canvas for `store`: the page selected by the host's address. *)
     export scene store = match store.navigation
         Local location => shown (store, location)
-        Viewing _ "/" => sample store
+        Viewing _ "/" | Alone _ => sample store
         Viewing location _ => shown (store, location)
         Opening => canvas (store, [], [])
         AddressFailed reason => failure (store, reason)
 
     (** The gallery in shadcn's documentation width, until its window says its own size: a browser measures only a scene that has one. *)
-    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), expanded = Accordion::initial (), openCode = [], armed = "", page = Laying::nothing (), moving = [], clock = 0.0, ticking = false, calm = false, window = None)
+    export start () = Store(dark = false, wide = 1280.0, tall = 800.0, x = 0.0 - 1.0, y = 0.0 - 1.0, down = false, last = "", navigation = Local(location = BrowserRoute::index ()), openCode = [], copiedPage = false, armed = None, page = Laying::nothing (), clock = 0.0, ticking = false, calm = false, window = None)
 
     opened context =
         first = start ()
         store = first(dark = context.hostDark)
         match context.platform
             "web" => ui::Runtime::asking (store(navigation = Opening, window = Scrolling::opening ()), [BrowserRoute::address (), Scrolling::first ()])
-            _ => ui::Runtime::step store
+            _ => ui::Runtime::step (Laying::settled store)
 
     // A press counts when the button goes up on what it went down on, as in a browser.
     samplePressed (store, theme, x, y, down) =
@@ -102,26 +103,15 @@ module App
         pressed = if store.down && !down && there != "" && there == Showing::named (shows, store.x, store.y) => there else store.last
         ui::Runtime::step (store(x = x, y = y, down = down, last = pressed))
 
-    samplePointer (store, x, y, down) = match shadcn::Shadcn::theme (Laying::appearance store)
+    samplePointer (store, x, y, down) = match shadcn::Themes::documentation (Laying::appearance store)
         Error _ => ui::Runtime::step store
         Success theme => samplePressed (store, theme, x, y, down)
 
-    toggled (store, hit, down) = if !down && store.down && hit != "" && hit == store.armed => Accordion::toggled (store.expanded, hit) else store.expanded
+    pressed (store, target, x, y, down) =
+        armed = if !down => None else if store.down => store.armed else target
+        store(x = x, y = y, down = down, armed = armed)
 
-    // Only the browser tells an app its frames and whether the person wants less motion (Nimblesite/osprey#629), so elsewhere panels open at once.
-    played (store, expanded) = match store.navigation
-        Viewing _ _ =>
-            moving = Movement::begun (store.moving, store.clock, store.expanded, expanded, Accordion::motion store)
-            running = store.ticking || !isEmpty moving
-            asked = if running && !store.ticking => [Movement::next ()] else []
-            ui::Runtime::asking (store(expanded = expanded, moving = moving, ticking = running), asked)
-        _ => ui::Runtime::step (store(expanded = expanded))
-
-    accordionPointer (before, x, y, down) =
-        store = reshown (before, before(x = x, y = y, down = down))
-        hit = Accordion::target (Accordion::placed store, x, y)
-        armed = if !down => "" else if before.down => before.armed else hit
-        played (store(armed = armed), toggled (before, hit, down))
+    released (store, target, down) = !down && store.down && structuralEquals (store.armed, Some(value = target))
 
     // Whether something on the page keeps moving where the person can see it.
     stirring store = !store.calm && Showing::stirring (store.page.shows, store.window)
@@ -129,19 +119,21 @@ module App
     // The examples that keep moving, at the store's own moment.
     stirred store =
         page = store.page
-        match shadcn::Shadcn::theme (Laying::appearance store) |> andThen (\theme => Showing::played (theme, page.shows, store.window, store.clock))
-            Success shows => store(page = page(shows = shows))
-            Error _ => store
+        store(page = page(shows = Showing::played (page.shows, store.window, visibleWindow store, store.clock)))
+
+    // With no frames to play on, or for a person who asks for less motion, panels go straight to where they end.
+    calmed store = if !store.calm => store else
+        page = store.page
+        store(page = page(shows = Showing::stilled (page.shows, visibleWindow store)))
 
     // Frames are asked for one at a time, and only while something moves.
-    ticked (store, result) = match Movement::told result
-        Error _ => ui::Runtime::step (store(moving = [], ticking = false, calm = true))
+    ticked (store, result) = match shadcn_ui::Movement::told result
+        Error _ => ui::Runtime::step (calmed (store(ticking = false, calm = true)))
         Success frame =>
-            moving = if frame.reduced => [] else Movement::ticked (store.moving, frame.now)
-            told = store(moving = moving, clock = frame.now, calm = frame.reduced)
-            again = !isEmpty moving || stirring told
+            told = calmed (store(clock = frame.now, calm = frame.reduced))
             next = if stirring told => stirred told else told
-            if again => ui::Runtime::asking (next(ticking = true), [Movement::next ()]) else ui::Runtime::step (next(ticking = false))
+            again = stirring next
+            if again => ui::Runtime::asking (next(ticking = true), [shadcn_ui::Movement::next ()]) else ui::Runtime::step (next(ticking = false))
 
     // A page that holds something moving asks for its first frame once it is laid out or scrolled to.
     awake step =
@@ -149,73 +141,78 @@ module App
         wakes = match store.navigation
             Viewing _ _ => !store.ticking && stirring store
             _ => false
-        if wakes => step(stepStore = store(ticking = true), requests = listAppend step.requests (Movement::next ())) else step
+        if wakes => step(stepStore = store(ticking = true), requests = listAppend step.requests (shadcn_ui::Movement::next ())) else step
 
     refitted step =
         next = step.stepStore
-        open = !isEmpty (filterList (next.page.shows, \(s : Show) => !isEmpty s.exhibit.over))
-        if !open => step else match shadcn::Shadcn::theme (Laying::appearance next) |> andThen (\theme => Showing::reframed (theme, next.dark, next.page.shows, visibleWindow next))
-            Success shows =>
-                page = next.page
-                step(stepStore = next(page = page(shows = shows)))
-            Error _ => step
+        page = next.page
+        if Showing::risen page.shows => step(stepStore = next(page = page(shows = Showing::reframed (page.shows, visibleWindow next)))) else step
 
     completed (store, ticket, result) = if
-        ticket == Movement::ticket => ticked (store, result)
+        ticket == shadcn_ui::Movement::ticket => ticked (store, result)
         ticket == Scrolling::ticket => refitted (Scrolling::received (store, result))
+        startsWith (ticket, "gallery-page-copied ") => ui::Runtime::step (PageActions::received (store, ticket, result))
         else => BrowserRoute::received (store, ticket, result)
 
     linkPointer (store, anchor, x, y, down) =
-        armed = if !down => "" else if store.down => store.armed else anchor.address
-        next = store(x = x, y = y, down = down, armed = armed)
-        if down || !store.down || store.armed != anchor.address => ui::Runtime::step next else match shadcn_content::Paths::read anchor.address
+        target = LinkPress(address = anchor.address)
+        next = pressed (store, Some(value = target), x, y, down)
+        if !released (store, target, down) => ui::Runtime::step next else match shadcn_content::Paths::read anchor.address
             Success location => BrowserRoute::choose (next, location.route)
             Error _ => ui::Runtime::step next
 
     // Only the examples under the pointer, or just left by it, are drawn again.
     unlinked (store, x, y, down) =
-        moved = store(x = x, y = y, down = down, armed = if down => store.armed else "")
-        ui::Runtime::step (reshown (store, moved))
+        moved = pressed (store, None, x, y, down)
+        ui::Runtime::step (calmed (reshown (store, moved)))
 
     reshown (store, moved) =
         page = store.page
-        match shadcn::Shadcn::theme (Laying::appearance store) |> andThen (\theme => Showing::pointed (theme, store.dark, page.shows, visibleWindow store, moved.x, moved.y, store.down, moved.down))
-            Success shows => moved(page = page(shows = shows))
-            Error _ => moved
+        moved(page = page(shows = Showing::pointed (page.shows, visibleWindow store, moved.x, moved.y, store.down, moved.down)))
 
     codePointer (store, panel : CodePanel, x, y, down) =
-        label = CodePanels::label panel
-        armed = if !down => "" else if store.down => store.armed else label
-        next = store(x = x, y = y, down = down, armed = armed)
+        target = CodePress(name = panel.name)
+        next = pressed (store, Some(value = target), x, y, down)
         if
-            down || !store.down || store.armed != label => ui::Runtime::step next
+            !released (store, target, down) => ui::Runtime::step next
             panel.open => ui::Runtime::asking (next, [CodePanels::copied panel])
             else => ui::Runtime::step (next(openCode = listAppend next.openCode panel.name))
 
-    unanchored (store, route, x, y, down) = match filterList (store.page.codes, \one => Areas::contains (one.button, x, y))
+    unanchored (store, x, y, down) = match filterList (store.page.codes, \one => shadcn_ui::Areas::contains (one.button, x, y))
         [panel, ..._] => codePointer (store, panel, x, y, down)
-        [] => match route
-            shadcn_content::ComponentPage _ "accordion" => accordionPointer (store, x, y, down)
-            _ => unlinked (store, x, y, down)
+        [] => unlinked (store, x, y, down)
 
-    located (store, route, x, y, down) = match filterList (store.page.anchors, \one => Areas::contains (one.place, x, y))
+    located (store, x, y, down) = match filterList (store.page.anchors, \one => shadcn_ui::Areas::contains (one.place, x, y))
         [anchor, ..._] => linkPointer (store, anchor, x, y, down)
-        [] => unanchored (store, route, x, y, down)
+        [] => unanchored (store, x, y, down)
+
+    copyPointer (store, location, x, y, down) =
+        next = pressed (store, Some(value = CopyPagePress), x, y, down)
+        if released (store, CopyPagePress, down) => PageActions::write (next, location) else ui::Runtime::step next
+
+    articlePointer (store, location : shadcn_content::Location, x, y, down) = match PageActions::place (store.wide, location.route)
+        Some bounds => if shadcn_ui::Areas::contains (bounds, x, y) => copyPointer (store, location, x, y, down) else located (store, x, y, down)
+        None => located (store, x, y, down)
 
     pointer (store, x, y, down) = match store.navigation
-        Viewing _ "/" => samplePointer (store, x, y, down)
-        Local location | Viewing location _ => located (store, location.route, x, y, down)
+        Viewing _ "/" | Alone _ => samplePointer (store, x, y, down)
+        Local location | Viewing location _ => articlePointer (store, location, x, y, down)
         Opening | AddressFailed _ => ui::Runtime::step store
 
     // A page's canvases are as tall as the page makes them: only their width is the window's.
     measured (store, wide, tall) = match store.navigation
-        Viewing _ "/" | Opening | AddressFailed _ => store(wide = wide, tall = tall)
+        Viewing _ "/" | Alone _ | Opening | AddressFailed _ => store(wide = wide, tall = tall)
         Local _ | Viewing _ _ => store(wide = wide)
+
+    keyed (store, key, down) =
+        page = store.page
+        if key == "escape" && down => ui::Runtime::step (store(page = page(shows = Showing::escaped (page.shows, visibleWindow store))))
+        else ui::Runtime::step store
 
     touched (store, act, input) =
         above = match act
             Touched tile => Tiles::top tile
-        ui::Inputs::route (input, \(_, _) => ui::Runtime::step store, \(x, y, down, _) => pointer (store, x, y + above, down), \(wide, tall) => ui::Runtime::step (measured (store, wide, tall)), \(_, _) => ui::Runtime::step store)
+        ui::Inputs::route (input, \(key, down) => keyed (store, key, down), \(x, y, down, _) => pointer (store, x, y + above, down), \(wide, tall) => ui::Runtime::step (measured (store, wide, tall)), \(_, _) => ui::Runtime::step store)
 
     // The theme follows the host's, which may change while the gallery is open.
     updated (context, held, message) =

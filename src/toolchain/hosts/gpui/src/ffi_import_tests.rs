@@ -15,11 +15,18 @@ fn prepare_snapshot() -> std::sync::MutexGuard<'static, ()> {
     guard
 }
 
+/// Opens once more in `mode`, verifying whether it succeeds and what snapshot it observes.
+fn open_in_mode(mode: usize, want_ok: bool, want_snap: Option<&str>) {
+    MODE.store(mode, Ordering::SeqCst);
+    assert_eq!(Library::open(0, 0, "test", "/home", false).is_ok(), want_ok);
+    if let Some(expected) = want_snap {
+        assert_eq!(snapshot().as_deref(), Some(expected));
+    }
+}
+
 /// Opens once more in the pinning mode, whose snapshot answers `before|before|after`.
 fn healthy_reopen() {
-    MODE.store(3, Ordering::SeqCst);
-    assert!(Library::open(0, 0, "test", "/home", false).is_ok());
-    assert_eq!(snapshot().as_deref(), Some("before|before|after"));
+    open_in_mode(3, true, Some("before|before|after"));
 }
 
 /// The poisoned store rejected `which` without an import during it, leaving no frame and no export.
@@ -101,20 +108,14 @@ fn incompatible_import_ownership_versions_are_refused_before_exports() {
 #[test]
 fn malformed_output_does_not_leave_an_import_snapshot_active() {
     let _serial = prepare_snapshot();
-    MODE.store(2, Ordering::SeqCst);
-    assert!(Library::open(0, 0, "test", "/home", false).is_err());
+    open_in_mode(2, false, None);
     healthy_reopen();
 }
 
 #[test]
 fn a_nested_export_is_refused_without_disturbing_the_outer_scope() {
     let _serial = prepare_snapshot();
-    MODE.store(4, Ordering::SeqCst);
-    assert!(Library::open(0, 0, "test", "/home", false).is_ok());
-    assert_eq!(
-        snapshot().as_deref(),
-        Some("A native call is already active")
-    );
+    open_in_mode(4, true, Some("A native call is already active"));
     healthy_reopen();
 }
 

@@ -1,0 +1,111 @@
+// [SHADCN-ICONS] Regenerate the typed Lucide icons from shadcn's pinned imports and Lucide's pinned geometry.
+namespace icon_gen
+
+import shadcn_oracle::Chromium
+import shadcntests::Upstream
+
+setting name = match env name
+    Success found => if found != "" => Success(value = found) else Error(message = "${name} is empty")
+    Error _ => Error(message = "${name} is required")
+
+lucideVersion () = "0.474.0"
+
+tablerVersion () = "3.34.1"
+
+pinned (variable, version) =
+    use dir <- andThen (setting variable)
+    use text <- andThen (readFile "${dir}/package.json")
+    use package <- andThen (jsonDecode text)
+    use field <- andThen (jsonField package "version")
+    use installed <- andThen (jsonText field)
+    if installed == version => Success(value = dir) else Error(message = "${variable} expects version ${version}, got ${installed}")
+
+nodeList (file, source) = match split source "const __iconNode = " ?: []
+    [_, tail, ..._] => match split tail "];" ?: []
+        [nodes, _, ..._] => Success(value = nodes)
+        _ => Error(message = "unterminated Lucide node list in ${file}")
+    _ => Error(message = "no Lucide node list in ${file}")
+
+payload asset = match asset
+    [name, file] =>
+        use source <- andThen (readFile file)
+        use nodes <- andThen (nodeList (file, source))
+        Success(value = "[\"${name}\",${nodes}]]")
+    _ => Error(message = "expected an icon constructor and its source file")
+
+table assets = foldList (assets, Success(value = []), \(soFar, asset) =>
+    use done <- andThen soFar
+    use row <- andThen (payload asset)
+    Success(value = listAppend done row))
+
+measured (browserFile, script, nodes) =
+    html = "<!doctype html><meta charset=\"utf-8\"><pre id=\"out\"></pre><script>window.lucideNodes = [${join nodes ",\n"}];</script><script>${script}</script>"
+    use _ <- andThen (writeFile (browserFile, html))
+    use answer <- andThen (Chromium::told "file://${browserFile}")
+    if startsWith (answer, "ERROR:") => Error(message = answer) else Success(value = answer)
+
+row line = match split line "\t" ?: []
+    [name, ink] => if startsWith (ink, "0 0 24 24^") => Success(value = [name, ink]) else Error(message = "no geometry for ${name}")
+    _ => Error(message = "malformed Lucide geometry row")
+
+checked text = foldList (filterList (split text "\n" ?: [], \line => line != ""), Success(value = []), \(given, line) =>
+    use soFar <- andThen given
+    use checked <- andThen (row line)
+    Success(value = listAppend soFar checked))
+
+names assets = mapList (assets, \asset => listGet asset 0 ?: "")
+
+schema names =
+    cases = join (mapList (names, \name => "    ${name}")) "\n"
+    "typeDiagram\n\n# osprey namespace shadcn_ui\n\n# [SHADCN-ICONS] Icons used by the pinned shadcn sources.\nunion Icon {\n${cases}\n}\n"
+
+arm one = match one
+    [name, ink] => "        ${name} => \"${ink}\""
+    _ => ""
+
+moduleText rows =
+    header = "// Generated from Lucide React ${lucideVersion ()} (ISC) and Tabler Icons ${tablerVersion ()} (MIT). See NOTICE.md. [SHADCN-ICONS]\nnamespace shadcn_ui\n\n(** Pinned icon artwork for shadcn scenes. *)\nmodule Icons\n"
+    doc = "    (** The 24-point drawing for a Lucide icon.\n    # Examples\n    ```osprey\n    art = Icons::art IconArrowUpRight\n    print (length art.marks)\n    ```\n    ```output\n    2\n    ```\n    *)\n"
+    arms = join (mapList (rows, arm)) "\n"
+    "${header}${catalogue rows}\n    ${trim doc}\n    export art icon = Arts::read (serialized icon)\n\n    serialized icon = match icon\n${arms}\n"
+
+catalogue rows =
+    icons = join (mapList (names rows, \name => "    ${name}")) ",\n"
+    doc = "    (** Every icon in the pinned catalogue.\n    # Examples\n    ```osprey\n    print (length (Icons::all ()))\n    ```\n    ```output\n    ${length rows}\n    ```\n    *)"
+    "${doc}\n    export all () = [\n${icons}\n    ]\n"
+
+stored (file, wanted) =
+    use _ <- andThen (writeFile (file, wanted))
+    Success(value = true)
+
+verified (file, wanted) = match env "UPDATE"
+    Success value => if value == "1" => stored (file, wanted) else compared (file, wanted)
+    Error _ => compared (file, wanted)
+
+compared (file, wanted) =
+    use found <- andThen (readFile file)
+    if found == wanted => Success(value = true) else Error(message = "generated Lucide file differs: ${file}")
+
+emit (root, assets, geometry) =
+    use rows <- andThen (checked geometry)
+    expected = names assets
+    if isEmpty expected || !structuralEquals (names rows, expected) => Error(message = "Lucide geometry does not match its import inventory") else
+        use _ <- andThen (verified ("${root}/ui/icons.td", schema expected))
+        verified ("${root}/ui/src/icons.ospml", moduleText rows)
+
+generate () =
+    use root <- andThen (setting "SHADCN_ROOT")
+    use upstream <- andThen (Upstream::baseReady ())
+    use lucide <- andThen (pinned ("LUCIDE_REACT_DIR", lucideVersion ()))
+    use tabler <- andThen (pinned ("TABLER_REACT_DIR", tablerVersion ()))
+    use browserFile <- andThen (setting "SHADCN_ICON_HTML")
+    use lucideAssets <- andThen (IconFiles::inventory (upstream, lucide))
+    use tablerAssets <- andThen (IconFiles::tabler (upstream, tabler))
+    assets = listConcat lucideAssets tablerAssets
+    use nodes <- andThen (table assets)
+    use script <- andThen (readFile "${root}/tests/icons/geometry.js")
+    use geometry <- andThen (measured (browserFile, script, nodes))
+    emit (root, assets, geometry)
+
+test ("every icon used by the pinned shadcn sources has the same typed geometry", \() =>
+    expect (generate (), Success(value = true)))

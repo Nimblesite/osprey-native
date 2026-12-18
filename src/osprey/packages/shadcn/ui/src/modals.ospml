@@ -1,0 +1,138 @@
+// [SHADCN-COMPONENTS] What upstream's dialog, sheet, alert dialog and drawer have in common.
+namespace shadcn_ui
+
+(** The parts every modal window is made of, each in its own kind's slots. *)
+module Modals
+    // `dialog`'s part for a dialog, `sheet`'s for a sheet, `alert`'s for an alert dialog and `drawer`'s for a drawer.
+    among (kind, dialog, sheet, alert, drawer) = match kind
+        ModalDialog => dialog
+        ModalSheet => sheet
+        ModalAlert => alert
+        ModalDrawer => drawer
+
+    // The window that holds `kind`'s open state.
+    keeper kind = Nearest(part = among (kind, ComponentDialog, ComponentSheet, ComponentAlertDialog, ComponentDrawer))
+
+    titleOf kind = among (kind, SlotDialogTitle, SlotSheetTitle, SlotAlertDialogTitle, SlotDrawerTitle)
+
+    descriptionOf kind = among (kind, SlotDialogDescription, SlotSheetDescription, SlotAlertDialogDescription, SlotDrawerDescription)
+
+    (** `<Dialog>`, `<Sheet>`, `<AlertDialog>` or `<Drawer>`, by `kind`: keeps the window's open state.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::root shadcn_ui::ModalSheet [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export root kind kids = Elements::keeping (Elements::group kids, keeper kind, [])
+
+    (** `<…Trigger render={one}>`: `one` opens the `kind` window when pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::trigger shadcn_ui::ModalDialog (shadcn_ui::Button::says ([], "Open"))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotDialogTrigger]
+    ```
+    *)
+    export trigger kind one = Elements::opening (Elements::also (one, among (kind, SlotDialogTrigger, SlotSheetTrigger, SlotAlertDialogTrigger, SlotDrawerTrigger)), Press, keeper kind)
+
+    (** `<…Close render={one}>`: `one` closes the `kind` window when pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::close shadcn_ui::ModalDrawer (shadcn_ui::Button::says ([], "Open"))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotDrawerClose]
+    ```
+    *)
+    export close kind one = Elements::pressing (among (kind, one, one, one, Elements::also (one, SlotDrawerClose)), keeper kind, Clear, On)
+
+    (** `<…Header>`: the window's title and description.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::header shadcn_ui::ModalAlert [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotAlertDialogHeader]
+    ```
+    *)
+    export header kind kids = Slots::div (among (kind, SlotDialogHeader, SlotSheetHeader, SlotAlertDialogHeader, SlotDrawerHeader), kids)
+
+    (** `<…Footer>`: the window's actions.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::footer shadcn_ui::ModalSheet [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotSheetFooter]
+    ```
+    *)
+    export footer kind kids = Slots::div (among (kind, SlotDialogFooter, SlotSheetFooter, SlotAlertDialogFooter, SlotDrawerFooter), kids)
+
+    (** `<…Title>`: what the window is called.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::title shadcn_ui::ModalDialog [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotDialogTitle]
+    ```
+    *)
+    export title kind kids = Slots::heading (titleOf kind, kids)
+
+    (** `<…Description>`: what the window is for.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::description shadcn_ui::ModalDrawer [shadcn_ui::Elements::said "Details"]
+    print view.slots
+    ```
+
+    ```output
+    [SlotDrawerDescription]
+    ```
+    *)
+    export description kind kids = Slots::paragraph (descriptionOf kind, kids)
+
+    (** A `kind` window's header with its `heading` title and `details` description.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Modals::headed shadcn_ui::ModalSheet ("Edit profile", "Save when done.")
+    print view.slots
+    ```
+
+    ```output
+    [SlotSheetHeader]
+    ```
+    *)
+    export headed kind = \(heading, details) => Slots::modalHeaded (among (kind, SlotDialogHeader, SlotSheetHeader, SlotAlertDialogHeader, SlotDrawerHeader), titleOf kind, descriptionOf kind, heading, details)

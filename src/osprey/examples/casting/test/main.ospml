@@ -47,7 +47,9 @@ mut driven = idling ()
 // from handler arms, which reject `div`, and `Protocol::varint` recurses on a shifted value ([ERR-DEADLINE], Nimblesite/osprey#582).
 framed (ns, json) =
     body = "0800${field (2, "sender-0")}${field (3, "receiver-0")}${field (4, "${Protocol::NS}${ns}")}2800${field (6, json)}"
-    "${byteHex (shiftRightLogical (Hex::byte_count body) 24)}${byteHex (shiftRightLogical (Hex::byte_count body) 16)}${byteHex (shiftRightLogical (Hex::byte_count body) 8)}${byteHex (Hex::byte_count body)}${body}"
+    size = Hex::byte_count body
+    header = join (mapList ([24, 16, 8, 0], \bits => byteHex (shiftRightLogical size bits))) ""
+    "${header}${body}"
 byteHex b = Hex::byte_hex (bitAnd (b, 255))
 field (number, text) = "${byteHex (bitOr (shiftLeft (number, 3), 2))}${lengthVarint (length text, 0)}${Hex::of_text text}"
 // Base-128 digits of a length; five cover every 32-bit length a frame header can announce.
@@ -129,7 +131,7 @@ machineFile () = match readFile "../player.machine.json"
 // A launch: the platform, then the arguments the host was opened with.
 beganIn (saved, platform, arguments) =
     reset ()
-    args = listConcat arguments ["--machine", machineFile ()]
+    args = listConcat ["--machine", machineFile ()] arguments
     hostedIn saved (\() => kept (Drive::launched (driven, platform, args)))
 began arguments = beganIn ("", "macos", arguments)
 launch = []
@@ -212,18 +214,29 @@ leftOf label = (element label).accessLeft
 
 offers label = Drive::offers (elements (), label)
 letters text = Drive::letters (driven, text)
-press label = post (\d => Drive::press (d, label))
-choose (label, key) = post (\d => Drive::choose (d, label, key))
-pointer (x, y, down) = post (\d => Drive::pointer (d, x, y, down))
+applyStep (d, verb, a, b, x, y, down) = match verb
+    "press" => Drive::press (d, a)
+    "choose" => Drive::choose (d, a, b)
+    "pointer" => Drive::pointer (d, x, y, down)
+    "opened" => Drive::opened (d, a)
+    "frame" => Drive::frame (d, x)
+    "discover" => Drive::ran (d, "discover", 0, "")
+    "picked" => Drive::chosen (d, "choose", a)
+    "viewed" => Drive::viewed (d, x, y)
+    _ => Drive::phase (d, a)
+sendStep (verb, a, b, x, y, down) = post (\d => applyStep (d, verb, a, b, x, y, down))
+press label = sendStep ("press", label, "", 0.0, 0.0, false)
+choose (label, key) = sendStep ("choose", label, key, 0.0, 0.0, false)
+pointer (x, y, down) = sendStep ("pointer", "", "", x, y, down)
 tapAt (label, fraction) = Drive::tapAt (pointer, element label, fraction)
 tap label = tapAt (label, 0.5)
 hover label =
     p = Semantics::point (element label, 0.5)
     pointer (p.pointX, p.pointY, false)
-opened path = post (\d => Drive::opened (d, path))
-frame seconds = post (\d => Drive::frame (d, seconds))
-discovered () = post (\d => Drive::ran (d, "discover", 0, ""))
-picked path = post (\d => Drive::chosen (d, "choose", path))
+opened path = sendStep ("opened", path, "", 0.0, 0.0, false)
+frame seconds = sendStep ("frame", "", "", seconds, 0.0, false)
+discovered () = sendStep ("discover", "", "", 0.0, 0.0, false)
+picked path = sendStep ("picked", path, "", 0.0, 0.0, false)
 // A frame the host served, then what the controls and the artboard settled on.
 afterFrame work =
     frame 0.2
@@ -244,7 +257,7 @@ skinStaged key = expect (staged skinSlice, key)
 unwritten ticket = expect (asked (ticket, "kind"), "")
 clearTree () = expect (Semantics::unclear (elements ()), "")
 skinShown (phase, _, key) =
-    post (\d => Drive::phase (d, phase))
+    sendStep ("phase", phase, "", 0.0, 0.0, false)
     expect (selected "Skin", key)
 skinKept (skin, warned) =
     expect (skinNow (), skin)
@@ -260,10 +273,10 @@ readAs skin =
 chosenSkin key =
     skinStaged key
     readAs key
-viewedAs (width, height) = post (\d => Drive::viewed (d, width, height))
+viewedAs (width, height) = sendStep ("viewed", "", "", width, height, false)
 // A closed native shell releases its connection and media server exactly once ([CAST-MOBILE-DELIVERY]).
 closedAt _now =
-    post (\d => Drive::phase (d, "closed"))
+    sendStep ("phase", "closed", "", 0.0, 0.0, false)
     services (1, 1)
 services (closed, stopped) =
     expect (fake.fakeClosed, closed)

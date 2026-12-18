@@ -1,0 +1,266 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/toast.tsx`.
+namespace shadcn_ui
+
+(** A notice at the bottom of the page for a while, with room for an action and a cross. *)
+module Toast
+    keeper () = Nearest(part = ComponentToast)
+
+    (** `<Toast>`: one notice, there while the toaster holds its `id`, and named by its title.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::root ("Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToast]
+    ```
+    *)
+    export root (id, kids) = Elements::titled (Elements::shownWhile (Slots::tagged (TagRow, SlotToast, kids), keeper (), Named(name = id)), SlotToastTitle)
+
+    (** `<ToastContent>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastContent]
+    ```
+    *)
+    export content kids = Slots::div (SlotToastContent, kids)
+
+    (** `<ToastTitle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastTitle]
+    ```
+    *)
+    export title kids = Elements::named (Slots::tagged (TagHeading, SlotToastTitle, kids), OtherRole, "")
+
+    (** `<ToastDescription>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastDescription]
+    ```
+    *)
+    export description kids = Slots::tagged (TagParagraph, SlotToastDescription, kids)
+
+    (** `<ToastAction render={<Button variant size>}>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::action ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotToastAction]
+    ```
+    *)
+    export action (props, kids) = Elements::also (Button::root (Elements::orElse (props, [Button::outline (), Button::sm ()]), kids), SlotToastAction)
+
+    (** `<ToastClose render={<Button variant="ghost" size="icon-sm">}>`: a cross called "Close toast".
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::close ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotToastClose]
+    ```
+    *)
+    export close () = Elements::also (Button::iconed ([Button::ghost (), Button::iconSm ()], IconX, "Close toast"), SlotToastClose)
+
+    icon (art, classes) = Elements::styled (Elements::part (TagSpan, SlotToastIcon, [], [Elements::icon (art, "")]), classes)
+
+    (** `<ToastIcon type="success">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::success ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastIcon]
+    ```
+    *)
+    export success () = icon (IconCircleCheck, "")
+
+    (** `<ToastIcon type="info">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::info ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastIcon]
+    ```
+    *)
+    export info () = icon (IconInfo, "")
+
+    (** `<ToastIcon type="warning">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::warning ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastIcon]
+    ```
+    *)
+    export warning () = icon (IconTriangleAlert, "")
+
+    (** `<ToastIcon type="error">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::error ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastIcon]
+    ```
+    *)
+    export error () = icon (IconOctagonX, "text-destructive")
+
+    (** `<ToastIcon type="loading">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::loading ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastIcon]
+    ```
+    *)
+    export loading () = icon (IconLoaderCircle, "animate-spin")
+
+    (** One toast as `ToastList` draws it: its `icons` (none for the default type), a `head`, a `text`, then `extras` such as an action, and a cross.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::notice ("Details", [shadcn_ui::Elements::said "Details"], "Details", "Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToast]
+    ```
+    *)
+    export notice (id, icons, head, text, extras) =
+        words = Elements::box ("flex min-w-0 flex-1 flex-col gap-1", [title [Elements::said head], description [Elements::said text]])
+        one = root (id, [content (listConcat icons (listConcat (listConcat [words] extras) [close ()]))])
+        one(label = if head != "" => head else text)
+
+    (** `toast.add()` or `toast.close(id)` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::showing (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), "Details")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export showing (one, id) = Elements::pressing (one, keeper (), Alternate, Named(name = id))
+
+    (** `<ToastPortal>`: nothing of its own.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::portal ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export portal kids = Elements::group kids
+
+    (** `<ToastViewport>`: drawn over the page, at the bottom.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::viewport ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToastViewport]
+    ```
+    *)
+    export viewport kids =
+        frame = Slots::tagged (TagOrdered, SlotToastViewport, kids)
+        frame(floats = Some(value = Floats(keeper = keeper (), place = Insistent, home = None)))
+
+    (** `<Toaster>`: keeps which toasts show; `notices` stand in its viewport, `kids` in the page.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Toast::toaster ([shadcn_ui::Elements::said "Details"], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export toaster (notices, kids) = Elements::keeping (Elements::group (listConcat kids [portal [viewport notices]]), keeper (), [])
+
+    (** Place an outline button and the notice it shows together in a toaster.
+
+    # Examples
+    ```osprey
+    one = shadcn_ui::Toast::buttonTrigger (shadcn_ui::Elements::said "Saved", "Show notice", "saved")
+    print (length one.keeps)
+    ```
+    ```output
+    1
+    ```
+    *)
+    export buttonTrigger (notice, label, id) = toaster ([notice], [showing (Button::says ([Button::outline ()], label), id)])

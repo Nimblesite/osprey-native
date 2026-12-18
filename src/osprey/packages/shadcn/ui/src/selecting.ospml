@@ -1,0 +1,193 @@
+// [SHADCN-TAILWIND] Reads a CSS selector as Tailwind writes it, with `_` for a space, into typed tests.
+namespace shadcn_ui
+
+(** Reads upstream's selectors. *)
+module Selecting
+    opens code = code == "(" || code == "["
+
+    closes code = code == ")" || code == "]"
+
+    letter (text, at) = substring (text, at, satAdd at 1) ?: ""
+
+    // Where `text` has one of `marks` outside brackets, from `at`; its length when it has none.
+    until (text, at, deep, marks) =
+        code = letter (text, at)
+        if
+            code == "" => at
+            deep == 0 && listContains marks code => at
+            opens code => until (text, satAdd at 1, satAdd deep 1, marks)
+            closes code => until (text, satAdd at 1, satSub deep 1, marks)
+            else => until (text, satAdd at 1, deep, marks)
+
+    cut (text, from, to) = substring (text, from, to) ?: ""
+
+    (** `text` split on `mark` outside brackets.
+    # Examples
+    ```osprey
+    print (join (Selecting::parted ("a,b:is(c,d)", ",")) " | ")
+    ```
+    ```output
+    a | b:is(c,d)
+    ```
+    *)
+    export parted (text, mark) =
+        at = until (text, 0, 0, [mark])
+        if at >= length text => [text] else listPrepend (parted (drop (text, satAdd at 1), mark)) (cut (text, 0, at))
+
+    joining code = match code
+        ">" => ChildOf
+        "+" => JustAfter
+        "~" => After
+        _ => Inside
+
+    quoted text = match letter (text, 0)
+        "'" | "\"" => cut (text, 1, satSub (length text) 1)
+        _ => text
+
+    likeness (key, value) = match letter (key, satSub (length key) 1)
+        "^" => Starts(start = value)
+        "$" => Ends(end = value)
+        "*" => Holds(piece = value)
+        _ => Equals(wanted = value)
+
+    bareKey key = if listContains ["^", "$", "*"] (letter (key, satSub (length key) 1)) => cut (key, 0, satSub (length key) 1) else key
+
+    (** What `data-size=sm` or `class*='size-'` asks of an element's attributes.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Selecting::attributed ("Details"))
+    ```
+
+    ```output
+    Attributed { key: "Details", likeness: Present }
+    ```
+    *)
+    export attributed text =
+        at = until (text, 0, 0, ["="])
+        key = cut (text, 0, at)
+        if at >= length text => Attributed(key = text, likeness = Present) else Attributed(key = bareKey key, likeness = likeness (key, quoted (drop (text, satAdd at 1))))
+
+    endOfName (text, at) = until (text, at, 0, [".", "[", ":", "&", "*", "#"])
+
+    nth (text, make) = match parseInt text
+        Success at => make at
+        Error _ => Never
+
+    asked (name, inner) = match name
+        "not" => Neither(chains = chains inner)
+        "is" => Either(chains = chains inner)
+        "where" => Quietly(chains = chains inner)
+        "has" => Holding(chains = mapList (chains inner, anchored))
+        "nth-child" => nth (inner, \at => Nth(at = at))
+        "nth-last-child" => nth (inner, \at => NthLast(at = at))
+        _ => plain name
+
+    (** The state a pseudo-class such as `hover` or `first-child` asks for.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Selecting::plain ("details"))
+    ```
+
+    ```output
+    Never
+    ```
+    *)
+    export plain name = match name
+        "hover" => Playing(play = Hovered)
+        "active" => Playing(play = Pressed)
+        "focus" => Playing(play = Focused)
+        "focus-visible" => Playing(play = FocusShown)
+        "focus-within" => Playing(play = FocusWithin)
+        "disabled" => Attributed(key = "disabled", likeness = Present)
+        "first-child" => FirstOne
+        "last-child" => LastOne
+        "last-of-type" => LastOfTag
+        "empty" => Childless
+        _ => Never
+
+    // A pseudo-class from its colon, and where it ends.
+    pseudo (text, at, done) =
+        named = until (text, at, 0, [".", "[", ":", "&", "*", "#", "("])
+        name = cut (text, at, named)
+        if letter (text, named) != "(" => tested (text, named, listPrepend done (plain name)) else
+            stop = until (text, satAdd named 1, 0, [")"])
+            tested (text, satAdd stop 1, listPrepend done (asked (name, cut (text, satAdd named 1, stop))))
+
+    // `[…]` from just past its bracket.
+    bracketed (text, at, done) =
+        stop = until (text, at, 0, ["]"])
+        tested (text, satAdd stop 1, listPrepend done (attributed (cut (text, at, stop))))
+
+    // A class's name may hold an escaped mark, as `.group\/day` does.
+    classed (text, at, done) =
+        stop = endOfName (text, at)
+        tested (text, stop, listPrepend done (Classed(class = replace (cut (text, at, stop)) "\\" "" ?: "")))
+
+    tagged (text, at, done) =
+        stop = endOfName (text, at)
+        tested (text, max stop (satAdd at 1), listPrepend done (TagIs(tag = cut (text, at, stop))))
+
+    // The tests of one element, from `at`.
+    tested (text, at, done) = match letter (text, at)
+        "" => listReverse done
+        "&" => tested (text, satAdd at 1, listPrepend done Owner)
+        "*" => tested (text, satAdd at 1, listPrepend done Anything)
+        "." => classed (text, satAdd at 1, done)
+        "[" => bracketed (text, satAdd at 1, done)
+        ":" => pseudo (text, satAdd at 1, done)
+        _ => tagged (text, at, done)
+
+    spaces = ["_", " "]
+
+    marks = ["_", " ", ">", "+", "~"]
+
+    // Past the marks between two elements: where the next starts, and how it joins the one before.
+    between (text, at, join) =
+        code = letter (text, at)
+        if
+            listContains spaces code => between (text, satAdd at 1, join)
+            listContains marks code => between (text, satAdd at 1, joining code)
+            else => Gap(at = at, join = join)
+
+    stepped (text, at, join, done) = if at >= length text => done else
+        stop = until (text, at, 0, marks)
+        step = Step(tests = tested (cut (text, at, stop), 0, []), join = join)
+        next = between (text, stop, Inside)
+        stepped (text, next.at, next.join, listPrepend done step)
+
+    // The chain of one selector. `&` with nothing between two elements is one element.
+    chain text =
+        first = between (text, 0, Inside)
+        Chain(steps = stepped (text, first.at, first.join, []))
+
+    (** The selectors in `text`, which commas part.
+    # Examples
+    ```osprey
+    print "${length (Selecting::chains "&>svg,&_a:hover")}"
+    ```
+    ```output
+    2
+    ```
+    *)
+    export chains text = mapList (parted (text, ","), chain)
+
+    // What `:has(…)` holds is found from the element that has it.
+    anchored (one : Chain) = Chain(steps = listAppend one.steps (Step(tests = [Scope], join = Inside)))
+
+    (** `:has(text)` of an element.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Selecting::holding ("Details"))
+    ```
+
+    ```output
+    Holding { chains: [{ steps: [{ tests: [TagIs { tag: "Details" }], join: Inside }, { tests: [Scope], join: Inside }] }] }
+    ```
+    *)
+    export holding text = Holding(chains = mapList (chains text, anchored))

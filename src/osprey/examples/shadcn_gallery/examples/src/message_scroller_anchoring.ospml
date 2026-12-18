@@ -1,0 +1,28 @@
+// Upstream's examples/base/message-scroller-anchoring.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::ToggleGroup
+import shadcn_ui::ToggleGroupChoices
+
+(** Upstream's `message-scroller-anchoring`. *)
+module MessageScrollerAnchoring
+    (** The choice of which role anchors a turn, with User chosen. *)
+    roles () = Elements::called (ToggleGroup::root ([], [shadcn_ui::Named(name = "user")], [
+        ToggleGroupChoices::textItem ("user", "Anchor user messages", "User"),
+        ToggleGroupChoices::textItem ("assistant", "Anchor assistant messages", "Assistant")
+    ]), "Select scroll anchor role")
+
+    (** What the example shows: no turns yet, so nothing to anchor; the footer picks the role and sends the first turn. *)
+    export view () = MessageScrollerDemo::cardDemo (
+        "Anchoring Turns",
+        "Choose which role settles near the top edge.",
+        Card::action [Elements::disabled (Button::outlineIcon (shadcn_ui::IconRotateCcw, "Reset anchored turns"), true)],
+        "No anchored messages yet",
+        "Send the first message to see the selected role anchor.",
+        Card::footer [roles (), MessageScrollerDemo::sendIconButton ()],
+        "mx-auto max-w-xs px-0.5 text-center text-xs text-muted-foreground",
+        "Toggle the anchor role, then send messages to compare where turns settle."
+    )

@@ -1,0 +1,29 @@
+// Upstream's examples/base/input-group-textarea.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+
+(** Upstream's `input-group-textarea`. *)
+module InputGroupTextarea
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-md gap-4", [
+        InputGroup::root [
+            Elements::styled (InputGroup::textarea ("console.log('Hello, world!');", "console.log('Hello, world!');"), "min-h-[200px]"),
+            Elements::styled (InputGroup::addon ([InputGroup::blockEnd ()], [
+                InputGroup::text [Elements::said "Line 1, Column 1"],
+                Elements::styled (InputGroup::button ([shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantDefault), InputGroup::sm ()], [
+                    Elements::said "Run ",
+                    Elements::icon (shadcn_ui::TablerCornerDownLeft, "")
+                ]), "ml-auto")
+            ]), "border-t"),
+            Elements::styled (InputGroup::addon ([InputGroup::blockStart ()], [
+                Elements::styled (InputGroup::text [
+                    Elements::icon (shadcn_ui::TablerBrandJavascript, ""),
+                    Elements::said "script.js"
+                ], "font-mono font-medium"),
+                Elements::styled (InputGroupSamples::iconXs shadcn_ui::TablerRefresh, "ml-auto"),
+                InputGroupSamples::iconXs shadcn_ui::TablerCopy
+            ]), "border-b")
+        ]
+    ])

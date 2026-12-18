@@ -1,0 +1,109 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/menubar.tsx`.
+namespace shadcn_ui
+
+(** A row of menus, each opened by its own trigger. As upstream does, it is made of `DropdownMenu`'s parts, each filling a slot of the bar too. *)
+module Menubar
+    (** `<Menubar className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menubar::root ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotMenubar]
+    ```
+    *)
+    export root (classes, kids) = Elements::styled (Elements::named (Slots::div (SlotMenubar, kids), OtherRole, ""), classes)
+
+    (** `<MenubarTrigger>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menubar::trigger ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuTrigger, SlotMenubarTrigger]
+    ```
+    *)
+    export trigger kids = Elements::also (DropdownMenu::trigger (Elements::named (Elements::plain (TagButton, "", kids), MenuRole, "")), SlotMenubarTrigger)
+
+    (** `<MenubarContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menubar::beside (shadcn_ui::Below, shadcn_ui::AtStart, 2.0, 2.0, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuContent, SlotMenubarContent]
+    ```
+    *)
+    export beside (side, lined, gap, shift, classes, kids) = Elements::also (DropdownMenu::beside (side, lined, gap, shift, classes, kids), SlotMenubarContent)
+
+    (** `<MenubarContent align className>`: below the trigger.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menubar::aligned (shadcn_ui::AtStart, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuContent, SlotMenubarContent]
+    ```
+    *)
+    export aligned (lined, classes, kids) = beside (Below, lined, 8.0, -4.0, classes, kids)
+
+    (** `<MenubarContent className>`: below the trigger, at its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menubar::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuContent, SlotMenubarContent]
+    ```
+    *)
+    export content (classes, kids) = aligned (AtStart, classes, kids)
+
+    (** `<MenubarSubContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menubar::subBeside (shadcn_ui::Below, shadcn_ui::AtStart, 2.0, 2.0, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuSubContent, SlotMenubarSubContent]
+    ```
+    *)
+    export subBeside (side, lined, gap, shift, classes, kids) = Elements::also (DropdownMenu::subBeside (side, lined, gap, shift, classes, kids), SlotMenubarSubContent)
+
+    (** `<MenubarSubContent className>`: beyond the trigger, at its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Menubar::subContent ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDropdownMenuSubContent, SlotMenubarSubContent]
+    ```
+    *)
+    export subContent (classes, kids) = subBeside (Beyond, AtStart, 0.0, -3.0, classes, kids)

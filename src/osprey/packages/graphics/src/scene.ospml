@@ -227,9 +227,9 @@ module Scenes
     Rgb { red: 1.0, green: 0.4, blue: 0.0, alpha: 0.5 } Rgb { red: 0.0, green: 0.0, blue: 1.0, alpha: 1.0 }
     ```
     *)
-    export hex (value, alpha) = Rgb(red = toFloat (channel (value, 16)) / 255.0, green = toFloat (channel (value, 8)) / 255.0, blue = toFloat (channel (value, 0)) / 255.0, alpha = alpha)
+    export hex (value, alpha) = Rgb(red = channel (value, 16), green = channel (value, 8), blue = channel (value, 0), alpha = alpha)
 
-    channel (value, shift) = bitAnd (shiftRight value shift) 255
+    channel (value, shift) = toFloat (bitAnd (shiftRight value shift) 255) / 255.0
 
     (** A colour packed as `0xRRGGBBAA` from channels 0 to 255.
     # Examples

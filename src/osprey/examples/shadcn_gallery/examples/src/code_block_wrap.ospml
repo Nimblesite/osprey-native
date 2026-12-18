@@ -1,0 +1,15 @@
+// Upstream's examples/base/code-block-wrap.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-wrap`. *)
+module CodeBlockWrap
+    output = "Error: The model \"anthropic/claude-sonnet-4.5\" returned an error: Request too large. The prompt is 212,431 tokens and the context window is 200,000 tokens. Remove some messages or summarize the conversation and try again."
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-4", [
+        CodeBlock::root ([], [CodeBlock::content [Elements::said output]]),
+        CodeBlock::root ([], [CodeBlock::wrapped [Elements::said output]])
+    ])

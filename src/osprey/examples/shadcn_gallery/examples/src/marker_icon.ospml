@@ -1,0 +1,20 @@
+// Upstream's examples/base/marker-icon.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Marker
+
+(** Upstream's `marker-icon`. *)
+module MarkerIcon
+    (** A marker with an icon above its words, in a column. *)
+    stacked (icon, words) = Elements::styled (Marker::root ([], [
+        Marker::icon [Elements::icon (icon, "")],
+        Marker::content [Elements::said words]
+    ]), "flex-col")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-12 py-12", [
+    Marker::root ([], Marker::labeled (shadcn_ui::IconGitBranch, "Switched to a new branch")),
+    Marker::root ([Marker::separator ()], Marker::labeled (shadcn_ui::IconSearch, "Explored 4 files")),
+    stacked (shadcn_ui::IconBookOpenCheck, "Syncing completed")
+    ])

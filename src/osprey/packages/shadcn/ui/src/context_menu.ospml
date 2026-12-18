@@ -1,0 +1,67 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/context-menu.tsx`.
+namespace shadcn_ui
+
+(** A list of choices that opens beside what it is asked for with the pointer. *)
+module ContextMenu
+    keeper () = Nearest(part = ComponentContextMenu)
+
+    (** `<ContextMenuTrigger className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::trigger ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuTrigger]
+    ```
+    *)
+    export trigger (classes, kids) = Elements::opening (Elements::named (Elements::styled (Slots::div (SlotContextMenuTrigger, kids), classes), ButtonRole, ""), Menu, keeper ())
+
+    (** `<ContextMenuContent className>`: at the spot that was pressed.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuContent]
+    ```
+    *)
+    export content (classes, kids) = Menus::window (SlotContextMenuContent, keeper (), Aimed(gap = 0.0, shift = 4.0), classes, kids)
+
+    (** `<ContextMenuContent side align sideOffset alignOffset className>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::ContextMenu::beside (shadcn_ui::Above, shadcn_ui::AtStart, 0.0, 4.0, "", [])).tag
+    ```
+
+    ```output
+    TagDiv
+    ```
+    *)
+    export beside (side, lined, gap, shift, classes, kids) = Menus::window (SlotContextMenuContent, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift), classes, kids)
+
+    (** `<ContextMenuSubContent className>`: beyond the trigger, at its start.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ContextMenu::subContent ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotContextMenuSubContent]
+    ```
+    *)
+    export subContent (classes, kids) = Menus::window (SlotContextMenuSubContent, keeper (), Beside(side = Beyond, lined = AtStart, gap = 0.0, shift = 4.0), classes, kids)
+
+    // Where an item shows its tick.

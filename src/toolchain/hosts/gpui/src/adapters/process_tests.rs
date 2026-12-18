@@ -190,17 +190,19 @@ fn process_pipe_machinery_handles_read_errors_disconnection_and_absorb_bounds() 
     let (sender, receiver) = mpsc::sync_channel(1);
     drop(receiver);
     drain(Cursor::new(b"unobserved".to_vec()), Stream::Stderr, sender);
-    let mut child = sleeping_child();
-    let (sender, receiver) = mpsc::sync_channel(1);
-    drop(sender);
-    assert_eq!(collect(&mut child, receiver, 1_000, 100, 1, StderrMode::Strict, &AtomicBool::new(false)).err().as_deref(), Some("run output channel closed"));
-    assert!(child.try_wait().expect("reaped child").is_some());
-    let mut child = sleeping_child();
-    let (sender, receiver) = mpsc::sync_channel(1);
-    sender.send(Event::Finished(Err("deliberate stream failure".to_owned()))).expect("failure event");
-    drop(sender);
-    assert_eq!(collect(&mut child, receiver, 1_000, 100, 1, StderrMode::Strict, &AtomicBool::new(false)).err().as_deref(), Some("deliberate stream failure"));
-    assert!(child.try_wait().expect("reaped child").is_some());
+    for (queued, expected) in [
+        (None, "run output channel closed"),
+        (Some(Event::Finished(Err("deliberate stream failure".to_owned()))), "deliberate stream failure"),
+    ] {
+        let mut child = sleeping_child();
+        let (sender, receiver) = mpsc::sync_channel(1);
+        if let Some(event) = queued {
+            sender.send(event).expect("queued event");
+        }
+        drop(sender);
+        assert_eq!(collect(&mut child, receiver, 1_000, 100, 1, StderrMode::Strict, &AtomicBool::new(false)).err().as_deref(), Some(expected));
+        assert!(child.try_wait().expect("reaped child").is_some());
+    }
     let mut child = sleeping_child();
     let (mut stdout, mut stderr) = (Collected::default(), Collected::default());
     let mut failure = None;
@@ -240,26 +242,22 @@ fn qos_policy_and_tail_stderr_buffer_handle_all_boundaries() {
     assert_eq!(StderrMode::Strict.flag(), 0);
     assert_eq!(StderrMode::Tail.flag(), 1);
 
-    let mut zero = TailBuffer::with_limit(0);
-    zero.push(b"abc");
-    assert_eq!(zero.text(), "");
-
-    let mut ring = TailBuffer::with_limit(8);
-    ring.push(b"hello");
-    assert_eq!(ring.text(), "hello");
-    ring.push(b" world");
-    assert_eq!(ring.text(), "lo world");
-    ring.push(b"0123456789abcdef");
-    assert_eq!(ring.text(), "89abcdef");
-
-    let mut utf8 = TailBuffer::with_limit(5);
     // "a🦀b" is [b'a', 0xF0, 0x9F, 0xA6, 0x80, b'b'] (6 bytes); keeping last 5 drops 'a' cleanly,
     // keeping last 4 drops lead byte 0xF0 so continuation bytes 0x9F, 0xA6, 0x80 are skipped cleanly.
-    utf8.push("a🦀b".as_bytes());
-    assert_eq!(utf8.text(), "🦀b");
-    let mut split = TailBuffer::with_limit(4);
-    split.push("a🦀b".as_bytes());
-    assert_eq!(split.text(), "b");
+    for (limit, chunks, want) in [
+        (0, &[b"abc".as_slice()][..], ""),
+        (8, &[b"hello".as_slice()][..], "hello"),
+        (8, &[b"hello".as_slice(), b" world".as_slice()][..], "lo world"),
+        (8, &[b"hello".as_slice(), b" world".as_slice(), b"0123456789abcdef".as_slice()][..], "89abcdef"),
+        (5, &["a🦀b".as_bytes()][..], "🦀b"),
+        (4, &["a🦀b".as_bytes()][..], "b"),
+    ] {
+        let mut buf = TailBuffer::with_limit(limit);
+        for chunk in chunks {
+            buf.push(chunk);
+        }
+        assert_eq!(buf.text(), want);
+    }
 }
 
 #[cfg(unix)]

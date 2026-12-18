@@ -24,6 +24,14 @@ module Elaborate
 
     hypothesis (name, formula) = Hypothesis(name = name, formula = formula)
 
+    nextAt at = satAdd at 1
+
+    varProved (name, at) = Proved (NVar name) (nextAt at)
+
+    constProved (name, at) = Proved (NConst name) (nextAt at)
+
+    withHyp (goal, kept, name, f) = goal(hypotheses = listAppend (kept, hypothesis (name, f)))
+
     wrap (built, make) = match built
         Proved term next => Proved (make term) next
         Holed at reason => Holed at reason
@@ -51,72 +59,68 @@ module Elaborate
         Success step => stepped (goal, steps, at, step)
 
     stepped (goal, steps, at, step) = match step
-        Done => prove (goal, steps, satAdd at 1)
-        Assume name formula => assume (goal, steps, at, { name = name, formula = formula })
-        Cases name names => cases (goal, steps, at, { name = name, names = names })
+        Done => prove (goal, steps, nextAt at)
+        Assume name formula => assume (goal, steps, at, name, formula)
+        Cases name names => cases (goal, steps, at, name, names)
         Split => split (goal, steps, at)
         Left => side (goal, steps, at, "or_inl")
         Right => side (goal, steps, at, "or_inr")
-        Exact name => Proved (NVar name) (satAdd at 1)
+        Exact name => varProved (name, at)
         Apply name => applied (goal, steps, at, name)
         Absurd name other => absurd (goal, at, name, other)
 
     // `Assume h A`: a λ over `A` whose body proves the conclusion; on `∀ p ...` a λ over the next bound proposition.
     // A negated head is read as the implication it is defined to be.
-    assume (goal, steps, at, step) = match Formulas::expandNot goal.target
-        Imp _ conclusion => wrap (prove (Goal(hypotheses = listAppend (goal.hypotheses, Hypothesis(name = step.name, formula = step.formula)), target = conclusion), steps, satAdd at 1), \term => NLam step.name (of step.formula) term)
-        Forall names body => bound (goal, steps, at, { names = names, body = body })
-        _ => wrap (prove (goal, steps, satAdd at 1), \term => NLam step.name (of step.formula) term)
+    assumeLam (nextGoal, steps, at, name, formula) = wrap (prove (nextGoal, steps, nextAt at), \term => NLam name (of formula) term)
 
-    bound (goal, steps, at, parts) = wrap (prove (goal(target = inner parts), steps, satAdd at 1), \term => NLam (listGet parts.names 0 ?: "") NProp term)
+    assume (goal, steps, at, name, formula) = match Formulas::expandNot goal.target
+        Imp _ conclusion => assumeLam (Goal(hypotheses = listAppend (goal.hypotheses, hypothesis (name, formula)), target = conclusion), steps, at, name, formula)
+        Forall names body => bound (goal, steps, at, names, body)
+        _ => assumeLam (goal, steps, at, name, formula)
 
-    inner parts = match length parts.names <= 1
-        true => parts.body
-        false => Forall (Lists::rest parts.names) parts.body
+    bound (goal, steps, at, names, body) = wrap (prove (goal(target = inner (names, body)), steps, nextAt at), \term => NLam (listGet names 0 ?: "") NProp term)
 
-    cases (goal, steps, at, parts) = match Goals::lookup (goal, parts.name)
-        Absent => Proved (NVar parts.name) (satAdd at 1)
-        Held formula => casesOn (goal, steps, at, { parts = parts, formula = formula })
+    inner (names, body) = if length names <= 1 => body else Forall (Lists::rest names) body
 
-    casesOn (goal, steps, at, split) =
-        first = listGet split.parts.names 0 ?: ""
-        second = listGet split.parts.names 1 ?: ""
-        kept = filterList (goal.hypotheses, \hypothesis => hypothesis.name != split.parts.name)
-        match split.formula
-            And left right => wrap (prove (goal(hypotheses = listConcat (kept, [hypothesis (first, left), hypothesis (second, right)])), steps, satAdd at 1), \term => Propositions::apply (NConst "and_cases", [of left, of right, of goal.target, NVar split.parts.name, NLam first (of left) (NLam second (of right) term)]))
-            Or left right => both (prove (goal(hypotheses = listAppend (kept, hypothesis (first, left))), steps, satAdd at 1), steps, goal(hypotheses = listAppend (kept, hypothesis (second, right))), \(one, two) => Propositions::apply (NConst "or_cases", [of left, of right, of goal.target, NVar split.parts.name, NLam first (of left) one, NLam second (of right) two]))
-            _ => Proved (NApp (NConst "and_cases") (NVar split.parts.name)) (satAdd at 1)
+    cases (goal, steps, at, name, names) = match Goals::lookup (goal, name)
+        Absent => varProved (name, at)
+        Held formula => casesOn (goal, steps, at, name, names, formula)
+
+    casesOn (goal, steps, at, name, names, formula) =
+        first = listGet names 0 ?: ""
+        second = listGet names 1 ?: ""
+        kept = filterList (goal.hypotheses, \h => h.name != name)
+        match formula
+            And left right => wrap (prove (goal(hypotheses = listConcat (kept, [hypothesis (first, left), hypothesis (second, right)])), steps, nextAt at), \term => Propositions::apply (NConst "and_cases", [of left, of right, of goal.target, NVar name, NLam first (of left) (NLam second (of right) term)]))
+            Or left right => both (prove (withHyp (goal, kept, first, left), steps, nextAt at), steps, withHyp (goal, kept, second, right), \(one, two) => Propositions::apply (NConst "or_cases", [of left, of right, of goal.target, NVar name, NLam first (of left) one, NLam second (of right) two]))
+            _ => Proved (NApp (NConst "and_cases") (NVar name)) (nextAt at)
 
     split (goal, steps, at) = match goal.target
         And left right => pair (steps, at, { rule = "and_intro", left = left, right = right, first = goal(target = left), second = goal(target = right) })
         Iff left right => pair (steps, at, { rule = "iff_intro", left = left, right = right, first = goal(target = Imp left right), second = goal(target = Imp right left) })
-        _ => Proved (NConst "and_intro") (satAdd at 1)
+        _ => constProved ("and_intro", at)
 
-    pair (steps, at, parts) = both (prove (parts.first, steps, satAdd at 1), steps, parts.second, \(one, two) => Propositions::apply (NConst parts.rule, [of parts.left, of parts.right, one, two]))
+    pair (steps, at, parts) = both (prove (parts.first, steps, nextAt at), steps, parts.second, \(one, two) => Propositions::apply (NConst parts.rule, [of parts.left, of parts.right, one, two]))
 
     side (goal, steps, at, rule) = match goal.target
-        Or left right => wrap (prove (goal(target = chosen (rule, left, right)), steps, satAdd at 1), \term => Propositions::apply (NConst rule, [of left, of right, term]))
-        _ => Proved (NConst rule) (satAdd at 1)
+        Or left right => wrap (prove (goal(target = chosen (rule, left, right)), steps, nextAt at), \term => Propositions::apply (NConst rule, [of left, of right, term]))
+        _ => constProved (rule, at)
 
-    chosen (rule, left, right) = match rule == "or_inl"
-        true => left
-        false => right
+    chosen (rule, left, right) = if rule == "or_inl" => left else right
 
     // `Apply h` with `h : A` on goal `A` is `h` itself, as in the goal engine.
     applied (goal, steps, at, name) = match Goals::lookup (goal, name)
-        Held formula => match Formulas::equivalent (formula, goal.target)
-            true => Proved (NVar name) (satAdd at 1)
-            false => implication (goal, steps, at, { name = name, formula = formula })
-        Absent => Proved (NVar name) (satAdd at 1)
+        Held formula => if Formulas::equivalent (formula, goal.target) => varProved (name, at) else implication (goal, steps, at, name, formula)
+        Absent => varProved (name, at)
 
     // A negated head carries the implication it is defined to be, so `h : ¬p` applies as `h : p → ⊥`.
-    implication (goal, steps, at, parts) = match Formulas::expandNot parts.formula
-        Imp premise _ => wrap (prove (goal(target = premise), steps, satAdd at 1), \term => NApp (NVar parts.name) term)
-        _ => Proved (NVar parts.name) (satAdd at 1)
+    implication (goal, steps, at, name, formula) = match Formulas::expandNot formula
+        Imp premise _ => wrap (prove (goal(target = premise), steps, nextAt at), \term => NApp (NVar name) term)
+        _ => varProved (name, at)
 
     absurd (goal, at, name, other) = match Goals::lookup (goal, name)
-        Held formula => Proved (Propositions::apply (NConst "absurd", [of formula, of goal.target, NVar name, NVar other])) (satAdd at 1)
-        Absent => Proved (NVar name) (satAdd at 1)
+        Held formula => Proved (Propositions::apply (NConst "absurd", [of formula, of goal.target, NVar name, NVar other])) (nextAt at)
+        Absent => varProved (name, at)
 
 (** The kernel's verdict on a declaration ([WORKBENCH-VERDICT]). *)
 module Verdicts

@@ -1,0 +1,22 @@
+// Upstream's examples/base/empty-background.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Empty
+
+(** Upstream's `empty-background`. *)
+module EmptyBackground
+    (** What the example shows. *)
+    export view () =
+        refresh = Elements::so (Elements::icon (shadcn_ui::IconRefreshCcw, ""), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineStart)
+        text = Empty::description [Elements::said "You're all caught up. New notifications will appear here."]
+        panel = Empty::root [
+        Empty::header [
+        Empty::media ([Empty::iconMedia ()], [Elements::icon (shadcn_ui::TablerBell, "")]),
+        Empty::title [Elements::said "No Notifications"],
+        Elements::styled (text, "max-w-xs text-pretty")
+        ],
+        Empty::content [Button::root ([Button::outline ()], [refresh, Elements::said "Refresh"])]
+        ]
+        Elements::styled (panel, "h-full bg-muted/30")

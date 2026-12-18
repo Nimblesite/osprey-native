@@ -1,0 +1,141 @@
+// [SHADCN-TYPED] [SHADCN-GALLERY-OSPREY] Exhaustive tests for generated Nova/Rhea cn-* tables,
+// all 64 base/ui components, all 386 typed slots, all typed props and all TraitName/TraitValue spellings.
+namespace shadcntests
+
+import shadcn::Cascade
+import shadcn::Themes
+import shadcn_ui::StyleTables
+import shadcn_ui::Traits
+
+(** Verifies Nova + Rhea style tables, 64 base/ui components, slots, props and traits. *)
+module BaseStylesTest
+    isSome opt = match opt
+        Some _ => true
+        None => false
+
+    (** A palette stop as `#RRGGBB`, or why it has none. *)
+    hexOf stop = match shadcn::Palette::colour stop
+        Success c => design::Colours::hex c
+        Error e => e
+
+    hasCls (text, sub) = expect (contains (text, sub), true)
+
+    checkPreset preset =
+        name = StyleTables::presetName preset
+        expect (name == "nova" || name == "rhea", true)
+        expect (length (filterList (StyleTables::allCn (), \cn => StyleTables::classes (preset, cn) != "")) >= 440, true)
+        expect (length (filterList (StyleTables::allSlots (), \s => StyleTables::slotClasses (preset, s) != "")) >= 330, true)
+
+    checkButtonAndItem () =
+        btnProps = [shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline), shadcn_ui::PropButtonSize(_0 = shadcn_ui::ButtonSizeSm)]
+        novaBtn = StyleTables::resolved (shadcn_ui::Nova, shadcn_ui::SlotButton, btnProps)
+        rheaBtn = StyleTables::resolved (shadcn_ui::Rhea, shadcn_ui::SlotButton, btnProps)
+        hasCls (novaBtn, "inline-flex")
+        hasCls (novaBtn, "border-border")
+        hasCls (rheaBtn, "inline-flex")
+        expect (novaBtn != rheaBtn, true)
+        expect (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnButtonVariantGhost) != "", true)
+        expect (StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnAccordion), "")
+        expect (StyleTables::classes (shadcn_ui::Rhea, shadcn_ui::CnAccordion) != "", true)
+        itemClasses = StyleTables::resolved (shadcn_ui::Nova, shadcn_ui::SlotItem, [
+            shadcn_ui::PropItemVariant(_0 = shadcn_ui::ItemVariantOutline),
+            shadcn_ui::PropItemSize(_0 = shadcn_ui::ItemSizeSm)])
+        hasCls (itemClasses, "border-border")
+        hasCls (StyleTables::slotClasses (shadcn_ui::Nova, shadcn_ui::SlotItemContent), "flex-1")
+        expect (StyleTables::slotName shadcn_ui::SlotItemContent, "item-content")
+        expect (StyleTables::componentName (StyleTables::slotComponent shadcn_ui::SlotItemContent), "item")
+        expect (length (StyleTables::componentSlots shadcn_ui::ComponentItem), 10)
+        expect (length (StyleTables::componentSlots shadcn_ui::ComponentButton), 1)
+        expect (StyleTables::cnName shadcn_ui::CnButtonVariantGhost, "cn-button-variant-ghost")
+
+    checkRoundTrip (items, toStr, fromStr, bad, nonEmpty) =
+        forEachList (items, \item =>
+            spelling = toStr item
+            expect (!nonEmpty || spelling != "", true)
+            expect (fromStr spelling, Some(value = item)))
+        expect (fromStr bad, None)
+
+    checkAllTraitsAndProps () =
+        names = Traits::allNames ()
+        vals = Traits::allValues ()
+        expect (length names >= 80, true)
+        expect (length vals >= 120, true)
+        checkRoundTrip (names, StyleTables::traitName, Traits::fromName, "data-nonexistent-trait", true)
+        checkRoundTrip (vals, StyleTables::traitValue, Traits::fromValue, "nonexistent-trait-value", false)
+        props = StyleTables::allProps ()
+        expect (length props >= 100, true)
+        forEachList (props, \p =>
+            tn = StyleTables::propTraitName p
+            tv = StyleTables::propTraitValue p
+            expect (isSome (Traits::fromName (StyleTables::traitName tn)), true)
+            expect (isSome (Traits::fromValue (StyleTables::traitValue tv)), true)
+            _n = StyleTables::propClasses (shadcn_ui::Nova, p)
+            _r = StyleTables::propClasses (shadcn_ui::Rhea, p)
+            expect (StyleTables::traitValue tv != "", true))
+        forEachList ([
+            { prop = shadcn_ui::PropButtonVariant(_0 = shadcn_ui::ButtonVariantOutline), tn = shadcn_ui::TraitDataVariant, tv = shadcn_ui::ValOutline },
+            { prop = shadcn_ui::PropItemSize(_0 = shadcn_ui::ItemSizeSm), tn = shadcn_ui::TraitDataSize, tv = shadcn_ui::ValSm }
+        ], \row =>
+            expect (StyleTables::propTraitName row.prop, row.tn)
+            expect (StyleTables::propTraitValue row.prop, row.tv))
+
+    checkCoverage () =
+        comps = StyleTables::allComponents ()
+        slots = StyleTables::allSlots ()
+        cns = StyleTables::allCn ()
+        expect (length comps, 64)
+        expect (length slots, 398)
+        expect (length cns, 447)
+        menuNova = StyleTables::classes (shadcn_ui::Nova, shadcn_ui::CnMenuTranslucent)
+        expect (startsWith (menuNova, "animate-none!"), true)
+        expect (contains (menuNova, "bg-popover/70"), false)
+        expect (StyleTables::classes (shadcn_ui::Rhea, shadcn_ui::CnMenuTranslucent), menuNova)
+        expect (length (Upstream::dedup (mapList (comps, StyleTables::componentName))), 64)
+        namedSlots = filterList (mapList (slots, StyleTables::slotName), \n => n != "")
+        expect (length (Upstream::dedup namedSlots), 387)
+        expect (length (Upstream::dedup (mapList (cns, StyleTables::cnName))), 447)
+        forEachList (StyleTables::presets (), checkPreset)
+
+    checkStyleClasses () = match Themes::standard design::Light
+        Error msg => expect (msg, "")
+        Success theme =>
+            badCn = Upstream::flat (mapList (StyleTables::presets (), \preset =>
+                Upstream::flat (mapList (StyleTables::allCn (), \cn => Cascade::unknown (theme, StyleTables::classes (preset, cn))))))
+            expect (Upstream::dedup badCn, [])
+            extras = "stroke-border/50 stroke-transparent invisible truncate line-clamp-2 flex-row-reverse whitespace-pre-wrap duration-[0.35s] group peer/menu-button list-none touch-none scrollbar-none overscroll-contain snap-x"
+            expect (Cascade::unknown (theme, extras), [])
+            forEachList ([
+                { cls = "duration-[0.35s]", n = 1 },
+                { cls = "stroke-border/50", n = 1 },
+                { cls = "truncate", n = 2 },
+                { cls = "invisible", n = 1 },
+                { cls = "border-amber-200/50", n = 1 },
+                { cls = "text-blue-700", n = 1 }
+            ], \row => expect (length (shadcn::Utilities::read (theme, row.cls) ?: []), row.n))
+            expect (length (shadcn::Palette::names ()), 286)
+            expect (join (mapList (shadcn::Palette::names (), hexOf)) ",", "#FEF2F2,#FFE2E2,#FFC9C9,#FFA2A2,#FF6467,#FB2C36,#E7000B,#C10007,#9F0712,#82181A,#460809,#FFF7ED,#FFEDD4,#FFD6A7,#FFB86A,#FF8904,#FF6900,#F54900,#CA3500,#9F2D00,#7E2A0C,#441306,#FFFBEB,#FEF3C6,#FEE685,#FFD230,#FFB900,#FE9A00,#E17100,#BB4D00,#973C00,#7B3306,#461901,#FEFCE8,#FEF9C2,#FFF085,#FFDF20,#FDC700,#F0B100,#D08700,#A65F00,#894B00,#733E0A,#432004,#F7FEE7,#ECFCCA,#D8F999,#BBF451,#9AE600,#7CCF00,#5EA500,#497D00,#3C6300,#35530E,#192E03,#F0FDF4,#DCFCE7,#B9F8CF,#7BF1A8,#05DF72,#00C950,#00A63E,#008236,#016630,#0D542B,#032E15,#ECFDF5,#D0FAE5,#A4F4CF,#5EE9B5,#00D492,#00BC7D,#009966,#007A55,#006045,#004F3B,#002C22,#F0FDFA,#CBFBF1,#96F7E4,#46ECD5,#00D5BE,#00BBA7,#009689,#00786F,#005F5A,#0B4F4A,#022F2E,#ECFEFF,#CEFAFE,#A2F4FD,#53EAFD,#00D3F2,#00B8DB,#0092B8,#007595,#005F78,#104E64,#053345,#F0F9FF,#DFF2FE,#B8E6FE,#74D4FF,#00BCFF,#00A6F4,#0084D1,#0069A8,#00598A,#024A70,#052F4A,#EFF6FF,#DBEAFE,#BEDBFF,#8EC5FF,#51A2FF,#2B7FFF,#155DFC,#1447E6,#193CB8,#1C398E,#162456,#EEF2FF,#E0E7FF,#C6D2FF,#A3B3FF,#7C86FF,#615FFF,#4F39F6,#432DD7,#372AAC,#312C85,#1E1A4D,#F5F3FF,#EDE9FE,#DDD6FF,#C4B4FF,#A684FF,#8E51FF,#7F22FE,#7008E7,#5D0EC0,#4D179A,#2F0D68,#FAF5FF,#F3E8FF,#E9D4FF,#DAB2FF,#C27AFF,#AD46FF,#9810FA,#8200DB,#6E11B0,#59168B,#3C0366,#FDF4FF,#FAE8FF,#F6CFFF,#F4A8FF,#ED6AFF,#E12AFB,#C800DE,#A800B7,#8A0194,#721378,#4B004F,#FDF2F8,#FCE7F3,#FCCEE8,#FDA5D5,#FB64B6,#F6339A,#E60076,#C6005C,#A3004C,#861043,#510424,#FFF1F2,#FFE4E6,#FFCCD3,#FFA1AD,#FF637E,#FF2056,#EC003F,#C70036,#A50036,#8B0836,#4D0218,#F8FAFC,#F1F5F9,#E2E8F0,#CAD5E2,#90A1B9,#62748E,#45556C,#314158,#1D293D,#0F172B,#020618,#F9FAFB,#F3F4F6,#E5E7EB,#D1D5DC,#99A1AF,#6A7282,#4A5565,#364153,#1E2939,#101828,#030712,#FAFAFA,#F4F4F5,#E4E4E7,#D4D4D8,#9F9FA9,#71717B,#52525C,#3F3F46,#27272A,#18181B,#09090B,#FAFAFA,#F5F5F5,#E5E5E5,#D4D4D4,#A1A1A1,#737373,#525252,#404040,#262626,#171717,#0A0A0A,#FAFAF9,#F5F5F4,#E7E5E4,#D6D3D1,#A6A09B,#79716B,#57534D,#44403B,#292524,#1C1917,#0C0A09,#FAFAFA,#F3F1F3,#E7E4E7,#D7D0D7,#A89EA9,#79697B,#594C5B,#463947,#2A212C,#1D161E,#0C090C,#FBFBF9,#F4F4F0,#E8E8E3,#D8D8D0,#ABAB9C,#7C7C67,#5B5B4B,#474739,#2B2B22,#1D1D16,#0C0C09,#F9FBFB,#F1F3F3,#E3E7E8,#D0D6D8,#9CA8AB,#67787C,#4B585B,#394447,#22292B,#161B1D,#090B0C,#FBFAF9,#F3F1F1,#E8E4E3,#D8D2D0,#ABA09C,#7C6D67,#5B4F4B,#473C39,#2B2422,#1D1816,#0C0A09")
+            expect (mapList (["red-55", "plum-50", "red", "red-50-1", ""], hexOf), ["unknown palette colour `red-55`", "unknown palette colour `plum-50`", "unknown palette colour `red`", "unknown palette colour `red-50-1`", "unknown palette colour ``"])
+            forEachList (shadcn::Palette::names (), \stop =>
+                expect (length (shadcn::Utilities::read (theme, "bg-${stop}") ?: []), 1))
+            expect (shadcn::Palette::colour "not-a-colour", Error(message = "unknown palette colour `not-a-colour`"))
+            sized = \(cls, sz, lh) => { cls = cls, ops = [design::SetTextSize(_0 = sz), design::SetLineHeight(_0 = lh)] }
+            oneOp = \(cls, op) => { cls = cls, ops = [op] }
+            forEachList ([
+                sized ("text-4xl", 36.0, 40.0),
+                sized ("text-3xl", 30.0, 36.0),
+                sized ("text-2xl", 24.0, 32.0),
+                sized ("text-xl", 20.0, 28.0),
+                sized ("text-9xl", 128.0, 128.0),
+                oneOp ("leading-7", design::SetLineHeight(_0 = 28.0)),
+                oneOp ("leading-[1.5]", design::SetLeading(_0 = 1.5)),
+                oneOp ("leading-[28px]", design::SetLineHeight(_0 = 28.0)),
+                sized ("text-sm/6", 14.0, 24.0),
+                { cls = "text-sm/relaxed", ops = [design::SetTextSize(_0 = 14.0), design::SetLeading(_0 = 1.625)] }
+            ], \row => expect (shadcn::Utilities::read (theme, row.cls), Success(value = row.ops)))
+
+    (** Runs all Nova/Rhea and base/ui typed table checks. *)
+    export run () =
+        checkCoverage ()
+        checkButtonAndItem ()
+        checkAllTraitsAndProps ()
+        checkStyleClasses ()

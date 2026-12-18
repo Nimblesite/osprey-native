@@ -15,12 +15,13 @@ module Body
         dark => design::Colours::oklch (0.2, 0.0, 0.0, 1.0)
         else => design::Colours::oklch (0.98, 0.0, 0.0, 1.0)
 
-    inks (theme, dark, opened) =
+    inks (setting : shadcn_ui::Setting, opened) =
+        theme = setting.theme
         use ink <- andThen (shadcn::Themes::colour (theme, shadcn::TokenForeground))
         use quiet <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMutedForeground))
         use rule <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBorder))
         use muted <- andThen (shadcn::Themes::colour (theme, shadcn::TokenMuted))
-        Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface dark, theme = theme, dark = dark, openCode = opened))
+        Success(value = Inks(ink = ink, quiet = quiet, rule = rule, muted = muted, code = surface setting.dark, setting = setting, openCode = opened))
 
     look (ink, size, height, weight) = Document::textStyle (ink, size, height, weight, 0.0)
 
@@ -42,7 +43,7 @@ module Body
     // A space at either end of a run belongs between its words and the next run's.
     pieced style = \(read : Read, piece) => match piece
         "" => read(spaced = true)
-        _ => Read(words = listAppend read.words (Word(text = piece, look = style, coded = false, spaced = read.spaced)), spaced = true)
+        _ => Read(words = listAppend read.words (gallery::Word(text = piece, look = style, coded = false, spaced = read.spaced)), spaced = true)
 
     plain (read : Read, style, text) =
         done = foldList (split text " " ?: [text], read, pieced style)
@@ -50,7 +51,7 @@ module Body
 
     coded (read : Read, style : design::BoxStyle, text) =
         small = mono (style.ink, style.text.size * 0.85, style.text.lineHeight)
-        Read(words = listAppend read.words (Word(text = text, look = small, coded = true, spaced = read.spaced)), spaced = false)
+        Read(words = listAppend read.words (gallery::Word(text = text, look = small, coded = true, spaced = read.spaced)), spaced = false)
 
     run style = \(all, one) => match one
         shadcn_content::Plain text => plain (all, style, text)
@@ -62,18 +63,18 @@ module Body
     runs (read, style, spans) = foldList (spans, read, run style)
 
     span word = if
-        word.coded => Painter::wide (word.look, word.text) + word.look.text.size * 0.6
-        else => Painter::wide (word.look, word.text)
+        word.coded => shadcn_ui::Painter::wide (word.look, word.text) + word.look.text.size * 0.6
+        else => shadcn_ui::Painter::wide (word.look, word.text)
 
     chip (inks, word, left, top) =
         size = word.look.text.size
         height = size * 1.5
-        area = Area(left = left, top = top + (word.look.text.lineHeight - height) / 2.0, wide = span word, tall = height)
-        listConcat (Painter::fill (inks.muted, area, size * 0.35, 0)) (Painter::words (word.look, word.text, left + size * 0.3, top, 1))
+        area = shadcn_ui::Area(left = left, top = top + (word.look.text.lineHeight - height) / 2.0, wide = span word, tall = height)
+        listConcat (shadcn_ui::Painter::fill (inks.muted, area, size * 0.35, 0)) (shadcn_ui::Painter::words (word.look, word.text, left + size * 0.3, top, 1))
 
     written (inks, word, left, top) = if
         word.coded => chip (inks, word, left, top)
-        else => Painter::words (word.look, word.text, left, top, 1)
+        else => shadcn_ui::Painter::words (word.look, word.text, left, top, 1)
 
     // Greedy lines, as a browser breaks them: a word that does not fit starts the next one.
     lined (inks, area, gap, height, rest, x, top, shapes) = match rest
@@ -87,11 +88,11 @@ module Body
 
     sentence (inks, area, style : design::BoxStyle, spans) =
         read = runs (Read(words = [], spaced = false), style, spans)
-        lined (inks, area, Painter::wide (style, " "), style.text.lineHeight, read.words, 0.0, area.top, [])
+        lined (inks, area, shadcn_ui::Painter::wide (style, " "), style.text.lineHeight, read.words, 0.0, area.top, [])
 
     (** The index's closing paragraph uses the same inline typesetting as component pages. *)
-    export paragraph (theme, dark, area, spans) =
-        use found <- andThen (inks (theme, dark, []))
+    export paragraph (setting, area, spans) =
+        use found <- andThen (inks (setting, []))
         Success(value = sentence (found, area, prose found, spans))
 
     joined (all : Flow, made : Flow) =
@@ -105,7 +106,7 @@ module Body
             else => max space all.after
         joined (all, next (all.bottom + gap))
 
-    at (area : Area, top) = area(top = top)
+    at (area : shadcn_ui::Area, top) = area(top = top)
 
     heading (inks, area, all, level, spans) =
         size = match level
@@ -124,13 +125,13 @@ module Body
         made(headed = true)
 
     entry (inks, area) = \(all, item : shadcn_content::Entry) =>
-        inner = Area(left = area.left + em * 1.9, top = 0.0, wide = area.wide - em * 1.9, tall = 0.0)
+        inner = shadcn_ui::Area(left = area.left + em * 1.9, top = 0.0, wide = area.wide - em * 1.9, tall = 0.0)
         mark = match item.mark
             "-" => "•"
             _ => item.mark
         below (all, em * 0.5, \top =>
             body = sentence (inks, at (inner, top), prose inks, item.words)
-            body(shapes = listConcat (Painter::words (look (inks.quiet, em, em * 1.75, 400), mark, area.left + em * 0.7, top, 1)) body.shapes))
+            body(shapes = listConcat (shadcn_ui::Painter::words (look (inks.quiet, em, em * 1.75, 400), mark, area.left + em * 0.7, top, 1)) body.shapes))
 
     entries (inks, area, all : Flow, items) = foldList (items, all(bottom = all.bottom + flow - em * 0.5), entry (inks, area))
 
@@ -143,32 +144,60 @@ module Body
     // A line longer than its box stops at the edge, as upstream's does before it is scrolled.
     fitting held = \text => if length text <= held => text else substring (text, 0, endOfCells (text, 0, held)) ?: text
 
+    // Shiki's `github-light` and `github-dark`, as upstream's code blocks colour them; plain words keep the page's ink.
+    tinted (inks, kind) = match kind
+        CodePlain => inks.ink
+        CodeKeyword => if inks.setting.dark => design::Colours::solid (249, 117, 131) else design::Colours::solid (215, 58, 73)
+        CodeString => if inks.setting.dark => design::Colours::solid (158, 203, 255) else design::Colours::solid (3, 47, 98)
+        CodeComment => design::Colours::solid (106, 115, 125)
+        CodeType | CodeCall => if inks.setting.dark => design::Colours::solid (179, 146, 240) else design::Colours::solid (111, 66, 193)
+        CodeNumber => if inks.setting.dark => design::Colours::solid (121, 184, 255) else design::Colours::solid (0, 92, 197)
+
+    cellsIn (text, at, n) = if at >= length text => n else match codePointAt text at
+        Error _ => n
+        Success code => cellsIn (text, satAdd at (codePointWidth code ?: 1), satAdd n 1)
+
+    // The runs of a line that fit in `held` cells: one that crosses the edge stops there.
+    clipped (runs : List<Lexeme>, held, done) = match runs
+        [] => listReverse done
+        [one, ...more] => if held <= 0 => listReverse done else
+            cut = fitting held one.text
+            clipped (more, satSub held (cellsIn (cut, 0, 0)), listPrepend done (one(text = cut)))
+
+    // Each run in its colour, the next starting where the last ends.
+    painted (inks, height, top, left, runs : List<Lexeme>, sofar) = match runs
+        [] => sofar
+        [one, ...more] =>
+            style = mono (tinted (inks, one.kind), 14.0, height)
+            painted (inks, height, top, left + shadcn_ui::Painter::wide (style, one.text), more, listConcat sofar (shadcn_ui::Painter::code (style, one.text, left, top, 1)))
+
     codeLines (inks, left, top, height, rest, number, counted, shapes) = match rest
         [] => shapes
         [line, ...more] =>
-            style = mono (inks.ink, 14.0, height)
             count = "${number}"
             counter = if
-                counted => Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - Painter::wide (style, count) + 16.0, top, 1)
+                counted => shadcn_ui::Painter::words (mono (inks.quiet, 14.0, height), count, left - 40.0 - shadcn_ui::Painter::wide (mono (inks.ink, 14.0, height), count) + 16.0, top, 1)
                 else => []
-            codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (Painter::code (style, line, left, top, 1))))
+            codeLines (inks, left, top + height, height, more, satAdd number 1, counted, listConcat shapes (listConcat counter (painted (inks, height, top, left, line, []))))
 
-    fence (inks, area : Area, all, info, source) = below (all, 24.0, \top =>
+    plainly rows = mapList (rows, \row => [Lexeme(kind = CodePlain, text = row)])
+
+    fence (inks, area : shadcn_ui::Area, all, info, source) = below (all, 24.0, \top =>
         rows = lines source
         // Box-drawing lines must touch, so upstream packs a composition tree tighter.
         height = if startsWith (info, "text") => 13.3 else 24.5
         counted = numbered info
         left = if counted => area.left + 64.0 else area.left + 16.0
         tall = height * toFloat (listLength rows) + 28.0
-        back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), corner, 0)
-        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, mapList (rows, fitting (satSub (floatToInt ((area.wide + area.left + 4.0 - left) / 8.4) ?: 0) 1)), 1, counted, [])), anchors = [], frames = []))
+        back = shadcn_ui::Painter::fill (inks.code, shadcn_ui::Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = tall), corner, 0)
+        Flow(bottom = top + tall, headed = false, after = 0.0, shapes = listConcat back (codeLines (inks, left, top + 14.0, height, plainly (mapList (rows, fitting (satSub (floatToInt ((area.wide + area.left + 4.0 - left) / 8.4) ?: 0) 1))), 1, counted, [])), anchors = [], frames = []))
 
-    line (colour, left, top, wide) = Painter::fill (colour, Area(left = left, top = top, wide = wide, tall = 1.0), 0.0, 0)
+    line (colour, left, top, wide) = shadcn_ui::Painter::fill (colour, shadcn_ui::Area(left = left, top = top, wide = wide, tall = 1.0), 0.0, 0)
 
     cells (inks, area, style, row, top) =
         wide = area.wide / toFloat (max 1 (listLength row))
         foldList (range (0, listLength row) |> toList, Flow(bottom = top, headed = false, after = 0.0, shapes = [], anchors = [], frames = []), \(all : Flow, n) =>
-            made = sentence (inks, Area(left = area.left + wide * toFloat n, top = top, wide = wide - 12.0, tall = 0.0), style, listGet row n ?: [])
+            made = sentence (inks, shadcn_ui::Area(left = area.left + wide * toFloat n, top = top, wide = wide - 12.0, tall = 0.0), style, listGet row n ?: [])
             all(bottom = max all.bottom made.bottom, shapes = listConcat all.shapes made.shapes))
 
     row (inks, area, style, row) = \(all : Flow, _) =>
@@ -193,55 +222,55 @@ module Body
 
     // A frame is as tall as the example in it, as upstream's is.
     framed (shows : List<Show>, unless) = match shows
-        [show, ..._] => show.place.tall
+        [show, ..._] => show.mounted.place.tall
         [] => unless
 
     codeButton (inks, panel : CodePanel) =
         bare = look (inks.ink, 14.0, 20.0, 500)
-        colour = if inks.dark => design::Colours::solid (10, 10, 10) else design::Colours::solid (255, 255, 255)
+        colour = if inks.setting.dark => design::Colours::solid (10, 10, 10) else design::Colours::solid (255, 255, 255)
         style = bare(paint = design::Solid(_0 = colour), border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule), corners = design::Styles::rounded 8.0)
         label = if panel.open => "Copy" else "View Code"
         button = panel.button
-        listConcat (Painter::box (style, button, 3)) (Painter::words (style, label, button.left + (button.wide - Painter::wide (style, label)) / 2.0, button.top + 6.0, 4))
+        listConcat (shadcn_ui::Painter::box (style, button, 3)) (shadcn_ui::Painter::words (style, label, button.left + (button.wide - shadcn_ui::Painter::wide (style, label)) / 2.0, button.top + 6.0, 4))
 
-    fadeCode (inks, box : Area) =
+    fadeCode (inks, box : shadcn_ui::Area) =
         colour = inks.code
         bare = design::Styles::plain colour
         stops = [design::Stop(at = 0.0, colour = colour(alpha = 0.0)), design::Stop(at = 1.0, colour = colour)]
         shade = design::Linear(_0 = design::Gradient(angle = 90.0, stops = stops))
-        Painter::box (bare(paint = shade, corners = design::Styles::rounded corner), box, 2)
+        shadcn_ui::Painter::box (bare(paint = shade, corners = design::Styles::rounded corner), box, 2)
 
     visible (panel : CodePanel) = if panel.open => panel.source else match panel.source
         [one, two, three, ..._] => [one, two, three]
         some => some
 
-    codeFrame (frame : Area, panel) =
+    codeFrame (frame : shadcn_ui::Area, panel) =
         tall = 24.5 * toFloat (listLength (visible panel)) + 28.0
         frame(top = frame.top + frame.tall - 1.0, tall = tall)
 
-    codeFigure (inks, box : Area, panel : CodePanel) =
+    codeFigure (inks, box : shadcn_ui::Area, panel : CodePanel) =
         height = 24.5
         width = satSub (floatToInt ((box.wide - 32.0) / 8.4) ?: 0) 1
-        source = codeLines (inks, box.left + 16.0, box.top + 14.0, height, mapList (visible panel, fitting width), 1, false, [])
-        ground = listConcat (Painter::fill (inks.code, box, corner, 0)) (Painter::fill (inks.code, box(tall = corner), 0.0, 0))
+        source = codeLines (inks, box.left + 16.0, box.top + 14.0, height, mapList (Highlight::lines (visible panel), \runs => clipped (runs, width, [])), 1, false, [])
+        ground = listConcat (shadcn_ui::Painter::fill (inks.code, box, corner, 0)) (shadcn_ui::Painter::fill (inks.code, box(tall = corner), 0.0, 0))
         fade = if panel.open => [] else fadeCode (inks, box)
         listConcat ground (listConcat (line (inks.rule, box.left, box.top, box.wide)) (listConcat source (listConcat fade (codeButton (inks, panel)))))
 
-    framedCode (inks, frame : Area, code, bottom) =
+    framedCode (inks, frame : shadcn_ui::Area, code, bottom) =
         shapes = match code
             Some panel => codeFigure (inks, codeFrame (frame, panel), panel)
             None => []
         bare = design::Styles::plain inks.rule
         edge = bare(corners = design::Styles::rounded corner, border = design::Border(widths = design::Styles::around 1.0, colour = inks.rule))
-        listConcat shapes (Painter::box (edge, frame(tall = bottom - frame.top), 0))
+        listConcat shapes (shadcn_ui::Painter::box (edge, frame(tall = bottom - frame.top), 0))
 
     // The example and its source share the same frame.
     preview (inks, area, all, attributes) =
         below (all, 16.0, \top =>
             name = shadcn_content::Tags::attributeOf (attributes, "name")
-            shows = Showing::begun (inks.theme, inks.dark, name, area.left, top, area.wide)
+            shows = Showing::begun (inks.setting, name, attributes, area.left, top, area.wide)
             classes = shadcn_content::Tags::attributeOf (attributes, "previewClassName")
-            frame = Area(left = area.left, top = top, wide = area.wide, tall = framed (shows, height classes) + 2.0)
+            frame = shadcn_ui::Area(left = area.left, top = top, wide = area.wide, tall = framed (shows, height classes) + 2.0)
             code = CodePanels::panel (name, frame, hidesCode attributes, inks.openCode)
             bottom = match code
                 Some panel =>
@@ -279,11 +308,11 @@ module Body
         [name, ...rest] =>
             ink = if name == chosen => inks.ink else inks.quiet
             style = look (ink, 16.0, 24.0, 500)
-            wide = Painter::wide (style, name)
+            wide = shadcn_ui::Painter::wide (style, name)
             under = if
-                name == chosen => Painter::fill (inks.ink, Area(left = left, top = top + 32.0, wide = wide, tall = 2.0), 0.0, 0)
+                name == chosen => shadcn_ui::Painter::fill (inks.ink, shadcn_ui::Area(left = left, top = top + 32.0, wide = wide, tall = 2.0), 0.0, 0)
                 else => []
-            listConcat (listConcat (Painter::words (style, name, left, top + 4.0, 1)) under) (strip (inks, left + wide + gap, top, rest, chosen, gap))
+            listConcat (listConcat (shadcn_ui::Painter::words (style, name, left, top + 4.0, 1)) under) (strip (inks, left + wide + gap, top, rest, chosen, gap))
 
     // What the chosen tab, the first, holds.
     content inside = match inside
@@ -298,18 +327,18 @@ module Body
         bar = below (all, 24.0, \top => Flow(bottom = top + 34.0, headed = false, after = 0.0, shapes = strip (inks, area.left, top, names, first names, 16.0), anchors = [], frames = []))
         blocks (inks, area, bar, content inside)
 
-    steps (inks, area : Area, all, inside) =
+    steps (inks, area : shadcn_ui::Area, all, inside) =
         inner = area(left = area.left + 49.0, wide = area.wide - 49.0)
         made = blocks (inks, inner, all, inside)
-        side = Painter::fill (inks.rule, Area(left = area.left + 16.0, top = all.bottom + 24.0, wide = 1.0, tall = max 0.0 (made.bottom - all.bottom - 24.0)), 0.0, 0)
+        side = shadcn_ui::Painter::fill (inks.rule, shadcn_ui::Area(left = area.left + 16.0, top = all.bottom + 24.0, wide = 1.0, tall = max 0.0 (made.bottom - all.bottom - 24.0)), 0.0, 0)
         made(after = 48.0, shapes = listConcat made.shapes side)
 
-    callout (inks, area : Area, all : Flow, inside) =
+    callout (inks, area : shadcn_ui::Area, all : Flow, inside) =
         top = all.bottom + 24.0
         inner = area(left = area.left + 12.0, wide = area.wide - 24.0)
         start = Flow(bottom = top + 12.0 - flow, headed = false, after = 0.0, shapes = [], anchors = [], frames = [])
         made = blocks (inks, inner, start, inside)
-        back = Painter::fill (inks.code, Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = made.bottom + 12.0 - top), corner, 0)
+        back = shadcn_ui::Painter::fill (inks.code, shadcn_ui::Area(left = area.left - 4.0, top = top, wide = area.wide + 8.0, tall = made.bottom + 12.0 - top), corner, 0)
         joined (all, made(bottom = made.bottom + 12.0, after = 0.0, shapes = listConcat back made.shapes))
 
     element (inks, area, all, tag, attributes, inside) = match tag
@@ -340,21 +369,21 @@ module Body
     links (inks, location : shadcn_content::Location, slug, families, left, top) = match families
         [] => []
         [family, ...rest] =>
-            wide = Painter::wide (look (inks.ink, 16.0, 24.0, 500), title family)
+            wide = shadcn_ui::Painter::wide (look (inks.ink, 16.0, 24.0, 500), title family)
             here = location(route = shadcn_content::ComponentPage(family = family, slug = slug))
-            listPrepend (links (inks, location, slug, rest, left + wide + 24.0, top)) (Anchor(label = title family, address = shadcn_content::Paths::href here, place = Area(left = left, top = top, wide = wide, tall = 30.0)))
+            listPrepend (links (inks, location, slug, rest, left + wide + 24.0, top)) (Anchor(label = title family, address = shadcn_content::Paths::href here, place = shadcn_ui::Area(left = left, top = top, wide = wide, tall = 30.0)))
 
     (** How far the first block starts below the top of the family tabs. *)
     export switcher = 46.0
 
     (** The top of the family tabs relative to the first preview. *)
-    export tabsTop (area : Area) = area.top - switcher - 16.0
+    export tabsTop (area : shadcn_ui::Area) = area.top - switcher - 16.0
 
     available slug = filterList (shadcn_content::Paths::families (), \one => listContains (shadcn_content::Pages::entries one) slug)
 
     (** The family tabs, then every block of `page`, from `top` down `area`'s column: its shapes, the places that lead elsewhere, its frames for the examples, and where it ends. *)
-    export laid (page : shadcn_content::Page, location, family, slug, area, top, theme, dark, opened) =
-        use found <- andThen (inks (theme, dark, opened))
+    export laid (page : shadcn_content::Page, location, family, slug, area, top, setting, opened) =
+        use found <- andThen (inks (setting, opened))
         families = available slug
         bar = strip (found, area.left, top, mapList (families, title), title family, 24.0)
         Success(value = blocks (found, area, Flow(bottom = top + switcher, headed = false, after = 0.0, shapes = bar, anchors = links (found, location, slug, families, area.left, top), frames = []), page.blocks))

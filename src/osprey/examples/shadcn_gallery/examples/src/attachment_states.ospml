@@ -1,0 +1,27 @@
+// Upstream's examples/base/attachment-states.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Attachment
+import shadcn_ui::Elements
+import shadcn_ui::Spinner
+
+(** Upstream's `attachment-states`. *)
+module AttachmentStates
+    (** A ghost button with `icon`, named `label` for a screen reader. *)
+    deed (label, icon) = Attachment::action (label, [], [Elements::icon (icon, "")])
+
+    (** A full-width card in `props` state: `media`, `title`, `description` and its `actions`. *)
+    stood (props, media, title, description, actions) = Elements::styled (Attachment::root (props, [
+        Attachment::media ([], media),
+        Attachment::headed (title, description),
+        Attachment::actions actions
+    ]), "w-full")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-2 py-12", [
+    stood ([Attachment::idle ()], [Elements::icon (shadcn_ui::IconClock, "")], "selected-file.pdf", "Ready to upload", [deed ("Remove selected-file.pdf", shadcn_ui::IconX)]),
+    stood ([Attachment::uploading ()], [Spinner::root ()], "design-system.zip", "Uploading · 64%", [deed ("Cancel upload", shadcn_ui::IconX)]),
+    stood ([Attachment::processing ()], [Elements::icon (shadcn_ui::IconFileText, "")], "market-research.pdf", "Processing document", [deed ("Remove market-research.pdf", shadcn_ui::IconX)]),
+    stood ([Attachment::error ()], [Elements::icon (shadcn_ui::IconFileWarning, "")], "financial-model.xlsx", "Upload failed. Try again.", [deed ("Retry upload", shadcn_ui::IconRefreshCw), deed ("Remove financial-model.xlsx", shadcn_ui::IconX)]),
+    stood ([Attachment::done ()], [Elements::icon (shadcn_ui::IconCheck, "")], "uploaded-report.pdf", "Uploaded · 1.8 MB", [deed ("Remove uploaded-report.pdf", shadcn_ui::IconX)])
+    ])

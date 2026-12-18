@@ -1,0 +1,27 @@
+// Upstream's examples/base/attachment-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Attachment
+import shadcn_ui::Elements
+import shadcn_ui::Spinner
+
+(** Upstream's `attachment-demo`. *)
+module AttachmentDemo
+    uploading () = Elements::styled (Attachment::root ([Attachment::uploading ()], [
+        Attachment::media ([], [Spinner::root ()]),
+        Attachment::headed ("sales-dashboard.pdf", "Uploading · 64%"),
+        Attachment::actions [Attachment::action ("Cancel upload", [], [Elements::icon (shadcn_ui::IconX, "")])]
+    ]), "w-full")
+
+    renderer () = Elements::styled (Attachment::root ([], [
+        Attachment::media ([], [Elements::icon (shadcn_ui::IconFileCode, "")]),
+        Attachment::headed ("message-renderer.tsx", "TypeScript · 12 KB"),
+        Attachment::actions [Attachment::removeAction "message-renderer.tsx"]
+    ]), "w-full")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-3 py-12", [
+        Attachment::group (mapList (AttachmentFixtures::photos (), \image => Attachment::photoCard (image, false))),
+        uploading (),
+        renderer ()
+    ])

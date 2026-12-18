@@ -1,0 +1,101 @@
+// [SHADCN-COMPONENTS] A labelled date field and its calendar popup.
+namespace shadcn_ui
+
+(** Date and range fields with calendar popups. *)
+module DatePicker
+    home () = Own(index = 0)
+
+    dateContent (format, one : Element) = one(content = Some(value = DateContent(home = home (), format = format)))
+
+    trigger (format, label, prompt, classes, leading, trailing) =
+        hint = Elements::said prompt
+        text = Elements::plain (TagSpan, "", [dateContent (format, hint)])
+        button = Button::root ([Button::outline ()], listConcat leading (listPrepend trailing text))
+        Popover::trigger (dateContent (format, Elements::called (Elements::styled (button, "font-normal ${classes}"), label)))
+
+    (** A date field whose popup starts in `spec`. Pass controls to customize how the month is shown.
+    # Examples
+    ```osprey
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
+    match DatePicker::month (spec, "Date", "Pick a date", [])
+        Error message => print message
+        Success field => print (listContains field.slots SlotField)
+    ```
+    ```output
+    true
+    ```
+    *)
+    export month (spec : CalendarMonth, label, prompt, navigation) =
+        classes = "justify-start data-popup-open:bg-background data-popup-open:text-[#000000] dark:data-popup-open:bg-input/30 dark:data-popup-open:text-foreground"
+        one = spec(selected = listTakeOne spec.selected, selection = SingleDay)
+        field (one, OrdinalDate, label, prompt, classes, [], navigation)
+
+    (** A date popup with a self-describing trigger and optional trailing icon.
+    # Examples
+    ```osprey
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen, notes = None, language = CalendarEnglish)
+    match DatePicker::popup (spec, "Pick a date", "w-[212px]", [], [])
+        Error message => print message
+        Success picker => print (length picker.keeps)
+    ```
+    ```output
+    2
+    ```
+    *)
+    export popup (spec : CalendarMonth, prompt, classes, trailing, navigation) =
+        one = spec(selected = listTakeOne spec.selected, selection = SingleDay)
+        format = if one.language == CalendarArabic => ArabicDate else OrdinalDate
+        use picker <- andThen (parts (one, format, "", prompt, classes, [], trailing, navigation))
+        Success(value = remembered (one, picker))
+
+    (** A labelled range field with an optional leading icon.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::DatePicker::range (month, "Continue", "Choose an option", [shadcn_ui::Elements::said "Details"])
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
+    export range (spec : CalendarMonth, label, prompt, leading) = field (spec(selection = DayRange), OrdinalDate, label, prompt, "justify-start px-2.5", leading, [])
+
+    (** A date-of-birth field showing a numeric date and closing as soon as it is selected.
+
+    # Examples
+
+    ```osprey
+    month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen, notes = None, language = shadcn_ui::CalendarEnglish)
+    match shadcn_ui::DatePicker::birth (month, "Continue", "Choose an option")
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
+    export birth (spec : CalendarMonth, label, prompt) =
+        one = spec(selected = listTakeOne spec.selected, selection = SingleDay, commit = CloseDatePicker)
+        field (one, NumericDate, label, prompt, "justify-start", [], [])
+
+    remembered (spec, one) = Elements::keeping (one, home (), Calendar::initial spec)
+
+    field (spec, format, label, prompt, classes, leading, navigation) =
+        use picker <- andThen (parts (spec, format, label, prompt, classes, leading, [], navigation))
+        Success(value = remembered (spec, Field::root ([], [Field::label [Elements::said label], picker])))
+
+    parts (spec, format, label, prompt, classes, leading, trailing, navigation) =
+        use calendar <- andThen (if isEmpty navigation => Calendar::pagedBound (spec, home (), "") else Calendar::bound (spec, home (), "", navigation))
+        popupClasses = if spec.commit == CloseDatePicker => "w-auto overflow-hidden p-0" else "w-auto p-0"
+        popup = Popover::aligned (AtStart, popupClasses, [calendar])
+        Success(value = Popover::root [trigger (format, label, prompt, classes, leading, trailing), popup])
+
+    listTakeOne dates = match dates
+        [first, ..._] => [first]
+        [] => []

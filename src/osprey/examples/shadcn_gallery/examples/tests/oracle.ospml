@@ -1,0 +1,376 @@
+// [SHADCN-GALLERY-SAME] Holds a built component to where upstream's own page put every part of it.
+namespace exampletests
+
+import shadcn_ui::Dressing
+
+(** A box where it stands, and how deep in the tree. *)
+type Part =
+    deep : int
+    box : shadcn_ui::Boxed
+    left : float
+    top : float
+
+(** A recorded part, where upstream's own page had it, and whether the keyboard had lit it up. *)
+type Measured =
+    part : Part
+    place : List<float>
+    lit : bool
+
+(** The rectangles recorded from upstream, and those a built component gets. *)
+module Oracle
+    root = "../recording/data/tests/upstream"
+
+    (** The lines recorded for the preview `name`. *)
+    export recorded (file, name) =
+        text = "\n${readFile "${root}/${file}.txt" ?: ""}"
+        after = listGet (split text "\n= ${name}\n" ?: []) 1 ?: ""
+        lines = split (listGet (split after "\n= " ?: []) 0 ?: "") "\n" ?: []
+        // A blank text rectangle still occupies its node's position.
+        if file == "rects" => lines else filterList (lines, \line => line != "")
+
+    (** The theme upstream was recorded in. *)
+    export theme dark = shadcn::Themes::documentation (if dark => design::Dark else design::Light)
+
+    muted = design::Rgba(red = 115, green = 115, blue = 115, alpha = 1.0)
+
+    look () =
+        bare = design::Styles::plain (design::Colours::solid (0, 0, 0))
+        words = bare.text
+        bare(text = words(size = 16.0, lineHeight = 24.0, weight = 400))
+
+    (** The setting upstream was recorded in. *)
+    export setting (theme, preset, mirrored) = shadcn_ui::Setting(preset = preset, theme = theme, dark = false, wide = 1280.0, tall = 900.0, mirrored = mirrored)
+
+    standing (setting, one, known) =
+        wardrobe = Dressing::wardrobe (setting, one, known)
+        grown (wardrobe, Dressing::piece (setting, one, wardrobe))
+
+    // The page as it is shown, 638 points wide.
+    stage (setting, one) = shadcn_ui::Arranging::stage (standing (setting, shadcn_ui::Living::page one, []), 638.0, None)
+
+    grown (wardrobe, piece) = shadcn_ui::Growing::grown (wardrobe, muted, look (), piece)
+
+    // An element with the role `presentation` says nothing.
+    plainly line = match split line "\t" ?: []
+        [deep, kind, style, "presentation"] => join [deep, kind, style] "\t"
+        [deep, kind, style, "presentation", facts, _, ...rest] => join (listConcat [deep, kind, style, "", facts, ""] rest) "\t"
+        _ => line
+
+    saidOf name = join (mapList (recorded ("trees", name), plainly)) "\n"
+
+    // The preview `name` as it was recorded, through the same engine: what each part should look like.
+    captured (theme, name) =
+        source = preview::Sources::read (name, saidOf name)
+        shadcn_ui::Arranging::stage (grown (preview::Shelf::wardrobe (theme, false, source), source.piece), 638.0, None)
+
+    // Where a piece comes in reading order: what CSS adds before an element is first in it, and what it adds after is last.
+    turn (spot : shadcn_ui::Spot) =
+        number = spot.box.node.piece.number
+        if number >= 1000000 && number < 2000000 => -1 else number
+
+    inOrder (one, other) = satSub (turn one) (turn other)
+
+    flat (box, left, top, deep) =
+        own = if box.node.piece.style < 0 => [] else [Part(deep = deep, box = box, left = left, top = top)]
+        foldList (listSortBy box.spots inOrder, own, \(all, spot : shadcn_ui::Spot) => listConcat all (flat (spot.box, left + spot.x, top + spot.y, satAdd deep 1)))
+
+    near (one, other) = abs (one - other) < 0.06
+
+    // The recorded parts, each with where upstream's own page had it. Lines and shades that CSS adds were not measured, and have no place.
+    measured (name, parts) =
+        rows = atRest (recorded ("trees", name), [])
+        places = mapList (recorded ("rects", name), \line => if line == "" => [] else mapList (split line "," ?: [], \one => parseFloat one ?: 0.0))
+        filterList (paired (rows, 0, places, parts, satSub (listLength rows) (listLength places), []), \(one : Measured) => !(unseen one.part || offstage one.place))
+
+    // A preview's own lines, without what using its controls changes.
+    atRest (lines, done) = match lines
+        [] => listReverse done
+        [line, ...rest] => if listContains ["?", "-", "+"] (substring (line, 0, 1) ?: "") => listReverse done else atRest (rest, listPrepend done line)
+
+    // Base UI keeps a hidden input beside a control for a form to read, and bare boxes that catch the Tab key and presses: nobody sees them. The recording left out what is there only to be heard.
+    unseen (part : Part) =
+        node = part.box.node
+        piece = node.piece
+        hushed = node.dress.lay.standing == shadcn_ui::Lifted && part.box.tall <= 1.0 && (part.box.wide <= 1.0 || shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0)
+        bare = piece.kind == shadcn_ui::Holder && piece.role == shadcn_ui::NoRole && isEmpty piece.kids && node.look.paint == design::NoPaint
+        if piece.kind == shadcn_ui::Entry => part.left == -1.0 && part.top == -1.0 || shadcn_ui::Growing::points node.dress.lay.margin.top == -1.0 else hushed || bare && (node.dress.lay.standing == shadcn_ui::Lifted || piece.number >= 1000000)
+
+    // The browser keeps what it does not show above and before the page.
+    offstage place = !isEmpty place && (at (place, 0) <= -321.0 && at (place, 2) <= 1.0 || at (place, 0) < -321.0 && at (place, 1) < -200.0)
+
+    // A part has the number of its line, wherever the browser lifted it to.
+    paired (rows, number, places, parts, spare, done) = match rows
+        [] => listReverse done
+        [_, ...rest] =>
+            place = listGet places 0 ?: []
+            next = satAdd number 1
+            match filterList (parts, \(one : Part) => one.box.node.piece.number == number)
+                [] => paired (rest, next, listDrop places 1, parts, spare, done)
+                [part, ..._] =>
+                    added = spare > 0 && isEmpty part.box.node.piece.kids && !stands (part, place)
+                    found = listPrepend done (Measured(lit = false, part = part, place = if added => [] else place))
+                    if added => paired (rest, next, places, parts, satSub spare 1, found) else paired (rest, next, listDrop places 1, parts, spare, found)
+
+    at (place, index) = listGet place index ?: -1.0
+
+    stands (part : Part, place) = isEmpty place || near (part.left, at (place, 0)) && near (part.top, at (place, 1)) && near (part.box.wide, at (place, 2)) && near (part.box.tall, at (place, 3))
+
+    said (piece : shadcn_ui::Piece, label) = "${piece.kind} ${piece.role} '${label}' ${piece.facts} ${piece.href}"
+
+    spaceless text = replace (replace text " " "" ?: text) "▼" "" ?: text
+
+    // The recording cut a long name short at 120 letters, and wrote all the words of an element whose name it did not find.
+    named (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        joined = spaceless (shadcn_ui::Reaches::words want)
+        short = spaceless want.label
+        unfound = want.label != "" && (startsWith (joined, short) || length want.label >= 20 && contains (joined, short))
+        if !shownOption (own, want) && (unfound || startsWith (own.label, want.label) && length want.label >= 120) => want.label else own.label
+
+    // What of a look is painted: a layout's share of it is already held by where the box stands.
+    traits (node : shadcn_ui::Grown) =
+        look = node.look
+        edge = node.dress.lay.edge
+        letters = look.text
+        lined = edge.top + edge.right + edge.bottom + edge.left > 0.0
+        ["paint ${look.paint}", "overlay ${look.overlay}", "ink ${look.ink}", "border ${if lined => "${look.border.colour}" else ""}", "corners ${look.corners}", "outline ${look.outline}", "ring ${if look.ring.width > 0.0 => "${look.ring}" else ""}", "shadows ${look.shadows}", "text ${letters(wrap = true)}", "opacity ${look.opacity}"]
+
+    unlike (mine, theirs, done) = match mine
+        [] => listReverse done
+        [one, ...rest] =>
+            other = listGet theirs 0 ?: ""
+            unlike (rest, listDrop theirs 1, if one == other => done else listPrepend done "${one}, upstream ${other}")
+
+    // Upstream says nothing of a place that opens a menu where it is pressed, or of an unlabelled input: ours is a control that anyone can find.
+    // Nor does it say what a part is that it gave a name without a role.
+    aimed (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        unlabelled = want.label == "" && own.label != "" && own.role == want.role && structuralEquals (own.facts, want.facts) && own.href == want.href
+        unlabelled || want.role == shadcn_ui::NoRole && want.label == "" && (own.role == shadcn_ui::ButtonRole && own.facts.popup || own.role == shadcn_ui::OtherRole || own.role == shadcn_ui::NoRole)
+
+    // Ends what is said of a part that stands exactly where this engine puts the recorded one: the component is right and the engine is not.
+    engineMiss = " (the engine puts the recorded part there too)"
+
+    // A DayPicker button puts its selection in the label, while its cell has the state.
+    selectedDay (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        own.role == shadcn_ui::ButtonRole && want.role == shadcn_ui::ButtonRole && own.label != "" && want.label == "${own.label}, selected"
+
+    // The recording reads a native select as all its options run together; a browser names it by the option it shows, which leads them.
+    shownOption (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
+        own.role == shadcn_ui::ComboRole && want.role == shadcn_ui::ComboRole && own.label != "" && startsWith (want.label, own.label)
+
+    (** Whether `line` blames the engine, and not the component. *)
+    export blamesEngine line = contains (line, engineMiss)
+
+    // What is wrong with one part: where it stands, what it says, and how it looks.
+    faults (mine : Part, measure : Measured) =
+        theirs = measure.part
+        place = measure.place
+        own = mine.box.node
+        want = theirs.box.node
+        title = "${mine.deep} ${own.piece.kind} '${shadcn_ui::Reaches::words own.piece}'"
+        missed = stands (mine, [theirs.left, theirs.top, theirs.box.wide, theirs.box.tall])
+        stood = if stands (mine, place) => [] else ["${title} stands at ${mine.left},${mine.top} ${mine.box.wide}x${mine.box.tall}, upstream ${place}${if missed => engineMiss else ""}"]
+        speaks = said (own.piece, named (own.piece, want.piece))
+        expected = want.piece
+        told = if selectedDay (own.piece, expected) =>
+            facts = expected.facts
+            said (expected(facts = facts(selected = true)), own.piece.label)
+        else if shownOption (own.piece, expected) => said (expected, own.piece.label)
+        else said (expected, expected.label)
+        spoke = if speaks == told || aimed (own.piece, want.piece) => [] else ["${title} says ${speaks}, upstream ${told}"]
+        looked = if measure.lit => [] else mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")
+        listConcat stood (listConcat spoke looked)
+
+    // The payment samples label every checkbox "Select row". Compare each accessible name to its recorded row's email.
+    rowEmail (depth, rest : List<Measured>) = match rest
+        [] => None
+        [next, ...later] =>
+            words = shadcn_ui::Reaches::words next.part.box.node.piece
+            if
+                next.part.deep < depth => None
+                contains (words, "@") => Some(value = words)
+                else => rowEmail (depth, later)
+
+    rowLabel (one : Measured, rest) =
+        part = one.part
+        box = part.box
+        node = box.node
+        label = match node.piece.label
+            "Select row" => "Select"
+            "تحديد الصف" => "تحديد"
+            _ => ""
+        // The checkbox is inside its cell. Walk the sibling cells, stopping at the next row.
+        if node.piece.role != shadcn_ui::CheckRole || label == "" => one else match rowEmail (satSub part.deep 1, rest)
+            None => one
+            Some email =>
+                piece = node.piece
+                one(part = part(box = box(node = node(piece = piece(label = "${label} ${email}")))))
+
+    compared (mine : List<Part>, theirs : List<Measured>, done) = match mine
+        [] => done
+        [one, ...rest] => match theirs
+            [] => done
+            [other, ...others] => compared (rest, others, listConcat done (faults (one, rowLabel (other, others))))
+
+    tallied (title, mine, theirs) = if listLength mine == listLength theirs => [] else ["${title} has ${listLength mine} parts, upstream ${listLength theirs}"]
+
+    // Where upstream's window was around the preview when it was recorded.
+    window = shadcn_ui::Area(left = -321.0, top = -200.0, wide = 1280.0, tall = 900.0)
+
+    resting (theme, one : shadcn_examples::Exhibited) = setting (theme, one.preset, one.mirrored)
+
+    tree (one : shadcn_examples::Exhibited) = shadcn_ui::Living::numbered (one.view, 0)
+
+    mineIn (setting, one) = filterList (flat (stage (setting, one), 0.0, 0.0, 0), \part => !unseen part)
+
+    // Whether a photo had come through when the preview was recorded: some had, and the rest showed initials.
+    start (name, one) = if contains (join (recorded ("trees", name)) "\n", "\timg\t") => shadcn_ui::Living::keeping ([], one, shadcn_ui::Nearest(part = shadcn_ui::ComponentAvatar), [shadcn_ui::On]) else []
+
+    // Recharts nests its SVG in a resize observer and clipping boxes. A canvas chart draws its marks in one surface.
+    chartMark ink = match ink
+        shadcn_ui::ChartDrawing _ _ _ => true
+        _ => false
+
+    chartArt (one : shadcn_ui::NumberedArt) = !isEmpty (filterList (one.art.marks, chartMark))
+
+    chartLabels (all, ink) = match ink
+        shadcn_ui::ChartDrawing plot true _ => listConcat all (mapList (plot.series, \(one : shadcn_ui::ChartSeries) => one.label))
+        _ => all
+
+    bareChartBox (one : Part) =
+        node = one.box.node
+        piece = node.piece
+        look = node.look
+        edge = node.dress.lay.edge
+        one.deep > 0 && piece.kind == shadcn_ui::Holder && piece.role == shadcn_ui::NoRole && piece.label == "" && piece.text == "" && look.paint == design::NoPaint && look.overlay == design::NoPaint && edge.top + edge.right + edge.bottom + edge.left == 0.0 && look.ring.width == 0.0 && look.outline.width == 0.0 && isEmpty look.shadows && look.opacity == 1.0
+
+    surface (mine : Part, want : Measured) =
+        own = mine.box.node.piece
+        other = want.part.box.node.piece
+        place = want.place
+        same = own.role == other.role && own.label != "" && structuralEquals (own.facts, other.facts)
+        standsHere = near (mine.left, at (place, 0)) && near (mine.top, at (place, 1)) && near (floor (mine.box.wide + 0.5), at (place, 2)) && near (floor (mine.box.tall + 0.5), at (place, 3))
+        if !standsHere => ["chart surface stands at ${mine.left},${mine.top} ${mine.box.wide}x${mine.box.tall}, upstream ${place}"] else if !same => ["chart surface requires the upstream role and an accessible name, found ${own.role} '${own.label}'"] else []
+
+    legendSurface (expected, rest : List<Measured>) = match expected
+        [] => match rest
+            [svg] => Success(value = svg)
+            _ => Error(message = "chart should end in one drawing after its legend")
+        [name, ...more] => match rest
+            [swatch, words, ...other] =>
+                text = words.part.box.node.piece
+                mark = swatch.part.box.node
+                if text.kind == shadcn_ui::Said && text.text == name && mark.piece.kind == shadcn_ui::Holder && mark.look.paint != design::NoPaint => legendSurface (more, other) else Error(message = "chart legend needs the upstream swatch and label for ${name}")
+            _ => Error(message = "chart legend is missing ${name}")
+
+    chartParts (frame, chart, visible, labels) = match visible
+        [outer, ...rest] => match legendSurface (labels, rest)
+            Success svg => listConcat (faults (frame, outer)) (surface (chart, svg))
+            Error message => [message]
+        [] => ["chart is missing its frame"]
+
+    alignedParts (name, one, mine, theirs) =
+        arts = shadcn_ui::Dressing::arts one
+        if isEmpty (filterList (arts, chartArt)) => listConcat (tallied (name, mine, theirs)) (compared (mine, theirs, [])) else
+            ours = filterList (mine, \part => !bareChartBox part)
+            visible = filterList (theirs, \(one : Measured) => !bareChartBox one.part)
+            match ours
+                [frame, chart] =>
+                    labels = foldList (arts, [], \(all, one : shadcn_ui::NumberedArt) => foldList (one.art.marks, all, chartLabels))
+                    chartParts (frame, chart, visible, labels)
+                _ => listConcat (tallied (name, ours, visible)) (compared (ours, visible, []))
+
+    (** Everything in which `shown` differs from the recorded preview `name`. *)
+    export differences (theme, name, shown) =
+        one = tree shown
+        mine = mineIn (resting (theme, shown), shadcn_ui::Living::shown (start (name, one), one))
+        theirs = measured (name, flat (captured (theme, name), 0.0, 0.0, 0))
+        mapList (alignedParts (name, one, mine, theirs), \line => "${name}: ${line}")
+
+    // A recorded part among others of a popup, where the engine puts it.
+    loosely parts = mapList (filterList (parts, \part => !unseen part), \(part : Part) => Measured(lit = false, part = part, place = [part.left, part.top, part.box.wide, part.box.tall]))
+
+    areaOf (parts : List<Part>, number) =
+        wanted = if number < 0 => 0 else number
+        match filterList (parts, \(part : Part) => part.box.node.piece.number == wanted)
+            [part, ..._] => shadcn_ui::Area(left = part.left, top = part.top, wide = part.box.wide, tall = part.box.tall)
+            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
+
+    popup (setting : shadcn_ui::Setting, page, shown) = \(one : shadcn_ui::Afloat) =>
+        anchor = areaOf (page, one.anchor)
+        valueArea = areaOf (page, shadcn_ui::Popups::triggerValueNumber (shown, one.anchor))
+        node = standing (setting, one.element, shadcn_ui::Popups::variables (anchor, window))
+        spot = shadcn_ui::Popups::positioned (one.place, one.element, node, anchor, valueArea, window, setting.mirrored)
+        flat (spot.box, spot.x, spot.y, 0)
+
+    layered (theme, source) = \(one : preview::Layer) =>
+        node = grown (preview::Shelf::wardrobe (theme, false, source), one.piece)
+        loosely (flat (shadcn_ui::Arranging::stage (node, one.place.wide, preview::Exhibits::viewport one), one.place.left, one.place.top, 0))
+
+    // Upstream wraps a popup in boxes that place it: what matters starts where as many parts are left as ours has.
+    core (mine, theirs : List<Measured>) = listDrop theirs (max 0 (satSub (listLength theirs) (listLength mine)))
+
+    chosen (one : Measured) = listContains [shadcn_ui::MenuRole, shadcn_ui::MenuCheckRole, shadcn_ui::MenuRadioRole, shadcn_ui::OptionRole] one.part.box.node.piece.role
+
+    // Upstream's page was driven from the keyboard, which lights up the selected option in a listbox or a menu's first item: ours opens under a pointer, which does not.
+    unlit (theirs : List<Measured>) =
+        options = filterList (theirs, chosen)
+        picked = filterList (options, \(one : Measured) => one.part.box.node.piece.role == shadcn_ui::OptionRole && one.part.box.node.piece.facts.selected)
+        match if !isEmpty picked => picked else options
+            [] => theirs
+            [first, ..._] => mapList (theirs, \(one : Measured) => if within (first.part.box.node.piece, one.part.box.node.piece.number) => one(lit = true) else one)
+
+    within (piece : shadcn_ui::Piece, number) = piece.number == number || !isEmpty (filterList (piece.kids, \kid => within (kid, number)))
+
+    popups (title, mine : List<List<Part>>, theirs : List<List<Measured>>) =
+        ours = foldList (mine, [], \(all, one) => listConcat all one)
+        want = unlit (core (ours, foldList (theirs, [], \(all, one) => listConcat all one)))
+        listConcat (tallied ("${title}'s popup", ours, want)) (compared (ours, want, []))
+
+    // A popup in the recording proves the state of its trigger even if the trigger's ARIA snapshot omitted it.
+    signalled (change : preview::Change) = \(recording : Measured) =>
+        part = recording.part
+        box = part.box
+        node = box.node
+        piece = node.piece
+        if piece.number != change.control || !piece.facts.popup || isEmpty change.layers => recording else
+            facts = piece.facts
+            updated = piece(facts = facts(open = true))
+            recording(part = part(box = box(node = node(piece = updated))))
+
+    // What using a recorded control changes, on the page and over it.
+    turned (setting, theme, name, one, source : preview::Source) = \(change : preview::Change) =>
+        way = match change.way
+            preview::Press => shadcn_ui::Press
+            preview::Over => shadcn_ui::Over
+            preview::Menu => shadcn_ui::Menu
+        before = mineIn (setting, shadcn_ui::Living::shown (start (name, one), one))
+        recordedBefore = mapList (measured (name, flat (captured (theme, name), 0.0, 0.0, 0)), \(one : Measured) => one.part)
+        title = "${name}, after control ${change.control}"
+        match matching (before, recordedBefore, change.control)
+            None => if hidden (theme, name, change.control) => [] else ["${title}: there is no such control"]
+            Some number =>
+                memory = start (name, one)
+                after = shadcn_ui::Living::shown (shadcn_ui::Living::used (memory, one, number, way), one)
+                page = mineIn (setting, after)
+                exhibit = preview::Exhibits::used (preview::Exhibits::begun (source, 0.0, 0.0), change.control, change.way)
+                node = grown (preview::Shelf::wardrobe (theme, false, source), preview::Exhibits::current exhibit)
+                want = mapList (loosely (flat (shadcn_ui::Arranging::stage (node, 638.0, None), 0.0, 0.0, 0)), signalled change)
+                over = popups (title, mapList (mapList (shadcn_ui::Living::afloat after, popup (setting, page, after)), \parts => filterList (parts, \part => !unseen part)), mapList (change.layers, layered (theme, source)))
+                mapList (listConcat (listConcat (tallied (title, page, want)) (compared (page, want, []))) over, \line => "${title}: ${line}")
+
+    // Whether the recorded control is one that nobody sees.
+    hidden (theme, name, control) =
+        seen = measured (name, flat (captured (theme, name), 0.0, 0.0, 0))
+        isEmpty (filterList (seen, \(one : Measured) => one.part.box.node.piece.number == control))
+
+    // The number of our part that stands where the recorded control does in reading order.
+    matching (mine : List<Part>, theirs : List<Part>, control) = match mine
+        [] => None
+        [one, ...rest] => match theirs
+            [] => None
+            [other, ...others] => if other.box.node.piece.number == control => Some(value = one.box.node.piece.number) else matching (rest, others, control)
+
+    (** Everything in which using each control of `shown` differs from what it did on upstream's page. *)
+    export reactions (theme, name, shown) =
+        source = preview::Sources::read (name, saidOf name)
+        foldList (mapList (source.changes, turned (resting (theme, shown), theme, name, tree shown, source)), [], \(all, found) => listConcat all found)

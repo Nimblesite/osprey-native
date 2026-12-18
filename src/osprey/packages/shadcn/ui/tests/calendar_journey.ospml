@@ -1,0 +1,245 @@
+// [SHADCN-CALENDAR-DATES] Exercise dates as a month view and picker use them.
+namespace shadcnuitests
+
+import shadcn_ui::CalendarDates
+
+module CalendarJourney
+    civil (year, month, day) = shadcn_ui::CalendarDate(year = year, month = month, day = day)
+
+    isDate (answer, wanted) = match answer
+        Success actual => expect (structuralEquals (actual, wanted), true)
+        Error message => expect (message, "a civil date")
+
+    failed answer = match answer
+        Success _ => expect ("accepted", "a date error")
+        Error _ => expect (true, true)
+
+    checked (year, last) =
+        february = civil (year, 2, last)
+        march = civil (year, 3, 1)
+        isDate (CalendarDates::after (february, 1), march)
+        isDate (CalendarDates::after (march, -1), february)
+        isDate (CalendarDates::months (civil (year, 1, 31), 1), february)
+        failed (CalendarDates::date (year, 2, satAdd last 1))
+
+    monthGrid (first, fixedWeeks, cells, start, last) = match CalendarDates::grid (2026, 12, first, fixedWeeks)
+        Error message => expect (message, "December's date grid")
+        Success dates => match (listGet dates 0)
+            Error _ => expect (length dates, cells)
+            Success begin =>
+                expect (length dates, cells)
+                expect (begin.outside, true)
+                expect (structuralEquals (begin.date, start), true)
+                match listGet dates (satSub cells 1)
+                    Error _ => expect ("no last cell", "last day of the final week")
+                    Success end => expect (structuralEquals (end.date, last), true)
+
+    byLabel (one, label) = ElementSearch::first (one, \kid => kid.label == label)
+
+    shownDay (root, memory, label) = byLabel (shadcn_ui::Living::shown (memory, root), label)
+
+    selected (root, memory, label) = ElementSearch::selected (label, shownDay (root, memory, label), "a calendar day")
+
+    pick (root, memory, label) = ElementSearch::press (root, memory, label, shownDay (root, memory, label), "a calendar day")
+
+    selecting (calendar, multiple) =
+        root = shadcn_ui::Living::numbered (calendar, 0)
+        today = "Today, Thursday, December 17th, 2026"
+        next = "Friday, December 18th, 2026"
+        unavailable = "Saturday, December 19th, 2026"
+        booked = "Monday, December 21st, 2026"
+        initial = []
+        expect (selected (root, initial, today), true)
+        blocked = pick (root, initial, unavailable)
+        expect (selected (root, blocked, unavailable), false)
+        expect (selected (root, blocked, today), true)
+        stillBlocked = pick (root, blocked, booked)
+        expect (selected (root, stillBlocked, booked), false)
+        chosen = pick (root, blocked, next)
+        expect (selected (root, chosen, today), multiple)
+        expect (selected (root, chosen, next), true)
+        cleared = pick (root, chosen, next)
+        expect (selected (root, cleared, next), false)
+        expect (selected (root, cleared, today), multiple)
+
+    monthSelection multiple =
+        selection = if multiple => shadcn_ui::MultipleDays else shadcn_ui::SingleDay
+        date = civil (2026, 12, 17)
+        base = CalendarFixture::december ()
+        one = base(today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], booked = [civil (2026, 12, 21)], selection = selection)
+        match shadcn_ui::Calendar::month (one, "", [])
+            Error message => expect (message, "a selectable month")
+            Success calendar => selecting (calendar, multiple)
+
+    nextMonth () = "Go to the Next Month"
+
+    januaryTitle () = "January 2027"
+    januarySeventeenth () = "Sunday, January 17th, 2027"
+
+    navigated calendar =
+        following = "After the calendar"
+        button = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], []), following)
+        root = shadcn_ui::Living::numbered (shadcn_ui::Elements::group [calendar, button], 0)
+        previous = "Go to the Previous Month"
+        upcoming = nextMonth ()
+        december = "Thursday, December 17th, 2026"
+        january = januarySeventeenth ()
+        first = pick (root, [], december)
+        later = pick (root, first, upcoming)
+        expect (byLabel (shadcn_ui::Living::shown (later, root), januaryTitle ()) != None, true)
+        expect (byLabel (shadcn_ui::Living::shown (later, root), december) == None, true)
+        expect (structuralEquals (byLabel (shadcn_ui::Living::shown (later, root), following), byLabel (root, following)), true)
+        second = pick (root, later, january)
+        expect (selected (root, second, january), true)
+        back = pick (root, second, previous)
+        expect (selected (root, back, december), true)
+        again = pick (root, back, upcoming)
+        expect (selected (root, again, january), true)
+
+    navigation () =
+        base = CalendarFixture::december ()
+        spec = base(selection = shadcn_ui::MultipleDays)
+        match shadcn_ui::Calendar::paged (spec, "")
+            Error message => expect (message, "a navigable calendar")
+            Success calendar => navigated calendar
+
+    changedCaption (calendar, year) =
+        root = shadcn_ui::Living::numbered (calendar, 0)
+        next = nextMonth ()
+        start = shadcn_ui::Living::shown ([], root)
+        last = byLabel (start, next)
+        expect (last != None, true)
+        match last
+            Some button => expect (button.facts.disabled, true)
+            None => expect ("missing", next)
+        choice = pick (root, [], "Choose the Month")
+        expect (length (shadcn_ui::Living::afloat (shadcn_ui::Living::shown (choice, root))), 1)
+        february = pick (root, choice, "Feb")
+        expect (byLabel (shadcn_ui::Living::shown (february, root), "February 2026") != None, true)
+        opened = pick (root, february, "Choose the Year")
+        earlier = pick (root, opened, "${year}")
+        changed = shadcn_ui::Living::shown (earlier, root)
+        expect (byLabel (changed, "February ${year}") != None, true)
+        expect (length (shadcn_ui::Living::afloat changed), 0)
+
+    caption () =
+        years = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026, names = shadcn_ui::ShortMonthNames)
+        base = CalendarFixture::december ()
+        spec = base(caption = Some(value = years))
+        match shadcn_ui::Calendar::paged (spec, "")
+            Error message => expect (message, "a calendar with caption dropdowns")
+            Success calendar => changedCaption (calendar, 2024)
+
+    weekdayCost () = "$100"
+    weekendCost () = "$120"
+    outsideSunday () = "Sunday, November 29th, 2026"
+
+    note (seen, date, words) = match byLabel (seen, date)
+        Some button =>
+            texts = mapList (button.kids, shadcn_ui::Elements::heard)
+            expect (listContains texts words, true)
+            expect (button.role, shadcn_ui::ButtonRole)
+        None => expect (date, "a priced calendar day")
+
+    costView calendar =
+        root = shadcn_ui::Living::numbered (calendar, 0)
+        start = shadcn_ui::Living::shown ([], root)
+        note (start, "Friday, December 18th, 2026", weekdayCost ())
+        note (start, "Saturday, December 19th, 2026", weekendCost ())
+        note (start, outsideSunday (), "29")
+        opened = pick (root, [], "Choose the Month")
+        prev = pick (root, opened, "November")
+        earlier = shadcn_ui::Living::shown (prev, root)
+        note (earlier, outsideSunday (), weekendCost ())
+        note (earlier, "Monday, November 30th, 2026", weekdayCost ())
+
+    customDays () =
+        years = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026, names = shadcn_ui::FullMonthNames)
+        prices = shadcn_ui::CalendarNotes(weekday = weekdayCost (), weekend = weekendCost ())
+        base = CalendarFixture::december ()
+        spec = base(selection = shadcn_ui::DayRange, caption = Some(value = years), notes = Some(value = prices))
+        match shadcn_ui::Calendar::paged (spec, "")
+            Error message => expect (message, "a calendar with custom day notes")
+            Success calendar => costView calendar
+
+    numberedWeeks () =
+        december = civil (2025, 12, 28)
+        january = civil (2026, 1, 3)
+        expect (CalendarDates::week (december, shadcn_ui::CalendarSunday) ?: 0, 1)
+        expect (CalendarDates::week (january, shadcn_ui::CalendarSunday) ?: 0, 1)
+        expect (CalendarDates::week (december, shadcn_ui::CalendarMonday) ?: 0, 52)
+        expect (CalendarDates::week (civil (2020, 12, 31), shadcn_ui::CalendarFriday) ?: 0, 53)
+        expect (CalendarDates::week (civil (2026, 1, 4), shadcn_ui::CalendarSunday) ?: 0, 2)
+
+    crossed (one, from, to, middle) =
+        root = shadcn_ui::Living::numbered (one, 0)
+        expect (byLabel (shadcn_ui::Living::shown ([], root), "December 2026") != None, true)
+        expect (byLabel (shadcn_ui::Living::shown ([], root), januaryTitle ()) != None, true)
+        first = pick (root, [], to)
+        expect (selected (root, first, to), true)
+        expect (selected (root, first, middle), false)
+        interval = pick (root, first, from)
+        expect (selected (root, interval, from), true)
+        expect (selected (root, interval, to), true)
+        expect (selected (root, interval, middle), true)
+        resumed = pick (root, interval, middle)
+        expect (selected (root, resumed, from), false)
+        expect (selected (root, resumed, to), false)
+        expect (selected (root, resumed, middle), true)
+
+    ranges () =
+        from = "Thursday, December 17th, 2026"
+        to = januarySeventeenth ()
+        between = "Wednesday, January 6th, 2027"
+        base = CalendarFixture::december ()
+        spec = base(months = 2, selection = shadcn_ui::DayRange)
+        match shadcn_ui::Calendar::paged (spec, "")
+            Error message => expect (message, "two months for a range")
+            Success calendar => crossed (calendar, from, to, between)
+
+    presetJourney () =
+        name = "Choose January 17"
+        labelled = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], []), name)
+        spec = CalendarFixture::december ()
+        show = andThen (shadcn_ui::Calendar::preset (labelled, civil (2027, 1, 17)), \button => shadcn_ui::Calendar::framed (spec, "", \calendar => shadcn_ui::Elements::group [calendar, button]))
+        match show
+            Error message => expect (message, "a calendar with a date shortcut")
+            Success calendar =>
+                root = shadcn_ui::Living::numbered (calendar, 0)
+                picked = pick (root, [], name)
+                expect (byLabel (shadcn_ui::Living::shown (picked, root), januaryTitle ()) != None, true)
+                expect (selected (root, picked, januarySeventeenth ()), true)
+                later = pick (root, picked, nextMonth ())
+                expect (byLabel (shadcn_ui::Living::shown (later, root), "February 2027") != None, true)
+
+    strike () = match shadcn::Themes::standard design::Light
+        Error message => expect (message, "a light theme")
+        Success theme =>
+            plain = design::Styles::plain (design::Colours::solid (0, 0, 0))
+            strike = design::Styles::styled (plain, shadcn::Utilities::read (theme, "line-through") ?: [])
+            expect (strike.text.strikeThrough, true)
+            match shadcn_ui::Painter::words (strike, "21", 10.0, 6.0, 0)
+                [ui::Path _ _ _ _ baseline _ _, ui::Path [ui::MoveTo x y, ..._] _ _ _ _ _ _] =>
+                    expect (x, 10.0)
+                    expect (abs (baseline - y - 16.0 * 0.318) < 0.001, true)
+                _ => expect ("missing", "the line through the booking")
+
+    export run () =
+        forEachList [1900, 2100, 2200] (\year => checked (year, 28))
+        forEachList [2000, 2024, 2400] (\year => checked (year, 29))
+        isDate (CalendarDates::after (civil (2026, 1, 12), 30), civil (2026, 2, 11))
+        isDate (CalendarDates::months (civil (2026, 12, 31), 1), civil (2027, 1, 31))
+        failed (CalendarDates::after (civil (1, 1, 1), -1))
+        failed (CalendarDates::after (civil (9999, 12, 31), 1))
+        failed (CalendarDates::date (2026, 13, 1))
+        monthGrid (shadcn_ui::CalendarSunday, true, 42, civil (2026, 11, 29), civil (2027, 1, 9))
+        monthGrid (shadcn_ui::CalendarMonday, false, 35, civil (2026, 11, 30), civil (2027, 1, 3))
+        monthSelection false
+        monthSelection true
+        navigation ()
+        caption ()
+        customDays ()
+        numberedWeeks ()
+        ranges ()
+        presetJourney ()
+        strike ()

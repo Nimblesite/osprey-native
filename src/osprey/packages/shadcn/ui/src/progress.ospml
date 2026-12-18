@@ -1,0 +1,84 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/progress.tsx`.
+namespace shadcn_ui
+
+(** A bar that fills as work goes on, with its label and value above it. *)
+module Progress
+    (** `kids` in which a `ProgressValue` with nothing in it says `value` per cent, as Base UI writes it. *)
+    worded (value, kids) = mapList (kids, \(kid : Element) => if listContains kid.slots SlotProgressValue && isEmpty kid.kids => kid(kids = [Elements::said "${value}%"]) else kid)
+
+    (** `<Progress value>`: the label and value, then the bar filled to `value` of 100.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Progress::root ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotProgress]
+    ```
+    *)
+    export root (value, kids) =
+        bar = track [Elements::styled (indicator [], "w-[${value}%]")]
+        Elements::titled (Elements::part (TagDiv, SlotProgress, [], listConcat (worded (value, kids)) [bar]), SlotProgressLabel)
+
+    (** `<ProgressTrack>`: the bar's whole length.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Progress::track ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotProgressTrack]
+    ```
+    *)
+    export track kids = Slots::div (SlotProgressTrack, kids)
+
+    (** `<ProgressIndicator>`: the filled part.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Progress::indicator ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotProgressIndicator]
+    ```
+    *)
+    export indicator kids = Slots::span (SlotProgressIndicator, kids)
+
+    (** `<ProgressLabel>`: the bar's name.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Progress::label ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotProgressLabel]
+    ```
+    *)
+    export label kids = Elements::named (Slots::span (SlotProgressLabel, kids), OtherRole, "")
+
+    (** `<ProgressValue>`: how far it is, as words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Progress::value ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotProgressValue]
+    ```
+    *)
+    export value kids = Slots::span (SlotProgressValue, kids)

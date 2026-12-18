@@ -1,0 +1,65 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/button-group.tsx`.
+namespace shadcn_ui
+
+(** Buttons, inputs and menus joined edge to edge as one control. *)
+module ButtonGroup
+    (** `orientation="vertical"`: stacked top to bottom.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::ButtonGroup::vertical ())
+    ```
+
+    ```output
+    PropButtonGroupOrientation { _0: ButtonGroupOrientationVertical }
+    ```
+    *)
+    export vertical () = PropButtonGroupOrientation(_0 = ButtonGroupOrientationVertical)
+
+    usual () = [PropButtonGroupOrientation(_0 = ButtonGroupOrientationHorizontal)]
+
+    (** `<ButtonGroup orientation aria-label>`: one group to a screen reader.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ButtonGroup::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButtonGroup]
+    ```
+    *)
+    export root (props, kids) = Elements::named (Slots::rooted (SlotButtonGroup, usual (), props, kids), OtherRole, "")
+
+    (** `<ButtonGroupText>`: words inside the group.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ButtonGroup::text ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButtonGroupText]
+    ```
+    *)
+    export text kids = Slots::div (SlotButtonGroupText, kids)
+
+    (** `<ButtonGroupSeparator orientation="vertical">`: an upright rule between two of the group's parts.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ButtonGroup::separator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotSeparator, SlotButtonGroupSeparator]
+    ```
+    *)
+    export separator () = Elements::also (Separator::vertical (), SlotButtonGroupSeparator)

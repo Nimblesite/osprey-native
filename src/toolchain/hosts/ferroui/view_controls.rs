@@ -307,15 +307,19 @@ pub(crate) fn toggle(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_close()
 }
 
+pub(crate) fn item_keys(items: &[Tree]) -> Vec<Option<String>> {
+    items
+        .iter()
+        .map(|item| Some(tree::string(item, "key").to_owned()))
+        .collect()
+}
+
 pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let Some(event) = bound(cx, node, "a picker")? else {
         return Ok(());
     };
     let choices = tree::list(node, "choices");
-    let keys: Vec<Option<String>> = choices
-        .iter()
-        .map(|choice| Some(tree::string(choice, "key").to_owned()))
-        .collect();
+    let keys = item_keys(choices);
     open_row(cx.look.gap())?;
     let label = tree::string(node, "label");
     if !label.is_empty() {

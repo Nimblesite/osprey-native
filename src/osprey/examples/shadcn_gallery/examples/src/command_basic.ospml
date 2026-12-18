@@ -1,0 +1,33 @@
+// Upstream's examples/base/command-basic.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Command
+import shadcn_ui::Elements
+import shadcn_ui::Modals
+
+(** Upstream's `command-basic`. *)
+module CommandBasic
+
+    (** `<Button onClick={() => setOpen(true)} variant="outline" className="w-fit">`. *)
+    opener () = Command::opening (Elements::styled (Button::says ([Button::outline ()], "Open Menu"), "w-fit"))
+
+    (** What the example shows. *)
+    export view () = Modals::root shadcn_ui::ModalDialog [
+        Elements::box ("flex flex-col gap-4", [
+            opener (),
+            Command::window ("", [
+                Command::root ("", [
+                    Command::input "Type a command or search...",
+                    Command::list [
+                        Command::empty [Elements::said "No results found."],
+                        Command::group ("Suggestions", [
+                            Command::item [Elements::said "Calendar"],
+                            Command::item [Elements::said "Search Emoji"],
+                            Command::item [Elements::said "Calculator"]
+                        ])
+                    ]
+                ])
+            ])
+        ])
+    ]

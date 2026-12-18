@@ -1,0 +1,49 @@
+// Upstream's examples/base/trace-commit.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+import shadcn_ui::Modals
+import shadcn_ui::Sheet
+import shadcn_ui::Trace
+
+(** Upstream's `trace-commit`. *)
+module TraceCommit
+    row line =
+        if
+            startsWith (line, "@@") => Elements::styled (CodeBlock::line [Elements::said line], "text-muted-foreground")
+            startsWith (line, "+") => CodeBlock::added [Elements::said (drop (line, 1))]
+            startsWith (line, "-") => CodeBlock::removed [Elements::said (drop (line, 1))]
+            else => CodeBlock::line [Elements::said (drop (line, 1))]
+
+    file (path, added, additions, deletions, diff) =
+        verb = if added => "Added" else "Edited"
+        picture = if added => shadcn_ui::IconFilePlus else shadcn_ui::IconFilePen
+        Modals::root shadcn_ui::ModalSheet [
+            TraceSamples::opener (Modals::trigger shadcn_ui::ModalSheet, Trace::line [
+                Trace::icon [Elements::icon (picture, "")],
+                Trace::title [Elements::said "${verb} ${path}"],
+                Elements::styled (Trace::description [Elements::said "+${additions} −${deletions}"], "font-mono"),
+                Trace::icon [Elements::icon (shadcn_ui::IconChevronRight, "")]
+            ]),
+            Sheet::content ("", [
+                Modals::header shadcn_ui::ModalSheet [
+                    Elements::styled (Modals::title shadcn_ui::ModalSheet [Elements::said path], "font-mono"),
+                    Modals::description shadcn_ui::ModalSheet [Elements::said "${additions} additions, ${deletions} deletions"]
+                ],
+                Elements::styled (CodeBlock::root ([], [CodeBlock::content (mapList (split diff "\n" ?: [], row))]), "mx-6 mb-6 w-auto")
+            ])
+        ]
+
+    (** What the example shows: a commit opening onto the files it changed, each opening onto its patch. *)
+    export view () = Elements::styled (Trace::root [
+        Trace::openCollapsible [
+            Trace::trigger [TraceSamples::step (shadcn_ui::IconGitCommitHorizontal, "Committed a1b2c3: Fix the login redirect")],
+            Trace::content ("", [
+                Trace::root [
+                    file ("app/login/page.tsx", false, 2, 2, join ["@@ -14,7 +14,7 @@ export default async function LoginPage({", "   searchParams,", " }) {", "   const { next } = await searchParams", "-  const redirectTo =", "-    next && next.startsWith(\"/\") ? next : \"/\"", "+  const redirectTo = safeRedirect(next)", "+", "   return <LoginForm redirectTo={redirectTo} />", " }"] "\n"),
+                    file ("lib/auth/redirect.ts", true, 7, 0, join ["@@ -0,0 +1,7 @@", "+export function safeRedirect(next: string | undefined) {", "+  if (!next || !next.startsWith(\"/\") || next.startsWith(\"//\")) {", "+    return \"/\"", "+  }", "+", "+  return next", "+}"] "\n")
+                ]
+            ])
+        ]
+    ], "max-w-sm")

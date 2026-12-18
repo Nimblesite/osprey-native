@@ -1,0 +1,37 @@
+// Upstream's examples/base/drawer-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Badge
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::RadioGroup
+
+(** Upstream's `drawer-demo`. *)
+module DrawerDemo
+    slot (value, title, badge, detail) = Field::label [
+        Field::root ([Field::horizontal ()], [
+            Field::content [
+                Field::title (if badge == "" => [Elements::said title] else [Elements::said title, Badge::root ([Badge::secondary ()], [Elements::said badge])]),
+                Field::description [Elements::said detail]
+            ],
+            RadioGroup::item (value, "${title}${badge}${detail}")
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () =
+        body = Elements::box ("flex-1 overflow-y-auto p-4", [
+            Elements::styled (RadioGroup::root ("standard", [
+                slot ("standard", "Standard delivery", "Fastest", "25–35 min · Driver assigned now"),
+                slot ("5pm", "5:00 PM – 5:15 PM", "", "Prep starts at 4:45 PM"),
+                slot ("530pm", "5:30 PM – 5:45 PM", "", "Good if you're heading home"),
+                slot ("6pm", "6:00 PM – 6:15 PM", "", "Most popular · High demand"),
+                slot ("630pm", "6:30 PM – 6:45 PM", "", "Last slot before kitchen closes")
+            ]), "gap-2")
+        ])
+        footer = [
+            Elements::styled (Button::says ([], "Confirm Delivery Time"), "h-8.5"),
+            OverlaySamples::drawerClose ([Button::outline ()], "Cancel")
+        ]
+        OverlaySamples::drawer ([Button::secondary ()], "Open Drawer", shadcn_ui::Beyond, true, false, "", false, "Pick a delivery time", "We'll prepare your order as soon as possible.", body, footer)

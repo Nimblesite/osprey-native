@@ -1,0 +1,290 @@
+namespace shadcn_ui
+
+// Generated from typeDiagram [CONV-OSPREY].
+type Tag =
+    TagNothing
+    TagDiv
+    TagSpan
+    TagButton
+    TagLink
+    TagParagraph
+    TagHeading
+    TagList
+    TagOrdered
+    TagRow
+    TagKey
+    TagInput
+    TagArea
+    TagSelect
+    TagIcon
+    TagPhoto
+    TagTable
+    TagTableHead
+    TagTableBody
+    TagTableFoot
+    TagTableRow
+    TagTableHeading
+    TagTableCell
+    TagCaption
+    TagNav
+    TagForm
+    TagLabel
+    TagFieldset
+    TagLegend
+    TagCode
+    TagPre
+    TagQuote
+    TagDefinitionList
+    TagTerm
+    TagDefinition
+    TagRule
+
+type Trait =
+    name : shadcn_ui::TraitName
+    value : shadcn_ui::TraitValue
+
+type Keeper =
+    Nearest
+        part : shadcn_ui::BaseComponent
+    Own
+        index : int
+    CardSpacingKeeper
+    TableSortKeeper
+
+type ToggleFontWeight =
+    ToggleFontLight
+    ToggleFontNormal
+    ToggleFontMedium
+    ToggleFontBold
+
+type ToggleDecoration =
+    ToggleUnderline
+    ToggleStrikethrough
+
+type AttachmentPhoto =
+    name : string
+    description : string
+    address : string
+    alt : string
+
+type Value =
+    On
+    Named
+        name : string
+    Amount
+        amount : float
+    Typed
+        text : string
+    SelectedDate
+        date : shadcn_ui::CalendarDate
+    CalendarPage
+        first : shadcn_ui::CalendarDate
+    CalendarRangeValue
+        interval : shadcn_ui::CalendarInterval
+    ChartPlotChoice
+        index : int
+    ToggleFontWeightChoice
+        weight : ToggleFontWeight
+    CardSpacingChoice
+        step : int
+    TableRowValue
+        row : int
+    TableRowsValue
+        rows : List<int>
+    QuestionnaireStateValue
+        session : shadcn_ui::QuestionnaireSession
+    QuestionnaireActionValue
+        action : shadcn_ui::QuestionnaireAction
+
+type Keeps =
+    keeper : Keeper
+    start : List<Value>
+
+type ChartCardParts =
+    index : int
+    buttons : List<Element>
+    plots : List<Element>
+
+type StateKey =
+    number : int
+    keeper : Keeper
+
+type Way =
+    Press
+    Over
+    Menu
+
+type Move =
+    Alternate
+    Choose
+    Flip
+    Clear
+    ApplyQuestionnaire
+    SelectRange
+    ToggleRows
+
+type Deed =
+    way : Way
+    keeper : Keeper
+    move : Move
+    value : Value
+
+type Meaning =
+    Unspoken
+    Selected
+    Opened
+
+type Staying =
+    Always
+    WhileHeld
+    UntilHeld
+
+type Telling =
+    keeper : Keeper
+    value : Value
+    meaning : Meaning
+    on : List<Trait>
+    off : List<Trait>
+    wears : string
+    stays : Staying
+
+type Side =
+    Above
+    Below
+    Before
+    Beyond
+
+type Lined =
+    AtStart
+    InMiddle
+    AtEnd
+
+type Floating =
+    Beside
+        side : Side
+        lined : Lined
+        gap : float
+        shift : float
+    Aimed
+        gap : float
+        shift : float
+    Covering
+    Insistent
+
+type Floats =
+    keeper : Keeper
+    place : Floating
+    home : Option<StateKey>
+
+type SceneContent =
+    MonthContent
+        month : shadcn_ui::CalendarMonth
+        home : Keeper
+        classes : string
+        capacity : int
+    DateContent
+        home : Keeper
+        format : shadcn_ui::CalendarDateFormat
+    RangeContent
+        home : Keeper
+        date : shadcn_ui::CalendarDate
+    QuestionnaireContent
+        home : Keeper
+        projection : shadcn_ui::QuestionnaireProjection
+    TableSelectAllContent
+        rows : List<int>
+        showPartial : bool
+    TableSelectedCountContent
+
+type Element =
+    kind : shadcn_ui::PieceKind
+    tag : Tag
+    slots : List<shadcn_ui::Slot>
+    props : List<shadcn_ui::BaseProp>
+    traits : List<Trait>
+    styles : List<shadcn_ui::Cn>
+    classes : string
+    role : shadcn_ui::PieceRole
+    facts : shadcn_ui::Facts
+    label : string
+    text : string
+    picture : Option<shadcn_ui::Art>
+    href : string
+    number : int
+    keeps : List<Keeps>
+    deeds : List<Deed>
+    marks : List<Telling>
+    echoes : Option<Keeper>
+    anchors : List<Keeper>
+    homes : List<StateKey>
+    floats : Option<Floats>
+    content : Option<SceneContent>
+    kids : List<Element>
+
+type Setting =
+    preset : shadcn_ui::Preset
+    theme : shadcn::Theme
+    dark : bool
+    wide : float
+    tall : float
+    mirrored : bool
+
+type Cast =
+    piece : shadcn_ui::Piece
+    seen : shadcn_ui::Seen
+
+type Reacher =
+    ruling : shadcn_ui::Ruling
+    owner : int
+
+type Held =
+    ruling : shadcn_ui::Ruling
+    wants : List<shadcn_ui::Want>
+
+type Passed =
+    reachers : List<Reacher>
+    variables : List<shadcn_ui::Attribute>
+    lay : shadcn_ui::Lay
+    size : float
+
+type Kept =
+    key : StateKey
+    values : List<Value>
+    holder : Element
+
+type Afloat =
+    element : Element
+    place : Floating
+    anchor : int
+
+type Remembered =
+    key : StateKey
+    values : List<Value>
+
+type Risen =
+    popup : Afloat
+    spot : shadcn_ui::Spot
+
+type NumberedArt =
+    number : int
+    art : shadcn_ui::Art
+
+type Unfold =
+    number : int
+    from : float
+    toward : float
+    began : Option<float>
+
+type Mounted =
+    title : string
+    setting : Setting
+    root : Element
+    memory : List<Remembered>
+    place : shadcn_ui::Area
+    box : shadcn_ui::Boxed
+    over : List<Risen>
+    arts : List<NumberedArt>
+    touch : shadcn_ui::Touch
+    lively : bool
+    unfolded : List<int>
+    unfolds : List<Unfold>

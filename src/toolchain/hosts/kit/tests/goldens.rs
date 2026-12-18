@@ -41,6 +41,10 @@ fn new_screenshots_are_held_to_saved_ones_within_the_percentage_asked_for() {
         goldens(&[shot, &golden, "--allow", "0", "--shade", "0"]).unwrap(),
         same
     );
+    assert_eq!(
+        goldens(&[shot, &golden, "--of-ink", "--allow", "0"]).unwrap(),
+        "window: 0.0000% of drawn pixels differ (0 of 0)\n"
+    );
 
     let _ = std::fs::copy(saved.join("3-loaded.png"), shot).unwrap();
     let why = goldens(&[shot, &golden]).unwrap_err();

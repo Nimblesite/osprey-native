@@ -1,0 +1,42 @@
+// Upstream's examples/base/input-group-button.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Popover
+
+(** Upstream's `input-group-button`. *)
+module InputGroupButton
+    copyRow () = InputGroup::root [
+        InputGroup::input ("https://x.com/shadcn", "https://x.com/shadcn"),
+        InputGroup::addon ([InputGroup::inlineEnd ()], [
+            InputGroup::iconed ([InputGroup::iconXs ()], shadcn_ui::TablerCopy, "Copy")
+        ])
+    ]
+
+    secureRow () =
+        Elements::styled (InputGroup::root [
+            Popover::root [
+                Popover::triggerInside (InputGroup::addon ([], []), InputGroup::iconed ([Button::secondary (), InputGroup::iconXs ()], shadcn_ui::TablerInfoCircle, "Connection security")),
+                Popover::aligned (shadcn_ui::AtStart, "flex flex-col gap-1 rounded-xl text-sm", [
+                    TypographySamples::paraStyled ("font-medium", "Your connection is not secure."),
+                    TypographySamples::paraStyled ("", "You should not enter any sensitive information on this site.")
+                ])
+            ],
+            Elements::styled (InputGroup::addon ([], [Elements::said "https://"]), "pl-1.5 text-muted-foreground"),
+            InputGroup::filledInput ("Website URL", ""),
+            InputGroup::addon ([InputGroup::inlineEnd ()], [
+                InputGroup::toggleIcon ([InputGroup::iconXs ()], shadcn_ui::TablerStar, "Favorite", "fill-blue-600 stroke-blue-600")
+            ])
+        ], "[--radius:9999px]")
+
+    searchRow () = InputGroup::root [
+        InputGroup::input ("Type to search...", "Type to search..."),
+        InputGroup::addon ([InputGroup::inlineEnd ()], [
+            InputGroup::button ([Button::secondary ()], [Elements::said "Search"])
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-sm gap-6", [copyRow (), secureRow (), searchRow ()])

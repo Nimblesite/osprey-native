@@ -1,0 +1,26 @@
+// Upstream's examples/base/sheet-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+import shadcn_ui::Modals
+import shadcn_ui::Sheet
+
+(** Upstream's `sheet-rtl`, in Arabic: the sheet slides in from the left. *)
+module SheetRtl
+    field (word, value) = Field::root ([], [Field::label [Elements::said word], Input::filled (word, value)])
+
+    (** What the example shows. *)
+    export view () = Modals::root shadcn_ui::ModalSheet [
+        Modals::trigger shadcn_ui::ModalSheet (Button::says ([Button::outline ()], "فتح")),
+        Sheet::sided ([Sheet::left ()], "", [
+            Modals::headed shadcn_ui::ModalSheet ("تعديل الملف الشخصي", "قم بإجراء تغييرات على ملفك الشخصي هنا. انقر حفظ عند الانتهاء."),
+            Elements::styled (Field::group [field ("الاسم", "Pedro Duarte"), field ("اسم المستخدم", "peduarte")], "px-4"),
+            Modals::footer shadcn_ui::ModalSheet [
+                Button::says ([], "حفظ التغييرات"),
+                Modals::close shadcn_ui::ModalSheet (Button::says ([Button::outline ()], "إغلاق"))
+            ]
+        ])
+    ]

@@ -1,0 +1,201 @@
+// [SHADCN-GALLERY-OSPREY] The previews' pictures: each read from one line of text, turned about its middle, and drawn to fit a frame.
+namespace shadcn_ui
+
+(** Reads and paints the previews' pictures. *)
+module Arts
+    number text = parseFloat text ?: 0.0
+
+    whole text = parseInt text ?: 0
+
+    // The fields of a mark or a view, without the empty ones.
+    fields (text, by) = filterList (split text by ?: [], \part => trim part != "")
+
+    // A hexadecimal digit's value; anything else counts as 0.
+    digit text = match text
+        "a" | "A" => 10
+        "b" | "B" => 11
+        "c" | "C" => 12
+        "d" | "D" => 13
+        "e" | "E" => 14
+        "f" | "F" => 15
+        _ => whole text
+
+    pair (text, at) = satAdd (satMul (digit (substring (text, at, satAdd at 1) ?: "0")) 16) (digit (substring (text, satAdd at 1, satAdd at 2) ?: "0"))
+
+    // A hex colour of six or eight digits, as #rrggbb or #rrggbbaa.
+    hexed text = design::Rgba(red = pair (text, 1), green = pair (text, 3), blue = pair (text, 5), alpha = if length text >= 9 => toFloat (pair (text, 7)) / 255.0 else 1.0)
+
+    // What a mark's fill or stroke names: nothing, the look's ink, a hex colour, or a theme token by its upstream name.
+    pigment (theme, look : design::BoxStyle, text) = if
+        text == "" || text == "none" => None
+        text == "current" => Some(value = look.ink)
+        startsWith (text, "#") => Some(value = hexed text)
+        else => tokened (theme, text)
+
+    tokened (theme, text) = match shadcn::Names::colourToken text
+        Error _ => None
+        Success token => match shadcn::Themes::colour (theme, token)
+            Error _ => None
+            Success colour => Some(value = colour)
+
+    // A colour at a share of its opacity, as a path's or a word's paint.
+    solid (colour : design::Rgba, share) = ui::Solid(tint = ui::Rgb(red = toFloat colour.red / 255.0, green = toFloat colour.green / 255.0, blue = toFloat colour.blue / 255.0, alpha = colour.alpha * share))
+
+    // The same colour packed as a strip's.
+    packed (colour : design::Rgba, share) = ui::Scenes::rgba (colour.red, colour.green, colour.blue, floatToInt (floor (colour.alpha * share * 255.0 + 0.5)) ?: 255)
+
+    // Reading.
+
+    // The view of a picture: `0 0 24 24`.
+    seen text =
+        parts = fields (text, " ")
+        Area(left = number (listGet parts 0 ?: "0"), top = number (listGet parts 1 ?: "0"), wide = number (listGet parts 2 ?: "0"), tall = number (listGet parts 3 ?: "0"))
+
+    // The numbers of a mark's points: every x then every y.
+    numbers text = mapList (fields (text, " "), number)
+
+    joined (parts, by) = foldList (parts, "", \(all, part) => if all == "" => part else "${all}${by}${part}")
+
+    // One mark: `T~fill~size~weight~x~y~text` for a word, or `fill~stroke~width~x y x y ...` for a line or filled outline.
+    mark text =
+        parts = split text "~" ?: []
+        match parts
+            ["T", fill, size, weight, x, y, ...words] => Lettered(fill = fill, size = number size, weight = whole weight, x = number x, y = number y, text = joined (words, "~"))
+            [fill, stroke, width, ...points] => Outline(fill = fill, stroke = stroke, width = number width, points = numbers (joined (points, " ")))
+            _ => Outline(fill = "", stroke = "", width = 0.0, points = [])
+
+    pictured parts = match parts
+        [view, ...rest] => Art(view = seen view, marks = mapList (filterList (rest, \one => trim one != ""), mark))
+        [] => Art(view = Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0), marks = [])
+
+    (** The picture on one line of the pictures' text: its view, then its marks from the back.
+    # Examples
+    ```osprey
+    art = Arts::read "0 0 24 24^none~current~2~4 12 20 12^T~current~16~400~0~12~Hi"
+    match art.marks
+        [Outline _ stroke width points, Lettered _ _ _ _ _ words] => print "${art.view.wide} ${length art.marks} ${stroke} ${width} ${length points} ${words}"
+        _ => print "other"
+    ```
+    ```output
+    24.0 2 current 2.0 4 Hi
+    ```
+    *)
+    export read text = pictured (split text "^" ?: [])
+
+    gathered lists = foldList (lists, [], \(all, one) => listConcat all one)
+
+    // Turning.
+
+    // A point turned by an angle in radians about a middle.
+    spun (x, y, middleX, middleY, angle) = [middleX + (x - middleX) * cos angle - (y - middleY) * sin angle, middleY + (x - middleX) * sin angle + (y - middleY) * cos angle]
+
+    turnedMark (middleX, middleY, angle) = \(one) => match one
+        Outline fill stroke width points => Outline(fill = fill, stroke = stroke, width = width, points = gathered (mapList (pairs points, \(point) => spun (listGet point 0 ?: 0.0, listGet point 1 ?: 0.0, middleX, middleY, angle))))
+        Lettered fill size weight x y text => Lettered(fill = fill, size = size, weight = weight, x = listGet (spun (x, y, middleX, middleY, angle)) 0 ?: x, y = listGet (spun (x, y, middleX, middleY, angle)) 1 ?: y, text = text)
+        ChartDrawing _ _ _ | ChartTooltipDrawing _ => one
+
+    (** `art` turned by `degrees` clockwise about the middle of its view.
+    # Examples
+    ```osprey
+    art = Arts::read "0 0 24 24^none~current~2~4 12 20 12"
+    ends marks = match marks
+        [Outline _ _ _ points] => points
+        _ => []
+    match try (ends (Arts::turned (art, 90.0)).marks)
+        Success [x1, y1, x2, y2] => print "${abs (x1 - 12.0) < 0.001 && abs (x2 - 12.0) < 0.001} ${y1} ${y2}"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    true 4.0 20.0
+    ```
+    *)
+    export turned (art : Art, degrees) =
+        view = art.view
+        art(marks = mapList (art.marks, turnedMark (view.left + view.wide / 2.0, view.top + view.tall / 2.0, degrees * 3.141592653589793 / 180.0)))
+
+    // Drawing.
+
+    // A flat list of x, y, x, y as pairs.
+    pairs flat = match flat
+        [x, y, ...rest] => listPrepend (pairs rest) [x, y]
+        _ => []
+
+    // How much the view grows to fill `area` without losing its shape.
+    fit (view : Area, area : Area) = if view.wide <= 0.0 || view.tall <= 0.0 => 1.0 else min (area.wide / view.wide) (area.tall / view.tall)
+
+    // Where a point of the view stands in `area`: centred, as an SVG's `xMidYMid meet` places it.
+    spot (view : Area, area : Area, scale) = \(point) =>
+        left = area.left + (area.wide - view.wide * scale) / 2.0
+        top = area.top + (area.tall - view.tall * scale) / 2.0
+        [left + ((listGet point 0 ?: 0.0) - view.left) * scale, top + ((listGet point 1 ?: 0.0) - view.top) * scale]
+
+    steps (placed) = match placed
+        [] => []
+        [first, ...rest] => listConcat [ui::MoveTo(toX = listGet first 0 ?: 0.0, toY = listGet first 1 ?: 0.0)] (listAppend (mapList (rest, \(point) => ui::LineTo(toX = listGet point 0 ?: 0.0, toY = listGet point 1 ?: 0.0))) ui::Close)
+
+    filled (theme, look, view, area, scale, depth, fill, points) = match pigment (theme, look, fill)
+        None => []
+        Some colour => if isEmpty points => [] else [ui::Scenes::path (steps (mapList (pairs points, spot (view, area, scale))), ui::Fill, solid (colour, look.opacity), depth)]
+
+    stroked (theme, look, view, area, scale, depth, stroke, width, points) = match pigment (theme, look, stroke)
+        None => []
+        Some colour => if width <= 0.0 || isEmpty points => [] else [ui::Scenes::strip (gathered (mapList (pairs points, spot (view, area, scale))), packed (colour, look.opacity), width * scale, depth)]
+
+    worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text) =
+        at = (spot (view, area, scale)) [x, y]
+        face = shadcn_letters::Letters::face (look.text.family, weight)
+        match pigment (theme, look, fill)
+            None => []
+            Some colour => [shadcn_letters::Letters::drawn (text, listGet at 0 ?: x, listGet at 1 ?: y, size * scale, face, 0.0, solid (colour, look.opacity), depth)]
+
+    drawnMark (theme, look, view, area, scale, depth, point) = \(one) => match one
+        Outline fill stroke width points => listConcat (filled (theme, look, view, area, scale, depth, fill, points)) (stroked (theme, look, view, area, scale, depth, stroke, width, points))
+        Lettered fill size weight x y text => worded (theme, look, view, area, scale, depth, fill, size, weight, x, y, text)
+        ChartDrawing plot legend tooltip => match Chart::paintedAt (theme, plot, legend, area, depth, if tooltip => point else None)
+            Success shapes => shapes
+            Error message => Painter::placed (look, area.left, area.top, Painter::wrap (look, area.wide, message))
+        ChartTooltipDrawing tooltip => match ChartTooltip::drawn (theme, tooltip, area, depth)
+            Success shapes => shapes
+            Error message => Painter::placed (look, area.left, area.top, Painter::wrap (look, area.wide, message))
+
+    (** `art` drawn to fit `area` as an SVG's `xMidYMid meet` would: scaled evenly and centred, its lines `width` thick, its words on their baselines, all in `look`'s ink where they say `current` and at `look`'s opacity.
+    # Examples
+    ```osprey
+    art = Arts::read "0 0 24 24^none~current~2~4 4 20 20^T~current~16~400~0~12~Hi"
+    match shadcn::Themes::standard design::Light
+        Error message => print message
+        Success theme => match try (Arts::drawn (theme, art, design::Styles::plain (design::Colours::solid (0, 0, 0)), Area(left = 0.0, top = 0.0, wide = 48.0, tall = 48.0), 1))
+            Success [ui::Strip points colour stroke depth, ui::Path _ _ _ x y _ layer] => print "${length points} ${listGet points 0 ?: 0.0} ${listGet points 1 ?: 0.0} ${listGet points 2 ?: 0.0} ${listGet points 3 ?: 0.0} ${colour} ${stroke} ${depth} ${x} ${y} ${layer}"
+            Success _ => print "other"
+            Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    4 8.0 8.0 40.0 40.0 255 4.0 1 0.0 24.0 1
+    ```
+    *)
+    export drawn (theme, art, look, area, depth) = tracked (theme, art, look, area, depth, None)
+
+    (** The picture with any chart tooltip at the pointer's position.
+
+    # Examples
+
+    ```osprey
+    match shadcn::Themes::standard design::Light
+        Success theme =>
+            art = shadcn_ui::Emojis::art shadcn_ui::EmojiThumbsUp
+            style = design::Styles::plain (design::Colours::solid (20, 40, 60))
+            area = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 24.0, tall = 24.0)
+            match try (shadcn_ui::Arts::tracked (theme, art, style, area, 0, None))
+                Success marks => print (length marks)
+                Error fault => print fault
+        Error message => print message
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export tracked (theme, art : Art, look : design::BoxStyle, area : Area, depth, point) =
+        view = art.view
+        gathered (mapList (art.marks, drawnMark (theme, look, view, area, fit (view, area), depth, point)))

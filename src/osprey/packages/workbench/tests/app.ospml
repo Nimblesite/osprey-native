@@ -21,12 +21,10 @@ effect FixtureReport
 
 (** Fallible fixtures keep their errors until the test boundary or an explicit host-error payload. *)
 module FixtureFiles
-    (** The lessons directory, found from the repository root or one level up, or a `Error` naming both paths it failed to read. *)
-    export root () = match readFile "src/osprey/packages/workbench/lessons/catalogue.json"
-        Success _ => Success(value = "src/osprey/packages/workbench/lessons/")
-        Error repositoryProblem => match readFile "../lessons/catalogue.json"
-            Success _ => Success(value = "../lessons/")
-            Error suiteProblem => Error(message = "No workbench fixtures: src/osprey/packages/workbench/lessons/catalogue.json: ${repositoryProblem}; ../lessons/catalogue.json: ${suiteProblem}")
+    (** The lessons directory beside this suite. *)
+    export root () = match readFile "../lessons/catalogue.json"
+        Success _ => Success(value = "../lessons/")
+        Error problem => Error(message = "No workbench fixtures: ${problem}")
 
     (** The text of fixture `path` under the lessons directory, or a `Error` naming the fixture. *)
     export read path = bind (root (), \directory => readAt (directory, path))
@@ -165,11 +163,13 @@ module Drive
     // What `nameOf` says of each of `items`, in order.
     namesOf (items, nameOf) = join (mapList (items, nameOf)) ","
 
+    fromSurface (case, pick, nameOf) = namesOf (pick case.caseDriven.drivenSurface, nameOf)
+
     (** The tickets of the requests the last step made. *)
-    export tickets case = namesOf (case.caseDriven.drivenSurface.surfaceAsked, \request => request.ticket)
+    export tickets case = fromSurface (case, \s => s.surfaceAsked, \request => request.ticket)
 
     (** The keys of the slices the last step wrote. *)
-    export written case = namesOf (case.caseDriven.drivenSurface.surfaceWritten, \write => write.sliceKey)
+    export written case = fromSurface (case, \s => s.surfaceWritten, \write => write.sliceKey)
 
     (** Why the last step was refused, empty when it was not. *)
     export problem case = case.caseDriven.drivenSurface.surfaceProblem
@@ -255,11 +255,13 @@ module Drive
     (** `next` applied to the session it was computed from, for the case readers. *)
     export after (case, next) = next case
 
+    stepHeld (case, held, gesture) = step (case(caseHeld = held), gesture)
+
     (** A press of `label` while `held` is the host's slices. *)
-    export pressIn (case, held, label) = step (case(caseHeld = held), \d => uitest::Drive::press (d, label))
+    export pressIn (case, held, label) = stepHeld (case, held, \d => uitest::Drive::press (d, label))
 
     (** `words` to the control labelled `label` while `held` is the host's slices. *)
-    export chooseIn (case, held, label, words) = step (case(caseHeld = held), \d => uitest::Drive::choose (d, label, words))
+    export chooseIn (case, held, label, words) = stepHeld (case, held, \d => uitest::Drive::choose (d, label, words))
 
     // The first component of a shape in one region's tree, as the typed action it delivers; a missing region or tree rests on the same default.
     editorPlace (case, key) = at (case, key, \found => editorIn found.snapshotValue ?: workbench::FormulaPlace "", workbench::FormulaPlace "")
@@ -372,21 +374,21 @@ module Drive
     (** The node whose control is labelled `label`, or `JsonNull` when none is drawn. *)
     export findLabel (label, node) = matching (labelOf, label, node)
 
+    inRegion (find, target, case, key) = find (target, node (case, key))
+
     (** The node named `name` in the tree region `key` of `case` drew, or `JsonNull` when none did. *)
-    export namedIn (name, case, key) = findNamed (name, node (case, key))
+    export namedIn (name, case, key) = inRegion (findNamed, name, case, key)
 
     (** The node labelled `label` in the tree region `key` of `case` drew, or `JsonNull` when none did. *)
-    export labelledIn (label, case, key) = findLabel (label, node (case, key))
+    export labelledIn (label, case, key) = inRegion (findLabel, label, case, key)
 
     (** The first component of kind `kindName` in region `key` of `case`, or `JsonNull` when none is drawn. *)
-    export kindedIn (kindName, case, key) = findNode (kindName, node (case, key))
+    export kindedIn (kindName, case, key) = inRegion (findNode, kindName, case, key)
 
     (** The control metrics a host reads on `label`'s own frame. *)
     export expectControlFrame (node, label, size, radius) =
         style = Doc::field (matching (controlLabel, label, node), "style")
-        expect (Doc::number (style, "width"), size)
-        expect (Doc::number (style, "height"), size)
-        expect (Doc::number (style, "radius"), radius)
+        forEachList ([{ k = "width", v = size }, { k = "height", v = size }, { k = "radius", v = radius }], \p => expect (Doc::number (style, p.k), p.v))
         expect (Doc::text (style, "align"), "center")
 
     kindOf node = Doc::text (node, "kind")
@@ -429,9 +431,13 @@ module Drive
 
     flag (name, value) = member (name, JsonBool value)
 
-    styleOf style = JsonObject [Doc::str ("name", style.frameName), whole ("width", style.frameWidth), whole ("height", style.frameHeight), whole ("viewportHeightInset", style.frameViewportHeightInset), flag ("scrollY", style.frameScrollY), whole ("top", style.frameTop), whole ("right", style.frameRight), whole ("bottom", style.frameBottom), whole ("left", style.frameLeft), whole ("radius", style.frameRadius), whole ("gap", style.frameGap), Doc::str ("fill", style.frameFill), Doc::str ("ink", style.frameInk), Doc::str ("line", style.frameLine), Doc::str ("lineEdge", style.frameLineEdge), flag ("grow", style.frameGrow), Doc::str ("font", style.frameFont), whole ("textSize", style.frameTextSize), decimal ("mathScale", style.frameMathScale), decimal ("lineHeight", style.frameLineHeight), decimal ("tracking", style.frameTracking), flag ("italic", style.frameItalic), flag ("hug", style.frameHug), Doc::str ("align", style.frameAlign), Doc::str ("cross", style.frameCross), whole ("controlHeight", style.frameControlHeight), flag ("iconOnly", style.frameIconOnly)]
+    text2 (k1, v1, k2, v2) = [text (k1, v1), text (k2, v2)]
 
-    runJson run = JsonObject [Doc::str ("text", run.runText), Doc::str ("ink", run.runInk), flag ("italic", run.runItalic), Doc::str ("emphasis", run.runEmphasis)]
+    text3 (k1, v1, k2, v2, k3, v3) = [text (k1, v1), text (k2, v2), text (k3, v3)]
+
+    styleOf style = JsonObject [text ("name", style.frameName), whole ("width", style.frameWidth), whole ("height", style.frameHeight), whole ("viewportHeightInset", style.frameViewportHeightInset), flag ("scrollY", style.frameScrollY), whole ("top", style.frameTop), whole ("right", style.frameRight), whole ("bottom", style.frameBottom), whole ("left", style.frameLeft), whole ("radius", style.frameRadius), whole ("gap", style.frameGap), text ("fill", style.frameFill), text ("ink", style.frameInk), text ("line", style.frameLine), text ("lineEdge", style.frameLineEdge), flag ("grow", style.frameGrow), text ("font", style.frameFont), whole ("textSize", style.frameTextSize), decimal ("mathScale", style.frameMathScale), decimal ("lineHeight", style.frameLineHeight), decimal ("tracking", style.frameTracking), flag ("italic", style.frameItalic), flag ("hug", style.frameHug), text ("align", style.frameAlign), text ("cross", style.frameCross), whole ("controlHeight", style.frameControlHeight), flag ("iconOnly", style.frameIconOnly)]
+
+    runJson run = JsonObject [text ("text", run.runText), text ("ink", run.runInk), flag ("italic", run.runItalic), text ("emphasis", run.runEmphasis)]
 
     // Every component the vocabulary names, so a lookup reads the tree the app drew.
     // Each projection answers JsonNull for a node it does not cover, so the first that answers wins.
@@ -449,20 +455,26 @@ module Drive
 
     labelledJson (kind, label, fields) = tagged (kind, listConcat [text ("label", label)] fields)
 
+    labelledText (kind, label, key, value) = labelledJson (kind, label, [text (key, value)])
+
+    taggedText (kind, key, value) = tagged (kind, [text (key, value)])
+
     nested (kind, items) = tagged (kind, [childrenJson items])
 
     eventful (kind, fields) = tagged (kind, listAppend fields (eventField ()))
 
     // The components that carry only a label and a symbol.
-    emblem (kind, label, symbol) = labelledJson (kind, label, [text ("symbol", symbol)])
+    emblem (kind, label, symbol) = labelledText (kind, label, "symbol", symbol)
 
     // A component with no bound event of its own: every control reports zero.
     eventField () = whole ("event", 0)
 
+    titled (kind, title, secondKey, secondVal, items) = tagged (kind, listAppend (text2 ("title", title, secondKey, secondVal)) (childrenJson items))
+
     containerTree node = match node
         ui::Stack _ items => nested ("stack", items)
-        ui::Section title footer items => tagged ("section", [text ("title", title), text ("footer", footer), childrenJson items])
-        ui::Screen title subtitle toolbar items => tagged ("screen", [text ("title", title), text ("subtitle", subtitle), childrenJson (listConcat (toolbar, items))])
+        ui::Section title footer items => titled ("section", title, "footer", footer, items)
+        ui::Screen title subtitle toolbar items => titled ("screen", title, "subtitle", subtitle, listConcat (toolbar, items))
         ui::Split panes => nested ("split", panes)
         ui::Layer items => nested ("layers", items)
         ui::Framed style content => tagged ("framed", [member ("style", styleOf style), member ("body", tree content)])
@@ -476,11 +488,11 @@ module Drive
         _ => JsonNull
 
     // A picker's choices, each an option carrying its label and key.
-    optionJson choice = labelledJson ("option", choice.choiceLabel, [text ("key", choice.choiceKey)])
+    optionJson choice = labelledText ("option", choice.choiceLabel, "key", choice.choiceKey)
 
     controlTree node = match node
-        ui::Button label symbol role enabled _ => eventful ("button", [text ("label", label), text ("symbol", symbol), text ("role", roleName role), flag ("enabled", enabled)])
-        ui::Field label value prompt _ _ _ _ => eventful ("field", [text ("label", label), text ("value", value), text ("prompt", prompt)])
+        ui::Button label symbol role enabled _ => eventful ("button", listAppend (text3 ("label", label, "symbol", symbol, "role", roleName role)) (flag ("enabled", enabled)))
+        ui::Field label value prompt _ _ _ _ => eventful ("field", text3 ("label", label, "value", value, "prompt", prompt))
         ui::Toggle label on _ => eventful ("toggle", [text ("label", label), flag ("on", on)])
         ui::Picker label choices selected _ => labelledJson ("picker", label, [text ("selected", selected), eventField (), member ("children", JsonArray (mapList (choices, optionJson)))])
         ui::Alert title message _ _ => eventful ("alert", [text ("title", title), text ("text", message)])
@@ -490,22 +502,22 @@ module Drive
         _ => JsonNull
 
     leafTree node = match node
-        ui::Text content _ _ => tagged ("text", [text ("text", content)])
+        ui::Text content _ _ => taggedText ("text", "text", content)
         ui::RichText runs _ => tagged ("rich-text", [member ("runs", JsonArray (mapList (runs, runJson)))])
-        ui::Slot key => tagged ("slot", [text ("key", key)])
-        ui::Pair label value => labelledJson ("pair", label, [text ("value", value)])
+        ui::Slot key => taggedText ("slot", "key", key)
+        ui::Pair label value => labelledText ("pair", label, "value", value)
         ui::Badge label symbol _ => emblem ("badge", label, symbol)
         ui::Label label symbol => emblem ("label", label, symbol)
-        ui::Icon symbol => tagged ("icon", [text ("symbol", symbol)])
-        ui::Link label address => labelledJson ("link", label, [text ("address", address)])
+        ui::Icon symbol => taggedText ("icon", "symbol", symbol)
+        ui::Link label address => labelledText ("link", label, "address", address)
         ui::Spacer => tagged ("spacer", [])
         ui::Divider => tagged ("divider", [])
         ui::Segments _ label => labelledJson ("segments", label, [])
-        ui::Empty symbol title detail => tagged ("empty", [text ("symbol", symbol), text ("title", title), text ("detail", detail)])
-        ui::Progress label detail => labelledJson ("progress", label, [text ("detail", detail)])
+        ui::Empty symbol title detail => tagged ("empty", text3 ("symbol", symbol, "title", title, "detail", detail))
+        ui::Progress label detail => labelledText ("progress", label, "detail", detail)
         ui::Meter label amount total _ => labelledJson ("meter", label, [whole ("amount", amount), whole ("total", total)])
-        ui::Swatch name light dark => labelledJson ("swatch", name, [text ("light", light), text ("dark", dark)])
+        ui::Swatch name light dark => labelledJson ("swatch", name, text2 ("light", light, "dark", dark))
         ui::Typeset math spoken => tagged ("math", [text ("spoken", spoken), member ("math", Maths::encode math)])
-        ui::Image source alt width height => tagged ("image", [text ("source", source), text ("alt", alt), whole ("width", width), whole ("height", height)])
-        ui::Video source poster _ alt _ => tagged ("video", [text ("source", source), text ("poster", poster), text ("alt", alt)])
+        ui::Image source alt width height => tagged ("image", listConcat (text2 ("source", source, "alt", alt)) [whole ("width", width), whole ("height", height)])
+        ui::Video source poster _ alt _ => tagged ("video", text3 ("source", source, "poster", poster, "alt", alt))
         _ => JsonNull

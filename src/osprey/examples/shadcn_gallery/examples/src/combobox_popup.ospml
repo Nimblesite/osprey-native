@@ -1,0 +1,23 @@
+// Upstream's examples/base/combobox-popup.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Combobox
+import shadcn_ui::ComboboxOptions
+import shadcn_ui::Elements
+
+(** Upstream's `combobox-popup`. *)
+module ComboboxPopup
+    prompt = "Select country"
+
+    (** What the example shows: the first country, "Select country", chosen. *)
+    export view () = Elements::group [
+        Combobox::root ([shadcn_ui::Named(name = prompt)], [
+            Combobox::trigger (Elements::styled (Button::root ([Button::outline ()], []), "w-64 justify-between font-normal"), [Combobox::value [Elements::said prompt]]),
+            Combobox::content ("", [
+                Combobox::bare "Search",
+                Combobox::empty [Elements::said "No items found."],
+                Combobox::list (listPrepend (mapList (SelectSamples::countries (), ComboboxOptions::textItem)) (ComboboxOptions::textItem prompt))
+            ])
+        ])
+    ]

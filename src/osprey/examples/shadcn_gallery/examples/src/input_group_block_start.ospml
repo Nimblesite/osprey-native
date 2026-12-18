@@ -1,0 +1,23 @@
+// Upstream's examples/base/input-group-block-start.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::InputGroup
+
+(** Upstream's `input-group-block-start`. *)
+module InputGroupBlockStart
+    (** What the example shows. *)
+    export view () = Elements::styled (Field::group [
+        FieldSamples::labeled ("Input", Elements::styled (InputGroupSamples::bar ("Input", "Enter your name", [
+            InputGroup::addon ([InputGroup::blockStart ()], [InputGroup::text [Elements::said "Full Name"]])
+        ]), "h-auto"), "Header positioned above the input."),
+        FieldSamples::labeled ("Textarea", InputGroup::root [
+            Elements::styled (InputGroup::textarea ("Textarea", "console.log('Hello, world!');"), "font-mono text-sm"),
+            InputGroup::addon ([InputGroup::blockStart ()], [
+                Elements::icon (shadcn_ui::IconFileCode, "text-muted-foreground"),
+                Elements::styled (InputGroup::text [Elements::said "script.js"], "font-mono"),
+                Elements::styled (InputGroupSamples::iconXsCalled (shadcn_ui::IconCopy, "Copy"), "ml-auto")
+            ])
+        ], "Header positioned above the textarea.")
+    ], "max-w-sm")

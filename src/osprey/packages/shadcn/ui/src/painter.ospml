@@ -1,0 +1,324 @@
+// [SHADCN-GALLERY-OSPREY] The painter: a style that `@osprey/shadcn` resolved, and its place, become shapes on Osprey Native's canvas
+// ([UI-SCENE]). It knows no component and no design system.
+namespace shadcn_ui
+
+(** Draws resolved styles. *)
+module Painter
+    tint (colour : design::Rgba) = ui::Rgb(red = toFloat colour.red / 255.0, green = toFloat colour.green / 255.0, blue = toFloat colour.blue / 255.0, alpha = colour.alpha)
+
+    (** `colour` at `share` of its strength.
+    # Examples
+    ```osprey
+    ink = design::Colours::solid (255, 128, 0)
+    match try (Painter::faded (ink, 0.5))
+        Success (ui::Solid (ui::Rgb red _ _ alpha)) => print "${red} ${alpha}"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    1.0 0.5
+    ```
+    *)
+    export faded (colour : design::Rgba, share) = ui::Solid(tint = tint (colour(alpha = colour.alpha * share)))
+
+    stop (stops : List<design::Stop>, at) = listGet stops at ?: design::Stop(at = 0.0, colour = design::Colours::clear ())
+
+    (** What fills a shape with `paint`, or nothing.
+    # Examples
+    ```osprey
+    red = design::Colours::solid (255, 0, 0)
+    blue = design::Colours::solid (0, 0, 255)
+    wash = design::Linear(_0 = design::Gradient(angle = 90.0, stops = [design::Stop(at = 0.0, colour = red), design::Stop(at = 1.0, colour = blue)]))
+    shown attempt = match attempt
+        Success [] => "none"
+        Success [ui::Linear angle _ fromAt _ toAt oklab] => "wash ${angle} ${fromAt} ${toAt} ${oklab}"
+        Success shapes => "${length shapes} paint"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print "${shown (try (Painter::filled (design::NoPaint, 1.0)))} ${shown (try (Painter::filled (design::Solid(_0 = red), 0.5)))} ${shown (try (Painter::filled (wash, 1.0)))}"
+    ```
+    ```output
+    none 1 paint wash 90.0 0.0 1.0 true
+    ```
+    *)
+    export filled (paint, share) = match paint
+        design::NoPaint => []
+        design::Solid colour => [faded (colour, share)]
+        design::Linear gradient =>
+            first = stop (gradient.stops, 0)
+            last = stop (gradient.stops, satSub (listLength gradient.stops) 1)
+            [ui::Linear(angle = gradient.angle, from = tint first.colour, fromAt = first.at, to = tint last.colour, toAt = last.at, oklab = true)]
+
+    grown (area, by) = Area(left = area.left - by, top = area.top - by, wide = area.wide + by * 2.0, tall = area.tall + by * 2.0)
+
+    // CSS never lets two corners overlap: each stays within half the box's shorter side.
+    held (area, radius) = design::ColourMath::clamp (radius, 0.0, (min area.wide area.tall) / 2.0)
+
+    corner (radius, sweep, x, y) = ui::ArcTo(radiusX = radius, radiusY = radius, rotation = 0.0, large = false, sweep = sweep, toX = x, toY = y)
+
+    line (x, y) = ui::LineTo(toX = x, toY = y)
+
+    // A rounded box, drawn clockwise.
+    rounded (area, radius) =
+        r = held (area, radius)
+        right = area.left + area.wide
+        bottom = area.top + area.tall
+        [ui::MoveTo(toX = area.left + r, toY = area.top), line (right - r, area.top), corner (r, true, right, area.top + r), line (right, bottom - r), corner (r, true, right - r, bottom), line (area.left + r, bottom), corner (r, true, area.left, bottom - r), line (area.left, area.top + r), corner (r, true, area.left + r, area.top), ui::Close]
+
+    solid (steps, paints, depth) = mapList (paints, \paint => ui::Scenes::path (steps, ui::Fill, paint, depth))
+
+    // An even edge just inside `area`: a line along its middle.
+    edge (area, radius, width, paint, depth) = ui::Scenes::path (rounded (grown (area, 0.0 - width / 2.0), radius - width / 2.0), ui::Line(width = width, dashes = [], bevel = false), paint, depth)
+
+    // A blurred edge is twelve boxes laid over each other, from half the blur outside the edge to half inside, each adding its share.
+    blurred (shadow : design::Shadow, area, radius, depth, share) =
+        base = grown (Area(left = area.left + shadow.x, top = area.top + shadow.y, wide = area.wide, tall = area.tall), shadow.spread)
+        if
+            shadow.blur <= 0.0 => [ui::Scenes::path (rounded (base, radius + shadow.spread), ui::Fill, faded (shadow.colour, share), depth)]
+            else => mapList (range (0, 12) |> toList, \n =>
+                by = shadow.blur / 2.0 - shadow.blur * (toFloat n + 0.5) / 12.0
+                ui::Scenes::path (rounded (grown (base, by), radius + shadow.spread + by), ui::Fill, faded (shadow.colour, share / 12.0), depth))
+
+    ringed (style : design::BoxStyle, area, radius, depth) = if
+        style.ring.width <= 0.0 => []
+        else => [edge (grown (area, style.ring.width), radius + style.ring.width, style.ring.width, faded (style.ring.colour, style.opacity), depth)]
+
+    bordered (style : design::BoxStyle, area, radius, depth) = if
+        style.border.widths.top <= 0.0 => []
+        else => [edge (area, radius, style.border.widths.top, faded (style.border.colour, style.opacity), depth)]
+
+    (** The box of `style` at `area`: its shadows, ring, fill, overlay and border, from the back.
+    # Examples
+    ```osprey
+    ink = design::Colours::solid (0, 0, 0)
+    bare = design::Styles::plain ink
+    area = Area(left = 0.0, top = 0.0, wide = 40.0, tall = 24.0)
+    painted = design::Styles::styled (bare, [design::SetPaint(_0 = design::Solid(_0 = design::Colours::solid (255, 0, 0))), design::SetBorder(_0 = design::Side(edge = design::Top, distance = 1.0)), design::SetBorderInk(_0 = ink)])
+    match try ([Painter::box (bare, area, 0), Painter::box (painted, area, 2)])
+        Success [plain, drawn] => match drawn
+            [ui::Path steps _ _ _ _ _ depth, ui::Path _ (ui::Line width _ _) _ _ _ _ layer] => print "${length plain} ${length steps} ${depth} ${width} ${layer}"
+            _ => print "other"
+        Success _ => print "expected the plain and painted boxes"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    0 10 2 1.0 2
+    ```
+    *)
+    export box (style : design::BoxStyle, area, depth) =
+        radius = style.corners.topLeft
+        shadows = foldList (listReverse style.shadows, [], \(all, shadow) => listConcat all (blurred (shadow, area, radius, depth, style.opacity)))
+        fills = listConcat (solid (rounded (area, radius), filled (style.paint, style.opacity), depth)) (solid (rounded (area, radius), filled (style.overlay, style.opacity), depth))
+        listConcat (listConcat shadows (ringed (style, area, radius, depth))) (listConcat fills (bordered (style, area, radius, depth)))
+
+    (** A filled rectangle, rounded by `radius` when it is nonzero.
+    # Examples
+    ```osprey
+    area = Area(left = 0.0, top = 0.0, wide = 40.0, tall = 24.0)
+    match try (Painter::fill (design::Colours::solid (255, 0, 0), area, 6.0, 1))
+        Success [ui::Path steps _ _ _ _ _ depth] => match steps
+            [ui::MoveTo x1 y1, ui::LineTo x2 y2, ..._] => print "${x1} ${y1} ${x2} ${y2} ${depth}"
+            _ => print "other"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    6.0 0.0 34.0 0.0 1
+    ```
+    *)
+    export fill (colour, area, radius, depth) =
+        bare = design::Styles::plain colour
+        box (bare(paint = design::Solid(_0 = colour), corners = design::Styles::rounded radius), area, depth)
+
+    (** How much of `style`'s width is not its content: its borders and its padding.
+    # Examples
+    ```osprey
+    bare = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    padded = design::Styles::styled (bare, design::Styles::padded ([design::Left, design::Right], 8.0))
+    framed = design::Styles::styled (padded, design::Styles::bordered ([design::Left, design::Right], 1.0))
+    print "${Painter::around bare} ${Painter::around padded} ${Painter::around framed}"
+    ```
+    ```output
+    0.0 16.0 18.0
+    ```
+    *)
+    export around (style : design::BoxStyle) = style.border.widths.left + style.padding.left + style.padding.right + style.border.widths.right
+
+    face (style : design::BoxStyle) = shadcn_letters::Letters::face (style.text.family, style.text.weight)
+
+    (** The underline of `text` alone, where `words` draws it.
+    # Examples
+    ```osprey
+    style = design::Styles::styled (design::Styles::plain (design::Colours::solid (0, 0, 0)), [design::SetLineHeight(_0 = 20.8)])
+    match try (Painter::underline (style, "!", 10.0, 0.0, 1))
+        Success [ui::Path steps _ _ _ _ _ depth] => match steps
+            [ui::MoveTo x y, ..._] => print "${x} ${y} ${depth}"
+            _ => print "other"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    10.0 16.08 1
+    ```
+    *)
+    export underline (style : design::BoxStyle, text, x, y, depth) =
+        stands = y + shadcn_letters::Letters::baseline (style.text.size, style.text.lineHeight)
+        [inkLine (style, text, x, stands + style.text.underlineOffset, 1.0, depth)]
+
+    inkLine (style, text, x, top, thick, depth) =
+        line = Area(left = x, top = top, wide = wide (style, text), tall = thick)
+        ui::Scenes::path (rounded (line, 0.0), ui::Fill, faded (style.ink, style.opacity), depth)
+
+    written (typeface, style, text, x, y, depth) =
+        stands = y + shadcn_letters::Letters::baseline (style.text.size, style.text.lineHeight)
+        paint = faded (style.ink, style.opacity)
+        letters = shadcn_letters::Letters::drawn (text, x, stands, style.text.size, typeface, style.text.tracking, paint, depth)
+        under = if style.text.underline => listPrepend (underline (style, text, x, y, depth)) letters else [letters]
+        if !style.text.strikeThrough => under else
+            top = stands - shadcn_letters::Letters::strikeOffset (typeface, style.text.size)
+            listAppend under (inkLine (style, text, x, top, shadcn_letters::Letters::strikeThickness style.text.size, depth))
+
+    (** One line of `text` in `style`'s type, starting at `x`, in a line whose top is `y`.
+    # Examples
+    ```osprey
+    style = design::Styles::styled (design::Styles::plain (design::Colours::solid (0, 0, 0)), [design::SetLineHeight(_0 = 20.8)])
+    underlined = design::Styles::styled (style, [design::SetUnderline(_0 = true)])
+    shown attempt = match attempt
+        Success [ui::Path _ _ _ x y _ depth] => "1 ${x} ${y} ${depth}"
+        Success [ui::Path _ _ _ x y _ _, ui::Path _ _ _ rule _ _ _] => "2 ${rule} ${x} ${y}"
+        Success _ => "other"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print "${shown (try (Painter::words (style, "Hi", 2.0, 3.0, 1)))} ${shown (try (Painter::words (underlined, "Hi", 2.0, 3.0, 1)))}"
+    ```
+    ```output
+    1 2.0 19.08 1 2 0.0 2.0 19.08
+    ```
+    *)
+    export words (style : design::BoxStyle, text, x, y, depth) = written (face style, style, text, x, y, depth)
+
+    (** One line of source code. Upstream's code figures disable ligatures.
+    # Examples
+    ```osprey
+    style = design::Styles::styled (design::Styles::plain (design::Colours::solid (0, 0, 0)), [design::SetLineHeight(_0 = 20.8)])
+    match try (Painter::code (style, "let x = 1", 4.0, 0.0, 0))
+        Success [ui::Path _ _ _ x y _ depth] => print "${x} ${y} ${depth}"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    4.0 16.08 0
+    ```
+    *)
+    export code (style, text, x, y, depth) = written (shadcn_letters::GeistCode, style, text, x, y, depth)
+
+    (** How wide `text` is in `style`'s type.
+    # Examples
+    ```osprey
+    style = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    match try ([Painter::wide (style, "!"), Painter::wide (style, "")])
+        Success widths => print (join (mapList (widths, toString)) " ")
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    3.408 0.0
+    ```
+    *)
+    export wide (style : design::BoxStyle, text) = shadcn_letters::Letters::width (text, style.text.size, face style, style.text.tracking)
+
+    packed (colour : design::Rgba, share) = ui::Scenes::rgba (colour.red, colour.green, colour.blue, floatToInt (floor (colour.alpha * share * 255.0 + 0.5)) ?: 255)
+
+    (** A line icon from Lucide, drawn on its 24 by 24 grid with round ends, `size` points across with its corner at `x`, `y`.
+    # Examples
+    ```osprey
+    bare = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    match try (Painter::icon (bare, [[4.0, 12.0, 20.0, 12.0]], 1.0, 2.0, 12.0, 3))
+        Success [ui::Strip points colour stroke depth] => print "${length points} ${listGet points 0 ?: 0.0} ${listGet points 1 ?: 0.0} ${listGet points 2 ?: 0.0} ${listGet points 3 ?: 0.0} ${colour} ${stroke} ${depth}"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    4 3.0 8.0 11.0 8.0 255 1.0 3
+    ```
+    *)
+    export icon (style : design::BoxStyle, strokes, x, y, size, depth) =
+        scale = size / 24.0
+        mapList (strokes, \stroke => ui::Scenes::strip (mapIndexed (stroke, x, y, scale), packed (style.ink, style.opacity), 2.0 * scale, depth))
+
+    // Every other number is an x.
+    mapIndexed (stroke, x, y, scale) = match stroke
+        [across, down, ...more] => listConcat [x + across * scale, y + down * scale] (mapIndexed (more, x, y, scale))
+        _ => []
+
+    joined (line, word) = match line
+        "" => word
+        _ => "${line} ${word}"
+
+    continued (style, room, rest, line, done) = match rest
+        [] => match line
+            "" => listReverse done
+            _ => listReverse (listPrepend done line)
+        [word, ...more] =>
+            next = joined (line, word)
+            if
+                line == "" || wide (style, next) <= room => continued (style, room, more, next, done)
+                else => continued (style, room, more, word, listPrepend done line)
+
+    (** Wrap at the same places on both hosts by measuring the actual outlines.
+    # Examples
+    ```osprey
+    style = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    match try ([Painter::wrap (style, 0.0, "one two three"), Painter::wrap (style, 100000.0, "one two three")])
+        Success lines => print (join (mapList (lines, \line => "${length line}")) " ")
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    3 1
+    ```
+    *)
+    export wrap (style, room, text) =
+        tokens = filterList (split (trim text) " " ?: [text], \word => word != "")
+        continued (style, room, tokens, "", [])
+
+    (** Draws the wrapped lines using the same line height as measurement.
+    # Examples
+    ```osprey
+    style = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    left shape = match shape
+        ui::Path _ _ _ x _ _ _ => "${x}"
+        _ => "-"
+    shown attempt = match attempt
+        Success shapes => "${length shapes} ${join (mapList (shapes, left)) " "}"
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (shown (try (Painter::placed (style, 4.0, 6.0, ["a", "b", "c"]))))
+    ```
+    ```output
+    3 4.0 4.0 4.0
+    ```
+    *)
+    export placed (style : design::BoxStyle, left, top, lines) = match lines
+        [] => []
+        [line, ...rest] => listConcat (words (style, line, left, top, 1)) (placed (style, left, top + style.text.lineHeight, rest))
+
+    stripped (points, x, y) = match points
+        [across, down, ...more] => listConcat [across + x, down + y] (stripped (more, x, y))
+        _ => []
+
+    (** `shape` moved `x` along and `y` down. Its letters are not traced again.
+    # Examples
+    ```osprey
+    bare = design::Styles::plain (design::Colours::solid (0, 0, 0))
+    first shapes = match shapes
+        [shape, ..._] => shape
+        [] => ui::Scenes::disc (0.0, 0.0, 0.0, 0, 0)
+    match try ([Painter::moved (first (Painter::fill (design::Colours::solid (255, 0, 0), Area(left = 0.0, top = 0.0, wide = 10.0, tall = 10.0), 0.0, 0)), 3.0, 4.0), Painter::moved (first (Painter::icon (bare, [[0.0, 0.0, 10.0, 10.0]], 0.0, 0.0, 24.0, 0)), 3.0, 4.0)])
+        Success [ui::Path _ _ _ x y _ _, ui::Strip points _ _ _] => print "${x} ${y} ${listGet points 0 ?: 0.0} ${listGet points 1 ?: 0.0} ${listGet points 2 ?: 0.0} ${listGet points 3 ?: 0.0}"
+        Success _ => print "other"
+        Error fault => print "arithmetic fault ${toString fault.kind}"
+    ```
+    ```output
+    3.0 4.0 3.0 4.0 13.0 14.0
+    ```
+    *)
+    export moved (shape, x, y) = match shape
+        ui::Path steps outline paint moveX moveY scale depth => ui::Path(steps = steps, outline = outline, paint = paint, moveX = moveX + x, moveY = moveY + y, scale = scale, depth = depth)
+        ui::Strip points colour stroke depth => ui::Strip(points = stripped (points, x, y), color = colour, stroke = stroke, depth = depth)
+        other => other

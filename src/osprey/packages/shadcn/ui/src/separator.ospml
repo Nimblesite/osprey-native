@@ -1,0 +1,56 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/separator.tsx`.
+namespace shadcn_ui
+
+(** A line between two things. *)
+module Separator
+    // `<Separator orientation={value}>`: the primitive's `<div role="separator">`, told which way it runs.
+    facing value =
+        line = Elements::named (Elements::part (TagDiv, SlotSeparator, [], []), OtherRole, "")
+        way = Elements::so (Elements::so (line, TraitDataOrientation, value), if value == ValVertical => TraitDataVertical else TraitDataHorizontal, ValPresent)
+        Elements::so (way, TraitAriaOrientation, value)
+
+    (** `<Separator>`: horizontal, upstream's default.
+    # Examples
+    ```osprey
+    line = Separator::root ()
+    match line.slots
+        [slot] => print "${line.tag} ${StyleTables::slotName slot} ${line.role} ${join (mapList (line.traits, \t => "${StyleTables::traitName t.name}=${StyleTables::traitValue t.value}")) " "}"
+        _ => print "no slot"
+    ```
+    ```output
+    TagDiv separator OtherRole data-orientation=horizontal data-horizontal= aria-orientation=horizontal
+    ```
+    *)
+    export root () = facing ValHorizontal
+
+    (** `<Separator orientation="vertical">`: upright, `role="separator"`.
+    # Examples
+    ```osprey
+    line = Separator::vertical ()
+    match line.slots
+        [slot] => print "${line.tag} ${StyleTables::slotName slot} ${line.role} ${join (mapList (line.traits, \t => "${StyleTables::traitName t.name}=${StyleTables::traitValue t.value}")) " "}"
+        _ => print "no slot"
+    ```
+    ```output
+    TagDiv separator OtherRole data-orientation=vertical data-vertical= aria-orientation=vertical
+    ```
+    *)
+    export vertical () = facing ValVertical
+
+    (** A text card with a separator between its heading and body.
+    # Examples
+    ```osprey
+    print (length (Separator::textCard ("Title", "Subtitle", "Body")).kids)
+    ```
+    ```output
+    3
+    ```
+    *)
+    export textCard (heading, subtitle, body) = Elements::box ("flex max-w-sm flex-col gap-4 text-sm", [
+        Elements::box ("flex flex-col gap-1.5", [
+            Elements::box ("leading-none font-medium", [Elements::said heading]),
+            Elements::box ("text-muted-foreground", [Elements::said subtitle])
+        ]),
+        root (),
+        Elements::box ("", [Elements::said body])
+    ])

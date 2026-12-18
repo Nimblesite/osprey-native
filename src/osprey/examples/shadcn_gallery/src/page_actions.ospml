@@ -1,0 +1,50 @@
+// [SHADCN-GALLERY-COPY-PAGE] The docs clipboard action, drawn and driven in the Osprey scene.
+namespace gallery
+
+(** Copies the pinned page from the same route that supplies the article. *)
+module PageActions
+    copyIcon = [[8.0, 8.0, 18.0, 8.0, 20.0, 10.0, 20.0, 20.0, 18.0, 22.0, 8.0, 22.0, 6.0, 20.0, 6.0, 10.0, 8.0, 8.0], [4.0, 16.0, 2.0, 14.0, 2.0, 4.0, 4.0, 2.0, 14.0, 2.0, 16.0, 4.0]]
+    check = [[5.0, 12.0, 10.0, 17.0, 19.0, 8.0]]
+
+    (** The space taken by the button and its gap from the adjacent navigation. *)
+    export room = 104.0
+
+    (** The action is in the article header's desktop and tablet row. *)
+    export place (wide, route) = if wide < 640.0 => None else
+        article = Document::column wide
+        height = Chrome::size wide
+        beside = match route
+            shadcn_content::Index => 0.0
+            shadcn_content::ComponentPage family slug => Chrome::topRoom (wide, family, slug)
+        Some(value = shadcn_ui::Area(left = article.left + article.wide - beside - room, top = article.top, wide = room - 8.0, tall = height))
+
+    label store = if store.copiedPage => "Page copied" else "Copy Page"
+
+    drawn (store, bounds : shadcn_ui::Area) =
+        use theme <- andThen (shadcn::Themes::documentation (Laying::appearance store))
+        use style <- andThen (Chrome::button (theme, shadcn::ButtonSizeSm, false))
+        size = if store.wide >= 768.0 => 12.8 else 14.0
+        text = Document::textStyle (style.ink, size, 20.0, 500, 0.0)
+        outline = shadcn_ui::Painter::box (style, bounds, 0)
+        icon = shadcn_ui::Painter::icon (style, (if store.copiedPage => check else copyIcon), bounds.left + 10.0, bounds.top + (bounds.tall - 16.0) / 2.0, 16.0, 1)
+        words = shadcn_ui::Painter::words (text, "Copy Page", bounds.left + 32.0, bounds.top + (bounds.tall - 20.0) / 2.0, 1)
+        Success(value = Drawn(shapes = listConcat outline (listConcat icon words), controls = [shadcn_ui::Areas::pressable (label store, bounds, false)]))
+
+    (** The clipboard control and its ink, sharing bounds with pointer input. *)
+    export paint (store, route) = match place (store.wide, route)
+        None => Success(value = Drawn(shapes = [], controls = []))
+        Some bounds => drawn (store, bounds)
+
+    ticket (location : shadcn_content::Location) = "gallery-page-copied ${shadcn_content::Paths::href location}"
+
+    (** Sends the text through the browser's clipboard capability. *)
+    export write (store, location : shadcn_content::Location) = match shadcn_content::Catalog::clipboard location.route
+        Error _ => ui::Runtime::step store
+        Success raw => ui::Runtime::asking (store, [BrowserRoute::clipboard (ticket location, raw)])
+
+    (** Shows success only after the clipboard accepts the document for the current route. *)
+    export received (store, name, result) = match result
+        Error _ => store
+        Success _ => match store.navigation
+            Viewing location _ | Local location => store(copiedPage = name == ticket location || store.copiedPage)
+            _ => store

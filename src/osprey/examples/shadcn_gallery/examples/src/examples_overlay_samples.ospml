@@ -1,0 +1,119 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `alert-dialog-*`, scrollable `dialog-*`, `drawer-*`, and `breadcrumb-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::AlertDialog
+import shadcn_ui::Breadcrumb
+import shadcn_ui::Button
+import shadcn_ui::Dialog
+import shadcn_ui::Drawer
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Menus
+import shadcn_ui::Modals
+
+(** Shared AlertDialog, scrollable Dialog, Drawer, and Breadcrumb builders. *)
+module OverlaySamples
+    lorem () = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+
+    (** Ten lorem ipsum paragraphs for scrollable overlays. *)
+    export loremParagraphs () =
+        paragraph = Elements::plain (shadcn_ui::TagParagraph, "mb-4 leading-normal", [Elements::said (lorem ())])
+        mapList (range (0, 10) |> toList, \_ => paragraph)
+
+    (** Builds an AlertDialog with an optional media node, size flag, and button props. *)
+    export alert (triggerProps, triggerLabel, small, media, title, descKids, cancelProps, cancelLabel, actionProps, actionLabel) =
+        head = listConcat media [
+            Modals::title shadcn_ui::ModalAlert [Elements::said title],
+            Modals::description shadcn_ui::ModalAlert descKids
+        ]
+        body = [
+            Modals::header shadcn_ui::ModalAlert head,
+            Modals::footer shadcn_ui::ModalAlert [
+                AlertDialog::cancel (cancelProps, [Elements::said cancelLabel]),
+                AlertDialog::action (actionProps, [Elements::said actionLabel])
+            ]
+        ]
+        panel = if small => AlertDialog::sized ([AlertDialog::sm ()], "", body) else AlertDialog::content ("", body)
+        Modals::root shadcn_ui::ModalAlert [
+            Modals::trigger shadcn_ui::ModalAlert (Button::root (triggerProps, [Elements::said triggerLabel])),
+            panel
+        ]
+
+    (** Standard outline-triggered AlertDialog with plain-text description and default footer buttons. *)
+    export simpleAlert (triggerLabel, small, media, title, desc, cancelLabel, actionLabel) =
+        alert ([Button::outline ()], triggerLabel, small, media, title, [Elements::said desc], [], cancelLabel, [], actionLabel)
+
+    (** Standard outline-triggered AlertDialog with a media icon. *)
+    export iconAlert (triggerLabel, small, icon, title, desc, cancelLabel, actionLabel) =
+        simpleAlert (triggerLabel, small, [AlertDialog::media [Elements::icon (icon, "")]], title, desc, cancelLabel, actionLabel)
+
+    (** Shared scrollable Dialog with 10 lorem paragraphs and optional trailing footer elements. *)
+    export scrollableDialog (label, desc, trailing) =
+        body = [
+            Modals::header shadcn_ui::ModalDialog [
+                Modals::title shadcn_ui::ModalDialog [Elements::said label],
+                Modals::description shadcn_ui::ModalDialog [Elements::said desc]
+            ],
+            Elements::box ("-mx-4 no-scrollbar max-h-[50vh] overflow-y-auto px-4", loremParagraphs ())
+        ]
+        Modals::root shadcn_ui::ModalDialog [
+            Modals::trigger shadcn_ui::ModalDialog (Button::root ([Button::outline ()], [Elements::said label])),
+            Dialog::content ("", listConcat body trailing)
+        ]
+
+    (** Builds a modal or persistent Drawer with header, body, and footer. *)
+    export drawer (triggerProps, triggerLabel, side, modal, withHandle, classes, persistent, title, desc, body, footer) =
+        head = Modals::header shadcn_ui::ModalDrawer (if desc == "" => [Modals::title shadcn_ui::ModalDrawer [Elements::said title]] else [Modals::title shadcn_ui::ModalDrawer [Elements::said title], Modals::description shadcn_ui::ModalDrawer [Elements::said desc]])
+        kids = [head, body, Modals::footer shadcn_ui::ModalDrawer footer]
+        panel = if persistent => Drawer::persistent (side, modal, withHandle, classes, kids) else Drawer::panel (side, modal, withHandle, classes, kids)
+        Modals::root shadcn_ui::ModalDrawer [Modals::trigger shadcn_ui::ModalDrawer (Button::root (triggerProps, [Elements::said triggerLabel])), panel]
+
+    (** A padded flex-1 body box containing a single muted placeholder block. *)
+    export drawerBox boxClasses = Elements::box ("flex-1 p-4", [Elements::box (boxClasses, [])])
+
+    (** A standard drawer close button. *)
+    export drawerClose (props, label) = Modals::close shadcn_ui::ModalDrawer (Button::root (props, [Elements::said label]))
+
+    (** A drawer holding a muted placeholder box and a single Close button. *)
+    export boxDrawer (triggerProps, triggerLabel, side, modal, withHandle, classes, persistent, title, desc, boxClasses, closeProps) =
+        drawer (triggerProps, triggerLabel, side, modal, withHandle, classes, persistent, title, desc, drawerBox boxClasses, [drawerClose (closeProps, "Close")])
+
+(** Shared Breadcrumb builders. *)
+module BreadcrumbSamples
+    sep dot = if dot => Breadcrumb::separator [Elements::icon (shadcn_ui::IconDot, "")] else Breadcrumb::separator []
+
+    (** Breadcrumb link with plain text. *)
+    export link (href, label) = Breadcrumb::link (href, [Elements::said label])
+
+    (** Shared dropdown menu listing documentation links. *)
+    export menu (align, labels) = DropdownMenu::aligned (align, "", [
+        Menus::group shadcn_ui::MenuDropdown (mapList (labels, \word => Menus::item shadcn_ui::MenuDropdown ([], [Elements::said word])))
+    ])
+
+    (** Breadcrumb with arbitrary leading steps before the current page. *)
+    export trail (dot, steps, page) =
+        s = sep dot
+        leading = foldList (steps, [], \(acc, step) => listConcat acc [Breadcrumb::item [step], s])
+        Breadcrumb::root [Breadcrumb::list (listAppend leading (Breadcrumb::item [Breadcrumb::page [Elements::said page]]))]
+
+    (** Breadcrumb with two steps before the current page. *)
+    export pair (dot, first, second, page) = trail (dot, [first, second], page)
+
+    (** Breadcrumb with three steps before the current page. *)
+    export triple (dot, first, second, third, page) = trail (dot, [first, second, third], page)
+
+    (** Shared English and Arabic dropdown breadcrumb (`breadcrumb-dropdown` and `breadcrumb-rtl`). *)
+    export dropdown rtl =
+        home = if rtl => "الرئيسية" else "Home"
+        comps = if rtl => "المكونات" else "Components"
+        page = if rtl => "مسار التنقل" else "Breadcrumb"
+        align = if rtl => shadcn_ui::AtEnd else shadcn_ui::AtStart
+        labels = if rtl => ["التوثيق", "السمات", "جيت هاب"] else ["Documentation", "Themes", "GitHub"]
+        under = Menus::root shadcn_ui::MenuDropdown [
+            DropdownMenu::trigger (Elements::named (Elements::plain (shadcn_ui::TagButton, "flex items-center gap-1", [
+                Elements::said comps,
+                Elements::so (Elements::icon (shadcn_ui::IconChevronDown, "size-3.5"), shadcn_ui::TraitDataIcon, shadcn_ui::ValInlineEnd)
+            ]), shadcn_ui::ButtonRole, "")),
+            menu (align, labels)
+        ]
+        pair (true, Breadcrumb::link ("/", [Elements::said home]), under, page)

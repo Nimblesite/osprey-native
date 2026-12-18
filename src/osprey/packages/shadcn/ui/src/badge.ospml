@@ -1,0 +1,120 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/badge.tsx`.
+namespace shadcn_ui
+
+(** A small label for a status or a count. *)
+module Badge
+    (** `variant="secondary"`.
+    # Examples
+    ```osprey
+    prop = Badge::secondary ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-variant=secondary
+    ```
+    *)
+    export secondary () = PropBadgeVariant(_0 = BadgeVariantSecondary)
+
+    (** `variant="destructive"`.
+    # Examples
+    ```osprey
+    prop = Badge::destructive ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-variant=destructive
+    ```
+    *)
+    export destructive () = PropBadgeVariant(_0 = BadgeVariantDestructive)
+
+    (** `variant="outline"`.
+    # Examples
+    ```osprey
+    prop = Badge::outline ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-variant=outline
+    ```
+    *)
+    export outline () = PropBadgeVariant(_0 = BadgeVariantOutline)
+
+    (** `variant="ghost"`.
+    # Examples
+    ```osprey
+    prop = Badge::ghost ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-variant=ghost
+    ```
+    *)
+    export ghost () = PropBadgeVariant(_0 = BadgeVariantGhost)
+
+    (** `variant="link"`.
+    # Examples
+    ```osprey
+    prop = Badge::linked ()
+    print "${StyleTables::traitName (StyleTables::propTraitName prop)}=${StyleTables::traitValue (StyleTables::propTraitValue prop)}"
+    ```
+    ```output
+    data-variant=link
+    ```
+    *)
+    export linked () = PropBadgeVariant(_0 = BadgeVariantLink)
+
+    usual () = [PropBadgeVariant(_0 = BadgeVariantDefault)]
+
+    (** `<Badge variant>`: a `span`.
+    # Examples
+    ```osprey
+    badge = Badge::root ([], [Elements::said "Badge"])
+    variant = listGet badge.props 0 ?: PropBadgeVariant(_0 = BadgeVariantSecondary)
+    print "${badge.tag} ${badge.slots} ${badge.role} ${StyleTables::traitValue (StyleTables::propTraitValue variant)} ${Elements::heard badge}"
+    ```
+    ```output
+    TagSpan [SlotBadge] NoRole default Badge
+    ```
+    *)
+    export root (props, kids) = Elements::part (TagSpan, SlotBadge, Elements::orElse (props, usual ()), kids)
+
+    (** `<Badge variant>{words}</Badge>`: a badge reading `words`.
+    # Examples
+    ```osprey
+    badge = Badge::says ([Badge::secondary ()], "New")
+    print "${badge.tag} ${badge.slots} ${Elements::heard badge}"
+    ```
+    ```output
+    TagSpan [SlotBadge] New
+    ```
+    *)
+    export says (props, words) = root (props, [Elements::said words])
+
+    (** `<Badge render={<a href>}>`: the whole badge is a link.
+    # Examples
+    ```osprey
+    badge = Badge::link ([Badge::linked ()], "#link", [Elements::said "Open Link"])
+    print "${badge.tag} ${badge.slots} ${badge.role} ${badge.href} ${Elements::heard badge}"
+    ```
+    ```output
+    TagLink [SlotBadge] LinkRole #link Open Link
+    ```
+    *)
+    export link (props, href, kids) = Elements::asLink (root (props, kids), href)
+
+    (** Text badges for the default, secondary, destructive, and outline variants, in that order.
+
+    # Examples
+    ```osprey
+    print (join (mapList (Badge::standard ("Normal", "Quiet", "Error", "Pending"), Elements::heard)) ", ")
+    ```
+    ```output
+    Normal, Quiet, Error, Pending
+    ```
+    *)
+    export standard (ordinary, quiet, danger, bordered) = [
+        says ([], ordinary),
+        says ([secondary ()], quiet),
+        says ([destructive ()], danger),
+        says ([outline ()], bordered)
+    ]

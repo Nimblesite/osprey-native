@@ -1,0 +1,131 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/checkbox.tsx`.
+namespace shadcn_ui
+
+(** A control that toggles between checked and unchecked. *)
+module Checkbox
+    keeper () = Nearest(part = ComponentCheckbox)
+
+    onTraits () = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
+
+    checkmark () = Elements::part (TagSpan, SlotCheckboxIndicator, [], [Elements::icon (IconCheck, "")])
+
+    indicator (held, value) =
+        mark = Telling(keeper = held, value = value, meaning = Unspoken, on = [Trait(name = TraitDataChecked, value = ValPresent)], off = [Trait(name = TraitDataUnchecked, value = ValPresent)], wears = "", stays = WhileHeld)
+        box = checkmark ()
+        box(marks = [mark])
+
+    frame (label, art) = Elements::styled (Elements::named (Elements::part (TagSpan, SlotCheckbox, [], [art]), CheckRole, label), "data-disabled:opacity-50")
+
+    (** A checkbox with an indicator that a composite control resolves from its state.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::pictured "Select every row").role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export pictured label = frame (label, checkmark ())
+
+    (** Resolve the checkbox's fill and visible indicator. A partial selection also shows the indicator.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::showing (shadcn_ui::Checkbox::pictured "Select every row", true, true)).facts.selected
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export showing (one : Element, checked, showMark) =
+        facts = one.facts
+        one(facts = facts(selected = showMark), traits = listConcat one.traits (if checked => onTraits () else offTraits ()), kids = if showMark => one.kids else [])
+
+    wired (held, value, label, move) =
+        base = frame (label, indicator (held, value))
+        clickable = Elements::pressing (base, held, move, value)
+        Elements::marked (clickable, held, value, Selected, onTraits (), offTraits ())
+
+    build (label, start) = Elements::keeping (wired (keeper (), On, label, Flip), keeper (), start)
+
+    (** `<Checkbox>`: starts unchecked and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::root "Accept terms").role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export root label = build (label, [])
+
+    (** `<Checkbox defaultChecked>`: starts checked and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::checked "Accept terms").role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export checked label = build (label, [On])
+
+    (** `<Checkbox checked onCheckedChange>`: a checkbox driven by an outer state `held` and `value`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::driven (shadcn_ui::Own(index = 1), shadcn_ui::On, "Select row")).role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export driven (held, value, label) = wired (held, value, label, Flip)
+
+    (** Toggle one value in a group of independent choices.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::member (shadcn_ui::Own(index = 1), shadcn_ui::Named(name = "alpha"), "Select alpha")).label
+    ```
+
+    ```output
+    Select alpha
+    ```
+    *)
+    export member (held, value, label) = wired (held, value, label, Alternate)
+
+    (** `<Checkbox checked indeterminate>`: `checkedHeld` drives the checked fill while `shownHeld` drives selection and the check mark (including indeterminate state).
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Checkbox::indeterminate (shadcn_ui::Own(index = 1), shadcn_ui::Own(index = 2), "Select all")).role
+    ```
+
+    ```output
+    CheckRole
+    ```
+    *)
+    export indeterminate (checkedHeld, shownHeld, label) =
+        base = frame (label, indicator (shownHeld, On))
+        p1 = Elements::pressing (base, checkedHeld, Flip, On)
+        p2 = Elements::pressing (p1, shownHeld, Flip, On)
+        m1 = Elements::marked (p2, checkedHeld, On, Unspoken, onTraits (), offTraits ())
+        Elements::marked (m1, shownHeld, On, Selected, [], [])

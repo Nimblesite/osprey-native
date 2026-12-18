@@ -1,0 +1,327 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/attachment.tsx`.
+namespace shadcn_ui
+
+(** A file attached to a message: media, a name, a description and actions. *)
+module Attachment
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::sm ())
+    ```
+
+    ```output
+    PropAttachmentSize { _0: AttachmentSizeSm }
+    ```
+    *)
+    export sm () = PropAttachmentSize(_0 = AttachmentSizeSm)
+
+    (** `size="xs"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::xs ())
+    ```
+
+    ```output
+    PropAttachmentSize { _0: AttachmentSizeXs }
+    ```
+    *)
+    export xs () = PropAttachmentSize(_0 = AttachmentSizeXs)
+
+    (** `orientation="vertical"`: the media above the name.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::vertical ())
+    ```
+
+    ```output
+    PropAttachmentOrientation { _0: AttachmentOrientationVertical }
+    ```
+    *)
+    export vertical () = PropAttachmentOrientation(_0 = AttachmentOrientationVertical)
+
+    (** `variant="image"` on the media.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::imageMedia ())
+    ```
+
+    ```output
+    PropAttachmentMediaVariant { _0: AttachmentMediaVariantImage }
+    ```
+    *)
+    export imageMedia () = PropAttachmentMediaVariant(_0 = AttachmentMediaVariantImage)
+
+    (** `state="idle"`: chosen, not yet uploading.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::idle ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateIdle }
+    ```
+    *)
+    export idle () = PropAttachmentState(_0 = AttachmentStateIdle)
+
+    (** `state="uploading"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::uploading ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateUploading }
+    ```
+    *)
+    export uploading () = PropAttachmentState(_0 = AttachmentStateUploading)
+
+    (** `state="processing"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::processing ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateProcessing }
+    ```
+    *)
+    export processing () = PropAttachmentState(_0 = AttachmentStateProcessing)
+
+    (** `state="error"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::error ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateError }
+    ```
+    *)
+    export error () = PropAttachmentState(_0 = AttachmentStateError)
+
+    (** `state="done"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Attachment::done ())
+    ```
+
+    ```output
+    PropAttachmentState { _0: AttachmentStateDone }
+    ```
+    *)
+    export done () = PropAttachmentState(_0 = AttachmentStateDone)
+
+    usual () = [PropAttachmentState(_0 = AttachmentStateDone), PropAttachmentSize(_0 = AttachmentSizeDefault), PropAttachmentOrientation(_0 = AttachmentOrientationHorizontal)]
+
+    (** `<Attachment state size orientation>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachment]
+    ```
+    *)
+    export root (props, kids) = Slots::rooted (SlotAttachment, usual (), props, kids)
+
+    (** `<AttachmentMedia variant>`: the picture or the icon.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::media ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentMedia]
+    ```
+    *)
+    export media (props, kids) = Slots::rooted (SlotAttachmentMedia, [PropAttachmentMediaVariant(_0 = AttachmentMediaVariantIcon)], props, kids)
+
+    (** `<AttachmentContent>`: the name and the description.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentContent]
+    ```
+    *)
+    export content kids = Slots::div (SlotAttachmentContent, kids)
+
+    (** `<AttachmentTitle>`: the file's name.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentTitle]
+    ```
+    *)
+    export title kids = Slots::span (SlotAttachmentTitle, kids)
+
+    (** `<AttachmentDescription>`: the file's kind and size, or how its upload stands.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentDescription]
+    ```
+    *)
+    export description kids = Slots::span (SlotAttachmentDescription, kids)
+
+    (** `<AttachmentContent>` holding a plain title and description.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Attachment::headed ("a.pdf", "12 KB")))
+    ```
+
+    ```output
+    a.pdf12 KB
+    ```
+    *)
+    export headed (heading, details) = Slots::spanHeaded (SlotAttachmentContent, SlotAttachmentTitle, SlotAttachmentDescription, heading, details)
+
+    (** `<AttachmentActions>`: the buttons at the end.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::actions ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentActions]
+    ```
+    *)
+    export actions kids = Slots::div (SlotAttachmentActions, kids)
+
+    (** `<AttachmentAction aria-label variant size>`: a ghost icon button, named for a screen reader.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::action ("Continue", [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotAttachmentAction]
+    ```
+    *)
+    export action (label, props, kids) =
+        button = Button::root (Elements::orElse (props, [Button::ghost (), Button::iconXs ()]), kids)
+        Elements::called (Elements::also (button, SlotAttachmentAction), label)
+
+    (** `<AttachmentTrigger aria-label>`: a button over the whole card that opens it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::trigger ("Continue")
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentTrigger]
+    ```
+    *)
+    export trigger label = Elements::named (Elements::part (TagButton, SlotAttachmentTrigger, [], []), ButtonRole, label)
+
+    (** `<AttachmentTrigger render={<a href aria-label />}>`: a link over the whole card.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::link ("/docs/", "Continue")
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentTrigger]
+    ```
+    *)
+    export link (href, label) = Elements::asLink (trigger label, href)
+
+    (** `<AttachmentGroup>`: attachments side by side that scroll sideways.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Attachment::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAttachmentGroup]
+    ```
+    *)
+    export group kids = Slots::div (SlotAttachmentGroup, kids)
+
+    (** A close button named for the attachment it removes.
+    # Examples
+    ```osprey
+    print (Attachment::removeAction "report.pdf").label
+    ```
+    ```output
+    Remove report.pdf
+    ```
+    *)
+    export removeAction name = action ("Remove ${name}", [], [Elements::icon (IconX, "")])
+
+    (** A vertical photo attachment, with remove and open controls when `linked` is true.
+    # Examples
+    ```osprey
+    image = shadcn_ui::AttachmentPhoto(name = "workspace.png", description = "PNG · 820 KB", address = "/workspace.png", alt = "Workspace")
+    print (length (Attachment::photoCard (image, true)).kids)
+    ```
+    ```output
+    4
+    ```
+    *)
+    export photoCard (photo : AttachmentPhoto, linked) =
+        base = [
+            media ([imageMedia ()], [Elements::photo (photo.address, photo.alt, "")]),
+            content [title [Elements::said photo.name], description [Elements::said photo.description]]
+        ]
+        extra = if linked => [actions [removeAction photo.name], link (photo.address, "Open ${photo.name}")] else []
+        root ([vertical ()], listConcat base extra)

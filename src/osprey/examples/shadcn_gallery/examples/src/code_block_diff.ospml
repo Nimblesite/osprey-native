@@ -1,0 +1,28 @@
+// Upstream's examples/base/code-block-diff.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-diff`. *)
+module CodeBlockDiff
+    patch () = join [" export function Greeting({ name }: { name: string }) {", "-  return <p>Hello, {name}</p>", "+  return <p className=\"text-sm text-muted-foreground\">", "+    Hello, {name}!", "+  </p>", " }"] "\n"
+
+    (** The part a diff row is written with: its first character says, and is not part of the code. *)
+    row line =
+        lined = if
+            startsWith (line, "+") => CodeBlock::added
+            startsWith (line, "-") => CodeBlock::removed
+            else => CodeBlock::line
+        lined [Elements::said (drop (line, 1))]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-md", [
+        CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title [Elements::said "components/greeting.tsx"],
+                CodeBlock::actions [CodeBlock::copyButton (patch ())]
+            ],
+            CodeBlock::content (mapList (split (patch ()) "\n" ?: [], row))
+        ])
+    ])

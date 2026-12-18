@@ -1,0 +1,36 @@
+// Upstream's examples/base/questionnaire-controlled.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
+
+(** A host that shares the questionnaire's active checkpoint state. *)
+module QuestionnaireControlled
+    scopeIds () = [10, 11, 12]
+    checkIds () = [20, 21, 22]
+    outputIds () = [30, 31, 32]
+
+    scope () = QuestionnaireSteps::page (1, "What may the agent change?", Some(value = "The host stores the active checkpoint while Questionnaire navigates."), QuestionnaireSteps::choices (1, scopeIds (), ["Only the target component", "Component and related tests", "The complete feature area"]), true, [QuestionnaireSteps::next ()])
+
+    checks () = QuestionnaireSteps::page (2, "Which verification level should it use?", None, QuestionnaireSteps::choices (2, checkIds (), ["Targeted tests", "Package tests and typecheck", "Full workspace verification"]), true, [QuestionnaireSteps::back (), QuestionnaireSteps::next ()])
+
+    output () = QuestionnaireSteps::page (3, "What should the agent return when finished?", None, QuestionnaireSteps::choices (3, outputIds (), ["Concise summary", "Summary with changed files", "Detailed implementation handoff"]), true, [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Save workflow"])
+
+    saved () = Questionnaire::notification ("Agent workflow configured", [
+        QuestionnaireSteps::summary (1, "Scope", scopeIds (), ["component", "tests", "feature"]),
+        QuestionnaireSteps::summary (2, "Verification", checkIds (), ["targeted", "package", "full"]),
+        QuestionnaireSteps::summary (3, "Output", outputIds (), ["summary", "diff", "handoff"])
+    ])
+
+    checkpoint (key, title) =
+        text = "Current checkpoint: ${title}"
+        status = Elements::plain (shadcn_ui::TagParagraph, "absolute end-0 top-0 text-sm text-muted-foreground", [Elements::said "Current checkpoint: ", Elements::said title])
+        Questionnaire::panel (Elements::named (status, shadcn_ui::OtherRole, text), key)
+
+    (** What the example shows. *)
+    export view () =
+        form = Elements::styled (Questionnaire::root [Questionnaire::currentProgress (), scope (), checks (), output (), saved ()], "mt-auto")
+        panel = Elements::box ("relative mx-auto flex h-full w-full max-w-md flex-col", [checkpoint (1, "Change scope"), checkpoint (2, "Verification"), checkpoint (3, "Final output"), form])
+        questions = [Questionnaire::singleQuestion (1, true, scopeIds ()), Questionnaire::singleQuestion (2, true, checkIds ()), Questionnaire::singleQuestion (3, true, outputIds ())]
+        QuestionnaireSteps::hosted (questions, 1, [], panel)

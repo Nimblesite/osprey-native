@@ -1,0 +1,80 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/switch.tsx`.
+namespace shadcn_ui
+
+(** A toggle switch with a sliding thumb. *)
+module Switches
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switches::sm ())
+    ```
+
+    ```output
+    PropSwitchSize { _0: SwitchSizeSm }
+    ```
+    *)
+    export sm () = PropSwitchSize(_0 = SwitchSizeSm)
+
+    usual () = [PropSwitchSize(_0 = SwitchSizeDefault)]
+
+    keeper () = Nearest(part = ComponentSwitch)
+
+    checkedTrait () = [Trait(name = TraitDataChecked, value = ValPresent)]
+
+    uncheckedTrait () = [Trait(name = TraitDataUnchecked, value = ValPresent)]
+
+    onTraits () = [Trait(name = TraitDataChecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitDataUnchecked, value = ValPresent), Trait(name = TraitAriaChecked, value = ValFalse)]
+
+    thumb off = Elements::disabled (Elements::marked (Elements::part (TagSpan, SlotSwitchThumb, [], []), keeper (), On, Unspoken, checkedTrait (), uncheckedTrait ()), off)
+
+    build (props, label, start, off) =
+        base = Elements::named (Elements::part (TagSpan, SlotSwitch, Elements::orElse (props, usual ()), [thumb off]), SwitchRole, label)
+        kept = Elements::keeping (base, keeper (), start)
+        clickable = Elements::pressing (kept, keeper (), Flip, On)
+        Elements::disabled (Elements::marked (clickable, keeper (), On, Selected, onTraits (), offTraits ()), off)
+
+    (** `<Switch size>`: starts off and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switches::root ([], "Airplane Mode")).role
+    ```
+
+    ```output
+    SwitchRole
+    ```
+    *)
+    export root (props, label) = build (props, label, [], false)
+
+    (** `<Switch defaultChecked size>`: starts on and flips when pressed.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switches::checked ([shadcn_ui::Switches::sm ()], "Airplane Mode")).role
+    ```
+
+    ```output
+    SwitchRole
+    ```
+    *)
+    export checked (props, label) = build (props, label, [On], false)
+
+    (** `<Switch disabled size>`: a disabled switch whose thumb is disabled too.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Switches::disabled ([], "Disabled")).facts.disabled
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export disabled (props, label) = build (props, label, [], true)

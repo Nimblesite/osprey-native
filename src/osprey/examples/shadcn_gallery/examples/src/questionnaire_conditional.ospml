@@ -1,0 +1,32 @@
+// Upstream's examples/base/questionnaire-conditional.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
+
+(** An execution plan with an environment question for cloud runs. *)
+module QuestionnaireConditional
+    cloudIds () = [30, 40, 50]
+    approvalIds () = [60, 70, 80]
+
+    runtime () = QuestionnaireSteps::page (1, "Where should the agent run?", Some(value = "Cloud runs add an environment question to this flow."), QuestionnaireSteps::choices (1, [10, 20], ["Local workspace", "Cloud workspace"]), true, [QuestionnaireSteps::next ()])
+
+    environment () = QuestionnaireSteps::page (2, "Which cloud environment should it use?", None, QuestionnaireSteps::choices (2, cloudIds (), ["Preview", "Staging", "Isolated sandbox"]), true, [QuestionnaireSteps::back (), QuestionnaireSteps::next ()])
+
+    approval () = QuestionnaireSteps::page (3, "When should the agent request approval?", None, QuestionnaireSteps::choices (3, approvalIds (), ["Before writing files", "Before running commands", "Only for sensitive actions"]), true, [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Save execution plan"])
+
+    saved () =
+        cloud = QuestionnaireSteps::summary (2, "Environment", cloudIds (), ["preview", "staging", "isolated"])
+        Questionnaire::notification ("Execution plan saved", [
+            QuestionnaireSteps::summary (1, "Runtime", [10, 20], ["local", "cloud"]),
+            cloud(absent = "Not applicable"),
+            QuestionnaireSteps::summary (3, "Approval", approvalIds (), ["writes", "commands", "sensitive"])
+        ])
+
+    (** What the example shows. *)
+    export view () =
+        forCloud = Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))
+        conditionalStep = Questionnaire::singleQuestion (2, true, cloudIds ())
+        questions = [Questionnaire::singleQuestion (1, true, [10, 20]), conditionalStep(condition = forCloud), Questionnaire::singleQuestion (3, true, approvalIds ())]
+        local = shadcn_ui::QuestionnaireAnswer(question = 1, response = shadcn_ui::QuestionnaireSelected(choices = [10]))
+        QuestionnaireSteps::guided (questions, 1, [local], [Questionnaire::currentProgress (), runtime (), environment (), approval (), saved ()])

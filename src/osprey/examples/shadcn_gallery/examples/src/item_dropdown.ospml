@@ -1,0 +1,29 @@
+// Upstream's examples/base/item-dropdown.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Item
+import shadcn_ui::Menus
+
+(** Upstream's `item-dropdown`. *)
+module ItemDropdown
+    one (person : SampleMember) = Menus::item shadcn_ui::MenuDropdown ([], [
+        Elements::styled (Item::root ([Item::xs ()], [
+            Item::media ([], [ItemSamples::memberAvatar (person, "size-[--spacing(6.5)]")]),
+            Elements::styled (Item::content [
+                Item::title [Elements::said person.username],
+                Elements::styled (Item::description [Elements::said person.email], "leading-none")
+            ], "gap-0")
+        ]), "w-full p-2")
+    ])
+
+    (** What the example shows. *)
+    export view () = Menus::root shadcn_ui::MenuDropdown [
+        DropdownMenu::trigger (Button::root ([Button::outline ()], [
+            Elements::said "Select",
+            Elements::icon (shadcn_ui::IconChevronDown, "")
+        ])),
+        DropdownMenu::aligned (shadcn_ui::AtEnd, "w-48", [Menus::group shadcn_ui::MenuDropdown (mapList (ItemSamples::members (), one))])
+    ]

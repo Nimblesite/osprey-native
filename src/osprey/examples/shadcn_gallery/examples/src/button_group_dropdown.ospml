@@ -1,0 +1,33 @@
+// Upstream's examples/base/button-group-dropdown.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::ButtonGroup
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Menus
+
+(** Upstream's `button-group-dropdown`. *)
+module ButtonGroupDropdown
+    (** The chevron button that opens the menu. *)
+    chevron () = DropdownMenu::trigger (Elements::styled (Button::iconed ([Button::outline ()], shadcn_ui::IconChevronDown, "Conversation actions"), "pl-2!"))
+
+    (** The conversation menu, standing at the end of its trigger. *)
+    menu () = DropdownMenu::aligned (shadcn_ui::AtEnd, "w-44", [
+        Menus::group shadcn_ui::MenuDropdown [
+            DropdownMenuSamples::icon (shadcn_ui::IconVolumeOff, "Mute Conversation"),
+            DropdownMenuSamples::icon (shadcn_ui::IconCheck, "Mark as Read"),
+            DropdownMenuSamples::icon (shadcn_ui::IconTriangleAlert, "Report Conversation"),
+            DropdownMenuSamples::icon (shadcn_ui::IconUserRoundX, "Block User"),
+            DropdownMenuSamples::icon (shadcn_ui::IconShare, "Share Conversation"),
+            DropdownMenuSamples::icon (shadcn_ui::IconCopy, "Copy Conversation")
+        ],
+        Menus::separator shadcn_ui::MenuDropdown,
+        Menus::group shadcn_ui::MenuDropdown [DropdownMenuSamples::destructiveIcon (shadcn_ui::IconTrash, "Delete Conversation")]
+    ])
+
+    (** What the example shows. *)
+    export view () = ButtonGroup::root ([], [
+    Button::says ([Button::outline ()], "Follow"),
+    Menus::root shadcn_ui::MenuDropdown [chevron (), menu ()]
+    ])

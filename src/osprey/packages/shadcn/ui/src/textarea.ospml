@@ -1,0 +1,32 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/textarea.tsx`.
+namespace shadcn_ui
+
+(** A multi-line text input control. *)
+module Textarea
+    (** `<Textarea placeholder>`: an empty textarea showing a placeholder hint.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Textarea::root ("Message", "Type your message here.")).tag
+    ```
+
+    ```output
+    TagArea
+    ```
+    *)
+    export root (label, placeholder) = Elements::entry (TagArea, SlotTextarea, [], EntryRole, label, placeholder, true)
+
+    (** `<Textarea defaultValue>`: a textarea showing an entered value.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Textarea::filled ("Bio", "Hello")).facts.hint
+    ```
+
+    ```output
+    false
+    ```
+    *)
+    export filled (label, value) = Elements::entry (TagArea, SlotTextarea, [], EntryRole, label, value, false)

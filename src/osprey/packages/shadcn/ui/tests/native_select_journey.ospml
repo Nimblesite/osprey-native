@@ -1,0 +1,102 @@
+// [SHADCN-COMPONENTS] Exercise uncontrolled and controlled NativeSelect menus and typed option actions through Mounting.
+namespace shadcnuitests
+
+import shadcn_ui::Calendar
+import shadcn_ui::Elements
+import shadcn_ui::Living
+import shadcn_ui::Mounting
+import shadcn_ui::NativeSelect
+
+module NativeSelectJourney
+    setting theme = ChartJourney::settingOf (theme, 640.0, 480.0)
+
+    window () = ChartJourney::areaOf (640.0, 480.0)
+
+    controlNamed (mounted, want) = match filterList (Mounting::controls mounted, \(one : ui::Accessible) => one.accessLabel == want)
+        [found, ..._] => Some(value = found)
+        [] => None
+
+    click (mounted, label) = match controlNamed (mounted, label)
+        None =>
+            expect (label, "a visible mounted control")
+            mounted
+        Some hit => ChartJourney::tapControl (mounted, window (), hit)
+
+    stepClick (mounted, label, overCount) =
+        next = click (mounted, label)
+        expect (length next.over, overCount)
+        next
+
+    hasControl (mounted, label, present) = expect (controlNamed (mounted, label) != None, present)
+
+    uncontrolled theme =
+        prompt = "Select department"
+        backend = "Backend"
+        picker = NativeSelect::root ([], [
+            NativeSelect::option ("", prompt),
+            NativeSelect::optGroup ("Engineering", [
+                NativeSelect::option ("frontend", "Frontend"),
+                NativeSelect::option ("backend", backend)
+            ])
+        ])
+        start = Mounting::begun (setting theme, "Select", picker, 20.0, 20.0, 240.0)
+        expect (length start.over, 0)
+        hasControl (start, prompt, true)
+        opened = stepClick (start, prompt, 1)
+        expect (length (Mounting::above (opened, 100)) > 0, true)
+        hasControl (opened, backend, true)
+        picked = stepClick (opened, backend, 0)
+        hasControl (picked, backend, true)
+        reopened = stepClick (picked, backend, 1)
+        shown = Living::shown (reopened.memory, reopened.root)
+        expect (length (Living::afloat shown), 1)
+        // Disabled select is not exposed as an interactive control and ignores pointer presses.
+        offLabel = "Disabled"
+        off = NativeSelect::disabled ([], [NativeSelect::option ("", offLabel), NativeSelect::option ("a", "Alpha")])
+        offStart = Mounting::begun (setting theme, "Off", off, 20.0, 20.0, 240.0)
+        hasControl (offStart, offLabel, false)
+        offClicked = ChartJourney::tapPoint (offStart, window (), 80.0, 36.0)
+        expect (length offClicked.over, 0)
+
+    face label = Elements::plain (shadcn_ui::TagSpan, "flex h-6 items-center gap-1 pr-1 pl-1.5 text-sm font-medium", [Elements::said label])
+
+    controlled theme =
+        page = Calendar::pageKeeper ()
+        monthLabel = "Choose the Month"
+        yearLabel = "Choose the Year"
+        february = "February"
+        y2027 = "2027"
+        y2028 = "2028"
+        jan = shadcn_ui::CalendarDate(year = 2027, month = 1, day = 1)
+        feb = shadcn_ui::CalendarDate(year = 2027, month = 2, day = 1)
+        nextYear = shadcn_ui::CalendarDate(year = 2028, month = 2, day = 1)
+        monthSelect = NativeSelect::controlled ([NativeSelect::sm ()], monthLabel, "Jan", false, false, [
+            NativeSelect::actionOption ("January", page, shadcn_ui::CalendarPage(first = jan)),
+            NativeSelect::actionOption (february, page, shadcn_ui::CalendarPage(first = feb))
+        ])
+        yearSelect = NativeSelect::dropdown (yearLabel, y2027, "rounded-(--cell-radius) border border-input", "", face y2027, false, [
+            NativeSelect::actionOption (y2027, page, shadcn_ui::CalendarPage(first = feb)),
+            NativeSelect::actionOption (y2028, page, shadcn_ui::CalendarPage(first = nextYear))
+        ])
+        pair = Elements::keeping (Elements::box ("flex items-center gap-2", [monthSelect, yearSelect]), page, [shadcn_ui::CalendarPage(first = jan)])
+        start = Mounting::begun (setting theme, "Caption", pair, 20.0, 20.0, 320.0)
+        expect (length start.over, 0)
+        match controlNamed (start, yearLabel)
+            Some yearHit => expect (yearHit.accessHeight, 24.0)
+            None => expect ("missing", "year dropdown")
+        monthOpen = stepClick (start, monthLabel, 1)
+        hasControl (monthOpen, february, true)
+        hasControl (monthOpen, y2028, false)
+        febPicked = stepClick (monthOpen, february, 0)
+        expect (length (filterList (febPicked.memory, \kept => structuralEquals (kept.values, [shadcn_ui::CalendarPage(first = feb)]))), 1)
+        yearOpen = stepClick (febPicked, yearLabel, 1)
+        hasControl (yearOpen, y2028, true)
+        yearPicked = stepClick (yearOpen, y2028, 0)
+        expect (length (filterList (yearPicked.memory, \kept => structuralEquals (kept.values, [shadcn_ui::CalendarPage(first = nextYear)]))), 1)
+
+    (** Exercises uncontrolled and controlled NativeSelect menus in a real mounted scene. *)
+    export run () = match shadcn::Themes::standard design::Light
+        Error message => expect (message, "a standard theme")
+        Success theme =>
+            uncontrolled theme
+            controlled theme

@@ -1,0 +1,38 @@
+// Upstream's examples/base/questionnaire-progress.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
+
+(** A pull request plan with a four-step progress indicator. *)
+module QuestionnaireProgress
+    buttons current =
+        Questionnaire::actions (if current == 1 => [QuestionnaireSteps::next ()] else if current == 4 => [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Finish plan"] else [QuestionnaireSteps::back (), QuestionnaireSteps::next ()])
+
+    step (key, text, options) =
+        item = Questionnaire::item [Questionnaire::title [Elements::said text], Questionnaire::choices options, Questionnaire::validation ()]
+        progress = QuestionnaireSteps::segmentedProgress (key, 4, "Checkpoint ${key} of 4")
+        Questionnaire::panel (Elements::group [progress, item, buttons key], key)
+
+    scopes () = step (1, "How large is the change?", [Questionnaire::choiceFor (1, 10, "Small patch"), Questionnaire::choiceFor (1, 20, "Feature-sized change"), Questionnaire::choiceFor (1, 30, "Cross-package change")])
+
+    commits () = step (2, "How should commits be organized?", [Questionnaire::choiceFor (2, 40, "Single commit"), Questionnaire::choiceFor (2, 50, "Logical commits"), Questionnaire::choiceFor (2, 60, "Squash before review")])
+
+    tests () = step (3, "Which tests should run?", [Questionnaire::choiceFor (3, 70, "Targeted tests"), Questionnaire::choiceFor (3, 80, "Package suite"), Questionnaire::choiceFor (3, 90, "Full workspace")])
+
+    delivery () = step (4, "How should the work be delivered?", [Questionnaire::choiceFor (4, 100, "Patch only"), Questionnaire::choiceFor (4, 110, "Committed locally"), Questionnaire::choiceFor (4, 120, "Push a review branch")])
+
+    saved () =
+        value = Questionnaire::summaryChoice
+        Questionnaire::notification ("Pull request plan ready", [
+            Questionnaire::summaryField (1, "Scope", [value (10, "small"), value (20, "medium"), value (30, "large")]),
+            Questionnaire::summaryField (2, "Commits", [value (40, "single"), value (50, "logical"), value (60, "squash")]),
+            Questionnaire::summaryField (3, "Tests", [value (70, "targeted"), value (80, "package"), value (90, "workspace")]),
+            Questionnaire::summaryField (4, "Delivery", [value (100, "patch"), value (110, "commit"), value (120, "branch")])
+        ])
+
+    (** What the example shows. *)
+    export view () =
+        questions = [Questionnaire::singleQuestion (1, true, [10, 20, 30]), Questionnaire::singleQuestion (2, true, [40, 50, 60]), Questionnaire::singleQuestion (3, true, [70, 80, 90]), Questionnaire::singleQuestion (4, true, [100, 110, 120])]
+        QuestionnaireSteps::guided (questions, 1, [], [scopes (), commits (), tests (), delivery (), saved ()])

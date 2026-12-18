@@ -1,0 +1,124 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/slider.tsx`.
+namespace shadcn_ui
+
+(** A control for choosing one or more values along a range. *)
+module Slider
+    orientTraits vertical = if vertical => [
+        Trait(name = TraitDataVertical, value = ValPresent),
+        Trait(name = TraitDataOrientation, value = ValVertical)] else [
+        Trait(name = TraitDataHorizontal, value = ValPresent),
+        Trait(name = TraitDataOrientation, value = ValHorizontal)]
+
+    decorate (one, vertical, off) =
+        oriented = foldList (orientTraits vertical, one, \(el, t : Trait) => Elements::so (el, t.name, t.value))
+        Elements::disabled (oriented, off)
+
+    clamp (v, lo, hi) = if
+        v < lo => lo
+        v > hi => hi
+        else => v
+
+    ratio (v, lo, hi) = if hi <= lo => 0.0 else (clamp (v, lo, hi) - lo) / (hi - lo)
+
+    minVal (xs : List<float>, cur) = match xs
+        [] => cur
+        [h, ...t] => minVal (t, if h < cur => h else cur)
+
+    maxVal (xs : List<float>, cur) = match xs
+        [] => cur
+        [h, ...t] => maxVal (t, if h > cur => h else cur)
+
+    calcExpr (share, px) =
+        pct = share * 100.0
+        if
+            px > 0.0 => "[calc(${pct}%+${px}px)]"
+            px < 0.0 => "[calc(${pct}%-${0.0 - px}px)]"
+            else => "[${pct}%]"
+
+    edgeExpr r = calcExpr (r, 6.0 - 12.0 * r)
+
+    spanExpr (r1, r2) = calcExpr (r2 - r1, -12.0 * (r2 - r1))
+
+    rangeClasses (values, lo, hi, vertical) = match values
+        [] => if vertical => "absolute inset-x-0 bottom-0 h-0" else "relative start-0 w-0"
+        [v] =>
+            len = edgeExpr (ratio (v, lo, hi))
+            if vertical => "absolute inset-x-0 bottom-0 h-${len}" else "absolute start-0 w-${len}"
+        [h, ...t] =>
+            r1 = ratio (minVal (t, h), lo, hi)
+            r2 = ratio (maxVal (t, h), lo, hi)
+            pos = edgeExpr r1
+            len = spanExpr (r1, r2)
+            if vertical => "absolute inset-x-0 bottom-${pos} h-${len}" else "relative start-${pos} w-${len}"
+
+    rangeBox (values, lo, hi, vertical, off) =
+        pos = rangeClasses (values, lo, hi, vertical)
+        decorate (Elements::styled (Elements::part (TagDiv, SlotSliderRange, [], []), pos), vertical, off)
+
+    thumbAt (v, lo, hi, vertical, off) =
+        edge = edgeExpr (ratio (v, lo, hi))
+        pos = if vertical => "absolute left-1/2 bottom-${edge} -translate-x-1/2 translate-y-1/2" else "absolute top-1/2 start-${edge} -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2"
+        raw = Elements::entry (TagInput, SlotSliderThumb, [], SliderRole, "", "", false)
+        input = Elements::disabled (Elements::styled (raw(slots = []), "size-full -m-px overflow-hidden border-0"), off)
+        decorate (Elements::styled (Elements::part (TagSpan, SlotSliderThumb, [], [input]), pos), vertical, off)
+
+    build (values, lo, hi, vertical, off) =
+        track = decorate (Elements::part (TagDiv, SlotSliderTrack, [], [rangeBox (values, lo, hi, vertical, off)]), vertical, off)
+        thumbs = mapList (values, \v => thumbAt (v, lo, hi, vertical, off))
+        // Upstream writes the track before the thumbs, and the tree is read in that order.
+        control = decorate (Elements::part (TagDiv, SlotSliderControl, [], listConcat [track] thumbs), vertical, off)
+        decorate (Elements::named (Elements::part (TagDiv, SlotSlider, [], [control]), OtherRole, ""), vertical, off)
+
+    (** Horizontal `<Slider defaultValue min max>`.
+
+    # Examples
+
+    ```osprey
+    show () =
+        print (shadcn_ui::Slider::root ([75.0], 0.0, 100.0)).role
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export root (values, lo, hi) = build (values, lo, hi, false, false)
+
+    (** Disabled horizontal `<Slider disabled defaultValue min max>`.
+
+    # Examples
+
+    ```osprey
+    show () =
+        print (shadcn_ui::Slider::disabled ([50.0], 0.0, 100.0)).facts.disabled
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export disabled (values, lo, hi) = build (values, lo, hi, false, true)
+
+    (** Vertical `<Slider orientation="vertical" defaultValue min max>`.
+
+    # Examples
+
+    ```osprey
+    show () =
+        print (shadcn_ui::Slider::vertical ([50.0], 0.0, 100.0)).role
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    OtherRole
+    ```
+    *)
+    export vertical (values, lo, hi) = build (values, lo, hi, true, false)

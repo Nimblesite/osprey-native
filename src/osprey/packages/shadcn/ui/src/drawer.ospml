@@ -1,0 +1,70 @@
+// [SHADCN-COMPONENTS] Upstream's base/ui/drawer.tsx, laid out over the window.
+namespace shadcn_ui
+
+(** A panel which opens from a window edge. *)
+module Drawer
+    keeper () = Nearest(part = ComponentDrawer)
+
+    vertical side = side == Above || side == Below
+
+    direction side = match side
+        Above => ValUp
+        Below => ValDown
+        Before => ValLeft
+        Beyond => ValRight
+
+    edge side = match side
+        Above => "inset-x-0 top-0 max-h-[calc(100dvh-6rem)]"
+        Below => "inset-x-0 bottom-0 max-h-[calc(100dvh-6rem)]"
+        Before => "inset-y-0 left-0 w-3/4 sm:w-96"
+        Beyond => "inset-y-0 right-0 w-3/4 sm:w-96"
+
+    popup (side, classes, kids) =
+        layout = if vertical side => "flex flex-col" else "flex flex-row"
+        named = Elements::titled (Slots::div (SlotDrawerPopup, kids), SlotDrawerTitle)
+        frame = Elements::styled (named, "fixed group/drawer-popup min-h-0 m-(--drawer-inset) ${layout} ${edge side} ${classes}")
+        painted = Elements::dressed (frame, [CnDrawerPopup])
+        axis = Elements::so (painted, TraitDataSwipeAxis, if vertical side => ValY else ValX)
+        Elements::so (axis, TraitDataSwipeDirection, direction side)
+
+    inside kids = Slots::div (SlotDrawerContent, kids)
+
+    viewport (modal, panel) =
+        base = Elements::part (TagDiv, SlotDrawerViewport, [], [panel])
+        Elements::so (base, TraitDataModal, if modal => ValTrue else ValFalse)
+
+    backdrop () = Elements::part (TagDiv, SlotDrawerOverlay, [], [])
+
+    surface (place, side, modal, showGrip, classes, kids) =
+        grip = if showGrip => [Elements::part (TagDiv, SlotDrawerSwipeHandle, [], [])] else []
+        placed = viewport (modal, popup (side, classes, listAppend grip (inside kids)))
+        layers = if modal => [backdrop (), placed] else [placed]
+        portal = Elements::part (TagDiv, SlotDrawerPortal, [], layers)
+        Elements::floating (portal, keeper (), place)
+
+    (** Shows the drawer's panel at `side`, with a backdrop when `modal`.
+    # Examples
+    ```osprey
+    one = Drawer::panel (Below, true, true, "", [Modals::title ModalDrawer [Elements::said "Filters"]])
+    print "${length one.kids} ${listContains one.slots SlotDrawerPortal}"
+    ```
+    ```output
+    2 true
+    ```
+    *)
+    export panel (side, modal, showGrip, classes, kids) = surface (Covering, side, modal, showGrip, classes, kids)
+
+    (** A drawer whose controls stay open when a person presses outside it.
+    # Examples
+    ```osprey
+    one = Drawer::persistent (Beyond, false, false, "", [Modals::title ModalDrawer [Elements::said "Tools"]])
+    persistent = match one.floats
+        Some above => above.place == Insistent
+        None => false
+    print persistent
+    ```
+    ```output
+    true
+    ```
+    *)
+    export persistent (side, modal, showGrip, classes, kids) = surface (Insistent, side, modal, showGrip, classes, kids)

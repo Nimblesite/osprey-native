@@ -1,0 +1,24 @@
+// Upstream's examples/base/code-block-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-demo`. *)
+module CodeBlockDemo
+    systemLine () = "You are a helpful assistant. Answer in one short paragraph."
+
+    (** The button that downloads the code as a file. *)
+    downloadButton () = Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconDownload, "Download")
+
+    (** What the example shows. *)
+    export view () =
+        block = CodeBlock::root ([], [
+            CodeBlock::header [
+                CodeBlock::title (Elements::withIcon (shadcn_ui::IconFileCode, "app/api/chat/route.ts")),
+                CodeBlock::actions [CodeBlock::wrapButton (), downloadButton (), CodeBlock::copyButton (CodeSamples::streamRouteCode (systemLine ()))]
+            ],
+            CodeBlock::wrapContent (CodeBlock::numbered (CodeSamples::streamRouteLines (true, systemLine ())))
+        ])
+        CodeBlock::withWrapping (Elements::box ("w-full max-w-lg", [block]), false)

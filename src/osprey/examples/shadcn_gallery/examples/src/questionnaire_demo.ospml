@@ -1,0 +1,52 @@
+// Upstream's examples/base/questionnaire-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+import shadcn_ui::QuestionnaireSteps
+
+(** Upstream's `questionnaire-demo`: a direction with a free-text answer, many progress signals, then a timing. *)
+module QuestionnaireDemo
+    questions () = [
+        QuestionnaireSteps::question (1, true, false, true, [10, 20, 30]),
+        QuestionnaireSteps::question (2, false, true, false, [40, 50, 60, 70]),
+        QuestionnaireSteps::question (3, true, false, false, [80, 90, 100])
+    ]
+
+    way (letter, value, label, notes) =
+        words = [TypographySamples::spanStyled ("font-medium", label), TypographySamples::spanStyled ("text-muted-foreground", notes)]
+        QuestionnaireSteps::bound (false, 1, letter, value, words)
+
+    boundPlain (many, q, letter, value, label) = QuestionnaireSteps::bound (many, q, letter, value, [Elements::said label])
+
+    page (number, one, buttons) =
+        Questionnaire::panel (Elements::group [Questionnaire::progress (number, 3), one, Questionnaire::actions buttons], number)
+
+    direction () = page (1, QuestionnaireSteps::item ("What should the agent build next?", "Choose a direction or describe another task.", [
+        way ("A", 10, "Tool call timeline", "Show what the agent ran and what came back."),
+        way ("B", 20, "Approval checkpoints", "Ask before sensitive or destructive actions."),
+        way ("C", 30, "Sub-agent handoffs", "Make delegated work and results easier to follow."),
+        Questionnaire::input ("Another agent feature", "Describe another feature…")
+    ]), [QuestionnaireSteps::nextNamed "Next"])
+
+    signals () = page (2, QuestionnaireSteps::item ("What should every progress update include?", "Select all that apply, or skip this question.", [
+        boundPlain (true, 2, "A", 40, "Progress"),
+        boundPlain (true, 2, "B", 50, "Decisions"),
+        boundPlain (true, 2, "C", 60, "Risks"),
+        boundPlain (true, 2, "D", 70, "Next step")
+    ]), [QuestionnaireSteps::back (), QuestionnaireSteps::skip (), QuestionnaireSteps::nextNamed "Next"])
+
+    begins () = page (3, QuestionnaireSteps::item ("When should work begin?", "Choose when the agent should begin the work.", [
+        boundPlain (false, 3, "A", 80, "Start now"),
+        boundPlain (false, 3, "B", 90, "Next development cycle"),
+        boundPlain (false, 3, "C", 100, "Add it to the backlog")
+    ]), [QuestionnaireSteps::back (), QuestionnaireSteps::submit "Save plan"])
+
+    saved () = Questionnaire::notification ("Agent plan saved", [
+        QuestionnaireSteps::summary (1, "Direction", [10, 20, 30], ["tool-calls", "approvals", "handoffs"]),
+        QuestionnaireSteps::summary (2, "Progress signals", [40, 50, 60, 70], ["progress", "decisions", "risks", "next-step"]),
+        QuestionnaireSteps::summary (3, "Timing", [80, 90, 100], ["now", "next-cycle", "backlog"])
+    ])
+
+    (** What the example shows. *)
+    export view () = QuestionnaireSteps::guided (questions (), 1, [], [direction (), signals (), begins (), saved ()])

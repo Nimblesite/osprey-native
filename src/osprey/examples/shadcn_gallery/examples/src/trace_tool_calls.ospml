@@ -1,0 +1,13 @@
+// Upstream's examples/base/trace-tool-calls.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Trace
+
+(** Upstream's `trace-tool-calls`. *)
+module TraceToolCalls
+    (** Send the scripted question and show the answer's running tool call. *)
+    export view () = Trace::conversation ("Send message", "Which package managers are installed?", Trace::running [
+        Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
+        Trace::title [Elements::said "Running", Elements::said " ", Elements::said "node --version"]
+    ])

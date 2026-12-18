@@ -1,0 +1,38 @@
+// Upstream's examples/base/message-scroller-scrollable.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Card
+import shadcn_ui::Elements
+import shadcn_ui::MessageScroller
+
+(** Upstream's `message-scroller-scrollable`. *)
+module MessageScrollerScrollable
+    checkpoint number = if number % 2 == 1 =>
+        MessageScrollerDemo::sayTurn (true, ["Review scroll checkpoint ${number}."])
+    else MessageScrollerDemo::sayTurn (false, [
+        "Checkpoint ${number} is synced. The scrollable hook updates as the viewport moves.",
+        "When the reader is at the first message, the footer should only point them down. Once they move into the middle of the transcript, it should explain that both directions are available.",
+        "At the latest message, the footer should switch again and only point them back up."
+    ])
+
+    (** The transcript of twelve turns, each person's turn an anchor, opened at its start. *)
+    transcript () =
+        messages = mapList (range (1, 13) |> toList, checkpoint)
+        contents = Elements::styled (MessageScroller::content messages, "gap-4 p-(--card-spacing)")
+        MessageScroller::provider [
+            MessageScroller::root [MessageScroller::viewport [contents], MessageScroller::scrollButton true]
+        ]
+
+    (** What the example shows: a footer that says which way the reader can scroll. *)
+    export view () = Elements::box ("mx-auto flex w-full max-w-sm flex-col gap-4", [
+        MessageScrollerDemo::headedCard (
+            "Scroll Status",
+            "Where the reader can go scroll to based on current scroll position.",
+            transcript (),
+            [Elements::styled (Card::footer [Elements::said "You can scroll both ways."], "justify-center border-t text-center text-sm text-muted-foreground")],
+            "h-140 w-full gap-0 overflow-hidden"
+        ),
+        Elements::box ("px-0.5 text-center text-xs text-muted-foreground", [
+            Elements::said "Scroll the transcript to see the footer update."
+        ])
+    ])

@@ -33,7 +33,7 @@ switchedFalse = "switched:false"
 nativeAction = "Native action"
 
 // The fixture document, handed to `work`, or `refused` when it will not load.
-loaded (work, refused) = match MachineDocs::load (readFile "src/osprey/packages/uitest/tests/fixture.machine.json" ?: "")
+loaded (work, refused) = match MachineDocs::load (readFile "fixture.machine.json" ?: "")
     Success machine => work machine
     Error problem => refused problem
 
@@ -155,18 +155,20 @@ tapAct = ui::Tap(action = 1)
 flagAct = ui::FlagInput(action = 1)
 choiceAct = ui::ChoiceInput(action = 1)
 textAct = ui::TextInput(action = 1)
-sizeAct = ui::SizeInput(action = 1)
-placeAct = ui::PlaceInput(action = 1)
-strokeAct = ui::StrokeInput(action = 1)
 lassoAct = ui::LassoInput(action = 1)
 sceneAct = ui::SceneInput(action = 1)
 
-meaningCases () = [
-{ binding = tapAct, words = "ignored", want = "act" }, { binding = flagAct, words = "true", want = "switched:true" }, { binding = flagAct, words = "yes", want = switchedFalse },
-{ binding = choiceAct, words = "two \"quoted\"", want = "entered:two \"quoted\"" }, { binding = textAct, words = "Zoë", want = "entered:Zoë" }, { binding = sizeAct, words = "junk", want = "sized:260" },
-{ binding = sizeAct, words = "99999", want = "sized:640" }, { binding = placeAct, words = "-4", want = "sized:0" }, { binding = placeAct, words = "12", want = "sized:12" },
-{ binding = strokeAct, words = "1,2", want = "A board control was sent a value of the wrong kind" }, { binding = lassoAct, words = "0,2", want = "A lasso control was sent a value of the wrong kind" }, { binding = sceneAct, words = "", want = "A scene control was sent a value of the wrong kind" },
-]
+meaning (binding, words, want) = { binding = binding, words = words, want = want }
+
+meaningCases () =
+    sizeAct = ui::SizeInput(action = 1)
+    placeAct = ui::PlaceInput(action = 1)
+    [
+    meaning (tapAct, "ignored", "act"), meaning (flagAct, "true", "switched:true"), meaning (flagAct, "yes", switchedFalse),
+    meaning (choiceAct, "two \"quoted\"", "entered:two \"quoted\""), meaning (textAct, "Zoë", "entered:Zoë"), meaning (sizeAct, "junk", "sized:260"),
+    meaning (sizeAct, "99999", "sized:640"), meaning (placeAct, "-4", "sized:0"), meaning (placeAct, "12", "sized:12"),
+    meaning (ui::StrokeInput(action = 1), "1,2", "A board control was sent a value of the wrong kind"), meaning (lassoAct, "0,2", "A lasso control was sent a value of the wrong kind"), meaning (sceneAct, "", "A scene control was sent a value of the wrong kind"),
+    ]
 
 // The scene inputs a control reads, their numbers in scene units, and the message each means.
 sceneCases () = [
@@ -310,13 +312,15 @@ retiredItem (label) =
     offering ([label], false)
     choiceShown ()
 
-// Dragging the slider to a row's fraction of its width leaves it reading the row's want.
-levelAt row =
-    tapAt ("Level", row.fraction)
-    levelled row.want
+// Dragging the slider to `fraction` of its width leaves it reading `fraction`.
+levelAt fraction =
+    tapAt ("Level", fraction)
+    levelled fraction
     machine = Drive::holding driven
-    expect (Drive::numberNear (machine, "level", row.want + 0.0000001), true)
-    expect (Drive::numberNear (machine, "level", row.want - 0.00001), false)
+    expect (Drive::numberNear (machine, "level", fraction + 0.0000001), true)
+    expect (Drive::numberNear (machine, "level", fraction - 0.00001), false)
+
+expectCleanSurface () = expect (driven.drivenSurface.surfaceProblem, "")
 
 // The slider's reading off the driven view.
 levelled want = expect (levelOf (elements ()), want)
@@ -343,18 +347,18 @@ test ("a resident fixture is driven by labels, pointers, completions, lifecycle 
     expect (length driven.drivenSurface.surfaceBound > 0, true)
     expect (length driven.drivenSeen.renderedCurves, 1)
     curve = listGet driven.drivenSeen.renderedCurves 0 ?: []
-    curveAt = \spot => expect (listGet curve spot.at ?: 0.0, spot.want)
-    forEachList ([{ at = 0, want = 10.0 }, { at = 1, want = 20.0 }, { at = 2, want = 110.0 }, { at = 3, want = 80.0 }], curveAt)
+    expect (join (mapList ([0, 1, 2, 3], \i => "${listGet curve i ?: 0.0}")) ",", "10.0,20.0,110.0,80.0")
     letteredOver (lettersIn, ["Hello", "Choice "], ["Missing lettering"])
-    forEachList ([{ names = ["Menu", "Level"], want = true }, { names = ["Dismiss"], want = false }], \row => offering (row.names, row.want))
+    offering (["Menu", "Level"], true)
+    offering (["Dismiss"], false)
     tap "Press"
     letteredOver (lettersIn, ["Pressed"], ["Hello"])
     forEachList ([true, false, true], \dark =>
         post (\d => Drive::appearance (d, dark))
         expect (driven.drivenSurface.surfaceSession.sessionContext.hostDark, dark)
-        expect (driven.drivenSurface.surfaceProblem, "")
+        expectCleanSurface ()
         expect (lettersIn "Pressed", true))
-    forEachList ([{ fraction = 0.0, want = 0.0 }, { fraction = 0.5, want = 0.5 }, { fraction = 1.0, want = 1.0 }, { fraction = 0.75, want = 0.75 }], levelAt)
+    forEachList ([0.0, 0.5, 1.0, 0.75], levelAt)
     tap "Menu"
     offering (oneTwoThreeNames, true)
     reading (oneTwoThreeNames, lettersIn, true)
@@ -369,7 +373,7 @@ test ("a resident fixture is driven by labels, pointers, completions, lifecycle 
     tick 0.25
     // A key over the canvas reaches the machine, which binds no key: nothing changes and nothing is refused.
     post (\d => Drive::key (d, "space", true))
-    expect (driven.drivenSurface.surfaceProblem, "")
+    expectCleanSurface ()
     levelled 0.75
     expect ((Drive::holding driven).machineFault, "")
     completed "/music/a \"b\".mp3"
@@ -461,6 +465,8 @@ probeSeen held = Read::seen (Surfaces::seen (held, probeProgram ()), held.surfac
 
 probeTouch (kind, ordinal, words, down) = ui::Touch(touchNow = 2, touchKind = kind, touchOrdinal = ordinal, touchWords = words, touchDetail = "", touchX = 0.0, touchY = 0.0, touchDown = down, touchShift = false)
 
+probeStore (held, want) = expect (join held.surfaceSession.sessionStore "|", want)
+
 test ("a scene's glyphs, lettering and paths read back typed, and keys and asks cross through the quiet host", \() => ui::Runtime::checked (\() =>
     opened = ui::Views::quiet (\() => ui::Hosting::opened (Surfaces::idle [], probeProgram (), 1, 0, "macos", "", false))
     seen = probeSeen opened
@@ -469,11 +475,11 @@ test ("a scene's glyphs, lettering and paths read back typed, and keys and asks 
     expect (seen.renderedOrdinal, 0)
     expect (listGet seen.renderedScenes 0 ?: 0 - 1, 0)
     keyed = probeSent (probeSent (opened, probeTouch (ui::Hosting::key, 0, "space", true)), probeTouch (ui::Hosting::key, 0, "space", false))
-    expect (join keyed.surfaceSession.sessionStore "|", "key space true|key space false")
+    probeStore (keyed, "key space true|key space false")
     ask = (Seen::control (probeSeen keyed, "Ask")).controlOrdinal
     expect (ask, 1)
     asked = probeSent (keyed, probeTouch (ui::Hosting::control, ask, "", false))
-    expect (join asked.surfaceSession.sessionStore "|", "key space true|key space false|asked")
+    probeStore (asked, "key space true|key space false|asked")
     expect (join (probeSeen asked).renderedRequests ",", "choose-folder")
     expect (length asked.surfaceAsked, 1)))
 
@@ -495,5 +501,5 @@ test ("a resident fixture is driven by labels, pointers, completions, lifecycle 
     levelled 0.25
     reading (["Pressed"], lettersIn, true)
     tick 0.5
-    expect (driven.drivenSurface.surfaceProblem, "")
+    expectCleanSurface ()
     levelled 0.25)))

@@ -1,0 +1,32 @@
+// Upstream's examples/base/popover-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Popover
+
+(** A side a popover opens on, and its Arabic word. *)
+type Placed =
+    side : shadcn_ui::Side
+    word : String
+
+(** Upstream's `popover-rtl`, in Arabic. *)
+module PopoverRtl
+    (** Upstream's `physicalSides`: left, top, bottom and right. *)
+    physical () = [Placed(side = shadcn_ui::Before, word = "يسار"), Placed(side = shadcn_ui::Above, word = "أعلى"), Placed(side = shadcn_ui::Below, word = "أسفل"), Placed(side = shadcn_ui::Beyond, word = "يمين")]
+
+    (** Upstream's `logicalSides`: inline-start and inline-end. *)
+    logical () = [Placed(side = shadcn_ui::Before, word = "بداية السطر"), Placed(side = shadcn_ui::Beyond, word = "نهاية السطر")]
+
+    one (placed : Placed) = Popover::root [
+        Popover::trigger (Button::root ([Button::outline ()], [Elements::said placed.word])),
+        Popover::beside (placed.side, shadcn_ui::InMiddle, 4.0, 0.0, "", [
+            Popover::headed ("الأبعاد", "تعيين الأبعاد للطبقة.")
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("grid gap-4", [
+        Elements::box ("flex flex-wrap justify-center gap-2", mapList (physical (), one)),
+        Elements::box ("flex flex-wrap justify-center gap-2", mapList (logical (), one))
+    ])

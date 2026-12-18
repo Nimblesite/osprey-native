@@ -1,0 +1,247 @@
+// [SHADCN-GALLERY-OSPREY] Pieces with their styles on: each inherits its words' look, and knows the least and most its content can be wide.
+namespace shadcn_ui
+
+(** Dresses a preview's tree and measures its words. *)
+module Growing
+    (** What a box's padding and borders take from side to side.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Growing::edging ((shadcn_ui::Dresses::plain ())))
+    ```
+
+    ```output
+    0.0
+    ```
+    *)
+    export edging (lay : Lay) = lay.pad.left + lay.pad.right + lay.edge.left + lay.edge.right
+
+    (** What a box's padding and borders take from top to bottom.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Growing::down ((shadcn_ui::Dresses::plain ())))
+    ```
+
+    ```output
+    0.0
+    ```
+    *)
+    export down (lay : Lay) = lay.pad.top + lay.pad.bottom + lay.edge.top + lay.edge.bottom
+
+    (** The points of a margin that names them, and none of one that is `auto`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Growing::points (shadcn_ui::Exact(share = 0.0, points = 24.0)))
+    ```
+
+    ```output
+    24.0
+    ```
+    *)
+    export points reach = match reach
+        Exact _ points => points
+        _ => 0.0
+
+    (** A box's side margins together.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Growing::sideways ((shadcn_ui::Dresses::plain ())))
+    ```
+
+    ```output
+    0.0
+    ```
+    *)
+    export sideways (lay : Lay) = points lay.margin.left + points lay.margin.right
+
+    sum (nodes, of) = foldList (nodes, 0.0, \(all, one) => all + of one)
+
+    largest (nodes, of) = foldList (nodes, 0.0, \(all, one) => max all (of one))
+
+    flowing nodes = filterList (nodes, \(one : Grown) => one.dress.lay.standing != Lifted && !one.dress.lay.hidden)
+
+    gaps (lay : Lay, nodes) = lay.columnGap * toFloat (satSub (listLength nodes) 1)
+
+    outerMost (one : Grown) = one.most + sideways one.dress.lay
+
+    outerLeast (one : Grown) = one.least + sideways one.dress.lay
+
+    zeroed reach = match reach
+        Exact share points => share == 0.0 && points == 0.0
+        _ => false
+
+    // In `min-content`, `minmax(0px, 1fr)` / `fr` tracks can shrink to 0 (Tailwind `grid-cols-N`), while `auto` tracks hold content.
+    trackMin (track, colWide, frMax, wrapped) = match track
+        Points points => points
+        Fraction share => if wrapped => 0.0 else frMax * share
+        _ => colWide
+
+    spans (node : Grown) = node.dress.lay.columnAt.span > 1 || node.dress.lay.columnAt.span < 0
+
+    colFor (node : Grown, idx, count) =
+        start = node.dress.lay.columnAt.start
+        if start > 0 => satSub start 1 else idx % count
+
+    widestCol (singles, of, count, col, idx, best) = match singles
+        [] => best
+        [one, ...rest] =>
+            next = if colFor (one, idx, count) == col => max best (of one) else best
+            widestCol (rest, of, count, col, satAdd idx 1, next)
+
+    maxFr (tracks, colWides, idx, best) = match tracks
+        [] => best
+        [track, ...rest] =>
+            next = match track
+                Fraction share => if share > 0.0 => max best ((listGet colWides idx ?: 0.0) / share) else best
+                _ => best
+            maxFr (rest, colWides, satAdd idx 1, next)
+
+    sumTracks (tracks, colWides, frMax, wrapped, idx, total) = match tracks
+        [] => total
+        [track, ...rest] => sumTracks (rest, colWides, frMax, wrapped, satAdd idx 1, total + trackMin (track, listGet colWides idx ?: 0.0, frMax, wrapped))
+
+    // A grid's columns share its content out per column (CSS Grid §11.7): auto tracks size to their column, fr tracks equalize, spanning items bound the total.
+    columned (lay, nodes, of, wrapped) =
+        count = if lay.downward => listLength nodes else max 1 (listLength lay.columns)
+        if
+            lay.downward => sum (nodes, of) + gaps (lay, nodes)
+            isEmpty lay.columns => largest (nodes, of)
+            else =>
+                singles = filterList (nodes, \n => !spans n)
+                spanners = filterList (nodes, spans)
+                spanMax = largest (spanners, of)
+                if isEmpty singles => spanMax else
+                    colWides = mapList (range (0, count) |> toList, \c => widestCol (singles, of, count, c, 0, 0.0))
+                    frMax = maxFr (lay.columns, colWides, 0, 0.0)
+                    singleTotal = sumTracks (lay.columns, colWides, frMax, wrapped, 0, 0.0) + lay.columnGap * toFloat (satSub count 1)
+                    max singleTotal spanMax
+
+    widest (lay, nodes, of, wrapped) = match lay.shape
+        RowWise | TableRow => if wrapped && lay.wraps => largest (nodes, of) else sum (nodes, of) + gaps (lay, nodes)
+        Gridded => columned (lay, nodes, of, wrapped)
+        _ => if wordy nodes => Wording::spread (nodes, wrapped && !lay.single, lay.kept) else largest (nodes, of)
+
+    (** Whether a box holds words, or boxes that stand among words.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Growing::wordy ([]))
+    ```
+
+    ```output
+    false
+    ```
+    *)
+    export wordy nodes = match nodes
+        [] => false
+        [one, ..._] => one.piece.kind == Said || one.dress.lay.atom
+
+    // A size that names its points is both the least and the most.
+    held (reach, natural) = match reach
+        Exact share points => if share == 0.0 => points else natural
+        _ => natural
+
+    bounded (lay : Lay, wide) = max (held (lay.leastWide, 0.0)) (min (held (lay.mostWide, wide)) wide)
+
+    measured (piece : Piece, dress : Dress, kids, wrapped, of) =
+        lay = dress.lay
+        entry = if wrapped && zeroed lay.leastWide => 0.0 else 170.0
+        content = if piece.kind == Entry => entry else widest (lay, flowing kids, of, wrapped)
+        bounded (lay, held (lay.wide, content + edging lay))
+
+    (** The child's resting appearance, including any corners explicitly inherited from its parent.
+    # Examples
+    ```osprey
+    base = design::Styles::plain (design::Colours::clear ())
+    parent = base(corners = design::Styles::rounded 24.0)
+    plain = Dresses::plain ()
+    dress = Dress(lay = plain(inheritCorners = true), rest = [], lively = [])
+    print (Growing::worn (dress, parent)).corners.topLeft
+    ```
+    ```output
+    24.0
+    ```
+    *)
+    export worn (dress : Dress, above : design::BoxStyle) =
+        inside = design::Styles::inside above
+        base = if dress.lay.inheritCorners => inside(corners = above.corners) else inside
+        design::Styles::styled (base, dress.rest)
+
+    hintInk (piece : Piece, look : design::BoxStyle, quiet) = if piece.facts.hint => look(ink = quiet) else look
+
+    anonymous (number, look, lay : Lay, kids) =
+        words = Piece(number = number, kind = Holder, style = 0 - 1, role = NoRole, facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false), label = "", text = "", art = 0 - 1, href = "", kids = [])
+        plain = Dresses::plain ()
+        dress = Dress(lay = plain(kept = lay.kept, single = lay.single, mirrored = lay.mirrored), rest = [], lively = [])
+        Grown(piece = words, dress = dress, look = design::Styles::inside look, least = Wording::spread (kids, !lay.single, lay.kept), most = Wording::spread (kids, false, lay.kept), kids = kids)
+
+    closed (run, look, lay, done) = match run
+        [] => done
+        [first, ..._] =>
+            kids = listReverse run
+            if !lay.kept && blank kids => done else listPrepend done (anonymous (first.piece.number, look, lay, kids))
+
+    blank kids = isEmpty (filterList (kids, \(one : Grown) => one.piece.kind != Said || trim one.piece.text != ""))
+
+    loose (one : Grown) = one.dress.lay.standing != Lifted && (one.piece.kind == Said || one.dress.lay.atom)
+
+    // Words beside boxes get a box of their own, as in CSS.
+    wrapped (kids, look, lay, words, run, done) = match kids
+        [] => listReverse (closed (run, look, lay, done))
+        [one, ...rest] => if words one => wrapped (rest, look, lay, words, listPrepend run one, done) else wrapped (rest, look, lay, words, [], listPrepend (closed (run, look, lay, done)) one)
+
+    said (one : Grown) = one.piece.kind == Said
+
+    boxed (lay, kids, look) = match lay.shape
+        Stacked | TableCell | Inline => if isEmpty (filterList (kids, \one => !loose one)) => kids else wrapped (kids, look, lay, loose, [], [])
+        _ => wrapped (kids, look, lay, said, [], [])
+
+    subgridded (columns) = match columns
+        [Portion share] => share < 0.0
+        _ => false
+
+    withParentCols (dress : Dress, parentCols) =
+        lay = dress.lay
+        if subgridded lay.columns => dress(lay = lay(columns = parentCols)) else dress
+
+    grownIn (wardrobe, quiet, above, parentCols, piece) =
+        raw = mapGet wardrobe "${piece.style}" ?: Dress(lay = Dresses::plain (), rest = [], lively = [])
+        dress = withParentCols (raw, parentCols)
+        look = if piece.kind == Said => above else hintInk (piece, worn (dress, above), quiet)
+        nextCols = if dress.lay.shape == Gridded && !isEmpty dress.lay.columns => dress.lay.columns else parentCols
+        kids = boxed (dress.lay, mapList (piece.kids, \kid => grownIn (wardrobe, quiet, look, nextCols, kid)), look)
+        words = piece.kind == Said
+        least = if words => 0.0 else measured (piece, dress, kids, true, outerLeast)
+        most = if words => 0.0 else measured (piece, dress, kids, false, outerMost)
+        Grown(piece = piece, dress = dress, look = look, least = least, most = max least most, kids = kids)
+
+    (** `piece` and all in it, inside words that look like `above`. `wardrobe` holds the styles by their numbers.
+
+    # Examples
+
+    ```osprey
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (shadcn_ui::Growing::grown (shadcn_ui::Dressing::wardrobe (setting, shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), []), design::Colours::solid (20, 40, 60), (design::Styles::plain (design::Colours::solid (20, 40, 60))), mounted.box.node.piece)).piece.label
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
+    export grown (wardrobe, quiet, above, piece : Piece) = grownIn (wardrobe, quiet, above, [], piece)

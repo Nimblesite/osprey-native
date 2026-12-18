@@ -1,0 +1,29 @@
+// Upstream's examples/base/collapsible-settings.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Collapsible
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+
+(** Upstream's `collapsible-settings`. *)
+module CollapsibleSettings
+    // Upstream's `htmlFor` names an id no input has, so on its page each box is named by what it shows.
+    input word = Field::root ([], [Elements::styled (Field::label [Elements::said word], "sr-only"), Input::filled ("0", "0")])
+
+    (** What the example shows. *)
+    export view () = Elements::styled (Card::root ([Card::sm ()], [
+        Card::headed ("Radius", "Set the corner radius of the element."),
+        Card::content [
+            Collapsible::root ("flex items-start gap-2", [
+                Elements::styled (Field::group [
+                    input "Radius X",
+                    input "Radius Y",
+                    Collapsible::content ("col-span-full grid grid-cols-subgrid gap-2", [input "Radius X", input "Radius Y"])
+                ], "grid w-full grid-cols-2 gap-2"),
+                Collapsible::trigger (Elements::called (Button::root ([Button::outline (), Button::icon ()], [Collapsible::untilOpen (Elements::icon (shadcn_ui::IconMaximize, "")), Collapsible::whenOpen (Elements::icon (shadcn_ui::IconMinimize, ""))]), "Toggle corner radius settings"))
+            ])
+        ]
+    ]), "mx-auto w-full max-w-xs")

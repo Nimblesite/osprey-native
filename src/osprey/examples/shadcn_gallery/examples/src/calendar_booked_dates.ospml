@@ -1,0 +1,20 @@
+// Upstream's examples/base/calendar-booked-dates.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::Card
+import shadcn_ui::Elements
+
+(** A calendar with unavailable dates shown struck through. *)
+module CalendarBookedDates
+    (** What the example shows. *)
+    export view () =
+        sample = CalendarBasic::example ()
+        date = \day => shadcn_ui::CalendarDate(year = sample.year, month = 1, day = day)
+        booked = mapList (range (12, 27) |> toList, date)
+        model = sample(month = 1, selected = [date 6], booked = booked)
+        match Calendar::paged (model, "")
+            Success calendar =>
+                body = Elements::styled (Card::content [calendar], "p-0")
+                Elements::styled (Card::root ([], [body]), "mx-auto w-fit p-0")
+            Error message => Elements::said message

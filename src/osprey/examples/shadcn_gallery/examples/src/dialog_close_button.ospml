@@ -1,0 +1,26 @@
+// Upstream's examples/base/dialog-close-button.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+import shadcn_ui::Input
+import shadcn_ui::Label
+import shadcn_ui::Modals
+
+(** Upstream's `dialog-close-button`. *)
+module DialogCloseButton
+    link () = Elements::box ("grid flex-1 gap-2", [
+        Elements::styled (Label::root [Elements::said "Link"], "sr-only"),
+        Input::filled ("Link", "https://ui.shadcn.com/docs/installation")
+    ])
+
+    (** What the example shows. *)
+    export view () = Modals::root shadcn_ui::ModalDialog [
+        Modals::trigger shadcn_ui::ModalDialog (Button::root ([Button::outline ()], [Elements::said "Share"])),
+        Dialog::content ("sm:max-w-md", [
+            Modals::headed shadcn_ui::ModalDialog ("Share link", "Anyone who has this link will be able to view this."),
+            Elements::box ("flex items-center gap-2", [link ()]),
+            Elements::styled (Modals::footer shadcn_ui::ModalDialog [Modals::close shadcn_ui::ModalDialog (Button::root ([], [Elements::said "Close"]))], "sm:justify-start")
+        ])
+    ]

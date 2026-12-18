@@ -1,0 +1,19 @@
+// Upstream's examples/base/carousel-orientation.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Carousel
+import shadcn_ui::Elements
+
+(** Upstream's `carousel-orientation`. *)
+module CarouselOrientation
+    (** A slide half the column's height. *)
+    padded number = Carousel::verticalItem ("basis-1/2 pt-1", [Elements::box ("p-1", [
+        CarouselDemo::card ("text-3xl", "flex items-center justify-center p-6", number)
+    ])])
+
+    (** What the example shows. *)
+    export view () = Carousel::root ("w-full max-w-xs", [
+    Carousel::verticalContent ("-mt-1 h-[270px]", mapList (CarouselDemo::five (), padded)),
+    Carousel::previousAbove "",
+    Carousel::nextBelow ""
+    ])

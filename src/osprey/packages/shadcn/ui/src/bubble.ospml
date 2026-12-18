@@ -1,0 +1,212 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/bubble.tsx`.
+namespace shadcn_ui
+
+(** A chat bubble: one utterance, with room for reactions on a corner. *)
+module Bubble
+    (** `variant="secondary"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::secondary ())
+    ```
+
+    ```output
+    PropBubbleVariant { _0: BubbleVariantSecondary }
+    ```
+    *)
+    export secondary () = PropBubbleVariant(_0 = BubbleVariantSecondary)
+
+    (** `variant="muted"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::muted ())
+    ```
+
+    ```output
+    PropBubbleVariant { _0: BubbleVariantMuted }
+    ```
+    *)
+    export muted () = PropBubbleVariant(_0 = BubbleVariantMuted)
+
+    (** `variant="tinted"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::tinted ())
+    ```
+
+    ```output
+    PropBubbleVariant { _0: BubbleVariantTinted }
+    ```
+    *)
+    export tinted () = PropBubbleVariant(_0 = BubbleVariantTinted)
+
+    (** `variant="outline"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::outline ())
+    ```
+
+    ```output
+    PropBubbleVariant { _0: BubbleVariantOutline }
+    ```
+    *)
+    export outline () = PropBubbleVariant(_0 = BubbleVariantOutline)
+
+    (** `variant="ghost"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::ghost ())
+    ```
+
+    ```output
+    PropBubbleVariant { _0: BubbleVariantGhost }
+    ```
+    *)
+    export ghost () = PropBubbleVariant(_0 = BubbleVariantGhost)
+
+    (** `variant="destructive"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::destructive ())
+    ```
+
+    ```output
+    PropBubbleVariant { _0: BubbleVariantDestructive }
+    ```
+    *)
+    export destructive () = PropBubbleVariant(_0 = BubbleVariantDestructive)
+
+    (** `side="top"` on the reactions.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::top ())
+    ```
+
+    ```output
+    PropBubbleReactionsSide { _0: BubbleReactionsSideTop }
+    ```
+    *)
+    export top () = PropBubbleReactionsSide(_0 = BubbleReactionsSideTop)
+
+    (** `align="start"` on the reactions.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Bubble::start ())
+    ```
+
+    ```output
+    PropBubbleReactionsAlign { _0: BubbleReactionsAlignStart }
+    ```
+    *)
+    export start () = PropBubbleReactionsAlign(_0 = BubbleReactionsAlignStart)
+
+    usual () = [PropBubbleVariant(_0 = BubbleVariantDefault)]
+
+    usualReactions () = [PropBubbleReactionsSide(_0 = BubbleReactionsSideBottom), PropBubbleReactionsAlign(_0 = BubbleReactionsAlignEnd)]
+
+    (** `<Bubble variant>`: a bubble at the start of its row.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Bubble::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBubble]
+    ```
+    *)
+    export root (props, kids) = Slots::rooted (SlotBubble, usual (), props, kids)
+
+    (** `<Bubble variant align="end">`: a bubble at the end of its row.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Bubble::alignEnd ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBubble]
+    ```
+    *)
+    export alignEnd (props, kids) = Elements::so (root (props, kids), TraitDataAlign, ValEnd)
+
+    (** `<BubbleGroup>`: bubbles that follow one another.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Bubble::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBubbleGroup]
+    ```
+    *)
+    export group kids = Slots::div (SlotBubbleGroup, kids)
+
+    (** `<BubbleContent>`: the bubble's words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Bubble::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBubbleContent]
+    ```
+    *)
+    export content kids = Slots::div (SlotBubbleContent, kids)
+
+    (** `<BubbleContent render={<button />}>`: the words are a button.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Bubble::button ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBubbleContent]
+    ```
+    *)
+    export button kids =
+        body = content kids
+        Elements::named (body(tag = TagButton), ButtonRole, "")
+
+    (** `<BubbleReactions side align aria-label>`: reactions pinned to a corner of the bubble.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Bubble::reactions ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotBubbleReactions]
+    ```
+    *)
+    export reactions (props, kids) = Slots::rooted (SlotBubbleReactions, usualReactions (), props, kids)

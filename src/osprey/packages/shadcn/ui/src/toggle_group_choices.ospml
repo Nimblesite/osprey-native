@@ -1,0 +1,63 @@
+// [SHADCN-COMPONENTS] Choices shared by Toggle Group presets.
+namespace shadcn_ui
+
+(** Named text controls and preset items for a Toggle Group. *)
+module ToggleGroupChoices
+    (** A toggle whose display text and accessible name can differ.
+
+    # Examples
+
+    ```osprey
+    print (ToggleGroupChoices::textItem ("all", "Toggle all", "All")).label
+    ```
+
+    ```output
+    Toggle all
+    ```
+    *)
+    export textItem (value, name, text) = Elements::called (ToggleGroup::item (value, [], [Elements::said text]), name)
+
+    iconItem (value, name, art) = Elements::called (ToggleGroup::item (value, [], [Elements::icon (art, "")]), name)
+
+    decorationName decoration = match decoration
+        ToggleUnderline => "underline"
+        ToggleStrikethrough => "strikethrough"
+
+    (** Bold, italic and a text decoration. Both decoration choices use upstream's underline icon.
+
+    # Examples
+
+    ```osprey
+    print (mapList (ToggleGroupChoices::formatting ToggleUnderline, \one => one.label))
+    ```
+
+    ```output
+    ["Toggle bold", "Toggle italic", "Toggle underline"]
+    ```
+    *)
+    export formatting decoration =
+        name = decorationName decoration
+        [
+            iconItem ("bold", "Toggle bold", IconBold),
+            iconItem ("italic", "Toggle italic", IconItalic),
+            iconItem (name, "Toggle ${name}", IconUnderline)
+        ]
+
+    (** A single-choice group for the four physical sides, starting at the top.
+
+    # Examples
+
+    ```osprey
+    print (length (ToggleGroupChoices::sides [ToggleGroup::outline ()]).kids)
+    ```
+
+    ```output
+    4
+    ```
+    *)
+    export sides props = ToggleGroup::root (props, [Named(name = "top")], [
+        textItem ("top", "Toggle top", "Top"),
+        textItem ("bottom", "Toggle bottom", "Bottom"),
+        textItem ("left", "Toggle left", "Left"),
+        textItem ("right", "Toggle right", "Right")
+    ])

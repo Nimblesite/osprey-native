@@ -1,0 +1,29 @@
+// Upstream's examples/base/sonner-types.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+import shadcn_ui::Elements
+import shadcn_ui::Sonner
+
+(** Upstream's `sonner-types`. *)
+module SonnerTypes
+    btn (id, label) = Sonner::showing (Button::says ([Button::outline ()], label), id)
+
+    (** What the example shows. *)
+    export view () = Sonner::toaster ([
+        Sonner::notice ("default", [], "Event has been created", []),
+        Sonner::notice ("success", [Sonner::success ()], "Event has been created", []),
+        Sonner::notice ("info", [Sonner::info ()], "Be at the area 10 minutes before the event time", []),
+        Sonner::notice ("warning", [Sonner::warning ()], "Event start time cannot be earlier than 8am", []),
+        Sonner::notice ("error", [Sonner::error ()], "Event has not been created", []),
+        Sonner::notice ("promise", [Sonner::loading ()], "Loading...", [])
+    ], [
+        Elements::box ("flex flex-wrap gap-2", [
+            btn ("default", "Default"),
+            btn ("success", "Success"),
+            btn ("info", "Info"),
+            btn ("warning", "Warning"),
+            btn ("error", "Error"),
+            btn ("promise", "Promise")
+        ])
+    ])

@@ -1,0 +1,249 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/toggle-group.tsx`.
+namespace shadcn_ui
+
+(** A row of toggles with one look, of which one or any number is pressed. *)
+module ToggleGroup
+    (** `variant="outline"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::ToggleGroup::outline ())
+    ```
+
+    ```output
+    PropToggleVariant { _0: ToggleVariantOutline }
+    ```
+    *)
+    export outline () = PropToggleVariant(_0 = ToggleVariantOutline)
+
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::ToggleGroup::sm ())
+    ```
+
+    ```output
+    PropToggleSize { _0: ToggleSizeSm }
+    ```
+    *)
+    export sm () = PropToggleSize(_0 = ToggleSizeSm)
+
+    (** `size="lg"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::ToggleGroup::lg ())
+    ```
+
+    ```output
+    PropToggleSize { _0: ToggleSizeLg }
+    ```
+    *)
+    export lg () = PropToggleSize(_0 = ToggleSizeLg)
+
+    usual () = [PropToggleVariant(_0 = ToggleVariantDefault), PropToggleSize(_0 = ToggleSizeDefault)]
+
+    keeper () = Nearest(part = ComponentToggleGroup)
+
+    onTraits () = [Trait(name = TraitDataPressed, value = ValPresent), Trait(name = TraitAriaPressed, value = ValTrue)]
+
+    offTraits () = [Trait(name = TraitAriaPressed, value = ValFalse)]
+
+    moved (home, move, deed : Deed) = if structuralEquals (deed.keeper, keeper ()) => deed(keeper = home, move = move) else deed
+
+    told (home, mark : Telling) = if structuralEquals (mark.keeper, keeper ()) => mark(keeper = home) else mark
+
+    attributed (one, prop) = Elements::so (one, StyleTables::propTraitName prop, StyleTables::propTraitValue prop)
+
+    (** `kid`, an item taking the group's `props` over its own, then the usual ones, and `move` when pressed. *)
+    filled (props, home, move, kid) = if !listContains kid.slots SlotToggleGroupItem => kid else
+        given = Elements::orElse (Elements::orElse (props, kid.props), usual ())
+        ready = kid(props = given, deeds = mapList (kid.deeds, \deed => moved (home, move, deed)), marks = mapList (kid.marks, \mark => told (home, mark)))
+        foldList (given, ready, attributed)
+
+    (** `kid`, an item that cannot be used. *)
+    unusable kid = if listContains kid.slots SlotToggleGroupItem => Elements::disabled (kid, true) else kid
+
+    facing (one, vertical) =
+        orient = if vertical => ValVertical else ValHorizontal
+        marker = if vertical => TraitDataVertical else TraitDataHorizontal
+        Elements::so (Elements::so (one, TraitDataOrientation, orient), marker, ValPresent)
+
+    group (props, home, move, vertical, gap, kids) =
+        items = mapList (kids, \kid => filled (props, home, move, kid))
+        one = Elements::named (Elements::part (TagDiv, SlotToggleGroup, [], items), OtherRole, "")
+        styled = Elements::styled (facing (one, vertical), "[--gap:${gap}]")
+        foldList (props, styled, attributed)
+
+    set (props, start, move, vertical, gap, kids) =
+        Elements::keeping (group (props, keeper (), move, vertical, gap, kids), keeper (), start)
+
+    (** `<ToggleGroup variant size defaultValue>`: one choice at a time, which pressing again takes away, starting with `start`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::root ([], [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggleGroup]
+    ```
+    *)
+    export root (props, start, kids) = set (props, start, Flip, false, 2, kids)
+
+    (** A single-choice group whose surrounding view keeps the chosen value.
+    # Examples
+    ```osprey
+    home = Own(index = 0)
+    item = ToggleGroup::item ("20", [], [Elements::said "20px"])
+    group = ToggleGroup::controlled ([ToggleGroup::outline ()], home, [item])
+    print "${length group.keeps} ${length group.kids}"
+    ```
+    ```output
+    0 1
+    ```
+    *)
+    export controlled (props, home, kids) = group (props, home, Flip, false, 2, kids)
+
+    (** `<ToggleGroup variant size defaultValue multiple>`: any number pressed at once.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::multiple ([], [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggleGroup]
+    ```
+    *)
+    export multiple (props, start, kids) = set (props, start, Alternate, false, 2, kids)
+
+    (** `<ToggleGroup variant size defaultValue spacing orientation="vertical">`: `gap` is upstream's `spacing`, the room between the items.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::vertical ([], [], "Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggleGroup]
+    ```
+    *)
+    export vertical (props, start, gap, kids) = set (props, start, Flip, true, gap, kids)
+
+    (** `<ToggleGroup variant size defaultValue multiple spacing orientation="vertical">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::multipleVertical ([], [], "Details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggleGroup]
+    ```
+    *)
+    export multipleVertical (props, start, gap, kids) = set (props, start, Alternate, true, gap, kids)
+
+    (** `<ToggleGroup disabled>`: neither the group nor an item in it can be used.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::disabled ([], [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggleGroup]
+    ```
+    *)
+    export disabled (props, start, kids) =
+        group = set (props, start, Flip, false, 2, kids)
+        Elements::disabled (group(kids = mapList (group.kids, \kid => unusable kid)), true)
+
+    (** `<ToggleGroupItem value variant size>`: pressed while the group's state holds `value`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::item ("details", [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggle, SlotToggleGroupItem]
+    ```
+    *)
+    export item (value, props, kids) = itemFor (Named(name = value), props, kids)
+
+    (** A toggle item with a typed state value shared with its surrounding view.
+
+    # Examples
+
+    ```osprey
+    view = ToggleGroup::itemFor (On, [], [Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotToggle, SlotToggleGroupItem]
+    ```
+    *)
+    export itemFor (value, props, kids) =
+        one = Elements::named (Elements::also (Elements::part (TagButton, SlotToggle, props, kids), SlotToggleGroupItem), ButtonRole, "")
+        clickable = Elements::pressing (one, keeper (), Alternate, value)
+        Elements::marked (clickable, keeper (), value, Selected, onTraits (), offTraits ())
+
+    weights () = [ToggleFontLight, ToggleFontNormal, ToggleFontMedium, ToggleFontBold]
+
+    weightLabel weight = match weight
+        ToggleFontLight => "Light"
+        ToggleFontNormal => "Normal"
+        ToggleFontMedium => "Medium"
+        ToggleFontBold => "Bold"
+
+    weightSuffix weight = toLowerCase (weightLabel weight)
+
+    weightButton weight =
+        label = weightLabel weight
+        sample = Elements::plain (TagSpan, "text-2xl leading-none font-${weightSuffix weight}", [Elements::said "Aa"])
+        legend = Elements::plain (TagSpan, "text-xs text-muted-foreground", [Elements::said label])
+        button = itemFor (ToggleFontWeightChoice(weight = weight), [], [sample, legend])
+        Elements::styled (Elements::called (button, label), "flex size-16 flex-col items-center justify-center rounded-xl")
+
+    weightWord weight =
+        Elements::shownWhile (Elements::said (weightSuffix weight), keeper (), ToggleFontWeightChoice(weight = weight))
+
+    weightHint () =
+        code = Elements::plain (TagCode, "rounded-md bg-muted px-1 py-0.5 font-mono", listPrepend (mapList (weights (), weightWord)) (Elements::said "font-"))
+        Field::description [Elements::said "Use ", code, Elements::said " to set the font weight."]
+
+    (** A field of font-weight samples and the utility class for the selected sample.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::ToggleGroup::fontWeight ("Font Weight", shadcn_ui::ToggleFontNormal)
+    print view.slots
+    ```
+
+    ```output
+    [SlotField]
+    ```
+    *)
+    export fontWeight (label, initial) =
+        choices = controlled ([outline (), lg ()], keeper (), mapList (weights (), weightButton))
+        field = Field::root ([], [Field::label [Elements::said label], choices, weightHint ()])
+        Elements::keeping (field, keeper (), [ToggleFontWeightChoice(weight = initial)])

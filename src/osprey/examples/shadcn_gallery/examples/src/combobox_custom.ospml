@@ -1,0 +1,55 @@
+// Upstream's examples/base/combobox-custom.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Combobox
+import shadcn_ui::Elements
+import shadcn_ui::Item
+
+(** Upstream's `combobox-custom`. *)
+module ComboboxCustom
+
+    (** `<ComboboxItem value={country}>` around an `Item`: the country over its continent and code. *)
+    country (name, continent, code) = Combobox::item (name, [
+        Elements::styled (Item::root ([Item::xs ()], [
+            Item::content [
+                Elements::styled (Item::title [Elements::said name], "whitespace-nowrap"),
+                Item::description [Elements::said "${continent} (${code})"]
+            ]
+        ]), "p-0")
+    ])
+
+    (** Every country, without the "Select country" one upstream leaves out. *)
+    countries () =
+        africa = "Africa"
+        asia = "Asia"
+        europe = "Europe"
+        northAmerica = "North America"
+        oceania = "Oceania"
+        southAmerica = "South America"
+        [
+            country ("Argentina", southAmerica, "ar"),
+            country ("Australia", oceania, "au"),
+            country ("Brazil", southAmerica, "br"),
+            country ("Canada", northAmerica, "ca"),
+            country ("China", asia, "cn"),
+            country ("Colombia", southAmerica, "co"),
+            country ("Egypt", africa, "eg"),
+            country ("France", europe, "fr"),
+            country ("Germany", europe, "de"),
+            country ("Italy", europe, "it"),
+            country ("Japan", asia, "jp"),
+            country ("Kenya", africa, "ke"),
+            country ("Mexico", northAmerica, "mx"),
+            country ("New Zealand", oceania, "nz"),
+            country ("Nigeria", africa, "ng"),
+            country ("South Africa", africa, "za"),
+            country ("South Korea", asia, "kr"),
+            country ("United Kingdom", europe, "gb"),
+            country ("United States", northAmerica, "us")
+        ]
+
+    (** What the example shows. *)
+    export view () = Combobox::root ([], [
+        Combobox::input "Search countries...",
+        Combobox::content ("", [Combobox::empty [Elements::said "No countries found."], Combobox::list (countries ())])
+    ])

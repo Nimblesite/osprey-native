@@ -1,0 +1,53 @@
+// [SHADCN-COMPONENTS] A table with a column that toggles row order.
+namespace shadcn_ui
+
+(** Put the sortable heading and rows inside the view that holds their order. *)
+module TableSort
+    (** The heading cell that toggles between the original and sorted orders.
+
+    # Examples
+
+    ```osprey
+    print (TableSort::heading "Email").slots
+    ```
+
+    ```output
+    [SlotTableHead]
+    ```
+    *)
+    export heading label =
+        glyph = Elements::icon (IconArrowUpDown, "")
+        button = Button::root ([Button::ghost ()], [Elements::said label, glyph])
+        Table::head [Elements::pressing (button, TableSortKeeper, Flip, On)]
+
+    (** A table body with the original and sorted copies of the same rows.
+
+    # Examples
+
+    ```osprey
+    print (TableSort::body ([], [])).slots
+    ```
+
+    ```output
+    [SlotTableBody]
+    ```
+    *)
+    export body (original, sorted) = Table::body [
+        Elements::shownUntil (Elements::group original, TableSortKeeper, On),
+        Elements::shownWhile (Elements::group sorted, TableSortKeeper, On)
+    ]
+
+    (** Keep the sort state for the heading and body in this view. The original order shows first.
+
+    # Examples
+
+    ```osprey
+    view = TableSort::view (Table::root [TableSort::body ([], [])])
+    print (length view.keeps)
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export view table = Elements::keeping (table, TableSortKeeper, [])

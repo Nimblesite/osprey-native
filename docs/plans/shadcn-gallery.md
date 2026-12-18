@@ -45,7 +45,14 @@ copy with invented text, and no Osprey in it. It was not a gallery, and it is de
   page: title, description, Copy Page and its menu, previous and next, the three tabs, the frame with a working "Open popover"
   button, the code fading out under View Code, then every section below it.
 
-## Where it stands (17 December 2026)
+## Where it stands (18 December 2026)
+
+The Osprey 0.44.1 build at `89ed1c3e` passed all 13 Chromium website journeys and all 13 gallery oracle tests.
+The Accordion pointer and keyboard journey also passed against the existing public site. The package passed 1,321
+doctests. The browser golden run passed 10 of 18 tests, including Accordion and source disclosure in both themes.
+The Select, Popover and Direction goldens and both upstream comparison suites still fail. The checkpoint measured
+4.4% duplication against the repository's 3.0% gate. Chromium checks Escape dismissal and trigger focus for Dropdown Menu, Dialog and Select.
+Select still needs [keyboard option navigation](https://github.com/Nimblesite/osprey-native/issues/98).
 
 The local website embeds FerroUI WASM at the index and all 198 component addresses. The Chromium suite checks the live
 Accordion, Dropdown Menu, Dialog, and Select, including the selected value after the popup closes. It compares 18 exact
@@ -69,7 +76,11 @@ Source: `shadcn-ui/ui` (MIT) at `e6e247e855b0a72d056db5645541a39399ddf6da`, fold
 | Radix UI tab | 67 pages, 501 previews | `content/docs/components/radix`, `examples/radix` |
 | Components with no style in `@osprey/shadcn` today | 42 | `registry/bases/base/ui` |
 
-The previews wear the `nova` style, and some `rhea` (`registry/styles`). `@osprey/shadcn` has only the older `new-york-v4`.
+The preview renderer uses the package's typed Nova and Rhea style tables. The older C ABI catalogue uses New York v4.
+
+The pinned pages name 507 distinct previews. There are 498 authored fixtures, of which 411 appear in the shown registry.
+Nine previews still need fixtures: `calendar-hijri`, `calendar-time`, `date-picker-input`, `date-picker-natural-language`,
+`date-picker-time`, `questionnaire-animated`, `questionnaire-freeform`, `questionnaire-resume` and `questionnaire-shortcuts`.
 
 The Osprey content bundle preserves the pinned MDX and sidebar order for all 198 component pages. After updating the pin
 with `make _shadcn-gallery-content UPDATE=1`, regenerate the embedded sources from the repository root with
@@ -88,12 +99,15 @@ Run `make _shadcn-gallery-content` again to check each compiled page against its
   Each page has its own address.
 - **[SHADCN-GALLERY-CODE]** View Code shows the Osprey source that draws that preview, read from the file that is compiled.
   Installation and Usage say how to do it in Osprey.
+- **[SHADCN-GALLERY-COPY-PAGE]** Copy Page writes the current article's pinned source to the clipboard. On the index it expands both
+  component lists, as upstream does. The canvas shows a check once the host confirms the write.
 - **[SHADCN-GALLERY-SAME]** Each preview is compared with upstream's own, drawn in Chromium at the pin, light and dark, at rest and in
   each state, through `osprey-native goldens`. A person looks at each pair before it is ticked.
 - **[SHADCN-GALLERY-MOTION]** Everything that moves upstream moves here the same way: same property, distance, time and curve, on
   the web and FerroUI. See [Animations](#animations-shadcn-gallery-motion). A still picture cannot prove it.
 - **[SHADCN-GALLERY-WORKS]** Each preview does what upstream's does by pointer, keyboard and touch, and meets WCAG 2.2 AA.
   Where upstream's own look fails WCAG, ours is fixed and the difference is listed here.
+  The English and Arabic payment table checkboxes name their own email address so assistive technology can distinguish rows.
 - **[SHADCN-GALLERY-PROVED]** What can be proved is proved, about the code that ships and not a copy of it: colour and contrast
   maths, and, as Osprey's proof route reaches them, popup placement and open, closed and focus states. `make design-proofs`
   refuses a shipped function in `ColourMath.lean` that no theorem is about, and prints any that Lean cannot look inside.
@@ -142,12 +156,40 @@ Done:
   from Inter (`osprey test src/osprey/examples/shadcn_gallery/letters/tests`)
 - [x] All 198 pages laid out at upstream's sizes and spaces: headings, paragraphs, lists, tables, code, callouts, steps and tabs
 - [x] The three tabs brought over and checked against upstream: 66 pages with 503 previews, 65 with 493, 67 with 501
-- [x] Every one of those previews is drawn. Upstream's own examples, opened in Chromium at the pin, are kept as element trees with their
-  `nova` and `rhea` classes; `previews` lays them out and paints them in Osprey (`osprey test src/osprey/examples/shadcn_gallery/previews/tests`)
-- [x] 66 component journeys press, open, choose and close them (`previews/e2e`), in CI with 95% of the engine's lines covered
+- [x] Upstream's own examples, opened in Chromium at the pin, are kept as element trees with their `nova` and `rhea` classes. They are a
+  test oracle only (`examples/recording`, `osprey test src/osprey/examples/shadcn_gallery/examples/recording/tests`); the gallery never draws them
+- [x] Record the pinned upstream previews in Chromium, with 491 light and 491 dark captures. The FerroUI WASM browser suite compares the canvas with them.
+- [ ] Every example is written with `@osprey/shadcn` components in `examples/src`. The gallery shows only those that stand, read, look and react
+  as upstream's (`osprey test src/osprey/examples/shadcn_gallery/examples/tests`, which writes the shown list); the rest say Coming Soon
+  - [x] Move wrapping and disclosure state from the four CodeBlock examples into the package. Exercise both initial wrapping states and both disclosure heights in the gallery oracle suite.
+  - [x] Build the custom InputGroup textarea, nested Popover trigger and favorite toggle through package entry points. Pin the icon controls' names and interactions, including Combobox chip removal.
+  - [x] Build the autocomplete Select trigger, list and panel in the package. Choosing a country closes the panel and the chosen value reopens it.
+  - [x] Move row selection and the payment count into the package for the Checkbox Table and both Data Table examples. The scene journey selects separate rows, selects all from a partial selection and clears all.
+  - [x] Move the interactive Chart Demo card, its totals and its plot switcher into the package. The demo supplies the traffic data and labels.
+  - [x] Move the Trace example's external Show and Hide control into the package. The oracle checks the same control and output against the pinned upstream example.
+  - [x] Move the scripted Trace conversations into the package. Both examples replace Send message with the caller's question and answer, and the Trace family passes the pinned interaction oracle.
+  - [x] Move the font-weight selector into the package with four typed choices. The journey checks the displayed utility class after choosing each weight and clearing the current choice.
+  - [x] Move the Card spacing selector into the package with typed padding choices. The journey checks all four padding values and the default padding after clearing.
+  - [x] Move the sort heading, row presentation and sort state from the payment tables into the package. The journey checks both row orders and verifies that selected rows survive reordering.
+  - [x] Move the shared Questionnaire controls, step presentation, choice binding, segmented progress and summaries into the package. All ten authored Questionnaire fixtures use package builders.
+  - [x] Move OTP slot groups, separators and labelled field assembly into the package. The nine fixtures use package builders, and the paint journey checks rounded ends with unequal border widths.
+  - [x] Move plain-text Accordion item construction into the package. All seven Accordion fixtures use typed package builders for their questions and answers.
+  - [x] Move shared Select picker, text option and labelled group construction into the package. Select and NativeSelect fixtures supply typed options in place of positional string rows.
+  - [x] Move the shared Combobox option, empty list, labelled group and popup construction into the package. The gallery supplies framework, country and timezone fixture data.
+  - [x] Move shared Toggle Group text items, physical-side controls and formatting presets into the package. Use a typed decoration choice for the formatting examples.
+  - [x] Move shared Badge variants, Tabs text triggers, and Toast and Sonner trigger assembly into the package. Tab fixtures supply each trigger’s value and label directly.
+  - [x] Move shared Resizable, Separator, Label, Skeleton, Aspect Ratio, Avatar, Empty, Button, icon, and Marker assembly into the package. Example assets and text stay in the fixtures.
+  - [x] Move Attachment photo cards and remove actions into the package. The fixtures supply typed photo data.
+  - [x] Use the shared modal root, trigger, heading, and footer for Dialog, Alert Dialog, Sheet, and Drawer. The package selects slots and state by modal kind.
+- [x] 66 component journeys press, open, choose and close them (`journeys`)
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward
 - [x] View Code, Copy, the family tabs, previous and next
+- [x] View Code highlights the running example's Osprey source. The light and dark source disclosure goldens cover both states.
+- [x] Shown previews with known visual differences display an Unfinished badge.
+- [x] Copy Page on the Components index and component articles at 640 points and wider, with browser pointer and keyboard journeys
+- [x] Copy Page goldens on the Base UI Popover header before and after a successful copy, light and dark
+- [x] Base UI Popover goldens before opening, after keyboard activation and after pointer dismissal, light and dark
 - [x] Goldens in CI on macOS 26, light and dark: the Accordion in all three families, Select, Direction and the source panel
 - [x] A moving preview asks for frames only while it is near the screen
 
@@ -158,11 +200,11 @@ Left:
 - [ ] The page's words for a screen reader, and more roles and states ([osprey#627](https://github.com/Nimblesite/osprey/issues/627))
 - [ ] Clipping to a rounded or scrolled part ([osprey#628](https://github.com/Nimblesite/osprey/issues/628)), so a long list inside a preview scrolls
 - [ ] The page keeps its place when a preview is clicked ([FerroUI#2386](https://github.com/wieslawsoltes/FerroUI/pull/2386))
-- [ ] Coloured code, links inside the text, Copy Page and the table of contents
+- [ ] Links inside the text, the Copy Page menu and the table of contents
 - [ ] The opening and closing movements [above](#animations-shadcn-gallery-motion)
-- [ ] Goldens for every preview on both hosts, movement included
+- [ ] Match the upstream preview goldens with zero changed pixels in both themes. Add desktop goldens and captures at each movement checkpoint.
 - [ ] The capture of upstream's examples as an Osprey test in this repository
-- [ ] The `nova` and `rhea` styles in `@osprey/shadcn` itself, so an app gets them from the package
+- [x] Nova and Rhea style tables ship in the package source and cover 386 typed slots.
 
 ## Who does what
 

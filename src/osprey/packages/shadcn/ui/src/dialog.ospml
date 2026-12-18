@@ -1,0 +1,55 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/dialog.tsx`.
+namespace shadcn_ui
+
+(** A window over the page, which keeps a person's place until it is closed. *)
+module Dialog
+    keeper () = Nearest(part = ComponentDialog)
+
+    cross () = Modals::close ModalDialog (Elements::also (Button::iconed ([Button::ghost (), Button::iconSm ()], IconX, "Close"), SlotDialogClose))
+
+    (** `<DialogContent showCloseButton={false} className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::bare ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export bare (classes, kids) =
+        window = Elements::styled (Elements::titled (Slots::div (SlotDialogContent, kids), SlotDialogTitle), classes)
+        Elements::floating (Elements::box ("", [Elements::part (TagDiv, SlotDialogOverlay, [], []), window]), keeper (), Covering)
+
+    (** `<DialogContent className>`, with a cross to close it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::content ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export content (classes, kids) = bare (classes, listAppend kids (cross ()))
+
+    (** `<DialogFooter showCloseButton>`, with an outline button that closes it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Dialog::footerWithClose ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotDialogFooter]
+    ```
+    *)
+    export footerWithClose kids = Modals::footer ModalDialog (listAppend kids (Modals::close ModalDialog (Elements::also (Button::says ([Button::outline ()], "Close"), SlotDialogClose))))

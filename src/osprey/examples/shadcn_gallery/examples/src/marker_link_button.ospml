@@ -1,0 +1,19 @@
+// Upstream's examples/base/marker-link-button.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Marker
+
+(** Upstream's `marker-link-button`. *)
+module MarkerLinkButton
+    (** A marker that is a link to the pull request. *)
+    pull () = Marker::link ("#links-and-buttons", Marker::labeled (shadcn_ui::IconGitBranch, "View the pull request"))
+
+    (** A marker that is a button reverting the change. *)
+    revert () = Elements::styled (Marker::button (Marker::labeled (shadcn_ui::IconRotateCcw, "Revert this change")), "transition-colors hover:text-foreground")
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-sm flex-col gap-8 py-12", [
+    pull (),
+    revert ()
+    ])

@@ -1,0 +1,22 @@
+// Upstream's examples/base/trace-steps.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Badge
+import shadcn_ui::Elements
+import shadcn_ui::Trace
+
+(** Upstream's `trace-steps`. *)
+module TraceSteps
+    (** What the example shows: a run still going, with steps of its own inside it. *)
+    export view () = Elements::box ("w-full max-w-sm", [
+        TraceSamples::openStep (Trace::running [Trace::title [Elements::said "Looking into the slow deploy"]], "", [
+            Trace::root [
+                TraceSamples::closedStep (TraceSamples::step (shadcn_ui::IconSearch, "Searched for the checkout build log"), "flex flex-wrap gap-1.5", [
+                    Badge::says ([Badge::secondary ()], "vercel.com"),
+                    Badge::says ([Badge::secondary ()], "github.com")
+                ]),
+                TraceSamples::linked ("#steps", "", TraceSamples::chevronStep (shadcn_ui::IconFileText, "Read the last twelve deploys")),
+                TraceSamples::closedStep (TraceSamples::runningStep (shadcn_ui::IconSearch, "", "Searching for the cache key"), "", [TraceSamples::small ([], "cache key image optimization")])
+            ]
+        ])
+    ])

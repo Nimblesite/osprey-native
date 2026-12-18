@@ -1,0 +1,21 @@
+// Upstream's examples/base/code-block-rtl.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-rtl`. *)
+module CodeBlockRtl
+    code () = join ["pnpm add ai @ai-sdk/react zod", "pnpm dev"] "\n"
+
+    (** What the example shows, in Arabic as upstream's right-to-left setting writes it. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-3 text-sm", [
+        TypographySamples::paraStyled ("", "ثبّت الحزم، ثم شغّل خادم التطوير."),
+        CodeBlock::root ([], [
+            CodeSamples::iconCopyHeader (shadcn_ui::IconTerminal, "الطرفية", code ()),
+            CodeBlock::numbered (CodeSamples::rows [
+                ["pnpm", " ", "add", " ", "ai", " ", "@ai-sdk/react", " ", "zod"],
+                ["pnpm", " ", "dev"]
+            ])
+        ])
+    ])

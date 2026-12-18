@@ -87,8 +87,7 @@ module LessonCases
         checkInsert (tutor, 1, "∧", "p∧q", "p∧")
         answersAs (inserted (tutor, "l/two", 999, "→"), "pq→")
         answersAs (inserted (tutor, "l/two", -5, "¬"), "¬pq")
-        expect (Tutors::cursorOf (Tutors::attempt (Tutors::moved (tutor, "l/two", -5), "l/two")), 0)
-        expect (Tutors::cursorOf (Tutors::attempt (Tutors::moved (tutor, "l/two", 999), "l/two")), 2)
+        forEachList ([{ at = -5, want = 0 }, { at = 999, want = 2 }], \r => expect (Tutors::cursorOf (tried (Tutors::moved (tutor, "l/two", r.at), "l/two")), r.want))
 
     (** [LESSONS-STATE]: inserting a key clears a stale mark, never submits, and leaves the other challenge's attempt alone. *)
     keypadState () =
@@ -124,7 +123,7 @@ module LessonCases
     keypadInsert () =
         lesson = AppCases::opened ()
         region = challengeAndSwapState
-        _editor = Drive::findNode ("editor", Drive::node (lesson, region))
+        _editor = editorOf (lesson, region)
         typed = Drive::choose (lesson, region, "Your formula", Drive::quoted "pq")
         moved = Drive::placed (typed, region, 1)
         Drive::press (moved, region, "→ implies")
@@ -190,9 +189,11 @@ module LessonCases
         expect (savedMark (tutor, "l/swap"), mark)
         expect ((Tutors::attempt (tutor, "l/swap")).attemptCount, tries)
 
+    submitSwap text = submitted ("l/swap", text, challenge ())
+
     (** [LESSONS-FEEDBACK]: editing the answer after a right submission clears the mark, so the badge describes the text on screen. *)
     export clearing () =
-        right = submitted ("l/swap", "q ∧ p", challenge ())
+        right = submitSwap "q ∧ p"
         expect (markOf right, "right: Rig")
         expect (markOf (Tutors::answer (right, "l/swap", "q")), "none")
         expect (Tutors::ready (Tutors::empty (), "l/swap"), false)
@@ -204,11 +205,11 @@ module LessonCases
     attemptMarks right =
         expect (savedMark (right, "l/swap"), "correct")
         expect (length (Tutors::submit (right, "l/swap", challenge ())).tutorCompleted, 1)
-        unfinished = submitted ("l/swap", "q and p", challenge ())
+        unfinished = submitSwap "q and p"
         expect (markOf unfinished, "unfinished")
         marksSaved (unfinished, "unfinished", 0)
         expect (isEmpty unfinished.tutorCompleted, true)
-        wrong = submitted ("l/swap", "p ∧ q", challenge ())
+        wrong = submitSwap "p ∧ q"
         marksSaved (wrong, "incorrect", 1)
 
     (** [LESSONS-PROGRESS]: progress saves only the completed keys and restores them; unreadable text is no progress. *)
@@ -229,15 +230,15 @@ module LessonCases
         Error problem => problem
 
     // Refusal tables: the exact rejected source and the rule it breaks.
+    editCase (from, to, message) = { from = from, to = to, message = message }
+
     rejects (source, message) = expect (refusal (lesson source), message)
 
-    rejectsEdit (source, from, to, message) = expect (refusal (replace source from to ?: ""), message)
+    expectReplaced (read, source, from, to, message) = expect (read (replace source from to ?: ""), message)
 
-    rejectsBlockEdit (block, from, to, message) = expect (refusal (lesson (replace block from to ?: "")), message)
+    rejectsEdit (source, from, to, message) = expectReplaced (refusal, source, from, to, message)
 
-    catalogueEdit (source, from, to, message) = expect (catalogueResult (replace source from to ?: ""), message)
-
-    editRefusals (source, cases, reject) = forEachList (cases, \c => reject (source, c.from, c.to, c.message))
+    editRefusals (source, cases, read) = forEachList (cases, \c => expectReplaced (read, source, c.from, c.to, c.message))
 
     kinds lesson = join (mapList (lesson.lessonBlocks, \block => kindOf block), ",")
 
@@ -268,8 +269,7 @@ module LessonCases
         expect (refusal (shaped ("1", "Demo Slug", stateBlock ())), "slug must be lowercase letters, digits and hyphens")
         rejects ("{\"kind\":\"poem\"}," + stateBlock (), "blocks[0].kind `poem` is not a block kind")
         rejects ("{\"kind\":\"formula\",\"formula\":\"p ∧\"}," + stateBlock (), "blocks[0].formula does not read: expected a proposition after `∧` at column 4")
-        rejects ("{\"kind\":\"image\",\"source\":\"media/demo/../../x.jpg\",\"alt\":\"A.\",\"width\":4,\"height\":3}," + stateBlock (), "blocks[0].source must be a path under media/demo/ with no `..`")
-        rejects ("{\"kind\":\"image\",\"source\":\"/etc/x.jpg\",\"alt\":\"A.\",\"width\":4,\"height\":3}," + stateBlock (), "blocks[0].source must be a path under media/demo/ with no `..`")
+        forEachList ["media/demo/../../x.jpg", "/etc/x.jpg"] (\src => rejects ("{\"kind\":\"image\",\"source\":\"${src}\",\"alt\":\"A.\",\"width\":4,\"height\":3}," + stateBlock (), "blocks[0].source must be a path under media/demo/ with no `..`"))
         rejects ("{\"kind\":\"prose\",\"text\":\"Only words.\"}", "a lesson needs at least one challenge")
         rejects (stateBlock () + "," + stateBlock (), "the challenge id `two` is used twice")
         headerRefusals ()
@@ -280,12 +280,12 @@ module LessonCases
     headerRefusals () =
         source = lesson (stateBlock ())
         editRefusals (source, [
-        { from = "\"title\":\"Demo\"", to = "\"title\":\"\"", message = "lesson.title must be non-empty text" },
-        { from = "\"summary\":\"A demo.\"", to = "\"summary\":\"\"", message = "lesson.summary must be non-empty text" },
-        { from = "\"stage\":1", to = "\"stage\":0", message = "stage must be 1, 2 or 3" },
-        { from = "\"minutes\":3", to = "\"minutes\":0", message = "lesson.minutes must be a positive whole number" },
-        { from = "\"after\":[]", to = "\"after\":[\"Bad Slug\"]", message = "after must list lesson slugs" }
-        ], rejectsEdit)
+        editCase ("\"title\":\"Demo\"", "\"title\":\"\"", "lesson.title must be non-empty text"),
+        editCase ("\"summary\":\"A demo.\"", "\"summary\":\"\"", "lesson.summary must be non-empty text"),
+        editCase ("\"stage\":1", "\"stage\":0", "stage must be 1, 2 or 3"),
+        editCase ("\"minutes\":3", "\"minutes\":0", "lesson.minutes must be a positive whole number"),
+        editCase ("\"after\":[]", "\"after\":[\"Bad Slug\"]", "after must list lesson slugs")
+        ], refusal)
 
     blockRefusals () =
         rejects ("", "blocks must not be empty")
@@ -297,11 +297,11 @@ module LessonCases
 
     taskRefusals () =
         editRefusals (stateBlock (), [
-        { from = "\"kind\":\"state\"", to = "\"kind\":\"unknown\"", message = "blocks[0].challenge.kind `unknown` is not a challenge kind" },
-        { from = "\"id\":\"two\"", to = "\"id\":\"Bad id\"", message = "blocks[0].challenge.id must be lowercase letters, digits and hyphens" },
-        { from = "\"variables\":[\"p\"]", to = "\"variables\":[]", message = "blocks[0].challenge.variables must name at least one proposition" },
-        { from = "\"expected\":\"p → p\"", to = "\"expected\":\"\"", message = "blocks[0].challenge.expected must be non-empty text" }
-        ], rejectsBlockEdit)
+        editCase ("\"kind\":\"state\"", "\"kind\":\"unknown\"", "blocks[0].challenge.kind `unknown` is not a challenge kind"),
+        editCase ("\"id\":\"two\"", "\"id\":\"Bad id\"", "blocks[0].challenge.id must be lowercase letters, digits and hyphens"),
+        editCase ("\"variables\":[\"p\"]", "\"variables\":[]", "blocks[0].challenge.variables must name at least one proposition"),
+        editCase ("\"expected\":\"p → p\"", "\"expected\":\"\"", "blocks[0].challenge.expected must be non-empty text")
+        ], \s => refusal (lesson s))
         rejects (proveBlock (), "blocks[0].challenge.kind `prove` is not a challenge kind")
         rejects (judgeBlock (), "blocks[0].challenge.kind `judge` is not a challenge kind")
 
@@ -314,7 +314,7 @@ module LessonCases
         expect (catalogueResult source, "read: demo")
         expect (catalogueResult "{", "the catalogue is not JSON")
         editRefusals (source, [
-        { from = "\"format\":1", to = "\"format\":2", message = "this catalogue needs a newer workbench (format must be 1)" },
-        { from = "[\"demo\"]", to = "[\"demo\",\"demo\"]", message = "lessons must be distinct lesson slugs, at least one" },
-        { from = "\"name\":\"Start\"", to = "\"name\":\"\"", message = "stages must each have a number and a name" }
-        ], catalogueEdit)
+        editCase ("\"format\":1", "\"format\":2", "this catalogue needs a newer workbench (format must be 1)"),
+        editCase ("[\"demo\"]", "[\"demo\",\"demo\"]", "lessons must be distinct lesson slugs, at least one"),
+        editCase ("\"name\":\"Start\"", "\"name\":\"\"", "stages must each have a number and a name")
+        ], catalogueResult)

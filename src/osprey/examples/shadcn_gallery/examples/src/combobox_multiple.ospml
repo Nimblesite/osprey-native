@@ -1,0 +1,18 @@
+// Upstream's examples/base/combobox-multiple.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Combobox
+import shadcn_ui::ComboboxOptions
+import shadcn_ui::Elements
+
+(** Upstream's `combobox-multiple`. *)
+module ComboboxMultiple
+    (** What the example shows: the first framework chosen, as a chip. *)
+    export view () =
+        frameworks = ComboboxSamples::frameworks ()
+        Combobox::autoHighlight (Combobox::multiple ([shadcn_ui::Named(name = "Next.js")], [
+            Combobox::chips ("w-full max-w-xs", [
+                Combobox::value (listConcat (mapList (frameworks, \value => Combobox::chip (value, [Elements::said value]))) [Combobox::chipsInput ""])
+            ]),
+            Combobox::chipsContent ("", ComboboxOptions::listing ("No items found.", mapList (frameworks, ComboboxOptions::textItem)))
+        ]))

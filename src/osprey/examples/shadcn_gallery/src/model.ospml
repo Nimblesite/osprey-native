@@ -9,12 +9,6 @@ type Span =
     top : float
     bottom : float
 
-type Area =
-    left : float
-    top : float
-    wide : float
-    tall : float
-
 type Navigation =
     Local
         location : shadcn_content::Location
@@ -24,49 +18,12 @@ type Navigation =
         address : string
     AddressFailed
         reason : string
+    Alone
+        name : string
 
 type Introduction =
     shapes : List<ui::Primitive>
-    preview : Area
-
-type Disclosure =
-    id : string
-    question : string
-    answer : string
-    disabled : bool
-
-type DisclosureExample =
-    name : string
-    multiple : bool
-    boxed : bool
-    items : List<Disclosure>
-
-type Lettering =
-    key : string
-    item : Disclosure
-    question : List<ui::Primitive>
-    answer : List<ui::Primitive>
-    full : float
-    last : bool
-
-type DisclosureRow =
-    lettering : Lettering
-    trigger : Area
-    height : float
-
-type LaidExample =
-    example : DisclosureExample
-    frame : Area
-    items : List<Lettering>
-
-type PlacedExample =
-    laid : LaidExample
-    rows : List<DisclosureRow>
-
-type AccordionInks =
-    ground : design::Rgba
-    divider : design::Rgba
-    icon : design::BoxStyle
+    preview : shadcn_ui::Area
 
 type Drawn =
     shapes : List<ui::Primitive>
@@ -85,27 +42,41 @@ type Read =
 type Anchor =
     label : string
     address : string
-    place : Area
+    place : shadcn_ui::Area
 
 type Show =
-    exhibit : preview::Exhibit
-    place : Area
-    touch : preview::Touch
+    mounted : shadcn_ui::Mounted
     shapes : List<ui::Primitive>
     above : List<ui::Primitive>
     held : List<ui::Accessible>
-    lively : bool
 
 type Frame =
     name : string
-    place : Area
+    place : shadcn_ui::Area
     shows : List<Show>
     code : Option<CodePanel>
+
+type Token =
+    CodePlain
+    CodeKeyword
+    CodeString
+    CodeComment
+    CodeType
+    CodeCall
+    CodeNumber
+
+type Lexeme =
+    kind : Token
+    text : string
+
+type Highlighted =
+    runs : List<Lexeme>
+    open : bool
 
 type CodePanel =
     name : string
     source : List<string>
-    button : Area
+    button : shadcn_ui::Area
     open : bool
 
 type Flow =
@@ -122,8 +93,7 @@ type Inks =
     rule : design::Rgba
     muted : design::Rgba
     code : design::Rgba
-    theme : shadcn::Theme
-    dark : bool
+    setting : shadcn_ui::Setting
     openCode : List<string>
 
 type Tile =
@@ -137,25 +107,20 @@ type Laid =
     ground : design::Rgba
     anchors : List<Anchor>
     codes : List<CodePanel>
-    examples : List<LaidExample>
     shows : List<Show>
+    waiting : List<string>
     tiles : List<Tile>
-
-type Move =
-    key : string
-    from : float
-    toward : float
-    began : Option<float>
-    duration : float
-    easing : List<float>
-
-type Told =
-    now : float
-    reduced : bool
 
 type Window =
     top : float
     tall : float
+
+type PressTarget =
+    LinkPress
+        address : string
+    CodePress
+        name : string
+    CopyPagePress
 
 type Store =
     dark : bool
@@ -166,11 +131,10 @@ type Store =
     down : bool
     last : string
     navigation : Navigation
-    expanded : List<string>
     openCode : List<string>
-    armed : string
+    copiedPage : bool
+    armed : Option<PressTarget>
     page : Laid
-    moving : List<Move>
     clock : float
     ticking : bool
     calm : bool

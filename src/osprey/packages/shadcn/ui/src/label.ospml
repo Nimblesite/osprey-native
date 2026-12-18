@@ -1,0 +1,29 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/label.tsx`.
+namespace shadcn_ui
+
+(** A label for a form control. *)
+module Label
+    (** `<Label>`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Label::root [shadcn_ui::Elements::said "Email"]).tag
+    ```
+
+    ```output
+    TagLabel
+    ```
+    *)
+    export root kids = Slots::tagged (TagLabel, SlotLabel, kids)
+
+    (** A checkbox with its visible label alongside it.
+    # Examples
+    ```osprey
+    print (length (Label::checkbox "Accept terms").kids)
+    ```
+    ```output
+    2
+    ```
+    *)
+    export checkbox text = Elements::box ("flex gap-2", [Checkbox::root text, root [Elements::said text]])

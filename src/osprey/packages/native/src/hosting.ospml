@@ -162,6 +162,17 @@ module Hosting
     *)
     export secondary = 12
 
+    (** Text typed over the scene `ordinal`, its `words` as the keyboard layout or an input method made them. Keys still arrive as `key`.
+    # Examples
+    ```osprey
+    print "${Hosting::written}"
+    ```
+    ```output
+    13
+    ```
+    *)
+    export written = 13
+
     (** The capability code of a diagnostic ask: its text says why an event was refused.
     # Examples
     ```osprey
@@ -191,6 +202,7 @@ module Hosting
         9 => Success(value = Surfaces::phased touch.touchWords)
         10 => Surfaces::framed touch.touchX
         12 => scene (held, touch, ContextClick(contextX = touch.touchX, contextY = touch.touchY))
+        13 => Surfaces::written (held, touch.touchOrdinal, touch.touchWords)
         other => Error(message = "Unknown event kind ${other}")
 
     // A refused event changes nothing, draws the same store and tells the host why.

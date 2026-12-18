@@ -1,0 +1,64 @@
+// [SHADCN-CALENDAR-DATES] Month and year navigation for a Calendar caption.
+namespace shadcn_ui
+
+(** Dropdown captions that change the civil month in the same package scene. *)
+module CalendarCaption
+    (** Whether a date is in the displayed year bounds, if bounds were supplied.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::CalendarCaption::available (None, shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17)))
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export available (bounds, first : CalendarDate) = match bounds
+        None => true
+        Some years => first.year >= years.firstYear && first.year <= years.lastYear
+
+    monthWord (mode, name) = if mode == FullMonthNames => name else substring (name, 0, 3) ?: name
+
+    face words =
+        icon = Elements::icon (IconChevronDown, "size-3.5 text-muted-foreground")
+        label = Elements::plain (TagSpan, "flex items-center gap-1 rounded-(--cell-radius) text-sm font-medium select-none", [Elements::said words, icon])
+        Elements::dressed (label, [CnCalendarCaptionLabel])
+
+    chooser (name, words, options) =
+        one = NativeSelect::dropdown (name, words, "rounded-(--cell-radius)", "", face words, false, options)
+        Elements::dressed (one, [CnCalendarDropdownRoot])
+
+    inMonth (first, home, mode) = \(all, name) =>
+        date = first(month = satAdd (length all) 1)
+        listAppend all (NativeSelect::actionOption (monthWord (mode, name), home, CalendarPage(first = date)))
+
+    inYear (first, home) = \year =>
+        date = first(year = year)
+        NativeSelect::actionOption ("${year}", home, CalendarPage(first = date))
+
+    named (months, month) = match listGet months (satSub month 1)
+        Success name => Success(value = name)
+        Error _ => Error(message = "there is no calendar month ${month}")
+
+    (** The bounded month and year selectors.
+
+    # Examples
+
+    ```osprey
+    match shadcn_ui::CalendarCaption::show (shadcn_ui::CalendarYears(firstYear = 2020, lastYear = 2030, names = shadcn_ui::FullMonthNames), shadcn_ui::CalendarDate(year = 2026, month = 12, day = 17), (shadcn_ui::CalendarLocale::months shadcn_ui::CalendarEnglish), shadcn_ui::Own(index = 0))
+        Success found => print found.slots
+        Error message => print message
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export show (years : CalendarYears, first : CalendarDate, months, home) =
+        use name <- andThen (named (months, first.month))
+        month = chooser ("Choose the Month", monthWord (years.names, name), foldList (months, [], inMonth (first, home, years.names)))
+        choices = range (years.firstYear, satAdd years.lastYear 1) |> toList
+        year = chooser ("Choose the Year", "${first.year}", mapList (choices, inYear (first, home)))
+        Success(value = Elements::box ("flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium", [month, year]))

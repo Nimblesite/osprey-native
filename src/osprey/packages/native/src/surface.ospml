@@ -240,6 +240,27 @@ module Surfaces
             Error problem => Error(message = problem)
             Success binding => sceneMessage (binding, sceneEvent)
 
+    writtenMessage<A> : (Binding<A>, string) -> Result<Message<A>, string>
+    writtenMessage (binding, words) = match binding
+        SceneInput action => Success(value = Entered(entry = action, entered = words))
+        _ => mismatch "non-scene"
+
+    (** The message the scene numbered `ordinal` delivers for `words` typed over it; refused when that control is not a scene.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step (satAdd n 1), \(_, n, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::button ("Add ${n}", "add", "add"))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    print "${Surfaces::written (held, 0, "Zoë")}"
+    ```
+    ```output
+    Error(A non-scene control was sent a value of the wrong kind)
+    ```
+    *)
+    export written<S, A> : (Surface<S, A>, int, string) -> Result<Message<A>, string>
+    written (held, ordinal, words) = match bound (held, ordinal)
+        Error problem => Error(message = problem)
+        Success binding => writtenMessage (binding, words)
+
     inputNumbers sceneEvent = match sceneEvent
         Key _ _ => []
         Pointer x y _ _ | ContextClick x y => [x, y]

@@ -6,12 +6,15 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
+import { countDraws } from "./gallery-renderer.mjs";
 
 const contractProject = fileURLToPath(new URL("./shadcn_contract/", import.meta.url));
 // A Linux runner has no GPU, so WebGL2 is drawn by the processor. Only these canvas pages ask for it: it slows every other page.
 test.use({ launchOptions: { args: process.platform === "linux"
   ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage"] : [] } });
 const PAGES = ["/shadcn/", "/shadcn/components/", "/shadcn/start/"];
+// The port's progress, as the gallery's registry test writes it [SHADCN-PORT-PROGRESS].
+const PROGRESS = JSON.parse(fs.readFileSync(new URL("../src/_data/shadcnProgress.json", import.meta.url), "utf8"));
 
 let checkedContract;
 function websiteContract() {
@@ -117,6 +120,27 @@ test("The section holds no HTML or CSS copy of shadcn, reads well, fits every wi
       for (const [width, height] of [[1440, 900], [375, 812], [900, 800]]) {
         await page.setViewportSize({ width, height });
         await open(page, where, scheme);
+        // [SHADCN-FERROUI-CREDIT] FerroUI, which draws every component, is credited and linked in the first screen.
+        const ferroui = page.getByRole("complementary", { name: "Drawn by FerroUI" }).getByRole("link", { name: "FerroUI on GitHub", exact: true });
+        await expect(ferroui).toBeVisible();
+        await expect(ferroui).toHaveAttribute("href", "https://github.com/wieslawsoltes/FerroUI");
+        const credit = await ferroui.boundingBox();
+        expect(credit.y + credit.height <= height && credit.x >= 0 && credit.x + credit.width <= width, `the FerroUI link sits in the first ${width}x${height} screen of ${where}`).toBe(true);
+        expect(credit.height).toBeGreaterThanOrEqual(24);
+        // [SHADCN-PORT-PROGRESS] Every page says how far the port is: the registry's generated counts, as labelled meters.
+        const progress = page.getByRole("complementary", { name: "Work in progress: the port to @osprey/shadcn" });
+        for (const [label, [value, max]] of Object.entries({
+          "Components with a module in the package": [PROGRESS.components.ported, PROGRESS.components.upstream],
+          "Components with every sample live": [PROGRESS.components.complete, PROGRESS.components.upstream],
+          "Samples live on the gallery": [PROGRESS.samples.live, PROGRESS.samples.upstream],
+          "Samples matching upstream's picture": [PROGRESS.samples.matching, PROGRESS.samples.upstream],
+        })) {
+          const meter = progress.getByRole("meter", { name: `${label}: ${value} of ${max}` });
+          await expect(meter).toBeVisible();
+          await expect(meter).toHaveAttribute("value", String(value));
+          await expect(meter).toHaveAttribute("max", String(max));
+          expect((await meter.boundingBox()).width, `the ${label} meter is wide enough to read at ${width}px`).toBeGreaterThanOrEqual(120);
+        }
         // [SHADCN-GALLERY-ONLY] No imitation of a component, in any form, on any page of the section.
         await expect(page.locator("main :is([class*='ui-'], [data-style], [data-variant], iframe, img, button, input, select, textarea, details, dialog, progress, table)").and(page.locator(":not(.shadcn-gallery *)"))).toHaveCount(0);
         expect(await page.locator("link[rel='stylesheet']").evaluateAll((all) => all.map((one) => new URL(one.href).pathname).filter((name) => /^\/css\/shadcn/.test(name)))).toEqual([]);
@@ -167,10 +191,12 @@ async function focusGalleryButton(page, gallery, button) {
   const application = gallery.getByRole("application");
   const id = await button.getAttribute("id");
   await application.focus();
+  // A pressed control keeps focus, as in a browser: the target may lie before it, so Shift+Tab goes back to it.
+  const order = await application.evaluate((host) => [...host.querySelectorAll("[id]")].map((one) => one.id));
   for (let step = 0; step < 12; step++) {
     const active = await application.getAttribute("aria-activedescendant");
     if (active === id) break;
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(order.indexOf(active) > order.indexOf(id) ? "Shift+Tab" : "Tab");
     await expect.poll(() => application.getAttribute("aria-activedescendant")).not.toBe(active);
   }
   await expect(application).toHaveAttribute("aria-activedescendant", id);
@@ -181,13 +207,53 @@ async function pressGalleryButton(page, gallery, button) {
   await page.keyboard.press("Enter");
 }
 
+const galleryOf = (page) => page.getByRole("region", { name: "Component gallery" });
+const exactButton = (gallery, name) => gallery.getByRole("button", { name, exact: true });
+const clickCenter = (page, box) => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+const gallerySite = () => {
+  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
+  return deployedSite || process.env.SHADCN_GALLERY_BUNDLE ? new URL(deployedSite ?? `${serverHandle.url}/`) : null;
+};
+const verticalGap = async (first, second) => {
+  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()]);
+  return a && b ? b.y - a.y - a.height : NaN;
+};
+const assertNoDiagnostics = (page) => expect(page.locator("#osprey-diagnostics")).toHaveText("");
+// The canvas repaints a scrolled or changed window frames after the event, so a shot is kept only once two in a row agree.
+async function settledShot(page, clip) {
+  const shoot = () => page.screenshot({ clip, scale: "css" });
+  let last = await shoot();
+  for (let next = await shoot(); !next.equals(last); next = await shoot()) last = next;
+  return last;
+}
+async function clipShot(page, shots, name, clip) {
+  const last = await settledShot(page, clip);
+  fs.mkdirSync(shots, { recursive: true });
+  fs.writeFileSync(path.join(shots, `${name}.png`), last);
+}
+// A scrolled or animating popup moves its control across frames, so click only once its box and pixels settle.
+async function clickSettled(page, locator) {
+  let box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  for (;;) {
+    await settledShot(page, box);
+    const next = await locator.boundingBox();
+    expect(next).not.toBeNull();
+    if (Math.abs(next.x - box.x) < 0.5 && Math.abs(next.y - box.y) < 0.5 && Math.abs(next.width - box.width) < 0.5 && Math.abs(next.height - box.height) < 0.5) {
+      await clickCenter(page, next);
+      return;
+    }
+    box = next;
+  }
+}
+
 test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", async ({ page }, testInfo) => {
   await trackWasmStarts(page);
   await page.addInitScript(() => localStorage.setItem("osprey-native-theme", "dark"));
   await open(page, "/shadcn/components/");
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
   await expect(page.locator("main iframe")).toHaveCount(0);
-  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const gallery = galleryOf(page);
   if (!process.env.SHADCN_GALLERY_BUNDLE) {
     const placeholder = page.locator("main > .site-container");
     await expect(placeholder).toContainText("The gallery is not here yet.");
@@ -200,9 +266,9 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   await expect(canvas).toBeVisible();
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
-  const accordion = gallery.getByRole("button", { name: "Accordion", exact: true });
+  const accordion = exactButton(gallery, "Accordion");
   await expect(accordion).toHaveCSS("pointer-events", "none");
-  await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(68);
+  await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(69);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {
@@ -248,16 +314,13 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     await open(page, url);
     await expect(page).toHaveTitle("Accordion | Osprey Native");
     await expect(page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Components" })).toHaveAttribute("aria-current", "location");
-    await expect(page.getByRole("region", { name: "Component gallery" }).locator("canvas").first()).toBeVisible();
+    const gallery = galleryOf(page);
+    await expect(gallery.locator("canvas").first()).toBeVisible();
     expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
-    const gallery = page.getByRole("region", { name: "Component gallery" });
     const shipping = gallery.getByRole("button", { name: "What are your shipping options?" });
     const returns = gallery.getByRole("button", { name: "What is your return policy?" });
     await expect(gallery.getByRole("button", { name: "How can I contact customer support?" })).toBeVisible();
-    const shippingPanel = async () => {
-      const [before, after] = await Promise.all([shipping.boundingBox(), returns.boundingBox()]);
-      return before && after ? after.y - before.y - before.height : NaN;
-    };
+    const shippingPanel = () => verticalGap(shipping, returns);
     await expect.poll(shippingPanel).toBeGreaterThan(20);
     await expect(returns).toBeEnabled();
     await returns.dispatchEvent("click");
@@ -267,9 +330,9 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
     await expect.poll(shippingPanel).toBeGreaterThan(20);
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${family}-accordion.png`) });
   }
-  const gallery = page.getByRole("region", { name: "Component gallery" });
-  const base = gallery.getByRole("button", { name: "Base UI", exact: true });
-  const aria = gallery.getByRole("button", { name: "React Aria", exact: true });
+  const gallery = galleryOf(page);
+  const base = exactButton(gallery, "Base UI");
+  const aria = exactButton(gallery, "React Aria");
   await expect(base).toBeEnabled();
   await base.dispatchEvent("click");
   await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
@@ -286,11 +349,10 @@ test("Every component can open the gallery directly [SHADCN-GALLERY-PAGE]", asyn
 
 for (const family of ["base", "aria", "radix"]) {
   test(`FerroUI WASM opens the largest ${family} articles [SHADCN-GALLERY-FERROUI]`, async ({ page }) => {
-    const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
-    if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
-    const site = new URL(deployedSite ?? `${serverHandle.url}/`);
-    const gallery = page.getByRole("region", { name: "Component gallery" });
-    const firstTab = gallery.getByRole("button", { name: "Base UI", exact: true });
+    const site = gallerySite();
+    if (!site) return;
+    const gallery = galleryOf(page);
+    const firstTab = exactButton(gallery, "Base UI");
     const diagnostics = page.locator("#osprey-diagnostics");
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -311,39 +373,10 @@ for (const family of ["base", "aria", "radix"]) {
 }
 
 test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GALLERY-FERROUI]", async ({ page }, testInfo) => {
+  const site = gallerySite();
+  if (!site) return;
   const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
-  if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
-  await page.addInitScript(() => {
-    const contexts = new WeakMap();
-    const glDraws = new WeakMap();
-    let canvas2dDraws = 0;
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
-      const context = Reflect.apply(getContext, this, [kind, ...options]);
-      if (context !== null) contexts.set(this, kind);
-      return context;
-    };
-    const canvas2d = CanvasRenderingContext2D.prototype;
-    for (const method of ["fill", "fillRect", "fillText", "stroke", "strokeRect", "strokeText", "drawImage", "putImageData"]) {
-      const draw = canvas2d[method];
-      canvas2d[method] = function (...args) {
-        canvas2dDraws += 1;
-        return Reflect.apply(draw, this, args);
-      };
-    }
-    const gl = WebGL2RenderingContext.prototype;
-    for (const method of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "blitFramebuffer"]) {
-      const draw = gl[method];
-      gl[method] = function (...args) {
-        const result = Reflect.apply(draw, this, args);
-        glDraws.set(this.canvas, (glDraws.get(this.canvas) ?? 0) + 1);
-        return result;
-      };
-    }
-    window.galleryRenderer = (canvas) => ({
-      kind: contexts.get(canvas), glDraws: glDraws.get(canvas) ?? 0, canvas2dDraws,
-    });
-  });
+  await page.addInitScript(countDraws);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const modules = new Map();
@@ -357,12 +390,11 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
     }
   });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
   const response = await page.goto(new URL("shadcn/components/base/accordion/", site).href);
   expect(response?.status()).toBe(200);
   const hostScript = page.locator('script[type="module"][src$="/host.js"]');
   await expect(hostScript).toHaveCount(1);
-  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const gallery = galleryOf(page);
   const canvas = gallery.locator("canvas");
   await expect(canvas.first()).toBeVisible();
   await expect(canvas).toHaveCount(1);
@@ -381,50 +413,58 @@ test("FerroUI WASM paints the Accordion and handles accessible input [SHADCN-GAL
   await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(0);
   await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion-initial.png") });
 
-  const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
-  const returns = gallery.getByRole("button", { name: "What is your return policy?", exact: true });
-  const support = gallery.getByRole("button", { name: "How can I contact customer support?", exact: true });
-  const gap = async (before, after) => {
-    const [a, b] = await Promise.all([before.boundingBox(), after.boundingBox()]);
-    return a && b ? b.y - a.y - a.height : NaN;
-  };
+  const shipping = exactButton(gallery, "What are your shipping options?");
+  const returns = exactButton(gallery, "What is your return policy?");
+  const support = exactButton(gallery, "How can I contact customer support?");
   await expect(shipping).toBeEnabled();
   await expect(returns).toBeEnabled();
   await expect(support).toBeEnabled();
-  await expect.poll(() => gap(shipping, returns)).toBeGreaterThan(20);
+  await expect.poll(() => verticalGap(shipping, returns)).toBeGreaterThan(20);
   const before = await renderer();
   const box = await returns.boundingBox();
   expect(box).not.toBeNull();
   // [SHADCN-ACCORDION-ROOM] The 384-point trigger has eight more points on each side for its focus ring.
   expect(Math.round(box.width)).toBe(400);
   await page.mouse.click(box.x + 3, box.y + box.height / 2);
-  await expect.poll(() => gap(returns, support)).toBeGreaterThan(20);
-  await expect.poll(() => gap(shipping, returns)).toBeLessThanOrEqual(5);
-  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(before.glDraws);
+  await expectAccordionState(shipping, returns, support, false, true, renderer, before);
 
   const moved = await returns.boundingBox();
   expect(moved).not.toBeNull();
   await page.mouse.click(moved.x + moved.width - 3, moved.y + moved.height / 2);
-  await expect.poll(() => gap(returns, support)).toBeLessThanOrEqual(5);
+  await expect.poll(() => verticalGap(returns, support)).toBeLessThanOrEqual(5);
 
   const clicked = await renderer();
   await pressGalleryButton(page, gallery, shipping);
-  await expect.poll(() => gap(shipping, returns)).toBeGreaterThan(20);
-  await expect.poll(() => gap(returns, support)).toBeLessThanOrEqual(5);
-  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(clicked.glDraws);
+  await expectAccordionState(shipping, returns, support, true, false, renderer, clicked);
   expect((await renderer()).canvas2dDraws).toBe(0);
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
   await canvas.screenshot({ animations: "disabled", path: testInfo.outputPath("ferroui-accordion.png") });
 });
 
+async function expectAccordionState(shipping, returns, support, firstOpen, secondOpen, renderer, prev) {
+  const first = () => verticalGap(shipping, returns);
+  const second = () => verticalGap(returns, support);
+  await (firstOpen ? expect.poll(first).toBeGreaterThan(20) : expect.poll(first).toBeLessThanOrEqual(5));
+  await (secondOpen ? expect.poll(second).toBeGreaterThan(20) : expect.poll(second).toBeLessThanOrEqual(5));
+  await expect.poll(async () => (await renderer()).glDraws).toBeGreaterThan(prev.glDraws);
+}
+
+function clipFrom(bounds, dx, dy, width, height) {
+  return { x: Math.floor(bounds.x) + dx, y: Math.floor(bounds.y) + dy, width, height };
+}
+
+async function expectClipChanged(page, clip, before) {
+  await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+}
+
 async function openGoldenPage(page, route, colorScheme) {
-  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
-  expect(deployedSite ?? process.env.SHADCN_GALLERY_BUNDLE).toBeTruthy();
-  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
+  const site = gallerySite();
+  expect(site).not.toBeNull();
   await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
   const response = await page.goto(new URL(route, site).href);
   expect(response?.status()).toBe(200);
+  return galleryOf(page);
 }
 
 function matchGalleryGoldens(shots, fixture) {
@@ -434,108 +474,173 @@ function matchGalleryGoldens(shots, fixture) {
   execFileSync(process.env.OSPREY_NATIVE ?? "osprey-native", args, { stdio: "inherit" });
 }
 
+async function restoreGoldenScroll(page, button, scroll, y) {
+  await page.mouse.move(300, 200);
+  await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
+  await expect.poll(async () => (await button.boundingBox())?.y).toBeCloseTo(y, 0);
+}
+
 const goldenThemes = process.env.SHADCN_GALLERY_GOLDENS === "1" ? ["light", "dark"] : [];
 for (const colorScheme of goldenThemes) {
+  test(`FerroUI WASM Copy Page goldens in ${colorScheme} [SHADCN-GALLERY-COPY-PAGE]`, async ({ page, context }, testInfo) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const gallery = await openGoldenPage(page, "shadcn/components/base/popover/", colorScheme);
+    const copy = exactButton(gallery, "Copy Page");
+    await expect(copy).toBeVisible();
+    const shots = testInfo.outputPath("shots");
+    const capture = async (state, button) => {
+      const bounds = await button.boundingBox();
+      expect(bounds).not.toBeNull();
+      await clipShot(page, shots, state, clipFrom(bounds, -14, -8, 216, 46));
+      return bounds;
+    };
+    const bounds = await capture("ready", copy);
+    const scroll = await page.evaluate(() => window.scrollY);
+    await clickCenter(page, bounds);
+    const copied = exactButton(gallery, "Page copied");
+    await expect(copied).toBeVisible();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("title: Popover");
+    await restoreGoldenScroll(page, copied, scroll, bounds.y);
+    await capture("copied", copied);
+    matchGalleryGoldens(shots, `copy-page/macos-26/${colorScheme}`);
+  });
+
   for (const family of ["base", "aria", "radix"]) {
     test(`FerroUI WASM Accordion goldens in ${family} ${colorScheme} [SHADCN-ACCORDION-ROOM]`, async ({ page }, testInfo) => {
-      await openGoldenPage(page, `shadcn/components/${family}/accordion/`, colorScheme);
-      const gallery = page.getByRole("region", { name: "Component gallery" });
+      const gallery = await openGoldenPage(page, `shadcn/components/${family}/accordion/`, colorScheme);
       const canvas = gallery.locator("canvas");
-      const shipping = gallery.getByRole("button", { name: "What are your shipping options?", exact: true });
-      const returns = gallery.getByRole("button", { name: "What is your return policy?", exact: true });
+      const shipping = exactButton(gallery, "What are your shipping options?");
+      const returns = exactButton(gallery, "What is your return policy?");
       await expect(shipping).toBeEnabled();
-      const gap = async () => {
-        const [first, second] = await Promise.all([shipping.boundingBox(), returns.boundingBox()]);
-        return second.y - first.y - first.height;
-      };
+      const gap = () => verticalGap(shipping, returns);
       await expect.poll(gap).toBeGreaterThan(20);
       const bounds = await canvas.boundingBox();
       const shots = testInfo.outputPath("shots");
       const capture = async (state) => {
         // Browser focus can scroll the document. Keep the crop anchored to the same part of the canvas.
         const surface = await canvas.boundingBox();
-        const clip = { x: surface.x + 390, y: Math.ceil(surface.y) + 218, width: 660, height: 320 };
-        await page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+        await clipShot(page, shots, state, { x: surface.x + 390, y: Math.ceil(surface.y) + 218, width: 660, height: 320 });
       };
       await capture("expanded");
 
       const trigger = await shipping.boundingBox();
-      await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
+      await clickCenter(page, trigger);
       await page.mouse.move(bounds.x + 300, bounds.y + 140);
       await expect.poll(gap).toBeLessThanOrEqual(5);
       await capture("closed");
 
       await focusGalleryButton(page, gallery, shipping);
+      const application = gallery.getByRole("application");
+      await page.keyboard.press("Tab");
+      await expect(application).toHaveAttribute("aria-activedescendant", await returns.getAttribute("id"));
+      await page.keyboard.press("Shift+Tab");
+      await expect(application).toHaveAttribute("aria-activedescendant", await shipping.getAttribute("id"));
       await capture("keyboard-focus");
-      expect(await page.locator("#osprey-diagnostics").textContent()).toBe("");
+      await assertNoDiagnostics(page);
 
       matchGalleryGoldens(shots, `accordion/macos-26/${colorScheme}/${family}`);
     });
   }
 
   test(`FerroUI WASM Select goldens in ${colorScheme} [SHADCN-GALLERY-FERROUI]`, async ({ page }, testInfo) => {
-    await openGoldenPage(page, "shadcn/components/base/select/", colorScheme);
-    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const gallery = await openGoldenPage(page, "shadcn/components/base/select/", colorScheme);
     const select = gallery.getByRole("button", { name: /^Select a fruit/ }).first();
     await select.scrollIntoViewIfNeeded();
     const trigger = await select.boundingBox();
     expect(trigger).not.toBeNull();
-    const clip = { x: Math.floor(trigger.x) - 34, y: Math.floor(trigger.y) - 140, width: 260, height: 315 };
+    const scroll = await page.evaluate(() => window.scrollY);
+    const clip = clipFrom(trigger, -34, -140, 260, 315);
     const shots = testInfo.outputPath("shots");
-    const capture = (state) => page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+    const capture = async (state, anchor) => {
+      await restoreGoldenScroll(page, anchor, scroll, trigger.y);
+      await page.mouse.move(clip.x - 10, trigger.y);
+      await clipShot(page, shots, state, clip);
+    };
     const choice = gallery.getByLabel("Blueberry", { exact: true }).first();
     const last = gallery.getByLabel("Pineapple", { exact: true }).first();
 
     await expect(last).toHaveCount(0);
-    await capture("closed");
-    await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
+    await capture("closed", select);
+    await clickCenter(page, trigger);
     await expect(choice).toBeVisible();
     await expect(last).toBeVisible();
+    await capture("open", select);
     const option = await choice.boundingBox();
     expect(option).not.toBeNull();
-    await page.mouse.move(clip.x - 10, trigger.y);
-    await capture("open");
-    await page.mouse.click(option.x + option.width / 2, option.y + option.height / 2);
+    await clickCenter(page, option);
     await expect(last).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: /^Blueberry/ }).first()).toBeVisible();
-    await page.mouse.move(clip.x - 10, trigger.y);
-    await capture("selected");
-    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    const selected = gallery.getByRole("button", { name: /^Blueberry/ }).first();
+    await expect(selected).toBeVisible();
+    await capture("selected", selected);
+    await assertNoDiagnostics(page);
     matchGalleryGoldens(shots, `select/macos-26/${colorScheme}`);
   });
 
+  test(`FerroUI WASM Popover goldens in ${colorScheme} [SHADCN-GALLERY-PORT]`, async ({ page }, testInfo) => {
+    const gallery = await openGoldenPage(page, "shadcn/components/base/popover/", colorScheme);
+    const trigger = exactButton(gallery, "Open popover");
+    const width = gallery.getByLabel("Width", { exact: true });
+    const canvas = gallery.locator("canvas").first();
+    await expect(trigger).toBeVisible();
+    await expect(width).toHaveCount(0);
+    const initialSurface = await canvas.boundingBox();
+    expect(initialSurface).not.toBeNull();
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), Math.max(0, Math.floor(initialSurface.y) + 40));
+    const button = await trigger.boundingBox();
+    expect(button).not.toBeNull();
+    const shots = testInfo.outputPath("shots");
+    const scroll = await page.evaluate(() => window.scrollY);
+    const capture = async (state) => {
+      await restoreGoldenScroll(page, trigger, scroll, button.y);
+      const surface = await canvas.boundingBox();
+      expect(surface).not.toBeNull();
+      await clipShot(page, shots, state, { x: 428, y: Math.ceil(surface.y) + 180, width: 584, height: 430 });
+    };
+    await capture("closed");
+    await pressGalleryButton(page, gallery, trigger);
+    await expect(width).toBeVisible();
+    await expect(gallery.getByLabel("Height", { exact: true })).toBeVisible();
+    await capture("open");
+    await page.mouse.click(button.x - 195, button.y + 12);
+    await expect(width).toHaveCount(0);
+    await capture("dismissed");
+    await assertNoDiagnostics(page);
+    matchGalleryGoldens(shots, `popover/macos-26/${colorScheme}`);
+  });
+
   test(`FerroUI WASM Direction goldens in ${colorScheme} [SHADCN-GALLERY-SAME]`, async ({ page }, testInfo) => {
-    await openGoldenPage(page, "shadcn/components/base/direction/", colorScheme);
-    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const gallery = await openGoldenPage(page, "shadcn/components/base/direction/", colorScheme);
     const email = gallery.getByLabel("البريد الإلكتروني", { exact: true }).first();
     await expect(email).toBeVisible();
-    await expect(gallery.getByRole("button", { name: "تسجيل الدخول", exact: true }).first()).toBeVisible();
+    await expect(exactButton(gallery, "تسجيل الدخول").first()).toBeVisible();
+    const initialField = await email.boundingBox();
+    expect(initialField).not.toBeNull();
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), Math.max(0, Math.floor(initialField.y) - 293));
     const field = await email.boundingBox();
     expect(field).not.toBeNull();
-    const clip = { x: Math.floor(field.x) - 24, y: Math.floor(field.y) - 133, width: 400, height: 278 };
     const shots = testInfo.outputPath("shots");
-    await page.screenshot({ path: path.join(shots, "arabic-form.png"), clip, scale: "css" });
-    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    await clipShot(page, shots, "arabic-form", clipFrom(field, -24, -133, 400, 278));
+    await assertNoDiagnostics(page);
     matchGalleryGoldens(shots, `direction/macos-26/${colorScheme}`);
   });
 
   test(`FerroUI WASM source disclosure goldens in ${colorScheme} [SHADCN-GALLERY-CODE]`, async ({ page }, testInfo) => {
-    await openGoldenPage(page, "shadcn/components/base/accordion/", colorScheme);
-    const gallery = page.getByRole("region", { name: "Component gallery" });
-    const view = gallery.getByRole("button", { name: "View Code, accordion-demo", exact: true });
-    const copy = gallery.getByRole("button", { name: "Copy code, accordion-demo", exact: true });
-    await view.scrollIntoViewIfNeeded();
+    const gallery = await openGoldenPage(page, "shadcn/components/base/accordion/", colorScheme);
+    const view = exactButton(gallery, "View Code, accordion-demo");
+    const copy = exactButton(gallery, "Copy code, accordion-demo");
+    const canvas = gallery.locator("canvas");
+    const initialSurface = await canvas.boundingBox();
+    expect(initialSurface).not.toBeNull();
+    await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), Math.max(0, Math.ceil(initialSurface.y) + 400));
     const button = await view.boundingBox();
     expect(button).not.toBeNull();
-    const canvas = gallery.locator("canvas");
     const shots = testInfo.outputPath("shots");
     const capture = async (state, height) => {
       const surface = await canvas.boundingBox();
-      const clip = { x: surface.x + 390, y: Math.ceil(surface.y) + 525, width: 660, height };
-      await page.screenshot({ path: path.join(shots, `${state}.png`), clip, scale: "css" });
+      await clipShot(page, shots, state, { x: surface.x + 390, y: Math.ceil(surface.y) + 525, width: 660, height });
     };
     await capture("collapsed", 106);
-    await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+    await clickCenter(page, button);
     await expect(copy).toBeVisible();
     await page.mouse.move(300, 200);
     await capture("expanded", 325);
@@ -543,14 +648,44 @@ for (const colorScheme of goldenThemes) {
   });
 }
 
+test("The component index and Popover copy their own pinned pages from the FerroUI canvas [SHADCN-GALLERY-COPY-PAGE]", async ({ page, context }) => {
+  if (!gallerySite()) return;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  for (const [route, title, markers] of [
+    ["", "Components", ["## New Components", "## All Components", "https://ui.shadcn.com/docs/components/popover"]],
+    ["base/popover/", "Popover", ["ComponentPreview", "popover-demo", "## Installation", "## Usage"]],
+  ]) {
+    const gallery = await openGoldenPage(page, `shadcn/components/${route}`, "light");
+    await expect(page.getByRole("heading", { name: title, level: 1, exact: true })).toBeVisible();
+    const application = gallery.getByRole("application");
+    const copy = exactButton(gallery, "Copy Page");
+    await expect(copy).toBeVisible();
+    await page.getByRole("complementary", { name: "Drawn by FerroUI" }).getByRole("link", { name: "FerroUI on GitHub", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(application).toBeFocused();
+    await expect.poll(async () => {
+      const [active, peer] = await Promise.all([application.getAttribute("aria-activedescendant"), copy.getAttribute("id")]);
+      return active !== null && active === peer;
+    }).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/shadcn/components/${route}$`));
+    await expect(exactButton(gallery, "Page copied")).toBeVisible();
+    const read = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(read).toMatch(new RegExp(`^---\\ntitle: ${title}\\n`));
+    const markdown = await read();
+    for (const marker of markers) expect(markdown).toContain(marker);
+    await expect(gallery.locator("canvas").first()).toBeVisible();
+  }
+});
+
 test("Osprey WASM reveals and copies the source of the running Accordion and Select [SHADCN-GALLERY-CODE]", async ({ page, context }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  for (const [slug, marker] of [["accordion", "DisclosureExample"], ["select", "Sources::read"]]) {
+  for (const [slug, marker] of [["accordion", "module AccordionDemo"], ["select", "module SelectDemo"]]) {
     await open(page, `/shadcn/components/base/${slug}/`);
-    const gallery = page.getByRole("region", { name: "Component gallery" });
-    const view = gallery.getByRole("button", { name: `View Code, ${slug}-demo`, exact: true });
-    const copy = gallery.getByRole("button", { name: `Copy code, ${slug}-demo`, exact: true });
+    const gallery = galleryOf(page);
+    const view = exactButton(gallery, `View Code, ${slug}-demo`);
+    const copy = exactButton(gallery, `Copy code, ${slug}-demo`);
     await expect(copy).toHaveCount(0);
     await expect(view).toBeVisible();
     await pressGalleryButton(page, gallery, view);
@@ -558,24 +693,24 @@ test("Osprey WASM reveals and copies the source of the running Accordion and Sel
     await copy.scrollIntoViewIfNeeded();
     const bounds = await copy.boundingBox();
     expect(bounds).not.toBeNull();
-    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await clickCenter(page, bounds);
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(marker);
     const source = await page.evaluate(() => navigator.clipboard.readText());
-    expect(source).toContain(`"${slug}-demo"`);
+    // The panel shows the example's own Osprey file, which names the upstream example it ports.
+    expect(source).toContain(`examples/base/${slug}-demo.tsx`);
     expect(source).not.toContain('Success("');
     await testInfo.attach(`${slug}.ospml`, { body: source, contentType: "text/plain" });
   }
   await open(page, "/shadcn/components/base/data-table/");
-  const gallery = page.getByRole("region", { name: "Component gallery" });
-  await expect(gallery.getByRole("button", { name: "Base UI", exact: true })).toBeEnabled();
-  await expect(gallery.getByRole("button", { name: "View Code, data-table-demo", exact: true })).toHaveCount(0);
+  const gallery = galleryOf(page);
+  await expect(exactButton(gallery, "Base UI")).toBeEnabled();
+  await expect(exactButton(gallery, "View Code, data-table-demo")).toHaveCount(0);
 });
 
 test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected value [SHADCN-GALLERY-FERROUI]", async ({ page }) => {
-  const deployedSite = process.env.SHADCN_GALLERY_SITE_URL;
-  if (!deployedSite && !process.env.SHADCN_GALLERY_BUNDLE) return;
-  const site = new URL(deployedSite ?? `${serverHandle.url}/`);
-  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const site = gallerySite();
+  if (!site) return;
+  const gallery = galleryOf(page);
 
   for (const [component, triggerName, actionName, hiddenName, afterName] of [
     ["dropdown-menu", /^Open$/, /^Profile/, /^Profile/, /^Open$/],
@@ -593,28 +728,32 @@ test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected v
     const clip = { x: bounds.x, y: bounds.y + bounds.height + 4, width: 160, height: 56 };
     const before = await page.screenshot({ clip, scale: "css" });
 
-    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await clickCenter(page, bounds);
     await expect(action).toBeVisible();
-    await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
-    const target = await action.boundingBox();
-    expect(target).not.toBeNull();
-    await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2);
+    await expectClipChanged(page, clip, before);
+    await clickSettled(page, action);
     await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
-    await expect(gallery.getByRole("button", { name: afterName }).first()).toBeVisible();
-    await expect(page.locator("#osprey-diagnostics")).toHaveText("");
+    const updated = gallery.getByRole("button", { name: afterName }).first();
+    await expect(updated).toBeVisible();
+    await pressGalleryButton(page, gallery, updated);
+    await expect(gallery.getByLabel(hiddenName)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
+    await expect(gallery.getByRole("application")).toHaveAttribute("aria-activedescendant", await updated.getAttribute("id"));
+    await assertNoDiagnostics(page);
   }
 });
 
 test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A11Y]", async ({ page }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   await open(page, "/shadcn/components/base/accordion/");
-  const gallery = page.getByRole("region", { name: "Component gallery" });
+  const gallery = galleryOf(page);
   const application = gallery.getByRole("application");
   const controls = gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'));
-  await expect(gallery.getByRole("button", { name: "What are your shipping options?", exact: true })).toBeVisible();
+  await expect(exactButton(gallery, "What are your shipping options?")).toBeVisible();
   const peers = await controls.all();
   const ids = await Promise.all(peers.map((peer) => peer.getAttribute("id")));
-  const previous = page.getByRole("navigation", { name: "shadcn section" }).getByRole("link", { name: "Get started", exact: true });
+  const previous = page.getByRole("complementary", { name: "Drawn by FerroUI" }).getByRole("link", { name: "FerroUI on GitHub", exact: true });
   const following = page.getByRole("region", { name: "Credit where it belongs" }).getByRole("link", { name: "shadcn/ui", exact: true });
   await previous.focus();
   for (const [index, id] of ids.entries()) {
@@ -624,7 +763,7 @@ test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A1
     await page.keyboard.press("Tab");
     await expect(application).toHaveAttribute("aria-activedescendant", id);
     if (clip) {
-      await expect.poll(async () => (await page.screenshot({ clip, scale: "css" })).equals(before)).toBe(false);
+      await expectClipChanged(page, clip, before);
     }
   }
   await page.keyboard.press("Tab");
@@ -641,17 +780,17 @@ test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A1
 test("The embedded Button and Badge pages paint live previews [SHADCN-GALLERY-PAGE]", async ({ page }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   for (const family of ["base", "aria", "radix"]) {
-    const gallery = page.getByRole("region", { name: "Component gallery" });
+    const gallery = galleryOf(page);
     await open(page, `/shadcn/components/${family}/button/`);
-    const button = gallery.getByRole("button", { name: "Button", exact: true });
-    const submit = gallery.getByRole("button", { name: "Submit", exact: true });
+    const button = exactButton(gallery, "Button");
+    const submit = exactButton(gallery, "Submit");
     await expect(button).toBeEnabled();
     await expect(submit).toBeVisible();
     const [first, second] = await Promise.all([button.boundingBox(), submit.boundingBox()]);
     expect(second.y).toBeCloseTo(first.y, 0);
     expect(second.x - first.x - first.width).toBeCloseTo(8, 0);
     await button.dispatchEvent("click");
-    await expect(gallery.getByRole("button", { name: "Destructive", exact: true })).toBeVisible();
+    await expect(exactButton(gallery, "Destructive")).toBeVisible();
     if (family === "base") await page.screenshot({ animations: "disabled", path: testInfo.outputPath("button.png") });
     await open(page, `/shadcn/components/${family}/badge/`);
     const surface = gallery.locator("canvas").first();

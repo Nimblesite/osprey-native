@@ -52,21 +52,32 @@ place (name, day) = Planets::at (Planets::named name, day)
 distance (a, b, day) = Planets::gap (place (a, day), place (b, day))
 fromSun (name, day) = Planets::gap (Planets::sun, place (name, day))
 near (found, recorded, slack) = abs (found - recorded) <= slack
+expectNear (found, recorded, slack) = expect (near (found, recorded, slack), true)
+expectShown (label, want) = expect (shown label, want)
+earthSunAngle (planet, day) = Planets::apart (place ("Earth", day), Planets::sun, place (planet, day))
+ymd (y, m, d, v) = { y = y, m = m, d = d, v = v }
+skyStatus () = "${(sky ()).chosen} ${toString (deck ()).playing}"
+expectMomentKept (key, day, status) =
+    choose ("Moment", key)
+    expect (date (), day)
+    expect (skyStatus (), status)
+
+sayShown (words, label) =
+    tell words
+    expectShown (label, true)
 back = "Back 30 days"
 names = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
 
 test ("the planets are where the astronomical record puts them", \() => ui::Runtime::checked (\() =>
-    expect (near (distance ("Earth", "Mars", on (2003, 8, 27)), 0.37272, 0.001), true)
-    expect (near (distance ("Earth", "Mars", on (2020, 10, 6)), 0.41492, 0.001), true)
-    expect (near (distance ("Earth", "Mars", on (2018, 7, 31)), 0.38496, 0.001), true)
-    expect (near (fromSun ("Earth", on (2020, 1, 5)), 0.98324, 0.0005), true)
-    expect (near (fromSun ("Earth", on (2020, 7, 4)), 1.01669, 0.0005), true)
+    forEachList ([ymd (2003, 8, 27, 0.37272), ymd (2020, 10, 6, 0.41492), ymd (2018, 7, 31, 0.38496)], \row => expectNear (distance ("Earth", "Mars", on (row.y, row.m, row.d)), row.v, 0.001))
+    forEachList ([
+        { m = 1, d = 5, want = 0.98324 },
+        { m = 7, d = 4, want = 1.01669 }
+    ], \row => expectNear (fromSun ("Earth", on (2020, row.m, row.d)), row.want, 0.0005))
     conjunction = on (2020, 12, 21)
     expect (Planets::apart (place ("Earth", conjunction), place ("Jupiter", conjunction), place ("Saturn", conjunction)) < 0.2, true)
-    transit = on (2012, 6, 6)
-    expect (Planets::apart (place ("Earth", transit), Planets::sun, place ("Venus", transit)) < 1.0, true)
-    opposition = on (2020, 10, 13)
-    expect (Planets::apart (place ("Earth", opposition), Planets::sun, place ("Mars", opposition)) > 174.0, true)))
+    expect (earthSunAngle ("Venus", on (2012, 6, 6)) < 1.0, true)
+    expect (earthSunAngle ("Mars", on (2020, 10, 13)) > 174.0, true)))
 
 test ("every planet keeps between its nearest and farthest distance across 250 years", \() => ui::Runtime::checked (\() =>
     forEachList (Planets::all ()) (\p => forEachList (toList (range (0, 250))) (\y =>
@@ -78,15 +89,15 @@ test ("every planet keeps between its nearest and farthest distance across 250 y
 test ("days count and read back across leap years, centuries and both ends", \() => ui::Runtime::checked (\() =>
     expect (on (2000, 1, 1), 0.0)
     expect (on (1970, 1, 1), 0.0 - 10957.0)
-    expect (on (2024, 3, 1) - on (2024, 2, 28), 2.0)
-    expect (on (1900, 3, 1) - on (1900, 2, 28), 1.0)
-    expect (on (2000, 3, 1) - on (2000, 2, 28), 2.0)
+    forEachList ([
+        { y = 2024, gap = 2.0 },
+        { y = 1900, gap = 1.0 },
+        { y = 2000, gap = 2.0 }
+    ], \row => expect (on (row.y, 3, 1) - on (row.y, 2, 28), row.gap))
     forEachList (toList (range (0, 3050))) (\i =>
         at = Voyage::first () + toFloat i * 30.0
         check (toString at) (toString at) (toString (Days::since (Days::day at))))
-    expect (Days::real (orrery::Day(year = 2023, month = 2, date = 29)), false)
-    expect (Days::real (orrery::Day(year = 2024, month = 2, date = 29)), true)
-    expect (Days::real (orrery::Day(year = 2024, month = 13, date = 1)), false)))
+    forEachList ([ymd (2023, 2, 29, false), ymd (2024, 2, 29, true), ymd (2024, 13, 1, false)], \row => expect (Days::real (orrery::Day(year = row.y, month = row.m, date = row.d)), row.v))))
 
 test ("an agent finds, tells apart and presses every planet by name", \() => ui::Runtime::checked (\() =>
     started ()
@@ -101,48 +112,47 @@ test ("an agent finds, tells apart and presses every planet by name", \() => ui:
 test ("time runs, pauses, steps and stops at the last year it knows", \() => ui::Runtime::checked (\() =>
     started ()
     before = (sky ()).at
-    pass 2.0
-    expect (near ((sky ()).at - before, 20.0, 0.000001), true)
+    advance = \(secs, delta) =>
+        pass secs
+        expectNear ((sky ()).at - before, delta, 0.000001)
+    advance (2.0, 20.0)
     choose ("Speed", "365")
-    pass 1.0
-    expect (near ((sky ()).at - before, 385.0, 0.000001), true)
+    advance (1.0, 385.0)
     tap "Pause"
-    expect (shown "Play", true)
-    expect (shown "Pause", false)
+    expectShown ("Play", true)
+    expectShown ("Pause", false)
     held = (sky ()).at
     pass 5.0
     expect ((sky ()).at, held)
     tap "Forward 30 days"
     forEachList [1, 2] (\_ => tap back)
-    expect (near ((sky ()).at, held - 30.0, 0.000001), true)
+    expectNear ((sky ()).at, held - 30.0, 0.000001)
     tell "31 december 2050"
     tap "Play"
     pass 1.0
     expect (date (), "31 December 2050")
     expect ((deck ()).playing, false)
-    expect (shown "Orrery knows the planets from 1800 to 2050.", true)))
+    expectShown ("Orrery knows the planets from 1800 to 2050.", true)))
 
 test ("plain words do what the controls do, however they are put", \() => ui::Runtime::checked (\() =>
     started ()
     forEachList ["Show me Mars on 27 August 2003", "mars, August 27th 2003!", "take me to 2003-08-27 and look at MARS", "27 aug 2003 mars please"] (\words =>
         tell "saturn today"
         tell words
-        check words "27 August 2003 Mars false" "${date ()} ${(sky ()).chosen} ${toString (deck ()).playing}")
-    expect (shown "27 August 2003", true)
+        check words "27 August 2003 Mars false" "${date ()} ${skyStatus ()}")
+    expectShown ("27 August 2003", true)
     expect ((deck ()).asked, "")
     tell "go faster"
     expect ((deck ()).speed, 30)
     expect ((deck ()).playing, true)
-    tell "slower"
-    tell "slower"
-    tell "slower"
+    forEachList [1, 2, 3] (\_ => tell "slower")
     expect ((deck ()).speed, 1)
-    expect (shown "1 day a second.", true)
-    tell "pause"
-    expect (shown "Paused.", true)
-    expect (shown "Play", true)
+    expectShown ("1 day a second.", true)
+    sayShown ("pause", "Paused.")
+    expectShown ("Play", true)
     tell "show me the conjunction"
-    expect ("${date ()} ${(sky ()).chosen}", "21 December 2020 Saturn")))
+    expect ("${date ()} ${(sky ()).chosen}", "21 December 2020 Saturn")
+    expectMomentKept ("", "21 December 2020", "Saturn false")))
 
 test ("what was last said goes once a control is used, so it is never out of date", \() => ui::Runtime::checked (\() =>
     forEachList ["Forward 30 days", back, "Play"] (\label =>
@@ -175,10 +185,13 @@ test ("what it cannot do, it says, and changes nothing", \() => ui::Runtime::che
 
 test ("every moment offered arrives on its day with its planet and time stopped", \() => ui::Runtime::checked (\() =>
     started ()
+    tell "mercury today play"
+    here = date ()
+    forEachList ["", "a moment no longer offered"] (\key => expectMomentKept (key, here, "Mercury true"))
     forEachList (Voyage::moments ()) (\m =>
         tell "mercury today play"
         choose ("Moment", m.keyword)
-        check m.title "${m.watch} false" "${(sky ()).chosen} ${toString (deck ()).playing}"
+        check m.title "${m.watch} false" (skyStatus ())
         check "${m.title} day" (Days::words (Days::since m.when)) (date ()))))
 
 colour (theme, name, dark) = match ui::Themes::named (theme, name)
@@ -197,14 +210,15 @@ test ("sentences about the sky are right and whole", \() => ui::Runtime::checked
     expect (Say::light 30.0, "4 h 9 min")
     expect (Say::decimal (0.05, 2), "0.05")
     expect (Say::decimal (12.999, 2), "13.00")
-    expect (Say::look (5.0, 5.0), "Lost in the Sun's glare")
-    expect (Say::look (45.0, 45.0), "In the evening, after sunset")
-    expect (Say::look (45.0, 0.0 - 45.0), "In the morning, before sunrise")
-    expect (Say::look (178.0, 178.0), "Up all night")
+    forEachList ([
+        { a = 5.0, b = 5.0, want = "Lost in the Sun's glare" },
+        { a = 45.0, b = 45.0, want = "In the evening, after sunset" },
+        { a = 45.0, b = 0.0 - 45.0, want = "In the morning, before sunrise" },
+        { a = 178.0, b = 178.0, want = "Up all night" }
+    ], \row => expect (Say::look (row.a, row.b), row.want))
     started ()
-    tell "venus 2012-06-06"
-    expect (shown "Lost in the Sun's glare", true)
-    tell "mars 13 october 2020"
-    expect (shown "Up all night", true)
-    tell "earth"
-    expect (shown "Under your feet", true)))
+    forEachList ([
+        { words = "venus 2012-06-06", label = "Lost in the Sun's glare" },
+        { words = "mars 13 october 2020", label = "Up all night" },
+        { words = "earth", label = "Under your feet" }
+    ], \row => sayShown (row.words, row.label))))

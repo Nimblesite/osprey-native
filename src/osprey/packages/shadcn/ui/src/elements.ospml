@@ -1,0 +1,541 @@
+// [SHADCN-COMPONENTS] Builds elements: the one place a component's defaults are written.
+namespace shadcn_ui
+
+(** Makes the elements components are built from. *)
+module Elements
+    calm () = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
+
+    blank (kind, tag) = Element(kind = kind, tag = tag, slots = [], props = [], traits = [], styles = [], classes = "", role = NoRole, facts = calm (), label = "", text = "", picture = None, href = "", number = -1, keeps = [], deeds = [], marks = [], echoes = None, anchors = [], homes = [], floats = None, content = None, kids = [])
+
+    (** A plain element, as upstream's examples write `<div className="flex gap-2">`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::plain (shadcn_ui::TagDiv, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export plain (tag, classes, kids) =
+        bare = blank (Holder, tag)
+        bare(classes = classes, kids = kids)
+
+    (** A box with `classes`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::box ("w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export box (classes, kids) = plain (TagDiv, classes, kids)
+
+    (** `kids` with nothing of their own around them, as a React provider or `<>` has.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export group kids = plain (TagNothing, "", kids)
+
+    (** The number of elements in `one`, including any positions its dynamic content can occupy.
+    # Examples
+    ```osprey
+    print (Elements::count (Elements::group [Elements::said "One", Elements::said "Two"]))
+    ```
+    ```output
+    3
+    ```
+    *)
+    export count (one : Element) =
+        measured = foldList (one.kids, 0, \(all, child) => satAdd all (count child))
+        room = match one.content
+            Some (MonthContent _ _ _ capacity) => max capacity measured
+            _ => measured
+        satAdd room 1
+
+    (** Words.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::said ("Details")
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export said text =
+        bare = blank (Said, TagSpan)
+        bare(text = text)
+
+    (** The part `slot` of a component, with its `props`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::part (shadcn_ui::TagDiv, shadcn_ui::SlotButton, [], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export part (tag, slot, props, kids) =
+        bare = blank (Holder, tag)
+        bare(slots = [slot], props = props, kids = kids)
+
+    (** An entry part `slot` with its `props`, `role`, `label`, shown `text`, and whether `text` is a hint.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::entry (shadcn_ui::TagInput, shadcn_ui::SlotInput, [], shadcn_ui::EntryRole, "Email", "you@example.com", true)).kind
+    ```
+
+    ```output
+    Entry
+    ```
+    *)
+    export entry (tag, slot, props, role, label, text, hint) =
+        bare = blank (Entry, tag)
+        facts = bare.facts
+        bare(slots = [slot], props = props, role = role, label = label, text = text, facts = facts(hint = hint))
+
+    (** A picture in an app's own lines.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::drawing ((shadcn_ui::Emojis::art shadcn_ui::EmojiThumbsUp), "w-full")
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export drawing (picture, classes) =
+        bare = blank (Picture, TagIcon)
+        bare(picture = Some(value = picture), classes = classes)
+
+    (** An emoji among words, as tall as they are.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::emoji (shadcn_ui::EmojiThumbsUp)
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export emoji one =
+        face = drawing (Emojis::art one, "inline-block shrink-0 w-[1.28572em] h-[1.28572em] mb-[-0.28572em]")
+        face(label = Emojis::text one)
+
+    (** A photo at `address`, which `alt` describes.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::photo ("/avatar.png", "Project avatar", "w-full")
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export photo (address, alt, classes) =
+        bare = blank (Picture, TagPhoto)
+        bare(href = address, label = alt, classes = classes)
+
+    given (props, name) = !isEmpty (filterList (props, \one => StyleTables::propTraitName one == name))
+
+    (** `props`, and each of `usual` that they leave out.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Elements::orElse ([], [])))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export orElse (props : List<BaseProp>, usual : List<BaseProp>) = listConcat (filterList (usual, \one => !given (props, StyleTables::propTraitName one))) props
+
+    (** `one` filling the part `slot` as well, as upstream's `<DialogTrigger render={<Button />}>` does.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::also (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::SlotButton)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton, SlotButton]
+    ```
+    *)
+    export also (one : Element, slot) = one(slots = listAppend one.slots slot)
+
+    (** A Lucide icon, as upstream's examples write `<ArrowUpIcon className="size-4" />`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::icon (shadcn_ui::IconBell, "w-full")
+    print view.slots
+    ```
+
+    ```output
+    []
+    ```
+    *)
+    export icon (name, classes) = drawing (Icons::art name, classes)
+
+    (** `one` with an app's own classes after the component's.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::styled (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), "w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export styled (one : Element, classes) = one(classes = if one.classes == "" => classes else "${one.classes} ${classes}")
+
+    (** `one` in upstream's own `styles`, as it writes `className="cn-tooltip-arrow"` on a part that fills no slot.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::dressed (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), [])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export dressed (one : Element, styles) = one(styles = listConcat one.styles styles)
+
+    (** `one` as a control: what it is, and the name a screen reader, a voice or an agent uses.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::named (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::ButtonRole, "Continue")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export named (one : Element, role, label) = one(role = role, label = label)
+
+    (** `one` with a name of its own for a screen reader, a voice or an agent, as `aria-label` gives.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), "Continue")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export called (one : Element, label) = one(label = label)
+
+    (** Renders a component as a link while retaining its parts and accessible name.
+    # Examples
+    ```osprey
+    link = Elements::asLink (Elements::called (Elements::said "Help", "Read the guide"), "/guide/")
+    print "${link.href} ${Elements::heard link}"
+    ```
+    ```output
+    /guide/ Read the guide
+    ```
+    *)
+    export asLink (one : Element, address) = one(tag = TagLink, role = LinkRole, href = address)
+
+    (** An icon paired with plain text, ready as the children of a button, title or item.
+
+    # Examples
+
+    ```osprey
+    print "${length (shadcn_ui::Elements::withIcon (shadcn_ui::IconTerminal, "Terminal"))}"
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export withIcon (symbol, text) = [icon (symbol, ""), said text]
+
+    (** `one` in the state `name` is in.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::so (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::TraitAriaExpanded, shadcn_ui::ValTrue)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export so (one : Element, name, value) = one(traits = listAppend one.traits (Trait(name = name, value = value)))
+
+    (** `one`, which cannot be used while `off`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::disabled (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), true)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export disabled (one : Element, off) = if !off => one else
+        facts = one.facts
+        one(facts = facts(disabled = true), traits = listAppend one.traits (Trait(name = TraitDataDisabled, value = ValPresent)))
+
+    words (one) = if one.kind == Said => one.text else foldList (one.kids, "", \(all, kid : Element) => "${all}${words kid}")
+
+    (** The words in `one`, which name a control that has no other name.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"])))
+    ```
+
+    ```output
+    Continue
+    ```
+    *)
+    export heard (one : Element) = if one.label != "" => one.label else trim (words one)
+
+    (** `one`, which keeps a state that starts as `start`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::keeping (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), [])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export keeping (one : Element, keeper, start) = one(keeps = listAppend one.keeps (Keeps(keeper = keeper, start = start)))
+
+    (** `one`, which does `move` with `value` to the nearest state `keeper` when a person presses it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::pressing (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), shadcn_ui::Alternate, shadcn_ui::On)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export pressing (one : Element, keeper, move, value) = one(deeds = listAppend one.deeds (Deed(way = Press, keeper = keeper, move = move, value = value)))
+
+    expanded keeper = Telling(keeper = keeper, value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], wears = "", stays = Always)
+
+    (** `one` as a control that opens the popup of `keeper`, which then stands beside it.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::opening (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Press, shadcn_ui::Own(index = 0))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export opening (one : Element, way, keeper) =
+        facts = one.facts
+        one(facts = facts(popup = way != Over), anchors = listAppend one.anchors keeper, deeds = listAppend one.deeds (Deed(way = way, keeper = keeper, move = Flip, value = On)), marks = listAppend one.marks (expanded keeper))
+
+    (** `one`, which opens something, said aloud even when it opens under the pointer, as a menu in a menu does.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::popping (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export popping (one : Element) =
+        facts = one.facts
+        one(facts = facts(popup = true))
+
+    openMark (keeper, value, only) = Telling(keeper = keeper, value = value, meaning = Opened, on = [Trait(name = TraitDataOpen, value = ValPresent)], off = [Trait(name = TraitDataClosed, value = ValPresent)], wears = "", stays = if only => WhileHeld else Always)
+
+    (** `one`, marked open while the state `keeper` holds `value`, and there at all only then when `only`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::opened (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), shadcn_ui::On, true)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export opened (one : Element, keeper, value, only) = one(marks = listAppend one.marks (openMark (keeper, value, only)))
+
+    (** `one`, with the traits `on` while the state `keeper` holds `value`, and `off` while it does not.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::marked (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), shadcn_ui::On, shadcn_ui::Selected, [], [])
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export marked (one : Element, keeper, value, meaning, on, off) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = meaning, on = on, off = off, wears = "", stays = Always)))
+
+    (** `one`, with `classes` of an app's own while the state `keeper` holds `value`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::wearing (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), shadcn_ui::On, "w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export wearing (one : Element, keeper, value, classes) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], wears = classes, stays = Always)))
+
+    (** `one`, there only while the state `keeper` holds `value`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::shownWhile (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), shadcn_ui::On)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export shownWhile (one : Element, keeper, value) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], wears = "", stays = WhileHeld)))
+
+    (** `one`, there until the state `keeper` holds `value`, as initials are until a photo has loaded.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::shownUntil (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), shadcn_ui::On)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export shownUntil (one : Element, keeper, value) = one(marks = listAppend one.marks (Telling(keeper = keeper, value = value, meaning = Unspoken, on = [], off = [], wears = "", stays = UntilHeld)))
+
+    (** `one` drawn over the page while the state `keeper` is on.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::floating (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::Own(index = 0), shadcn_ui::Covering)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export floating (one : Element, keeper, place) =
+        shown = openMark (keeper, On, true)
+        one(marks = listAppend one.marks (shown(meaning = Unspoken)), floats = Some(value = Floats(keeper = keeper, place = place, home = None)))
+
+    titles (one, slot) = if listContains one.slots slot => heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else titles (kid, slot))
+
+    (** `one` named by the title in it, which fills `slot`, as upstream's windows are.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Elements::titled (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), shadcn_ui::SlotButton)
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export titled (one : Element, slot) = one(role = OtherRole, label = titles (one, slot))
+
+    (** An icon marked with its inline position.
+    # Examples
+    ```osprey
+    print (Elements::inlineIcon (shadcn_ui::IconPlus, "", shadcn_ui::ValInlineStart)).tag
+    ```
+    ```output
+    TagIcon
+    ```
+    *)
+    export inlineIcon (art, classes, side) = so (icon (art, classes), TraitDataIcon, side)

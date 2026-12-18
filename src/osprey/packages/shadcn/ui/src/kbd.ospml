@@ -1,0 +1,32 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/kbd.tsx`.
+namespace shadcn_ui
+
+(** A key cap. *)
+module Kbd
+    (** `<Kbd>`: an `<kbd>` whose words name the key.
+    # Examples
+    ```osprey
+    cap = Kbd::root [Elements::said "S"]
+    match cap.slots
+        [slot] => print "${cap.tag} ${StyleTables::slotName slot} ${cap.role} ${Elements::heard cap}"
+        _ => print "no slot"
+    ```
+    ```output
+    TagKey kbd NoRole S
+    ```
+    *)
+    export root kids = Slots::tagged (TagKey, SlotKbd, kids)
+
+    (** `<KbdGroup>`: keys side by side in one `<kbd>`, the tag upstream renders.
+    # Examples
+    ```osprey
+    keys = Kbd::group [Kbd::root [Elements::said "Ctrl"], Kbd::root [Elements::said "K"]]
+    match keys.slots
+        [slot] => print "${keys.tag} ${StyleTables::slotName slot} ${keys.role} ${Elements::heard keys}"
+        _ => print "no slot"
+    ```
+    ```output
+    TagKey kbd-group NoRole CtrlK
+    ```
+    *)
+    export group kids = Slots::tagged (TagKey, SlotKbdGroup, kids)

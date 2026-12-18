@@ -1,0 +1,20 @@
+// Upstream's examples/base/drawer-nested.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Button
+
+(** Upstream's `drawer-nested`. *)
+module DrawerNested
+    nested () = OverlaySamples::boxDrawer (
+        [Button::outline ()], "Open Nested Drawer", shadcn_ui::Beyond, true, false, "", false,
+        "Nested Drawer", "This drawer is nested inside another drawer.",
+        "size-full rounded-2xl bg-muted", [Button::outline ()]
+    )
+
+    (** What the example shows. *)
+    export view () = OverlaySamples::drawer (
+        [Button::secondary ()], "Open Drawer", shadcn_ui::Beyond, true, false, "", false,
+        "Drawer", "Open another drawer from the same direction.",
+        OverlaySamples::drawerBox "size-full bg-muted",
+        [nested (), OverlaySamples::drawerClose ([Button::outline ()], "Close")]
+    )

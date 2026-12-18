@@ -1,0 +1,30 @@
+// Upstream's examples/base/code-block-ansi.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-ansi`. *)
+module CodeBlockAnsi
+    (** The output without its colour codes, which is what the copy button copies. *)
+    output () = join ["$ pnpm test", "✓ src/format.test.ts (4 tests)", "✓ src/parse.test.ts (7 tests)", "✗ src/stream.test.ts (3 tests | 1 failed)", "", "AssertionError: expected 'hello' to be 'hello world'", "", "Tests  1 failed | 13 passed (14)"] "\n"
+
+    (** The output as the terminal shows it, line by line: the colour codes are gone, the words remain. *)
+    lines () = CodeSamples::rows [
+        ["$ pnpm test"],
+        ["✓", " src/format.test.ts ", "(4 tests)"],
+        ["✓", " src/parse.test.ts ", "(7 tests)"],
+        ["✗", " src/stream.test.ts ", "(3 tests | 1 failed)"],
+        [],
+        ["AssertionError: expected 'hello' to be 'hello world'"],
+        [],
+        ["Tests  ", "1 failed", " | ", "13 passed", " (14)"]
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("w-full max-w-md", [
+        CodeBlock::root ([], [
+            CodeSamples::iconCopyHeader (shadcn_ui::IconTerminal, "Terminal", output ()),
+            CodeBlock::wrapped (lines ())
+        ])
+    ])

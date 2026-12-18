@@ -1,0 +1,254 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/item.tsx`.
+namespace shadcn_ui
+
+(** A row with media, words and actions. *)
+module Item
+    (** `variant="outline"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Item::outline ())
+    ```
+
+    ```output
+    PropItemVariant { _0: ItemVariantOutline }
+    ```
+    *)
+    export outline () = PropItemVariant(_0 = ItemVariantOutline)
+
+    (** `variant="muted"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Item::muted ())
+    ```
+
+    ```output
+    PropItemVariant { _0: ItemVariantMuted }
+    ```
+    *)
+    export muted () = PropItemVariant(_0 = ItemVariantMuted)
+
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Item::sm ())
+    ```
+
+    ```output
+    PropItemSize { _0: ItemSizeSm }
+    ```
+    *)
+    export sm () = PropItemSize(_0 = ItemSizeSm)
+
+    (** `size="xs"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Item::xs ())
+    ```
+
+    ```output
+    PropItemSize { _0: ItemSizeXs }
+    ```
+    *)
+    export xs () = PropItemSize(_0 = ItemSizeXs)
+
+    (** `variant="icon"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Item::iconMedia ())
+    ```
+
+    ```output
+    PropItemMediaVariant { _0: ItemMediaVariantIcon }
+    ```
+    *)
+    export iconMedia () = PropItemMediaVariant(_0 = ItemMediaVariantIcon)
+
+    (** `variant="image"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Item::imageMedia ())
+    ```
+
+    ```output
+    PropItemMediaVariant { _0: ItemMediaVariantImage }
+    ```
+    *)
+    export imageMedia () = PropItemMediaVariant(_0 = ItemMediaVariantImage)
+
+    usual () = [PropItemVariant(_0 = ItemVariantDefault), PropItemSize(_0 = ItemSizeDefault)]
+
+    (** `<Item variant size>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItem]
+    ```
+    *)
+    export root (props, kids) = Slots::rooted (SlotItem, usual (), props, kids)
+
+    (** `<Item render={<a href>}>`: the whole row is a link.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::link ([], "/docs/", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItem]
+    ```
+    *)
+    export link (props, href, kids) = Elements::asLink (root (props, kids), href)
+
+    (** `<ItemGroup>`: a list.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemGroup]
+    ```
+    *)
+    export group kids = Elements::named (Slots::div (SlotItemGroup, kids), OtherRole, "")
+
+    (** `<ItemMedia variant>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::media ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemMedia]
+    ```
+    *)
+    export media (props, kids) = Slots::rooted (SlotItemMedia, [PropItemMediaVariant(_0 = ItemMediaVariantDefault)], props, kids)
+
+    (** `<ItemContent>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::content ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemContent]
+    ```
+    *)
+    export content kids = Slots::div (SlotItemContent, kids)
+
+    (** `<ItemTitle>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::title ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemTitle]
+    ```
+    *)
+    export title kids = Slots::div (SlotItemTitle, kids)
+
+    (** `<ItemDescription>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::description ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemDescription]
+    ```
+    *)
+    export description kids = Slots::paragraph (SlotItemDescription, kids)
+
+    (** `<ItemContent>` holding a plain title and description.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Elements::heard (shadcn_ui::Item::headed ("Title", "Detail")))
+    ```
+
+    ```output
+    TitleDetail
+    ```
+    *)
+    export headed (heading, details) = content [title [Elements::said heading], description [Elements::said details]]
+
+    (** `<ItemActions>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::actions ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemActions]
+    ```
+    *)
+    export actions kids = Slots::div (SlotItemActions, kids)
+
+    (** `<ItemHeader>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::header ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemHeader]
+    ```
+    *)
+    export header kids = Slots::div (SlotItemHeader, kids)
+
+    (** `<ItemFooter>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Item::footer ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotItemFooter]
+    ```
+    *)
+    export footer kids = Slots::div (SlotItemFooter, kids)

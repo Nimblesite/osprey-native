@@ -1,0 +1,19 @@
+// Upstream's examples/base/calendar-week-numbers.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::Card
+import shadcn_ui::Elements
+
+(** A calendar showing the number of each week. *)
+module CalendarWeekNumbers
+    (** What the example shows. *)
+    export view () =
+        month = CalendarBasic::example ()
+        choice = shadcn_ui::CalendarDate(year = month.year, month = 1, day = 12)
+        model = month(month = choice.month, selected = [choice], weekNumbers = true)
+        match Calendar::paged (model, "")
+            Success calendar =>
+                content = Elements::styled (Card::content [calendar], "p-0")
+                Elements::styled (Card::root ([], [content]), "mx-auto w-fit p-0")
+            Error message => Elements::said message

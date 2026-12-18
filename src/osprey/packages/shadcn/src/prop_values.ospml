@@ -5,26 +5,28 @@ namespace shadcn
 module PropValues
 
     offOn () = [false, true]
+    flags make = mapList (offOn (), make)
+    sides () = mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))
+    menuVals () = [mapList ([MenuDefault, MenuDestructive], \v => MenuVariantIs(_0 = v)), flags (\v => InsetIs(_0 = v)), sides ()]
 
     // One list per prop, in the order of `Names::componentProps` and its values.
     valuesFor comp = match comp
-        CompButton => [mapList ([ButtonDefault, ButtonDestructive, ButtonOutline, ButtonSecondary, ButtonGhost, ButtonLink], \v => ButtonVariantIs(_0 = v)), mapList ([ButtonSizeDefault, ButtonSizeXs, ButtonSizeSm, ButtonSizeLg, ButtonSizeIcon, ButtonSizeIconXs, ButtonSizeIconSm, ButtonSizeIconLg], \v => ButtonSizeIs(_0 = v)), mapList (offOn (), \v => IconIs(_0 = v))]
+        CompButton => [mapList ([ButtonDefault, ButtonDestructive, ButtonOutline, ButtonSecondary, ButtonGhost, ButtonLink], \v => ButtonVariantIs(_0 = v)), mapList ([ButtonSizeDefault, ButtonSizeXs, ButtonSizeSm, ButtonSizeLg, ButtonSizeIcon, ButtonSizeIconXs, ButtonSizeIconSm, ButtonSizeIconLg], \v => ButtonSizeIs(_0 = v)), flags (\v => IconIs(_0 = v))]
         CompToggle => [mapList ([ToggleDefault, ToggleOutline], \v => ToggleVariantIs(_0 = v)), mapList ([ToggleSizeDefault, ToggleSizeSm, ToggleSizeLg], \v => ToggleSizeIs(_0 = v))]
-        CompBadge => [mapList ([BadgeDefault, BadgeSecondary, BadgeDestructive, BadgeOutline, BadgeGhost, BadgeLink], \v => BadgeVariantIs(_0 = v)), mapList (offOn (), \v => AsChildIs(_0 = v))]
+        CompBadge => [mapList ([BadgeDefault, BadgeSecondary, BadgeDestructive, BadgeOutline, BadgeGhost, BadgeLink], \v => BadgeVariantIs(_0 = v)), flags (\v => AsChildIs(_0 = v))]
         CompSeparator => [mapList ([Horizontal, Vertical], \v => OrientationIs(_0 = v))]
         CompInput => [mapList ([InputText, InputFile], \v => InputKindIs(_0 = v))]
         CompSwitch => [mapList ([SwitchSizeDefault, SwitchSizeSm], \v => SwitchSizeIs(_0 = v))]
         CompTabs => [mapList ([TabsDefault, TabsLine], \v => TabsVariantIs(_0 = v)), mapList ([Horizontal, Vertical], \v => OrientationIs(_0 = v))]
-        CompAccordion => [mapList (offOn (), \v => LastIs(_0 = v))]
-        CompSelect => [mapList ([SelectSizeDefault, SelectSizeSm], \v => SelectSizeIs(_0 = v)), mapList (offOn (), \v => PlaceholderIs(_0 = v)), mapList ([ItemAligned, Popper], \v => SelectPositionIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
-        CompCard => [mapList (offOn (), \v => ActionIs(_0 = v)), mapList (offOn (), \v => BorderIs(_0 = v))]
-        CompAlert => [mapList ([AlertDefault, AlertDestructive], \v => AlertVariantIs(_0 = v)), mapList (offOn (), \v => IconIs(_0 = v))]
-        CompPopover => [mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompAccordion => [flags (\v => LastIs(_0 = v))]
+        CompSelect => [mapList ([SelectSizeDefault, SelectSizeSm], \v => SelectSizeIs(_0 = v)), flags (\v => PlaceholderIs(_0 = v)), mapList ([ItemAligned, Popper], \v => SelectPositionIs(_0 = v)), sides ()]
+        CompCard => [flags (\v => ActionIs(_0 = v)), flags (\v => BorderIs(_0 = v))]
+        CompAlert => [mapList ([AlertDefault, AlertDestructive], \v => AlertVariantIs(_0 = v)), flags (\v => IconIs(_0 = v))]
+        CompPopover => [sides ()]
         CompTooltip => [mapList ([Top, Bottom, Left, Right], \v => SideIs(_0 = v))]
-        CompTable => [mapList (offOn (), \v => LastIs(_0 = v)), mapList (offOn (), \v => CheckboxIs(_0 = v))]
-        CompAlertDialog => [mapList ([AlertDialogSizeDefault, AlertDialogSizeSm], \v => AlertDialogSizeIs(_0 = v)), mapList (offOn (), \v => MediaIs(_0 = v))]
-        CompDropdownMenu => [mapList ([MenuDefault, MenuDestructive], \v => MenuVariantIs(_0 = v)), mapList (offOn (), \v => InsetIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
-        CompContextMenu => [mapList ([MenuDefault, MenuDestructive], \v => MenuVariantIs(_0 = v)), mapList (offOn (), \v => InsetIs(_0 = v)), mapList ([Bottom, Top, Left, Right], \v => SideIs(_0 = v))]
+        CompTable => [flags (\v => LastIs(_0 = v)), flags (\v => CheckboxIs(_0 = v))]
+        CompAlertDialog => [mapList ([AlertDialogSizeDefault, AlertDialogSizeSm], \v => AlertDialogSizeIs(_0 = v)), flags (\v => MediaIs(_0 = v))]
+        CompDropdownMenu | CompContextMenu => menuVals ()
         _ => []
 
     at (values, i) = match listGet values i

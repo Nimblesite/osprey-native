@@ -1,0 +1,24 @@
+// Upstream's examples/base/code-block-size.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::CodeBlock
+import shadcn_ui::Elements
+
+(** Upstream's `code-block-size`. *)
+module CodeBlockSize
+    output () = join ["$ pnpm add ai @ai-sdk/react zod", "Progress: resolved 412, reused 398, downloaded 14, added 14, done", "Done in 2.8s using pnpm v10.18.0"] "\n"
+
+    (** A terminal block around `output`, wrapped. *)
+    block () = [
+        CodeBlock::header [
+            CodeBlock::title (Elements::withIcon (shadcn_ui::IconTerminal, "Terminal")),
+            CodeBlock::actions [CodeBlock::copyButton (output ())]
+        ],
+        CodeBlock::wrapped [Elements::said (output ())]
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("flex w-full max-w-md flex-col gap-4", [
+        CodeBlock::root ([], block ()),
+        CodeBlock::small ([], block ())
+    ])

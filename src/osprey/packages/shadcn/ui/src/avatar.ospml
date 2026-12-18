@@ -1,0 +1,140 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/avatar.tsx`.
+namespace shadcn_ui
+
+(** A round picture of someone, with initials underneath and a badge at the corner. *)
+module Avatar
+    (** `size="sm"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Avatar::sm ())
+    ```
+
+    ```output
+    PropAvatarSize { _0: AvatarSizeSm }
+    ```
+    *)
+    export sm () = PropAvatarSize(_0 = AvatarSizeSm)
+
+    (** `size="lg"`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Avatar::lg ())
+    ```
+
+    ```output
+    PropAvatarSize { _0: AvatarSizeLg }
+    ```
+    *)
+    export lg () = PropAvatarSize(_0 = AvatarSizeLg)
+
+    usual () = [PropAvatarSize(_0 = AvatarSizeDefault)]
+
+    // On once the photo has loaded.
+    keeper () = Nearest(part = ComponentAvatar)
+
+    (** `<Avatar size>`: the photo, the initials that stand in until it has loaded, and its badge.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Avatar::root ([], [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAvatar]
+    ```
+    *)
+    export root (props, kids) = Elements::keeping (Elements::part (TagSpan, SlotAvatar, Elements::orElse (props, usual ()), kids), keeper (), [])
+
+    (** `<AvatarImage src alt>`: the photo at `address`, which `alt` describes.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Avatar::image ("/avatar.png", "Project avatar", "w-full")
+    print view.slots
+    ```
+
+    ```output
+    [SlotAvatarImage]
+    ```
+    *)
+    export image (address, alt, classes) =
+        photo = Elements::photo (address, alt, classes)
+        Elements::shownWhile (Elements::also (photo, SlotAvatarImage), keeper (), On)
+
+    (** `<AvatarFallback>`: the words that stand in for the photo.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Avatar::fallback ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAvatarFallback]
+    ```
+    *)
+    export fallback kids = Elements::shownUntil (Slots::span (SlotAvatarFallback, kids), keeper (), On)
+
+    (** `<AvatarBadge>`: a small mark over the corner.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Avatar::badge ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAvatarBadge]
+    ```
+    *)
+    export badge kids = Slots::span (SlotAvatarBadge, kids)
+
+    (** `<AvatarGroup>`: avatars side by side, each over the one before.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Avatar::group ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAvatarGroup]
+    ```
+    *)
+    export group kids = Slots::div (SlotAvatarGroup, kids)
+
+    (** `<AvatarGroupCount>`: how many more there are.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::Avatar::groupCount ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotAvatarGroupCount]
+    ```
+    *)
+    export groupCount kids = Slots::div (SlotAvatarGroupCount, kids)
+
+    (** An avatar with a photo and a text fallback.
+    # Examples
+    ```osprey
+    print (length (Avatar::withFallback ([], "/portrait.png", "Casey", "CL")).kids)
+    ```
+    ```output
+    2
+    ```
+    *)
+    export withFallback (props, address, alt, initials) = root (props, [image (address, alt, ""), fallback [Elements::said initials]])

@@ -146,12 +146,16 @@ def swift_nodes() -> set[str]:
     return block_kinds(SWIFT + "Nodes/Render.swift", 'switch node.text("kind")', r"^\s*default:")
 
 
+def with_cancel_animate(found: set[str], prefix: str, cancel_file: str, anim_file: str, anim_needle: str) -> set[str]:
+    found = marked(found, prefix + cancel_file, 'kind == "cancel"', "cancel")
+    return marked(found, prefix + anim_file, anim_needle, "animate")
+
+
 def swift_caps() -> set[str]:
     found: set[str] = set()
     for path in sorted((ROOT / SWIFT).glob("*Adapter*.swift")):
         found |= listed_kinds(path.read_text(encoding="utf-8"), r"public let kinds\s*=\s*\[([^\]]+)\]")
-    found = marked(found, SWIFT + "Capabilities.swift", 'kind == "cancel"', "cancel")
-    return marked(found, SWIFT + "SharedStore.swift", 'case "animate":', "animate")
+    return with_cancel_animate(found, SWIFT, "Capabilities.swift", "SharedStore.swift", 'case "animate":')
 
 
 def android_nodes() -> set[str]:
@@ -167,8 +171,7 @@ def android_caps() -> set[str]:
     found: set[str] = set()
     for name in ("Adapters.kt", "MeasureAdapter.kt"):
         found |= listed_kinds(read(ANDROID + name), r"override val kinds\s*=\s*setOf\(([^)]+)\)")
-    found = marked(found, ANDROID + "Capabilities.kt", 'kind == "cancel"', "cancel")
-    return marked(found, ANDROID + "Store.kt", 'ask.kind == "animate"', "animate")
+    return with_cancel_animate(found, ANDROID, "Capabilities.kt", "Store.kt", 'ask.kind == "animate"')
 
 
 def web_nodes() -> set[str]:

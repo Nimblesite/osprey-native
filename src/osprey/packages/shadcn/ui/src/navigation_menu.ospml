@@ -1,0 +1,155 @@
+// [SHADCN-COMPONENTS] Upstream's `base/ui/navigation-menu.tsx`.
+namespace shadcn_ui
+
+(** A row of links, each of which may open a panel below the whole row. *)
+module NavigationMenu
+    keeper () = Nearest(part = ComponentNavigationMenu)
+
+    (** `<NavigationMenu>`: keeps which of its items is open, and its panels stand below the row.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::root ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenu]
+    ```
+    *)
+    export root kids =
+        row = Elements::keeping (Slots::div (SlotNavigationMenu, kids), keeper (), [])
+        row(anchors = listAppend row.anchors (keeper ()))
+
+    (** `<NavigationMenuList>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::list ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenuList]
+    ```
+    *)
+    export list kids = Slots::tagged (TagList, SlotNavigationMenuList, kids)
+
+    (** `<NavigationMenuItem>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::item ([shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenuItem]
+    ```
+    *)
+    export item kids = Slots::tagged (TagRow, SlotNavigationMenuItem, kids)
+
+    (** `navigationMenuTriggerStyle`: a link that looks as a trigger does.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::asTrigger (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]))
+    print view.slots
+    ```
+
+    ```output
+    [SlotButton]
+    ```
+    *)
+    export asTrigger one = Elements::dressed (Elements::styled (one, "group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center outline-none disabled:pointer-events-none"), [CnNavigationMenuTrigger])
+
+    openTraits () = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)]
+
+    closedTraits () = [Trait(name = TraitAriaExpanded, value = ValFalse)]
+
+    (** `<NavigationMenuTrigger>` of the item named `value`: pressing it makes that the one open item.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::trigger ("details", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenuTrigger]
+    ```
+    *)
+    export trigger (value, kids) =
+        one = Elements::named (Elements::part (TagButton, SlotNavigationMenuTrigger, [], listAppend kids (Elements::dressed (Elements::icon (IconChevronDown, ""), [CnNavigationMenuTriggerIcon]))), ButtonRole, "")
+        chosen = Named(name = value)
+        Elements::popping (Elements::marked (Elements::pressing (one, keeper (), Choose, chosen), keeper (), chosen, Opened, openTraits (), closedTraits ()))
+
+    (** `<NavigationMenuContent className>` of the item `value`: below the row, at its start, only while that item is open.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::content ("details", "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenuContent]
+    ```
+    *)
+    export content (value, classes, kids) = placed (value, AtStart, classes, kids)
+
+    (** `<NavigationMenuContent className>` of the item `value`: below the row, at `lined`, only while that item is open.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::placed ("details", shadcn_ui::AtStart, "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenuContent]
+    ```
+    *)
+    export placed (value, lined, classes, kids) =
+        chosen = Named(name = value)
+        panel = Elements::shownWhile (Elements::styled (Slots::div (SlotNavigationMenuContent, kids), classes), keeper (), chosen)
+        panel(floats = Some(value = Floats(keeper = keeper (), place = Beside(side = Below, lined = lined, gap = 8.0, shift = 0.0), home = None)))
+
+    (** `<NavigationMenuLink render={<a href>} className>`.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::link ("/docs/", "w-full", [shadcn_ui::Elements::said "Details"])
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenuLink]
+    ```
+    *)
+    export link (href, classes, kids) =
+        one = Elements::named (Elements::styled (Slots::tagged (TagLink, SlotNavigationMenuLink, kids), classes), LinkRole, "")
+        one(href = href)
+
+    (** `<NavigationMenuIndicator>`: the arrow under the open item.
+
+    # Examples
+
+    ```osprey
+    view = shadcn_ui::NavigationMenu::indicator ()
+    print view.slots
+    ```
+
+    ```output
+    [SlotNavigationMenuIndicator]
+    ```
+    *)
+    export indicator () = Elements::part (TagDiv, SlotNavigationMenuIndicator, [], [Elements::dressed (Elements::box ("relative top-[60%] h-2 w-2 rotate-45", []), [CnNavigationMenuIndicatorArrow])])

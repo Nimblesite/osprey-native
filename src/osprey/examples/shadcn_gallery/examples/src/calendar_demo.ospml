@@ -1,0 +1,14 @@
+// Upstream's examples/base/calendar-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::Elements
+
+(** A calendar opening with today selected. *)
+module CalendarDemo
+    (** What the example shows. *)
+    export view () =
+        spec = CalendarCaption::example ()
+        match Calendar::paged (spec(selected = [CalendarBasic::recordedDay ()]), "rounded-lg border")
+            Success calendar => calendar
+            Error message => Elements::said message

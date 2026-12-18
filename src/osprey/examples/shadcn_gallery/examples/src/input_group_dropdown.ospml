@@ -1,0 +1,27 @@
+// Upstream's examples/base/input-group-dropdown.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::InputGroup
+import shadcn_ui::Menus
+
+(** Upstream's `input-group-dropdown`. *)
+module InputGroupDropdown
+    row (placeholder, trigger, items) = InputGroup::root [
+        InputGroup::input (placeholder, placeholder),
+        InputGroup::addon ([InputGroup::inlineEnd ()], [
+            Menus::root shadcn_ui::MenuDropdown [
+                DropdownMenu::trigger trigger,
+                DropdownMenu::beside (shadcn_ui::Below, shadcn_ui::AtEnd, 8.0, -4.0, "", [
+                    Menus::group shadcn_ui::MenuDropdown (MenuSamples::texts (shadcn_ui::MenuDropdown, items))
+                ])
+            ]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view () = Elements::box ("grid w-full max-w-sm gap-4", [
+        row ("Enter file name", InputGroupSamples::iconXsCalled (shadcn_ui::IconEllipsis, "More"), ["Settings", "Copy path", "Open location"]),
+        row ("Enter search query", Elements::styled (InputGroup::button ([], [Elements::said "Search In... ", Elements::icon (shadcn_ui::IconChevronDown, "size-3")]), "pr-1.5! text-xs"), ["Documentation", "Blog Posts", "Changelog"])
+    ])

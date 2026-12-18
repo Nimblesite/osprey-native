@@ -1,0 +1,319 @@
+// [SHADCN-GALLERY-SAME] Shared builders for `context-menu-*`, `menubar-*`, and `navigation-menu-*` examples.
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::ContextMenu
+import shadcn_ui::DropdownMenu
+import shadcn_ui::Elements
+import shadcn_ui::Menubar
+import shadcn_ui::Menus
+import shadcn_ui::NavigationMenu
+
+pickText (rtl, en, ar) = if rtl => ar else en
+
+(** Generic MenuKind helpers shared across ContextMenu, Menubar, and DropdownMenu examples. *)
+module MenuSamples
+    (** Plain text menu item for `kind`. *)
+    export text (kind, words) = Menus::item kind ([], [Elements::said words])
+
+    (** Destructive plain text menu item for `kind`. *)
+    export destructive (kind, words) = Menus::item kind ([Menus::destructive kind], [Elements::said words])
+
+    (** Menu item with a keyboard shortcut. *)
+    export shortcut (kind, words, keys) = Menus::item kind ([], [Elements::said words, Menus::shortcut kind [Elements::said keys]])
+
+    (** Menu item with an icon and label. *)
+    export icon (kind, art, words) = Menus::item kind ([], [Elements::icon (art, ""), Elements::said words])
+
+    (** Menu item with an icon, label, and shortcut. *)
+    export iconShortcut (kind, art, words, keys) = Menus::item kind ([], [Elements::icon (art, ""), Elements::said words, Menus::shortcut kind [Elements::said keys]])
+
+    (** Destructive menu item with an icon and label. *)
+    export destructiveIcon (kind, art, words) = Menus::item kind ([Menus::destructive kind], [Elements::icon (art, ""), Elements::said words])
+
+    (** Checkbox or checked item with an icon and label. *)
+    export iconCheck (kind, on, art, words) =
+        kids = [Elements::icon (art, ""), Elements::said words]
+        if on => Menus::checkedItem kind kids else Menus::checkboxItem kind kids
+
+    (** Checkbox or checked item with plain text. *)
+    export textCheck (kind, on, words) = if on => Menus::checkedItem kind [Elements::said words] else Menus::checkboxItem kind [Elements::said words]
+
+    (** Labelled menu group. *)
+    export labeled (kind, title, items) = Menus::group kind (listPrepend items (Menus::label kind [Elements::said title]))
+
+    (** Radio group built from `[value, label]` pairs. *)
+    export radios (kind, chosen, pairs) = Menus::radioGroup kind (chosen, mapList (pairs, \row => Menus::radioItem kind (listGet row 0 ?: "", [Elements::said (listGet row 1 ?: "")])))
+
+    (** List of plain text menu items. *)
+    export texts (kind, words) = mapList (words, \w => text (kind, w))
+
+    (** Standard Edit / Share / separator / destructive Delete menu sections. *)
+    export editShareDelete kind = [
+        Menus::group kind [icon (kind, shadcn_ui::IconPencil, "Edit"), icon (kind, shadcn_ui::IconShare, "Share")],
+        Menus::separator kind,
+        Menus::group kind [destructiveIcon (kind, shadcn_ui::IconTrash, "Delete")]
+    ]
+
+    (** Groups separated by `<Separator>` for `kind`. *)
+    export separated (kind, sections) = match sections
+        [] => []
+        [only] => [only]
+        [first, ...rest] => listConcat [first, Menus::separator kind] (separated (kind, rest))
+
+    (** Menu group of localized plain text items from `[english, arabic]` pairs. *)
+    export localizedGroup (kind, rtl, pairs) = Menus::group kind (mapList (pairs, \row => text (kind, pickText (rtl, listGet row 0 ?: "", listGet row 1 ?: ""))))
+
+    (** Menu group holding one checked and one unchecked localized checkbox item. *)
+    export checkPair (kind, rtl, firstOn, firstEn, firstAr, secondEn, secondAr) = Menus::group kind [
+        textCheck (kind, firstOn, pickText (rtl, firstEn, firstAr)),
+        textCheck (kind, !firstOn, pickText (rtl, secondEn, secondAr))
+    ]
+
+    (** Submenu with leading items, a separator, and trailing items. *)
+    export subSplit (kind, title, before, after) =
+        items = listConcat before (listPrepend after (Menus::separator kind))
+        panel = match kind
+            shadcn_ui::MenuDropdown => DropdownMenu::subContent ("", items)
+            shadcn_ui::MenuContext => ContextMenu::subContent ("", items)
+            shadcn_ui::MenuBar => Menubar::subContent ("", items)
+        Menus::sub kind [Menus::subTrigger kind [Elements::said title], panel]
+
+(** Shared ContextMenu builders. *)
+module ContextMenuSamples
+    (** The dashed context-menu trigger box with fine-pointer and coarse-pointer text. *)
+    export targetWith (fine, coarse) = ContextMenu::trigger ("flex aspect-video w-full max-w-xs items-center justify-center rounded-xl border border-dashed text-sm", [
+        TypographySamples::spanStyled ("hidden pointer-fine:inline-block", fine),
+        TypographySamples::spanStyled ("hidden pointer-coarse:inline-block", coarse)
+    ])
+
+    (** Standard English dashed context-menu trigger box. *)
+    export target () = targetWith ("Right click here", "Long press here")
+
+    (** Plain text `<ContextMenuItem>`. *)
+    export text words = MenuSamples::text (shadcn_ui::MenuContext, words)
+
+    (** `<ContextMenuItem>` with a keyboard shortcut. *)
+    export shortcut (words, keys) = MenuSamples::shortcut (shadcn_ui::MenuContext, words, keys)
+
+    (** `<ContextMenuItem>` with an icon and label. *)
+    export icon (art, words) = MenuSamples::icon (shadcn_ui::MenuContext, art, words)
+
+    (** Destructive `<ContextMenuItem>` with an icon and label. *)
+    export destructiveIcon (art, words) = MenuSamples::destructiveIcon (shadcn_ui::MenuContext, art, words)
+
+    (** Standard English root wrapping `target ()` and `ContextMenu::content`. *)
+    export box (classes, items) = Menus::root shadcn_ui::MenuContext [target (), ContextMenu::content (classes, items)]
+
+    iconShortcut (art, word, keys) = MenuSamples::iconShortcut (shadcn_ui::MenuContext, art, word, keys)
+
+    (** Shared "More Tools" submenu (English or Arabic). *)
+    export moreTools (classes, rtl) = Menus::sub shadcn_ui::MenuContext [
+        Menus::subTrigger shadcn_ui::MenuContext [Elements::said (pickText (rtl, "More Tools", "المزيد من الأدوات"))],
+        ContextMenu::subContent (classes, MenuSamples::separated (shadcn_ui::MenuContext, [
+            MenuSamples::localizedGroup (shadcn_ui::MenuContext, rtl, [["Save Page...", "حفظ الصفحة..."], ["Create Shortcut...", "إنشاء اختصار..."], ["Name Window...", "تسمية النافذة..."]]),
+            Menus::group shadcn_ui::MenuContext [text (pickText (rtl, "Developer Tools", "أدوات المطور"))],
+            Menus::group shadcn_ui::MenuContext [MenuSamples::destructive (shadcn_ui::MenuContext, pickText (rtl, "Delete", "حذف"))]
+        ]))
+    ]
+
+    (** Shared `context-menu-demo` and `context-menu-rtl`. *)
+    export demo rtl =
+        top = if rtl =>
+            Menus::group shadcn_ui::MenuContext [
+                Menus::sub shadcn_ui::MenuContext [
+                    Menus::subTrigger shadcn_ui::MenuContext [Elements::said "التنقل"],
+                    ContextMenu::subContent ("w-44", [Menus::group shadcn_ui::MenuContext [
+                        iconShortcut (shadcn_ui::IconArrowLeft, "رجوع", "⌘["),
+                        Elements::disabled (iconShortcut (shadcn_ui::IconArrowRight, "تقدم", "⌘]"), true),
+                        iconShortcut (shadcn_ui::IconRotateCw, "إعادة تحميل", "⌘R")
+                    ]])
+                ],
+                moreTools ("w-44", true)
+            ]
+        else
+            Menus::group shadcn_ui::MenuContext [
+                shortcut ("Back", "⌘["),
+                Elements::disabled (shortcut ("Forward", "⌘]"), true),
+                shortcut ("Reload", "⌘R"),
+                moreTools ("w-44", false)
+            ]
+        Menus::root shadcn_ui::MenuContext [
+            targetWith (pickText (rtl, "Right click here", "انقر بزر الماوس الأيمن هنا"), pickText (rtl, "Long press here", "اضغط مطولاً هنا")),
+            ContextMenu::content ("w-48", MenuSamples::separated (shadcn_ui::MenuContext, [
+                top,
+                MenuSamples::checkPair (shadcn_ui::MenuContext, rtl, true, "Show Bookmarks", "إظهار الإشارات المرجعية", "Show Full URLs", "إظهار عناوين URL الكاملة"),
+                Menus::group shadcn_ui::MenuContext [
+                    Menus::radioGroup shadcn_ui::MenuContext ("pedro", [
+                        Menus::label shadcn_ui::MenuContext [Elements::said (pickText (rtl, "People", "الأشخاص"))],
+                        Menus::radioItem shadcn_ui::MenuContext ("pedro", [Elements::said "Pedro Duarte"]),
+                        Menus::radioItem shadcn_ui::MenuContext ("colm", [Elements::said "Colm Tuite"])
+                    ])
+                ]
+            ]))
+        ]
+
+(** Shared Menubar builders. *)
+module MenubarSamples
+    (** Plain text `<MenubarItem>`. *)
+    export text words = MenuSamples::text (shadcn_ui::MenuBar, words)
+
+    (** `<MenubarItem>` with a keyboard shortcut. *)
+    export shortcut (words, keys) = MenuSamples::shortcut (shadcn_ui::MenuBar, words, keys)
+
+    (** Inset plain text `<MenubarItem>`. *)
+    export inset words = Menus::inset (text words)
+
+    (** Inset `<MenubarItem>` with a keyboard shortcut. *)
+    export insetShortcut (words, keys) = Menus::inset (shortcut (words, keys))
+
+    (** `<MenubarItem>` with an icon and label. *)
+    export icon (art, words) = MenuSamples::icon (shadcn_ui::MenuBar, art, words)
+
+    (** `<MenubarItem>` with an icon, label, and shortcut. *)
+    export iconShortcut (art, words, keys) = MenuSamples::iconShortcut (shadcn_ui::MenuBar, art, words, keys)
+
+    (** `<MenubarSub>` with trigger text and submenu items. *)
+    export sub (label, items) = Menus::sub shadcn_ui::MenuBar [Menus::subTrigger shadcn_ui::MenuBar [Elements::said label], Menubar::subContent ("", items)]
+
+    (** One `<MenubarMenu>` with trigger label and content. *)
+    export menu (label, classes, rtl, kids) =
+        panel = if rtl => Menubar::aligned (shadcn_ui::AtEnd, classes, kids) else Menubar::content (classes, kids)
+        Menus::root shadcn_ui::MenuBar [Menubar::trigger [Elements::said label], panel]
+
+    (** Shared `menubar-demo` and `menubar-rtl`. *)
+    export demo rtl =
+        bar = shadcn_ui::MenuBar
+        say = \(en, ar) => pickText (rtl, en, ar)
+        insetGroup = \(en, ar) => Menus::group bar [inset (say (en, ar))]
+        file = menu (say ("File", "ملف"), "", rtl, MenuSamples::separated (bar, [
+            Menus::group bar [
+                shortcut (say ("New Tab", "علامة تبويب جديدة"), "⌘T"),
+                shortcut (say ("New Window", "نافذة جديدة"), "⌘N"),
+                Elements::disabled (text (say ("New Incognito Window", "نافذة التصفح المتخفي الجديدة")), true)
+            ],
+            Menus::group bar [sub (say ("Share", "مشاركة"), [
+                MenuSamples::localizedGroup (bar, rtl, [["Email link", "رابط البريد الإلكتروني"], ["Messages", "الرسائل"], ["Notes", "الملاحظات"]])
+            ])],
+            Menus::group bar [shortcut (say ("Print...", "طباعة..."), "⌘P")]
+        ]))
+        edit = menu (say ("Edit", "تعديل"), "", rtl, MenuSamples::separated (bar, [
+            Menus::group bar [shortcut (say ("Undo", "تراجع"), "⌘Z"), shortcut (say ("Redo", "إعادة"), "⇧⌘Z")],
+            Menus::group bar [sub (say ("Find", "بحث"), MenuSamples::separated (bar, [
+                Menus::group bar [text (say ("Search the web", "البحث على الويب"))],
+                MenuSamples::localizedGroup (bar, rtl, [["Find...", "بحث..."], ["Find Next", "البحث التالي"], ["Find Previous", "البحث السابق"]])
+            ]))],
+            MenuSamples::localizedGroup (bar, rtl, [["Cut", "قص"], ["Copy", "نسخ"], ["Paste", "لصق"]])
+        ]))
+        viewing = menu (say ("View", "عرض"), "w-44", rtl, MenuSamples::separated (bar, [
+            MenuSamples::checkPair (bar, rtl, false, "Bookmarks Bar", "شريط الإشارات المرجعية", "Full URLs", "عناوين URL الكاملة"),
+            Menus::group bar [
+                insetShortcut (say ("Reload", "إعادة تحميل"), "⌘R"),
+                Elements::disabled (insetShortcut (say ("Force Reload", "إعادة تحميل قسري"), "⇧⌘R"), true)
+            ],
+            insetGroup ("Toggle Fullscreen", "تبديل وضع ملء الشاشة"),
+            insetGroup ("Hide Sidebar", "إخفاء الشريط الجانبي")
+        ]))
+        profiles = menu (say ("Profiles", "الملفات الشخصية"), "", rtl, MenuSamples::separated (bar, [
+            MenuSamples::radios (bar, "benoit", [["andy", "Andy"], ["benoit", "Benoit"], ["Luis", "Luis"]]),
+            insetGroup ("Edit...", "تعديل..."),
+            insetGroup ("Add Profile...", "إضافة ملف شخصي...")
+        ]))
+        Menubar::root ("w-72", [file, edit, viewing, profiles])
+
+(** Shared NavigationMenu builders for `navigation-menu-demo` and `navigation-menu-rtl`. *)
+module NavigationMenuSamples
+    listItem (rtl, row) = Elements::plain (shadcn_ui::TagRow, "", [
+        NavigationMenu::link (listGet row 0 ?: "", "", [
+            Elements::box ("flex flex-col gap-1 text-sm", [
+                Elements::box ("leading-none font-medium", [Elements::said (pickText (rtl, listGet row 1 ?: "", listGet row 2 ?: ""))]),
+                Elements::box ("line-clamp-2 text-muted-foreground", [Elements::said (pickText (rtl, listGet row 3 ?: "", listGet row 4 ?: ""))])
+            ])
+        ])
+    ])
+
+    iconLink (art, words) = NavigationMenu::link ("#", "flex-row items-center gap-2", [Elements::icon (art, ""), Elements::said words])
+
+    panel (rtl, value, kids) =
+        if rtl => NavigationMenu::placed (value, shadcn_ui::AtEnd, "", kids) else NavigationMenu::content (value, "", kids)
+
+    menuSection (rtl, value, en, ar, listClasses, kids) = NavigationMenu::item [
+        NavigationMenu::trigger (value, [Elements::said (pickText (rtl, en, ar))]),
+        panel (rtl, value, [Elements::plain (shadcn_ui::TagList, listClasses, kids)])
+    ]
+
+    (** Shared `navigation-menu-demo` and `navigation-menu-rtl`. *)
+    export demo rtl =
+        startedRows = [
+            ["/docs", "Introduction", "مقدمة", "Re-usable components built with Tailwind CSS.", "مكونات قابلة لإعادة الاستخدام مبنية باستخدام Tailwind CSS."],
+            ["/docs/installation", "Installation", "التثبيت", "How to install dependencies and structure your app.", "كيفية تثبيت التبعيات وتنظيم تطبيقك."],
+            ["/docs/primitives/typography", "Typography", "الطباعة", "Styles for headings, paragraphs, lists...etc", "أنماط للعناوين والفقرات والقوائم...إلخ"]
+        ]
+        componentRows = [
+            ["/docs/primitives/alert-dialog", "Alert Dialog", "حوار التنبيه", "A modal dialog that interrupts the user with important content and expects a response.", "حوار نافذة يقطع المستخدم بمحتوى مهم ويتوقع استجابة."],
+            ["/docs/primitives/hover-card", "Hover Card", "بطاقة التحويم", "For sighted users to preview content available behind a link.", "للمستخدمين المبصرين لمعاينة المحتوى المتاح خلف الرابط."],
+            ["/docs/primitives/progress", "Progress", "التقدم", "Displays an indicator showing the completion progress of a task, typically displayed as a progress bar.", "يعرض مؤشرًا يوضح تقدم إتمام المهمة، عادةً يتم عرضه كشريط تقدم."],
+            ["/docs/primitives/scroll-area", "Scroll-area", "منطقة التمرير", "Visually or semantically separates content.", "يفصل المحتوى بصريًا أو دلاليًا."],
+            ["/docs/primitives/tabs", "Tabs", "التبويبات", "A set of layered sections of content—known as tab panels—that are displayed one at a time.", "مجموعة من أقسام المحتوى المتعددة الطبقات—المعروفة بألواح التبويبات—التي يتم عرضها واحدة في كل مرة."],
+            ["/docs/primitives/tooltip", "Tooltip", "تلميح", "A popup that displays information related to an element when the element receives keyboard focus or the mouse hovers over it.", "نافذة منبثقة تعرض معلومات متعلقة بعنصر عندما يتلقى العنصر التركيز على لوحة المفاتيح أو عند تحويم الماوس فوقه."]
+        ]
+        started = menuSection (rtl, "getting-started", "Getting started", "البدء", "w-96", mapList (startedRows, \row => listItem (rtl, row)))
+        components = Elements::styled (menuSection (rtl, "components", "Components", "المكونات", "grid w-[400px] gap-2 md:w-[500px] md:grid-cols-2 lg:w-[600px]", mapList (componentRows, \row => listItem (rtl, row))), "hidden md:flex")
+        withIcon = menuSection (rtl, "with-icon", "With Icon", "مع أيقونة", "grid w-[200px]", [
+            Elements::plain (shadcn_ui::TagRow, "", [
+                iconLink (shadcn_ui::IconCircleAlert, pickText (rtl, "Backlog", "قائمة الانتظار")),
+                iconLink (shadcn_ui::IconCircleDashed, pickText (rtl, "To Do", "المهام")),
+                iconLink (shadcn_ui::IconCircleCheck, pickText (rtl, "Done", "منجز"))
+            ])
+        ])
+        NavigationMenu::root [
+            NavigationMenu::list [
+                started,
+                components,
+                withIcon,
+                NavigationMenu::item [NavigationMenu::asTrigger (NavigationMenu::link ("/docs", "", [Elements::said (pickText (rtl, "Docs", "الوثائق"))]))]
+            ]
+        ]
+
+(** Shared DropdownMenu builders. *)
+module DropdownMenuSamples
+    (** Outline button trigger opening a DropdownMenu with `classes` and `kids`. *)
+    export outline (label, classes, kids) = Menus::root shadcn_ui::MenuDropdown [
+        DropdownMenu::trigger (Button::says ([Button::outline ()], label)),
+        DropdownMenu::content (classes, kids)
+    ]
+
+    (** Round ghost-icon avatar button trigger (`avatar-dropdown` and `dropdown-menu-avatar`). *)
+    export avatarTrigger initials = DropdownMenu::trigger (Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [
+        Avatar::root ([], [Avatar::image ("https://github.com/shadcn.png", "shadcn", ""), Avatar::fallback [Elements::said initials]])
+    ]), "rounded-full"))
+
+    (** Plain text `<DropdownMenuItem>`. *)
+    export text words = MenuSamples::text (shadcn_ui::MenuDropdown, words)
+
+    (** `<DropdownMenuItem>` with a keyboard shortcut. *)
+    export shortcut (words, keys) = MenuSamples::shortcut (shadcn_ui::MenuDropdown, words, keys)
+
+    (** `<DropdownMenuItem>` with an icon and label. *)
+    export icon (art, words) = MenuSamples::icon (shadcn_ui::MenuDropdown, art, words)
+
+    (** `<DropdownMenuItem>` with an icon, label, and shortcut. *)
+    export iconShortcut (art, words, keys) = MenuSamples::iconShortcut (shadcn_ui::MenuDropdown, art, words, keys)
+
+    (** Destructive `<DropdownMenuItem>` with an icon and label. *)
+    export destructiveIcon (art, words) = MenuSamples::destructiveIcon (shadcn_ui::MenuDropdown, art, words)
+
+    (** Portaled `<DropdownMenuSub>` with trigger children and submenu children. *)
+    export sub (triggerKids, kids) = Menus::sub shadcn_ui::MenuDropdown [
+        Menus::subTrigger shadcn_ui::MenuDropdown triggerKids,
+        Menus::portal [DropdownMenu::subContent ("", kids)]
+    ]
+
+    (** Shared "My Account" shortcut group used by `dropdown-menu-demo` and `dropdown-menu-shortcuts`. *)
+    export accountGroup () = Menus::group shadcn_ui::MenuDropdown [
+        Menus::label shadcn_ui::MenuDropdown [Elements::said "My Account"],
+        shortcut ("Profile", "⇧⌘P"),
+        shortcut ("Billing", "⌘B"),
+        shortcut ("Settings", "⌘S")
+    ]

@@ -1,0 +1,34 @@
+// Upstream's examples/base/checkbox-table.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Table
+
+(** Upstream's `checkbox-table`. *)
+module CheckboxTable
+    row (idx, name, email, role) = Table::selectableRow (idx, [
+        Table::selectCell (idx, "Select ${name}"),
+        Elements::styled (Table::cell [Elements::said name], "font-medium"),
+        Table::cell [Elements::said email],
+        Table::cell [Elements::said role]
+    ])
+
+    (** What the example shows. *)
+    export view () =
+        table = Table::root [
+            Table::header [
+                Table::row [
+                    Elements::styled (Table::head [Table::selectAll ([1, 2, 3, 4], false, "Select all rows")], "w-8"),
+                    Table::head [Elements::said "Name"],
+                    Table::head [Elements::said "Email"],
+                    Table::head [Elements::said "Role"]
+                ]
+            ],
+            Table::body [
+                row (1, "Sarah Chen", "sarah.chen@example.com", "Admin"),
+                row (2, "Marcus Rodriguez", "marcus.rodriguez@example.com", "User"),
+                row (3, "Priya Patel", "priya.patel@example.com", "User"),
+                row (4, "David Kim", "david.kim@example.com", "Editor")
+            ]
+        ]
+        Table::withSelection (table, [1])

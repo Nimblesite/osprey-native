@@ -11,6 +11,9 @@ module Popover
     (** `<PopoverTrigger render={one}>`. *)
     export trigger one = Elements::opening (Elements::also (one, SlotPopoverTrigger), Press, keeper ())
 
+    (** A control that closes the surrounding popover after its own press action. *)
+    export closing one = Elements::pressing (one, keeper (), Clear, On)
+
     (** `<PopoverContent side align sideOffset alignOffset className>`. *)
     export beside (side, lined, gap, shift, classes, kids) =
         window = Elements::styled (Elements::titled (Elements::part (TagDiv, SlotPopoverContent, [], kids), SlotPopoverTitle), classes)

@@ -77,10 +77,12 @@ module CalendarJourney
     monthSelection multiple =
         selection = if multiple => shadcn_ui::MultipleDays else shadcn_ui::SingleDay
         date = civil (2026, 12, 17)
-        one = shadcn_ui::CalendarMonth(year = date.year, month = date.month, months = 1, first = shadcn_ui::CalendarSunday, today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], booked = [civil (2026, 12, 21)], fixedWeeks = false, weekNumbers = false, selection = selection)
+        one = shadcn_ui::CalendarMonth(year = date.year, month = date.month, months = 1, first = shadcn_ui::CalendarSunday, today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], booked = [civil (2026, 12, 21)], fixedWeeks = false, weekNumbers = false, selection = selection, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
         match shadcn_ui::Calendar::month (one, "", [])
             Error message => expect (message, "a selectable month")
             Success calendar => selecting (calendar, multiple)
+
+    nextMonth () = "Go to the Next Month"
 
     januaryTitle () = "January 2027"
     januarySeventeenth () = "Sunday, January 17th, 2027"
@@ -90,7 +92,7 @@ module CalendarJourney
         button = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], []), following)
         root = shadcn_ui::Living::numbered (shadcn_ui::Elements::group [calendar, button], 0)
         previous = "Go to the Previous Month"
-        upcoming = "Go to the Next Month"
+        upcoming = nextMonth ()
         december = "Thursday, December 17th, 2026"
         january = januarySeventeenth ()
         first = pick (root, [], december)
@@ -106,10 +108,36 @@ module CalendarJourney
         expect (selected (root, again, january), true)
 
     navigation () =
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::MultipleDays)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::MultipleDays, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "a navigable calendar")
             Success calendar => navigated calendar
+
+    changedCaption (calendar, year) =
+        root = shadcn_ui::Living::numbered (calendar, 0)
+        next = nextMonth ()
+        start = shadcn_ui::Living::shown ([], root)
+        last = byLabel (start, next)
+        expect (last != None, true)
+        match last
+            Some button => expect (button.facts.disabled, true)
+            None => expect ("missing", next)
+        choice = pick (root, [], "Choose the Month")
+        expect (length (shadcn_ui::Living::afloat (shadcn_ui::Living::shown (choice, root))), 1)
+        february = pick (root, choice, "Feb")
+        expect (byLabel (shadcn_ui::Living::shown (february, root), "February 2026") != None, true)
+        opened = pick (root, february, "Choose the Year")
+        earlier = pick (root, opened, "${year}")
+        changed = shadcn_ui::Living::shown (earlier, root)
+        expect (byLabel (changed, "February ${year}") != None, true)
+        expect (length (shadcn_ui::Living::afloat changed), 0)
+
+    caption () =
+        years = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = Some(value = years), commit = shadcn_ui::KeepDatePickerOpen)
+        match shadcn_ui::Calendar::paged (spec, "")
+            Error message => expect (message, "a calendar with caption dropdowns")
+            Success calendar => changedCaption (calendar, 2024)
 
     numberedWeeks () =
         december = civil (2025, 12, 28)
@@ -140,7 +168,7 @@ module CalendarJourney
         from = "Thursday, December 17th, 2026"
         to = januarySeventeenth ()
         between = "Wednesday, January 6th, 2027"
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "two months for a range")
             Success calendar => crossed (calendar, from, to, between)
@@ -148,7 +176,7 @@ module CalendarJourney
     presetJourney () =
         name = "Choose January 17"
         labelled = shadcn_ui::Elements::called (shadcn_ui::Button::root ([], []), name)
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
         show = andThen (shadcn_ui::Calendar::preset (labelled, civil (2027, 1, 17)), \button => shadcn_ui::Calendar::framed (spec, "", \calendar => shadcn_ui::Elements::group [calendar, button]))
         match show
             Error message => expect (message, "a calendar with a date shortcut")
@@ -157,7 +185,7 @@ module CalendarJourney
                 picked = pick (root, [], name)
                 expect (byLabel (shadcn_ui::Living::shown (picked, root), januaryTitle ()) != None, true)
                 expect (selected (root, picked, januarySeventeenth ()), true)
-                later = pick (root, picked, "Go to the Next Month")
+                later = pick (root, picked, nextMonth ())
                 expect (byLabel (shadcn_ui::Living::shown (later, root), "February 2027") != None, true)
 
     strike () = match shadcn::Themes::standard design::Light
@@ -185,6 +213,7 @@ module CalendarJourney
         monthSelection false
         monthSelection true
         navigation ()
+        caption ()
         numberedWeeks ()
         ranges ()
         presetJourney ()

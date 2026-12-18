@@ -96,6 +96,11 @@ module Calendar
         use name <- andThen (monthName verified.month)
         Success(value = "${name} ${verified.day}${suffix verified.day}, ${verified.year}")
 
+    (** Formats a date for a field that displays a numeric US date. *)
+    export numericDate (date : CalendarDate) =
+        use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
+        Success(value = "${verified.month}/${verified.day}/${verified.year}")
+
     compact (date : CalendarDate) =
         use verified <- andThen (CalendarDates::date (date.year, date.month, date.day))
         use name <- andThen (monthName verified.month)
@@ -152,7 +157,8 @@ module Calendar
         else
             move = if month.selection == MultipleDays => Alternate else Flip
             chosen = Elements::pressing (button, home, move, key)
-            Elements::marked (chosen, home, key, Selected, selected (), [])
+            marked = Elements::marked (chosen, home, key, Selected, selected (), [])
+            if month.commit == CloseDatePicker => Popover::closing marked else marked
 
     dayCell (home, month) = \(cell : CalendarCell) =>
         use name <- andThen (dayName (month, cell))
@@ -189,14 +195,14 @@ module Calendar
             weeks (home, month, rest, listAppend all (Elements::plain (TagTableRow, "mt-2 flex w-full", row)))
         _ => Error(message = "calendar grid ends during a week")
 
-    caption title =
+    monthTitle title =
         label = Elements::named (Elements::plain (TagSpan, "font-medium select-none text-sm", [Elements::said title]), OtherRole, title)
         Elements::box ("flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)", [label])
 
     (** A month with a caption and day selection. The caller can supply its month navigation controls.
     # Examples
     ```osprey
-    month = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
+    month = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen)
     match Calendar::month (month, "", [])
         Error message => print message
         Success calendar => print (listContains calendar.slots SlotCalendar)
@@ -212,7 +218,7 @@ module Calendar
     (** A month whose selected dates are kept by the surrounding view.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen)
     match Calendar::bound (spec, Own(index = 0), "", [])
         Error message => print message
         Success calendar => print (length calendar.keeps)
@@ -243,25 +249,31 @@ module Calendar
         title = "${name} ${spec.year}"
         body = Elements::plain (TagTableBody, "", rows)
         table = Elements::named (Elements::plain (TagTable, "w-full border-collapse", [weekHead spec, body]), OtherRole, title)
-        Success(value = Elements::box ("flex w-full flex-col gap-4", [caption title, table]))
+        prepared = match spec.caption
+            None => Success(value = monthTitle title)
+            Some years => CalendarCaption::show (years, firstOf spec, monthNames (), pageKeeper ())
+        use heading <- andThen prepared
+        Success(value = Elements::box ("flex w-full flex-col gap-4", [heading, table]))
 
     (** The state holding the first date of the displayed month. *)
     export pageKeeper () = Own(index = 1)
 
     firstOf (spec : CalendarMonth) = CalendarDate(year = spec.year, month = spec.month, day = 1)
 
-    turn (month, count, icon, name) =
+    turn (month, count, icon, name, caption) =
         mark = Elements::icon (icon, "cn-rtl-flip size-4")
         button = Elements::called (Elements::styled (Button::root ([Button::ghost ()], [mark]), "size-(--cell-size) p-0 select-none aria-disabled:opacity-50"), name)
         match CalendarDates::months (month, count)
-            Success first => Elements::pressing (button, pageKeeper (), Choose, CalendarPage(first = first))
+            Success first =>
+                next = Elements::pressing (button, pageKeeper (), Choose, CalendarPage(first = first))
+                Elements::disabled (next, !CalendarCaption::available (caption, first))
             Error _ => Elements::disabled (button, true)
 
     (** The numbered calendar view for `spec`, with the previous and next month controls. *)
     export display (spec : CalendarMonth, home, classes) =
         month = firstOf spec
-        previous = turn (month, -1, IconChevronLeft, "Go to the Previous Month")
-        upcoming = turn (month, 1, IconChevronRight, "Go to the Next Month")
+        previous = turn (month, -1, IconChevronLeft, "Go to the Previous Month", spec.caption)
+        upcoming = turn (month, 1, IconChevronRight, "Go to the Next Month", spec.caption)
         bound (spec, home, classes, [previous, upcoming])
 
     contents (spec : CalendarMonth, home, classes) =
@@ -291,7 +303,7 @@ module Calendar
     (** A calendar that visits successive months and keeps the selected dates between them.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay, caption = None, commit = KeepDatePickerOpen)
     match Calendar::paged (spec, "rounded-lg border")
         Error message => print message
         Success calendar => print (length calendar.keeps)

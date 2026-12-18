@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch shadcn_ui::CalendarDate shadcn_ui::CalendarMonth shadcn_ui::CalendarInterval shadcn_ui::QuestionnaireAction shadcn_ui::QuestionnaireSession shadcn_ui::QuestionnaireProjection
+# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch shadcn_ui::CalendarDate shadcn_ui::CalendarDateFormat shadcn_ui::CalendarMonth shadcn_ui::CalendarInterval shadcn_ui::QuestionnaireAction shadcn_ui::QuestionnaireSession shadcn_ui::QuestionnaireProjection
 # [SHADCN-COMPONENTS] What a component is made of: typed parts with their props and state, and no look of their own. `Dressing` gives them
 # upstream's classes in one style, theme and width.
 
@@ -160,7 +160,7 @@ type Floats {
 # Content rebuilt from typed state. A month reserves enough reading-order positions for a six-week grid.
 union SceneContent {
     MonthContent { month: CalendarMonth, home: Keeper, classes: String, capacity: Int }
-    DateContent { home: Keeper }
+    DateContent { home: Keeper, format: CalendarDateFormat }
     RangeContent { home: Keeper, date: CalendarDate }
     QuestionnaireContent { home: Keeper, projection: QuestionnaireProjection }
 }

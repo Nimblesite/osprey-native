@@ -112,7 +112,7 @@ module FormJourney
         expect (chosen (root, reopened, januaryChoice ()), true)
 
     datePicker () =
-        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay)
+        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
         _ = match shadcn_ui::DatePicker::month (month, "Date", "Pick a date", [])
             Error message => expect (message, "a date picker")
             Success calendar => dateField (calendar, "Date", "Date")
@@ -120,8 +120,33 @@ module FormJourney
             Error message => expect (message, "a date popup")
             Success picker => dateField (picker, "", "Pick a date")
 
+    choseBirth (picker, label) =
+        root = Living::numbered (picker, 0)
+        opened = press (root, [], label)
+        expect (length (Living::afloat (Living::shown (opened, root))), 1)
+        months = press (root, opened, "Choose the Month")
+        expect (length (Living::afloat (Living::shown (months, root))), 2)
+        february = press (root, months, "Feb")
+        expect (length (Living::afloat (Living::shown (february, root))), 1)
+        day = "Wednesday, February 18th, 2026"
+        selected = press (root, february, day)
+        closed = Living::shown (selected, root)
+        expect (length (Living::afloat closed), 0)
+        updated = "${label}, 2/18/2026"
+        expect (find (closed, updated) != None, true)
+        reopened = press (root, selected, updated)
+        expect (chosen (root, reopened, day), true)
+
+    birthDate () =
+        year = shadcn_ui::CalendarYears(firstYear = 2024, lastYear = 2026)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay, caption = Some(value = year), commit = shadcn_ui::KeepDatePickerOpen)
+        label = "Date of birth"
+        match shadcn_ui::DatePicker::birth (spec, label, "Select date")
+            Error message => expect (message, "a date-of-birth field")
+            Success picker => choseBirth (picker, label)
+
     dateSpan () =
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], booked = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange, caption = None, commit = shadcn_ui::KeepDatePickerOpen)
         label = "Travel dates"
         match shadcn_ui::DatePicker::range (spec, label, "Pick dates", [])
             Error message => expect (message, "a date range field")
@@ -141,10 +166,10 @@ module FormJourney
         shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = multiple, freeText = freeText, choices = choices, condition = condition)
 
     questions () = [
-        question (1, true, false, false, [10, 20], None),
-        question (2, true, false, false, [30, 40], Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))),
-        question (3, false, false, true, [], None),
-        question (4, true, true, false, [50, 60], None)
+    question (1, true, false, false, [10, 20], None),
+    question (2, true, false, false, [30, 40], Some(value = shadcn_ui::QuestionnaireCondition(question = 1, choice = 20))),
+    question (3, false, false, true, [], None),
+    question (4, true, true, false, [50, 60], None)
     ]
 
     rejects (answer, message) = match answer
@@ -228,8 +253,8 @@ module FormJourney
         first = guidance (runtime, 1, 10, Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
         second = guidance (platform, 2, 20, Questionnaire::submit ([], []), shadcn_ui::QuestionnaireSubmitStep)
         message = Questionnaire::notification ("Your plan was submitted", [
-            Questionnaire::summaryField (1, "Runtime", [Questionnaire::summaryChoice (10, "native")]),
-            Questionnaire::summaryField (2, "Platform", [Questionnaire::summaryChoice (20, "desktop-and-web")])
+        Questionnaire::summaryField (1, "Runtime", [Questionnaire::summaryChoice (10, "native")]),
+        Questionnaire::summaryField (2, "Platform", [Questionnaire::summaryChoice (20, "desktop-and-web")])
         ])
         match Questionnaire::guided (plan, 1, [], [first, second, message])
             Error message => expect (message, "a mounted questionnaire")
@@ -281,6 +306,7 @@ module FormJourney
         dismissal (shadcn_ui::Before, true)
         dismissal (shadcn_ui::Beyond, false)
         datePicker ()
+        birthDate ()
         dateSpan ()
         submitted false
         submitted true

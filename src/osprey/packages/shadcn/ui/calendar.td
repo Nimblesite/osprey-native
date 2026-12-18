@@ -30,12 +30,22 @@ type CalendarCell {
     outside: Bool
 }
 
+union CalendarCommit { KeepDatePickerOpen CloseDatePicker }
+
+union CalendarDateFormat { OrdinalDate NumericDate }
+
 union CalendarSelection { SingleDay MultipleDays DayRange }
 
 # The first endpoint and, once the range is complete, the second endpoint.
 type CalendarInterval {
     start: CalendarDate
     end: Option<CalendarDate>
+}
+
+# The inclusive year bounds for a calendar caption with month and year selectors.
+type CalendarYears {
+    firstYear: Int
+    lastYear: Int
 }
 
 # A displayed Gregorian month and which of its dates can be selected.
@@ -51,4 +61,6 @@ type CalendarMonth {
     fixedWeeks: Bool
     weekNumbers: Bool
     selection: CalendarSelection
+    caption: Option<CalendarYears>
+    commit: CalendarCommit
 }

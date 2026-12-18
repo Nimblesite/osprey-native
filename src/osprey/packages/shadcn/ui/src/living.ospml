@@ -138,8 +138,8 @@ module Living
         Error _ => datePrompt one
 
     dating (states, one : Element) = match one.content
-        Some (DateContent home) => match held (states, home)
-            [SelectedDate date] => namedDate (one, Calendar::dateLabel date)
+        Some (DateContent home format) => match held (states, home)
+            [SelectedDate date] => namedDate (one, if format == NumericDate => Calendar::numericDate date else Calendar::dateLabel date)
             [CalendarRangeValue interval] => namedDate (one, Calendar::rangeLabel interval)
             _ => datePrompt one
         Some (RangeContent home date) => match held (states, home)

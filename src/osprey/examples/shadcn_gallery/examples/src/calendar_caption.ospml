@@ -1,0 +1,18 @@
+// Upstream's examples/base/calendar-caption.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::Elements
+
+(** A calendar with month and year dropdowns. *)
+module CalendarCaption
+    (** The dropdown bounds upstream calculates from the recorded date. *)
+    export example () =
+        spec = CalendarBasic::example ()
+        years = shadcn_ui::CalendarYears(firstYear = satSub spec.year 100, lastYear = spec.year)
+        spec(caption = Some(value = years))
+
+    (** What the example shows. *)
+    export view () = match Calendar::paged (example (), "rounded-lg border")
+        Success calendar => calendar
+        Error message => Elements::said message

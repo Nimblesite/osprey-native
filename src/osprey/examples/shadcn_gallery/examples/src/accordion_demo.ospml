@@ -5,9 +5,16 @@ import shadcn_ui::Accordion
 
 (** Upstream's `accordion-demo`. *)
 module AccordionDemo
+    (** Accordion built from `[value, heading, body]` rows. *)
+    export ofRows (open, classes, multi, itemClasses, rows) =
+        items = mapList (rows, \row =>
+            one = Accordion::textItem (listGet row 0 ?: "", listGet row 1 ?: "", listGet row 2 ?: "")
+            if itemClasses == "" => one else shadcn_ui::Elements::styled (one, itemClasses))
+        if multi => Accordion::multiple (open, classes, items) else Accordion::root (open, classes, items)
+
     (** What the example shows. *)
-    export view () = Accordion::root (["shipping"], "max-w-sm", [
-        Accordion::textItem ("shipping", "What are your shipping options?", "We offer standard (5-7 days), express (2-3 days), and overnight shipping. Free shipping on international orders."),
-        Accordion::textItem ("returns", "What is your return policy?", "Returns accepted within 30 days. Items must be unused and in original packaging. Refunds processed within 5-7 business days."),
-        Accordion::textItem ("support", "How can I contact customer support?", "Reach us via email, live chat, or phone. We respond within 24 hours during business days.")
+    export view () = ofRows (["shipping"], "max-w-sm", false, "", [
+        ["shipping", "What are your shipping options?", "We offer standard (5-7 days), express (2-3 days), and overnight shipping. Free shipping on international orders."],
+        ["returns", "What is your return policy?", "Returns accepted within 30 days. Items must be unused and in original packaging. Refunds processed within 5-7 business days."],
+        ["support", "How can I contact customer support?", "Reach us via email, live chat, or phone. We respond within 24 hours during business days."]
     ])

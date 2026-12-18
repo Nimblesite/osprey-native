@@ -27,33 +27,31 @@ module CheckboxLocalized
 
     notify rtl = (translated (rtl, "Enable notifications", "تفعيل الإشعارات"))
 
-    first rtl = Field::root ([Field::horizontal ()], [
-        Checkbox::root (terms rtl),
-        Label::root [Elements::said (terms rtl)]
-    ])
+    row kids = Field::root ([Field::horizontal ()], kids)
 
-    second rtl = Field::root ([Field::horizontal ()], [
+    described (box, heading, detail) = row [
+        box,
+        Field::content [heading, Field::description [Elements::said detail]]
+    ]
+
+    first rtl = row [Checkbox::root (terms rtl), Label::root [Elements::said (terms rtl)]]
+
+    second rtl = described (
         Checkbox::checked (terms rtl),
-        Field::content [
-            Field::label [Elements::said (terms rtl)],
-            Field::description [Elements::said (translated (rtl, "By clicking this checkbox, you agree to the terms.", "بالنقر على هذا المربع، فإنك توافق على الشروط."))]
-        ]
-    ])
+        Field::label [Elements::said (terms rtl)],
+        translated (rtl, "By clicking this checkbox, you agree to the terms.", "بالنقر على هذا المربع، فإنك توافق على الشروط.")
+    )
 
-    third rtl = Field::disabled (Field::root ([Field::horizontal ()], [
+    third rtl = Field::disabled (row [
         Elements::disabled (Checkbox::root (notify rtl), true),
         Field::label [Elements::said (notify rtl)]
-    ]))
+    ])
 
-    fourth rtl = Field::label [
-        Field::root ([Field::horizontal ()], [
-            Checkbox::root (translated (rtl, "Enable notificationsYou can enable or disable notifications at any time.", "تفعيل الإشعاراتيمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت.")),
-            Field::content [
-                Field::title [Elements::said (notify rtl)],
-                Field::description [Elements::said (translated (rtl, "You can enable or disable notifications at any time.", "يمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت."))]
-            ]
-        ])
-    ]
+    fourth rtl = Field::label [described (
+        Checkbox::root (translated (rtl, "Enable notificationsYou can enable or disable notifications at any time.", "تفعيل الإشعاراتيمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت.")),
+        Field::title [Elements::said (notify rtl)],
+        translated (rtl, "You can enable or disable notifications at any time.", "يمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت.")
+    )]
 
     (** What the example shows. *)
     export view rtl = Elements::styled (Field::group [first rtl, second rtl, third rtl, fourth rtl], "max-w-sm")
@@ -69,27 +67,50 @@ module TabsLocalized
     ])
 
     (** What the example shows. *)
-    export view rtl = Elements::styled (Tabs::root ("overview", [
-        Tabs::list ([], [
-            Tabs::trigger ("overview", [Elements::said (translated (rtl, "Overview", "نظرة عامة"))]),
-            Tabs::trigger ("analytics", [Elements::said (translated (rtl, "Analytics", "التحليلات"))]),
-            Tabs::trigger ("reports", [Elements::said (translated (rtl, "Reports", "التقارير"))]),
-            Tabs::trigger ("settings", [Elements::said (translated (rtl, "Settings", "الإعدادات"))])
-        ]),
-        panel ("overview", (translated (rtl, "Overview", "نظرة عامة")), (translated (rtl, "View your key metrics and recent project activity. Track progress across all your active projects.", "عرض مقاييسك الرئيسية وأنشطة المشروع الأخيرة. تتبع التقدم عبر جميع مشاريعك النشطة.")), (translated (rtl, "You have 12 active projects and 3 pending tasks.", "لديك ١٢ مشروعًا نشطًا و٣ مهام معلقة."))),
-        panel ("analytics", (translated (rtl, "Analytics", "التحليلات")), (translated (rtl, "Track performance and user engagement metrics. Monitor trends and identify growth opportunities.", "تتبع مقاييس الأداء ومشاركة المستخدمين. راقب الاتجاهات وحدد فرص النمو.")), (translated (rtl, "Page views are up 25% compared to last month.", "زادت مشاهدات الصفحة بنسبة ٢٥٪ مقارنة بالشهر الماضي."))),
-        panel ("reports", (translated (rtl, "Reports", "التقارير")), (translated (rtl, "Generate and download your detailed reports. Export data in multiple formats for analysis.", "إنشاء وتنزيل تقاريرك التفصيلية. تصدير البيانات بتنسيقات متعددة للتحليل.")), (translated (rtl, "You have 5 reports ready and available to export.", "لديك ٥ تقارير جاهزة ومتاحة للتصدير."))),
-        panel ("settings", (translated (rtl, "Settings", "الإعدادات")), (translated (rtl, "Manage your account preferences and options. Customize your experience to fit your needs.", "إدارة تفضيلات حسابك وخياراته. تخصيص تجربتك لتناسب احتياجاتك.")), (translated (rtl, "Configure notifications, security, and themes.", "تكوين الإشعارات والأمان والسمات.")))
-    ]), (translated (rtl, "w-[400px]", "w-full max-w-sm")))
+    export view rtl =
+        specs = [
+            ["overview", "Overview", "نظرة عامة", "View your key metrics and recent project activity. Track progress across all your active projects.", "عرض مقاييسك الرئيسية وأنشطة المشروع الأخيرة. تتبع التقدم عبر جميع مشاريعك النشطة.", "You have 12 active projects and 3 pending tasks.", "لديك ١٢ مشروعًا نشطًا و٣ مهام معلقة."],
+            ["analytics", "Analytics", "التحليلات", "Track performance and user engagement metrics. Monitor trends and identify growth opportunities.", "تتبع مقاييس الأداء ومشاركة المستخدمين. راقب الاتجاهات وحدد فرص النمو.", "Page views are up 25% compared to last month.", "زادت مشاهدات الصفحة بنسبة ٢٥٪ مقارنة بالشهر الماضي."],
+            ["reports", "Reports", "التقارير", "Generate and download your detailed reports. Export data in multiple formats for analysis.", "إنشاء وتنزيل تقاريرك التفصيلية. تصدير البيانات بتنسيقات متعددة للتحليل.", "You have 5 reports ready and available to export.", "لديك ٥ تقارير جاهزة ومتاحة للتصدير."],
+            ["settings", "Settings", "الإعدادات", "Manage your account preferences and options. Customize your experience to fit your needs.", "إدارة تفضيلات حسابك وخياراته. تخصيص تجربتك لتناسب احتياجاتك.", "Configure notifications, security, and themes.", "تكوين الإشعارات والأمان والسمات."]
+        ]
+        at = \(row, idx) => listGet row idx ?: ""
+        triggers = mapList (specs, \row => Tabs::trigger (at (row, 0), [Elements::said (translated (rtl, at (row, 1), at (row, 2)))]))
+        panels = mapList (specs, \row => panel (at (row, 0), translated (rtl, at (row, 1), at (row, 2)), translated (rtl, at (row, 3), at (row, 4)), translated (rtl, at (row, 5), at (row, 6))))
+        Elements::styled (Tabs::root ("overview", listPrepend panels (Tabs::list ([], triggers))), translated (rtl, "w-[400px]", "w-full max-w-sm"))
 
 (** The shared command example in English and Arabic. *)
 module CommandLocalized
 
+    entry (art, word, tail) = Command::item (listConcat [Elements::icon (art, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said word])] tail)
+
     (** `<CommandItem>` with an icon before its word. *)
-    withIcon (art, word) = Command::item [Elements::icon (art, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said word])]
+    export withIcon (art, word) = entry (art, word, [])
 
     (** `<CommandItem>` with an icon, its word and a shortcut. *)
-    withShortcut (art, word, keys) = Command::item [Elements::icon (art, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said word]), Command::shortcut [Elements::said keys]]
+    export withShortcut (art, word, keys) = entry (art, word, [Command::shortcut [Elements::said keys]])
+
+    (** Opens a modal command palette wrapping separated `groups`. *)
+    export dialog groups =
+        separated = foldList (groups, [], \(acc, grp) => if isEmpty acc => [grp] else listConcat acc [Command::separator (), grp])
+        Modals::root shadcn_ui::ModalDialog [
+            Elements::box ("flex flex-col gap-4", [
+                Command::opening (Elements::styled (Button::says ([Button::outline ()], "Open Menu"), "w-fit")),
+                Command::window ("", [
+                    Command::root ("", [
+                        Command::input "Type a command or search...",
+                        Command::list (listPrepend separated (Command::empty [Elements::said "No results found."]))
+                    ])
+                ])
+            ])
+        ]
+
+    (** Standard Settings command group with Profile, Billing, and Settings shortcuts. *)
+    export settingsGroup () = Command::group ("Settings", [
+        withShortcut (shadcn_ui::IconUser, "Profile", "⌘P"),
+        withShortcut (shadcn_ui::IconCreditCard, "Billing", "⌘B"),
+        withShortcut (shadcn_ui::IconSettings, "Settings", "⌘S")
+    ])
 
     (** What the example shows. *)
     export view rtl = Command::root ("max-w-sm rounded-lg border", [
@@ -186,19 +207,15 @@ module DialogLocalized
 
 (** The shared avatar example in English and Arabic. *)
 module AvatarLocalized
+    framed (address, alt, imageClasses, initials, extra) = Avatar::root ([], listConcat [Avatar::image (address, alt, imageClasses), Avatar::fallback [Elements::said initials]] extra)
+
     (** One avatar: the photo, or its initials. *)
-    one (address, alt, initials) = Avatar::root ([], [Avatar::image (address, alt, ""), Avatar::fallback [Elements::said initials]])
+    one (address, alt, initials) = framed (address, alt, "", initials, [])
+
     (** What the example shows. *)
     export view rtl = Elements::box ("flex flex-row flex-wrap items-center gap-6 md:gap-12", [
-        Avatar::root ([], [
-            Avatar::image ("https://github.com/shadcn.png", "@shadcn", "grayscale"),
-            Avatar::fallback [Elements::said "CN"]
-        ]),
-        Avatar::root ([], [
-            Avatar::image ("https://github.com/evilrabbit.png", "@evilrabbit", ""),
-            Avatar::fallback [Elements::said "ER"],
-            Elements::styled (Avatar::badge [], "bg-green-600 dark:bg-green-800")
-        ]),
+        framed ("https://github.com/shadcn.png", "@shadcn", "grayscale", "CN", []),
+        framed ("https://github.com/evilrabbit.png", "@evilrabbit", "", "ER", [Elements::styled (Avatar::badge [], "bg-green-600 dark:bg-green-800")]),
         Elements::styled (Avatar::group [
             one ("https://github.com/shadcn.png", "@shadcn", "CN"),
             one ("https://github.com/maxleiter.png", "@maxleiter", "LR"),
@@ -240,22 +257,27 @@ module InvoicesLocalized
         credit = translated (rtl, "Credit Card", "بطاقة ائتمانية")
         transfer = translated (rtl, "Bank Transfer", "تحويل بنكي")
         first = [
-            line ("INV001", paid, "$250.00", credit),
-            line ("INV002", pending, "$150.00", "PayPal"),
-            line ("INV003", unpaid, "$350.00", transfer)
+            ["INV001", paid, "$250.00", credit],
+            ["INV002", pending, "$150.00", "PayPal"],
+            ["INV003", unpaid, "$350.00", transfer]
         ]
-        if short => first else listConcat first [
-            line ("INV004", paid, "$450.00", credit),
-            line ("INV005", paid, "$550.00", "PayPal"),
-            line ("INV006", pending, "$200.00", transfer),
-            line ("INV007", unpaid, "$300.00", credit)
+        kept = if short => first else listConcat first [
+            ["INV004", paid, "$450.00", credit],
+            ["INV005", paid, "$550.00", "PayPal"],
+            ["INV006", pending, "$200.00", transfer],
+            ["INV007", unpaid, "$300.00", credit]
         ]
+        mapList (kept, \r => line (listGet r 0 ?: "", listGet r 1 ?: "", listGet r 2 ?: "", listGet r 3 ?: ""))
+
+    headCell (rtl, en, ar, classes) =
+        cell = Table::head [Elements::said (translated (rtl, en, ar))]
+        if classes == "" => cell else Elements::styled (cell, classes)
 
     heading rtl = Table::row [
-        Elements::styled (Table::head [Elements::said (translated (rtl, "Invoice", "الفاتورة"))], "w-[100px]"),
-        Table::head [Elements::said (translated (rtl, "Status", "الحالة"))],
-        Table::head [Elements::said (translated (rtl, "Method", "الطريقة"))],
-        Elements::styled (Table::head [Elements::said (translated (rtl, "Amount", "المبلغ"))], "text-right")
+        headCell (rtl, "Invoice", "الفاتورة", "w-[100px]"),
+        headCell (rtl, "Status", "الحالة", ""),
+        headCell (rtl, "Method", "الطريقة", ""),
+        headCell (rtl, "Amount", "المبلغ", "text-right")
     ]
 
     total rtl = Table::row [

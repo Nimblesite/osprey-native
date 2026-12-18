@@ -43,6 +43,10 @@ module OverlaySamples
     export simpleAlert (triggerLabel, small, media, title, desc, cancelLabel, actionLabel) =
         alert ([Button::outline ()], triggerLabel, small, media, title, [Elements::said desc], [], cancelLabel, [], actionLabel)
 
+    (** Standard outline-triggered AlertDialog with a media icon. *)
+    export iconAlert (triggerLabel, small, icon, title, desc, cancelLabel, actionLabel) =
+        simpleAlert (triggerLabel, small, [AlertDialog::media [Elements::icon (icon, "")]], title, desc, cancelLabel, actionLabel)
+
     (** Shared scrollable Dialog with 10 lorem paragraphs and optional trailing footer elements. *)
     export scrollableDialog (label, desc, trailing) =
         body = [
@@ -70,6 +74,10 @@ module OverlaySamples
     (** A standard drawer close button. *)
     export drawerClose (props, label) = Modals::close shadcn_ui::ModalDrawer (Button::root (props, [Elements::said label]))
 
+    (** A drawer holding a muted placeholder box and a single Close button. *)
+    export boxDrawer (triggerProps, triggerLabel, side, modal, withHandle, classes, persistent, title, desc, boxClasses, closeProps) =
+        drawer (triggerProps, triggerLabel, side, modal, withHandle, classes, persistent, title, desc, drawerBox boxClasses, [drawerClose (closeProps, "Close")])
+
 (** Shared Breadcrumb builders. *)
 module BreadcrumbSamples
     sep dot = if dot => Breadcrumb::separator [Elements::icon (shadcn_ui::IconDot, "")] else Breadcrumb::separator []
@@ -82,24 +90,17 @@ module BreadcrumbSamples
         Menus::group shadcn_ui::MenuDropdown (mapList (labels, \word => Menus::item shadcn_ui::MenuDropdown ([], [Elements::said word])))
     ])
 
-    (** Breadcrumb with two steps before the current page. *)
-    export pair (dot, first, second, page) =
+    (** Breadcrumb with arbitrary leading steps before the current page. *)
+    export trail (dot, steps, page) =
         s = sep dot
-        Breadcrumb::root [Breadcrumb::list [
-            Breadcrumb::item [first], s,
-            Breadcrumb::item [second], s,
-            Breadcrumb::item [Breadcrumb::page [Elements::said page]]
-        ]]
+        leading = foldList (steps, [], \(acc, step) => listConcat acc [Breadcrumb::item [step], s])
+        Breadcrumb::root [Breadcrumb::list (listAppend leading (Breadcrumb::item [Breadcrumb::page [Elements::said page]]))]
+
+    (** Breadcrumb with two steps before the current page. *)
+    export pair (dot, first, second, page) = trail (dot, [first, second], page)
 
     (** Breadcrumb with three steps before the current page. *)
-    export triple (dot, first, second, third, page) =
-        s = sep dot
-        Breadcrumb::root [Breadcrumb::list [
-            Breadcrumb::item [first], s,
-            Breadcrumb::item [second], s,
-            Breadcrumb::item [third], s,
-            Breadcrumb::item [Breadcrumb::page [Elements::said page]]
-        ]]
+    export triple (dot, first, second, third, page) = trail (dot, [first, second, third], page)
 
     (** Shared English and Arabic dropdown breadcrumb (`breadcrumb-dropdown` and `breadcrumb-rtl`). *)
     export dropdown rtl =

@@ -1,25 +1,12 @@
 // Upstream's examples/base/message-scroller-visibility.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Bubble
-import shadcn_ui::Card
 import shadcn_ui::Elements
 import shadcn_ui::HoverCard
-import shadcn_ui::Message
 import shadcn_ui::MessageScroller
 
 (** Upstream's `message-scroller-visibility`. *)
 module MessageScrollerVisibility
-    (** A paragraph of a message, its line breaks kept. *)
-    para text = Elements::styled (Elements::plain (shadcn_ui::TagParagraph, "", [Elements::said text]), "whitespace-pre-wrap")
-
-    (** One turn: the person's words at the end of the row in a muted bubble, the assistant's at the start in a ghost one. *)
-    turn (mine, words) =
-        bubble = if mine => Bubble::root ([Bubble::muted ()], [Elements::styled (Bubble::content words, "space-y-2")]) else Bubble::root ([Bubble::ghost ()], [Elements::styled (Bubble::content words, "space-y-2")])
-        MessageScroller::item [
-            Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
-        ]
-
     (** The questions asked so far, each cut short. *)
     questions () = ["Review the incident handoff and tell me...", "What was the customer impact?", "What actions are open?", "Give me the follow-up checklist."]
 
@@ -38,51 +25,33 @@ module MessageScrollerVisibility
         HoverCard::beside (shadcn_ui::Before, shadcn_ui::InMiddle, -28.0, 0.0, "flex w-64 flex-col gap-1 rounded-2xl p-1", mapList (questions (), jump))
     ]
 
+    entries () = [
+        { mine = true, lines = ["Review the incident handoff and tell me what to read first."] },
+        { mine = false, lines = ["Start with the summary and the impact section. The regression affected the upload queue, but the recovery path completed for every queued job."] },
+        { mine = true, lines = ["What was the customer impact?"] },
+        { mine = false, lines = ["Impact was limited to delayed processing.", "No records were dropped, and the reconciliation worker confirmed each retry batch. Support saw confusion from two customers, but there were no checkout or billing errors."] },
+        { mine = true, lines = ["What actions are open?"] },
+        { mine = false, lines = ["Keep the retry window enabled until the next deploy, then add a queue-depth alert as the long-term fix.", "The alert should fire on sustained queue growth, not a single short spike."] },
+        { mine = true, lines = ["Give me the follow-up checklist."] },
+        { mine = false, lines = [
+            "After that, compare the queue recovery graph with the deploy timeline so the handoff shows exactly when processing returned to baseline. That makes it easier for support and engineering to answer the same customer questions without re-reading the whole incident thread.",
+            "I would also add a short owner note beside each follow-up item. The checklist is small, but ownership keeps the retry-window decision, alert tuning, and support macro from drifting into separate follow-up conversations.",
+            "Keep the retry window enabled until the next deploy, then add a queue-depth alert as the long-term fix.",
+            "The alert should fire on sustained queue growth, not a single short spike."
+        ] }
+    ]
+
     (** What the example shows: a transcript with an outline of its turns beside it. *)
     export view () = MessageScroller::provider [
         Elements::box ("relative flex flex-col gap-4", [
             Elements::box ("relative mx-auto w-full max-w-sm", [
-                Elements::styled (Card::root ([], [
-                    Elements::styled (Card::headed ("Transcript Outline", "Track the current anchored turn."), "gap-1 border-b"),
-                    Elements::styled (Card::content [
-                        MessageScroller::root [
-                            MessageScroller::viewport [
-                                Elements::styled (MessageScroller::content [
-                                    turn (true, [
-                                        para "Review the incident handoff and tell me what to read first."
-                                    ]),
-                                    turn (false, [
-                                        para "Start with the summary and the impact section. The regression affected the upload queue, but the recovery path completed for every queued job."
-                                    ]),
-                                    turn (true, [
-                                        para "What was the customer impact?"
-                                    ]),
-                                    turn (false, [
-                                        para "Impact was limited to delayed processing.",
-                                        para "No records were dropped, and the reconciliation worker confirmed each retry batch. Support saw confusion from two customers, but there were no checkout or billing errors."
-                                    ]),
-                                    turn (true, [
-                                        para "What actions are open?"
-                                    ]),
-                                    turn (false, [
-                                        para "Keep the retry window enabled until the next deploy, then add a queue-depth alert as the long-term fix.",
-                                        para "The alert should fire on sustained queue growth, not a single short spike."
-                                    ]),
-                                    turn (true, [
-                                        para "Give me the follow-up checklist."
-                                    ]),
-                                    turn (false, [
-                                        para "After that, compare the queue recovery graph with the deploy timeline so the handoff shows exactly when processing returned to baseline. That makes it easier for support and engineering to answer the same customer questions without re-reading the whole incident thread.",
-                                        para "I would also add a short owner note beside each follow-up item. The checklist is small, but ownership keeps the retry-window decision, alert tuning, and support macro from drifting into separate follow-up conversations.",
-                                        para "Keep the retry window enabled until the next deploy, then add a queue-depth alert as the long-term fix.",
-                                        para "The alert should fire on sustained queue growth, not a single short spike."
-                                    ])
-                                ], "p-(--card-spacing)")
-                            ],
-                            MessageScroller::scrollButton true
-                        ]
-                    ], "flex-1 overflow-hidden p-0")
-                ]), "h-140 w-full gap-0"),
+                MessageScrollerDemo::headedCard (
+                    "Transcript Outline",
+                    "Track the current anchored turn.",
+                    MessageScrollerDemo::transcript (entries (), true),
+                    [],
+                    "h-140 w-full gap-0"
+                ),
                 Elements::box ("absolute top-1/2 -right-12 -translate-y-1/2", [outline ()])
             ]),
             Elements::box ("mx-auto max-w-sm px-0.5 text-center text-xs text-muted-foreground", [

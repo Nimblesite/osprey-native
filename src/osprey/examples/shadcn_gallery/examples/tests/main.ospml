@@ -82,16 +82,18 @@ pressed (shown, label) = match controlsNamed (shown, label)
 
 selection (shown, label) = mapList (controlsNamed (shown, label), \control => control.accessSelected)
 
+expectSelected (shown, label, want) = expect (selection (shown, label), [want])
+
 inputGroupButtons theme = exampleWith (theme, "input-group-button", \shown =>
     favorite = "Favorite"
     security = "Connection security"
-    expect (selection (shown, favorite), [false])
+    expectSelected (shown, favorite, false)
     starred = pressed (shown, favorite)
-    expect (selection (starred, favorite), [true])
+    expectSelected (starred, favorite, true)
     opened = pressed (starred, security)
     expect (length opened.over, 1)
-    expect (selection (opened, security), [true])
-    expect (selection (opened, favorite), [true]))
+    expectSelected (opened, security, true)
+    expectSelected (opened, favorite, true))
 
 test ("the icon buttons name their actions in the package scene", \() => ui::Runtime::checked (\() => each (\theme =>
     namedControls (theme, "bubble-tooltip", ["Read receipt"])
@@ -112,16 +114,16 @@ test ("the icon buttons name their actions in the package scene", \() => ui::Run
 
 wrapping (theme, name, initially) = exampleWith (theme, name, \shown =>
     label = "Wrap lines"
-    expect (selection (shown, label), [initially])
+    expectSelected (shown, label, initially)
     toggled = pressed (shown, label)
-    expect (selection (toggled, label), [!initially])
-    expect (selection (pressed (toggled, label), label), [initially]))
+    expectSelected (toggled, label, !initially)
+    expectSelected (pressed (toggled, label), label, initially))
 
 revealing theme = \name => exampleWith (theme, name, \shown =>
     label = "Show more"
-    expect (selection (shown, label), [false])
+    expectSelected (shown, label, false)
     expanded = pressed (shown, label)
-    expect (selection (expanded, label), [true])
+    expectSelected (expanded, label, true)
     expect (expanded.place.tall > shown.place.tall, true))
 
 test ("CodeBlock wraps and reveals its content through package controls", \() => ui::Runtime::checked (\() => each (\theme =>
@@ -151,41 +153,40 @@ test ("the Card spacing toggles change the login card padding and keep one selec
     exampleWith (theme, "card-spacing", \shown =>
         inset = loginInset shown
         expect (length inset, 1)
-        expect (selection (shown, "16px"), [true])
-        middle = pressed (shown, "20px")
-        expect (selection (middle, "16px"), [false])
-        expect (selection (middle, "20px"), [true])
-        expect (loginInset middle, mapList (inset, \left => left + 4.0))
-        large = pressed (middle, "24px")
-        expect (selection (large, "24px"), [true])
-        expect (loginInset large, mapList (inset, \left => left + 8.0))
-        widest = pressed (large, "32px")
-        expect (selection (widest, "32px"), [true])
-        expect (loginInset widest, mapList (inset, \left => left + 16.0))
-        cleared = pressed (widest, "32px")
-        expect (selection (cleared, "32px"), [false])
-        expect (loginInset cleared, inset)
-        reset = pressed (cleared, "16px")
-        expect (selection (reset, "16px"), [true])
-        expect (loginInset reset, inset)))))
+        expectSelected (shown, "16px", true)
+        steps = [
+            { label = "20px", on = true, off = "16px", delta = 4.0 },
+            { label = "24px", on = true, off = "", delta = 8.0 },
+            { label = "32px", on = true, off = "", delta = 16.0 },
+            { label = "32px", on = false, off = "", delta = 0.0 },
+            { label = "16px", on = true, off = "", delta = 0.0 }
+        ]
+        _ = foldList (steps, shown, \(cur, step) =>
+            next = pressed (cur, step.label)
+            expectSelected (next, step.label, step.on)
+            _ = if step.off != "" => expectSelected (next, step.off, false) else expect (step.off, "")
+            expect (loginInset next, mapList (inset, \left => left + step.delta))
+            next)))))
 
 expectWeight (shown, name, utility) =
-    expect (selection (shown, name), [true])
+    expectSelected (shown, name, true)
     expect (contains (sceneWords shown, "Use ${utility} to set the font weight."), true)
 
 test ("the font-weight toggles keep the sample and utility class in sync", \() => ui::Runtime::checked (\() => each (\theme =>
     exampleWith (theme, "toggle-group-font-weight-selector", \shown =>
         expectWeight (shown, "Normal", "font-normal")
-        light = pressed (shown, "Light")
-        expectWeight (light, "Light", "font-light")
-        expect (selection (light, "Normal"), [false])
-        medium = pressed (light, "Medium")
-        expectWeight (medium, "Medium", "font-medium")
-        bold = pressed (medium, "Bold")
-        expectWeight (bold, "Bold", "font-bold")
-        expect (selection (bold, "Medium"), [false])
+        steps = [
+            { label = "Light", util = "font-light", off = "Normal" },
+            { label = "Medium", util = "font-medium", off = "" },
+            { label = "Bold", util = "font-bold", off = "Medium" }
+        ]
+        bold = foldList (steps, shown, \(cur, step) =>
+            next = pressed (cur, step.label)
+            expectWeight (next, step.label, step.util)
+            _ = if step.off != "" => expectSelected (next, step.off, false) else expect (step.off, "")
+            next)
         cleared = pressed (bold, "Bold")
-        expect (selection (cleared, "Bold"), [false])
+        expectSelected (cleared, "Bold", false)
         expect (contains (sceneWords cleared, "Use font- to set the font weight."), true)
         expectWeight (pressed (cleared, "Normal"), "Normal", "font-normal")))))
 
@@ -254,14 +255,16 @@ test ("table selection counts independent rows and can clear all rows", \() => u
     exampleWith (theme, "checkbox-table", \table =>
         labels = ["Select Sarah Chen", "Select Marcus Rodriguez", "Select Priya Patel", "Select David Kim"]
         expectRows (table, labels, [false, true, false, false, false])
-        two = pressed (table, "Select Priya Patel")
-        expectRows (two, labels, [false, true, false, true, false])
-        all = pressed (two, allRows)
-        expectRows (all, labels, [true, true, true, true, true])
-        fewer = pressed (all, "Select Marcus Rodriguez")
-        expectRows (fewer, labels, [false, true, false, true, true])
-        none = pressed (pressed (fewer, allRows), allRows)
-        expectRows (none, labels, [false, false, false, false, false]))
+        rowSteps = [
+            { clicks = ["Select Priya Patel"], want = [false, true, false, true, false] },
+            { clicks = [allRows], want = [true, true, true, true, true] },
+            { clicks = ["Select Marcus Rodriguez"], want = [false, true, false, true, true] },
+            { clicks = [allRows, allRows], want = [false, false, false, false, false] }
+        ]
+        _ = foldList (rowSteps, table, \(cur, step) =>
+            next = foldList (step.clicks, cur, pressed)
+            expectRows (next, labels, step.want)
+            next))
     exampleWith (theme, "data-table-demo", \table =>
         ken = "ken99@example.com"
         abe = "Abe45@example.com"

@@ -8,30 +8,26 @@ import shadcn_ui::MessageScroller
 
 (** Upstream's `message-scroller-load-history`. *)
 module MessageScrollerLoadHistory
-    para text = MessageScrollerDemo::para text
-
-    turn (mine, words) = MessageScrollerDemo::turn (mine, words)
-
     (** The last five turns of the conversation, ending with a marker that is not a turn. *)
-    scroller () = MessageScrollerDemo::scroller ([
-        turn (false, [
-            para "Only the export queue worker changed. The deploy moved large CSV jobs onto the shared retry policy, which made each failed attempt hold a worker slot longer than before.",
-            para "The app deploy did not include checkout, pricing, or billing API changes."
-        ]),
-        turn (true, [para "Do we need to roll back?"]),
-        turn (false, [
-            para "Not yet. Queue depth is recovering after we reduced retry concurrency, and the oldest pending job is now under five minutes old.",
-            para "Keep rollback ready if the queue starts climbing again, but the current trend points toward recovery."
-        ]),
-        turn (true, [para "Keep watching for customer-visible issues."]),
-        turn (false, [
-            para "I will watch the queue and support tags for another 15 minutes. I am tracking export failures, delayed download requests, and any support thread that mentions missing reports.",
-            para "If those stay quiet through the next batch window, we can close this as an internal degradation."
-        ]),
-        MessageScroller::item [
-            Marker::root ([Marker::separator ()], [Marker::content [Elements::said "End of Conversation"]])
-        ]
-    ], true)
+    scroller () =
+        turns = mapList ([
+            { mine = false, lines = [
+                "Only the export queue worker changed. The deploy moved large CSV jobs onto the shared retry policy, which made each failed attempt hold a worker slot longer than before.",
+                "The app deploy did not include checkout, pricing, or billing API changes."
+            ] },
+            { mine = true, lines = ["Do we need to roll back?"] },
+            { mine = false, lines = [
+                "Not yet. Queue depth is recovering after we reduced retry concurrency, and the oldest pending job is now under five minutes old.",
+                "Keep rollback ready if the queue starts climbing again, but the current trend points toward recovery."
+            ] },
+            { mine = true, lines = ["Keep watching for customer-visible issues."] },
+            { mine = false, lines = [
+                "I will watch the queue and support tags for another 15 minutes. I am tracking export failures, delayed download requests, and any support thread that mentions missing reports.",
+                "If those stay quiet through the next batch window, we can close this as an internal degradation."
+            ] }
+        ], \e => MessageScrollerDemo::sayTurn (e.mine, e.lines))
+        ending = MessageScroller::item [Marker::root ([Marker::separator ()], [Marker::content [Elements::said "End of Conversation"]])]
+        MessageScrollerDemo::scroller (listAppend turns ending, true)
 
     (** What the example shows: earlier messages can be loaded while the reader keeps their place. *)
     export view () = MessageScrollerDemo::providerCard (

@@ -1,44 +1,16 @@
 // Upstream's examples/base/command-groups.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
 import shadcn_ui::Command
-import shadcn_ui::Elements
-import shadcn_ui::Modals
 
 (** Upstream's `command-groups`. *)
 module CommandGroups
-
-    (** `<CommandItem>` with an icon before its word. *)
-    withIcon (art, word) = Command::item [Elements::icon (art, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said word])]
-
-    (** `<CommandItem>` with an icon, its word and a shortcut. *)
-    withShortcut (art, word, keys) = Command::item [Elements::icon (art, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said word]), Command::shortcut [Elements::said keys]]
-    (** `<Button onClick={() => setOpen(true)} variant="outline" className="w-fit">`. *)
-    opener () = Command::opening (Elements::styled (Button::says ([Button::outline ()], "Open Menu"), "w-fit"))
-
     (** What the example shows. *)
-    export view () = Modals::root shadcn_ui::ModalDialog [
-        Elements::box ("flex flex-col gap-4", [
-            opener (),
-            Command::window ("", [
-                Command::root ("", [
-                    Command::input "Type a command or search...",
-                    Command::list [
-                        Command::empty [Elements::said "No results found."],
-                        Command::group ("Suggestions", [
-                            withIcon (shadcn_ui::IconCalendar, "Calendar"),
-                            withIcon (shadcn_ui::IconSmile, "Search Emoji"),
-                            withIcon (shadcn_ui::IconCalculator, "Calculator")
-                        ]),
-                        Command::separator (),
-                        Command::group ("Settings", [
-                            withShortcut (shadcn_ui::IconUser, "Profile", "⌘P"),
-                            withShortcut (shadcn_ui::IconCreditCard, "Billing", "⌘B"),
-                            withShortcut (shadcn_ui::IconSettings, "Settings", "⌘S")
-                        ])
-                    ]
-                ])
-            ])
-        ])
+    export view () = CommandLocalized::dialog [
+        Command::group ("Suggestions", [
+            CommandLocalized::withIcon (shadcn_ui::IconCalendar, "Calendar"),
+            CommandLocalized::withIcon (shadcn_ui::IconSmile, "Search Emoji"),
+            CommandLocalized::withIcon (shadcn_ui::IconCalculator, "Calculator")
+        ]),
+        CommandLocalized::settingsGroup ()
     ]

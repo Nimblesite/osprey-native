@@ -7,10 +7,6 @@ import shadcn_ui::Slider
 
 (** Upstream's `message-scroller-previous-context`. *)
 module MessageScrollerPreviousContext
-    para text = MessageScrollerDemo::para text
-
-    turn (mine, words) = MessageScrollerDemo::turn (mine, words)
-
     (** How much of the previous turn stays in view, 64 points of it, which the slider changes. *)
     peek () = Elements::box ("flex w-28 items-center gap-2", [
         Elements::plain (shadcn_ui::TagSpan, "text-xs text-muted-foreground tabular-nums", [Elements::said "64", Elements::said "px"]),
@@ -23,12 +19,12 @@ module MessageScrollerPreviousContext
         "New turns keep part of the previous reply in view.",
         Card::action [MessageScrollerDemo::reset ("Reset context example", false)],
         "flex-1 overflow-hidden p-0",
-        MessageScrollerDemo::scroller ([
-            turn (true, [para "I'm building a chat for our app and the scroll behavior is driving me nuts. Every time the AI streams a reply, the whole thread jumps around."]),
-            turn (false, [
-                para "That's the classic streaming scroll problem. Wrap your message list in `MessageScroller` and turn on `autoScroll` — the viewport pins to the bottom as tokens arrive, so users always see the latest text land in place.",
-                para "The important part: it only auto-scrolls while the reader is already at the bottom. The moment they scroll up to read something earlier, auto-scroll backs off and their position is preserved. You get smooth streaming without fighting the user's intent."
-            ])
+        MessageScrollerDemo::transcript ([
+            { mine = true, lines = ["I'm building a chat for our app and the scroll behavior is driving me nuts. Every time the AI streams a reply, the whole thread jumps around."] },
+            { mine = false, lines = [
+                "That's the classic streaming scroll problem. Wrap your message list in `MessageScroller` and turn on `autoScroll` — the viewport pins to the bottom as tokens arrive, so users always see the latest text land in place.",
+                "The important part: it only auto-scrolls while the reader is already at the bottom. The moment they scroll up to read something earlier, auto-scroll backs off and their position is preserved. You get smooth streaming without fighting the user's intent."
+            ] }
         ], true),
         [Elements::styled (Card::footer [MessageScrollerDemo::composer ("Okay, but when someone sends a new message the view still feels jarring — like the whole conversation reloads from the top.", [peek ()], true)], "flex-col gap-2")],
         "px-0.5 text-center text-xs text-muted-foreground",

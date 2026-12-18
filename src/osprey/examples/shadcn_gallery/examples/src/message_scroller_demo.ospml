@@ -61,11 +61,23 @@ module MessageScrollerDemo
             Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
         ]
 
+    (** One turn built from plain paragraph strings. *)
+    export sayTurn (mine, lines) = turn (mine, mapList (lines, para))
+
     (** Standard `<MessageScroller>` viewport + scroll button around `items`. *)
     export scroller (items, showButton) = MessageScroller::root [
         MessageScroller::viewport [Elements::styled (MessageScroller::content items, "p-(--card-spacing)")],
         MessageScroller::scrollButton showButton
     ]
+
+    (** Standard `<MessageScroller>` built from `{ mine, lines }` transcript entries. *)
+    export transcript (entries, showButton) = scroller (mapList (entries, \e => sayTurn (e.mine, e.lines)), showButton)
+
+    (** A transcript card without a header action, with custom outer classes and optional footers. *)
+    export headedCard (title, description, body, footers, cardCls) = Elements::styled (Card::root ([], listConcat [
+        Elements::styled (Card::headed (title, description), "gap-1 border-b"),
+        Elements::styled (Card::content [body], "flex-1 overflow-hidden p-0")
+    ] footers), cardCls)
 
     (** Full-width secondary action button with muted caption in a card footer. *)
     export actionFooter (buttonLabel, hint) = Elements::styled (Card::footer [

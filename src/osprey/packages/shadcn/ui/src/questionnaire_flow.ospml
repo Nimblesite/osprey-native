@@ -161,12 +161,31 @@ module QuestionnaireFlow
         Some (QuestionnaireSelected choices) => listContains choices choice
         _ => false
 
+    matches (answers, rule : QuestionnaireRule) = !isEmpty rule.whenever && isEmpty (filterList (rule.whenever, \check =>
+        match response (answers, check.question)
+            Some (QuestionnaireSelected choices) => !listContains choices check.choice
+            _ => true))
+
+    conflict (session : QuestionnaireSession, answers) = match filterList (session.rules, \rule => matches (answers, rule))
+        [rule, ..._] => Some(value = rule)
+        [] => None
+
+    completed (session : QuestionnaireSession) = match submit (session.questions, session.current)
+        Success answers => match conflict (session, answers)
+            None => session(issue = None, submission = Some(value = answers))
+            Some rule =>
+                current = session.current
+                valid = filterList (available (session.questions, current), \question => question.key == rule.revise)
+                step = if isEmpty valid => current.active else rule.revise
+                session(current = current(active = step), issue = Some(value = rule.message), submission = None)
+        Error message => session(issue = Some(value = message), submission = None)
+
     (** Whether a particular action can run with the current answers. *)
     export allows (session : QuestionnaireSession, action) = match action
         QuestionnaireReset => true
-        QuestionnaireSubmitStep => match submit (session.questions, session.current)
-            Success _ => true
-            Error _ => false
+        QuestionnaireSubmitStep =>
+            checked = completed session
+            checked.submission != None
         _ => match apply (session.questions, session.current, action)
             Success _ => true
             Error _ => false
@@ -174,9 +193,7 @@ module QuestionnaireFlow
     (** The next mounted session after using a control. A validation error preserves the current question and answers. *)
     export acted (session : QuestionnaireSession, action) = match action
         QuestionnaireReset => session(current = session.initial, issue = None, submission = None)
-        QuestionnaireSubmitStep => match submit (session.questions, session.current)
-            Success submission => session(issue = None, submission = Some(value = submission))
-            Error message => session(issue = Some(value = message))
+        QuestionnaireSubmitStep => completed session
         _ => match apply (session.questions, session.current, action)
             Success current => session(current = current, issue = None, submission = None)
             Error message => session(issue = Some(value = message))
@@ -197,8 +214,9 @@ module QuestionnaireFlow
     export summary (answers, fields) = join (mapList (fields, described answers)) " · "
 
     (** The current step and total after applying the conditions to the saved answers. *)
-    export progress (session : QuestionnaireSession) =
+    export progress (session : QuestionnaireSession, compact) =
         questions = available (session.questions, session.current)
         total = length questions
         pending = length (remainder (session.current.active, questions))
-        "Question ${satSub total pending} of ${total}"
+        index = satSub total pending
+        if compact => "${index} / ${total}" else "Question ${index} of ${total}"

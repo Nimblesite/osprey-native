@@ -41,6 +41,9 @@ module Questionnaire
     (** An indicator that follows the active question and any conditional steps. *)
     export currentProgress () = progressWith [projected (Elements::said "", QuestionProgress)]
 
+    (** A numeric progress indicator for compact headers. *)
+    export compactProgress () = progressWith [projected (Elements::said "", QuestionProgressCompact)]
+
     (** `<QuestionnaireItem>`: one question, with its title, description, choices and error. `required` is the caller's.
 
     # Examples
@@ -209,11 +212,14 @@ module Questionnaire
 
     projected (one : Element, part) = one(content = Some(value = QuestionnaireContent(home = sessionKeeper (), projection = part)))
 
-    (** Opens the authored questions at `first` and keeps their state on the caller's enclosing element. *)
-    export hosted (questions, first, answers, presentation) =
+    (** Keeps the questionnaire state on the supplied element and checks cross-question rules before submission. *)
+    export withRules (questions, first, answers, rules, presentation) =
         use current <- andThen (QuestionnaireFlow::begin (questions, first, answers))
-        session = QuestionnaireSession(questions = questions, current = current, initial = current, issue = None, submission = None)
+        session = QuestionnaireSession(questions = questions, current = current, initial = current, rules = rules, issue = None, submission = None)
         Success(value = Elements::keeping (presentation, sessionKeeper (), [QuestionnaireStateValue(session = session)]))
+
+    (** Opens the authored questions at `first` and keeps their state on the caller's enclosing element. *)
+    export hosted (questions, first, answers, presentation) = withRules (questions, first, answers, [], presentation)
 
     (** With `kids` as the presentation, opens the authored questions at `first` with optional saved `answers`. *)
     export guided (questions, first, answers, kids) = hosted (questions, first, answers, root kids)
@@ -242,6 +248,9 @@ module Questionnaire
     export validation () =
         text = projected (Elements::said "", QuestionIssue)
         projected (error [text], QuestionIssue)
+
+    (** Marks the active question invalid while its validation message is visible. *)
+    export flagIssue one = projected (one, QuestionFlagIssue)
 
     (** `one` shown after a successful submission. *)
     export completion one = projected (one, QuestionSubmission)

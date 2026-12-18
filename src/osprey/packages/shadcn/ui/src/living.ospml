@@ -62,7 +62,7 @@ module Living
         QuestionIssue => current.issue != None
         QuestionSubmission => current.submission != None
         QuestionSummary _ => current.submission != None
-        QuestionProgress | QuestionChoice _ _ | QuestionActionState _ | QuestionCloseDialog => true
+        QuestionProgress | QuestionProgressCompact | QuestionFlagIssue | QuestionChoice _ _ | QuestionActionState _ | QuestionCloseDialog => true
 
     hidden (states, one : Element) =
         unseen = match one.content
@@ -164,7 +164,9 @@ module Living
         QuestionSummary fields => match current.submission
             Some answers => one(text = QuestionnaireFlow::summary (answers, fields))
             None => one
-        QuestionProgress => one(text = QuestionnaireFlow::progress current)
+        QuestionProgress => one(text = QuestionnaireFlow::progress (current, false))
+        QuestionProgressCompact => one(text = QuestionnaireFlow::progress (current, true))
+        QuestionFlagIssue => if current.issue != None => Questionnaire::invalid one else one
         _ => one
 
     questioned (states, one : Element) = match one.content

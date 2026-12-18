@@ -39,10 +39,16 @@ type QuestionnaireAction =
     QuestionnaireSubmitStep
     QuestionnaireReset
 
+type QuestionnaireRule =
+    whenever : List<QuestionnaireCondition>
+    revise : int
+    message : string
+
 type QuestionnaireSession =
     questions : List<QuestionnaireQuestion>
     current : QuestionnaireState
     initial : QuestionnaireState
+    rules : List<QuestionnaireRule>
     issue : Option<string>
     submission : Option<List<QuestionnaireAnswer>>
 
@@ -71,3 +77,5 @@ type QuestionnaireProjection =
     QuestionSummary
         fields : List<QuestionnaireSummaryField>
     QuestionProgress
+    QuestionProgressCompact
+    QuestionFlagIssue

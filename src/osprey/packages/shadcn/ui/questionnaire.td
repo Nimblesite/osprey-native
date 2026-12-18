@@ -43,11 +43,19 @@ union QuestionnaireAction {
     QuestionnaireReset
 }
 
+# Reject a combination of answers and return to the question the person can correct.
+type QuestionnaireRule {
+    whenever: List<QuestionnaireCondition>
+    revise: Int
+    message: String
+}
+
 # The current screen of an authored questionnaire and the result of its last action.
 type QuestionnaireSession {
     questions: List<QuestionnaireQuestion>
     current: QuestionnaireState
     initial: QuestionnaireState
+    rules: List<QuestionnaireRule>
     issue: Option<String>
     submission: Option<List<QuestionnaireAnswer>>
 }
@@ -74,4 +82,6 @@ union QuestionnaireProjection {
     QuestionSubmission
     QuestionSummary { fields: List<QuestionnaireSummaryField> }
     QuestionProgress
+    QuestionProgressCompact
+    QuestionFlagIssue
 }

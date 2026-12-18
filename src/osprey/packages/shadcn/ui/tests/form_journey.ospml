@@ -243,7 +243,7 @@ module FormJourney
     guidedTour (form, runtime, platform) =
         root = Living::numbered (form, 0)
         warning = requiredAnswer ()
-        next = "Next"
+        next = nextLabel ()
         warned = press (root, [], next)
         expect (visible (root, warned, warning), true)
         answered = press (root, warned, runtime)
@@ -289,7 +289,7 @@ module FormJourney
 
     routed form =
         root = Living::numbered (form, 0)
-        next = "Next"
+        next = nextLabel ()
         cloud = "Cloud runtime"
         local = "Local runtime"
         environment = "Staging environment"
@@ -381,6 +381,45 @@ module FormJourney
             Error message => expect (message, "a questionnaire in a dialog")
             Success view => dialogTour (view, trigger, accept, answer, confirmation)
 
+    nextLabel () = "Next"
+
+    rulesTour (form, warning, done, concise, complete, audienceName, validate) =
+        root = Living::numbered (form, 0)
+        short = press (root, [], concise)
+        audience = press (root, short, nextLabel ())
+        public = press (root, audience, audienceName)
+        found = press (root, public, validate)
+        expect (visible (root, found, warning), true)
+        expect (chosen (root, found, concise), true)
+        expect (visible (root, found, done), false)
+        corrected = press (root, found, complete)
+        expect (visible (root, corrected, warning), false)
+        returned = press (root, corrected, nextLabel ())
+        expect (chosen (root, returned, audienceName), true)
+        sent = press (root, returned, validate)
+        expect (visible (root, sent, done), true)
+
+    withRules () =
+        warning = "Public answers need complete context"
+        done = "Answer validated"
+        concise = "Concise"
+        complete = "Complete"
+        audience = "Public"
+        validate = "Validate"
+        one = shadcn_ui::QuestionnaireCondition(question = 1, choice = 10)
+        two = shadcn_ui::QuestionnaireCondition(question = 2, choice = 20)
+        rule = shadcn_ui::QuestionnaireRule(whenever = [one, two], revise = 1, message = warning)
+        plan = [Questionnaire::singleQuestion (1, true, [10, 11]), Questionnaire::singleQuestion (2, true, [20])]
+        depth = Questionnaire::choices [Questionnaire::choiceFor (1, 10, concise), Questionnaire::choiceFor (1, 11, complete)]
+        next = Questionnaire::control (Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
+        submit = Questionnaire::control (Questionnaire::submit ([], [Elements::said validate]), shadcn_ui::QuestionnaireSubmitStep)
+        first = Questionnaire::panel (Elements::group [depth, Questionnaire::validation (), next], 1)
+        last = Questionnaire::panel (Elements::group [Questionnaire::choiceFor (2, 20, audience), submit], 2)
+        form = Questionnaire::root [first, last, Questionnaire::notification (done, [])]
+        match Questionnaire::withRules (plan, 1, [], [rule], form)
+            Error problem => expect (problem, "a questionnaire with cross-question validation")
+            Success mounted => rulesTour (mounted, warning, done, concise, complete, audience, validate)
+
     export run () =
         siblingState ()
         answers false
@@ -397,3 +436,4 @@ module FormJourney
         conditional ()
         guarded ()
         dialog ()
+        withRules ()

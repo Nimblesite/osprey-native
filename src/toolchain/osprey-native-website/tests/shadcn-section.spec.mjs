@@ -470,6 +470,11 @@ for (const colorScheme of goldenThemes) {
       await capture("closed");
 
       await focusGalleryButton(page, gallery, shipping);
+      const application = gallery.getByRole("application");
+      await page.keyboard.press("Tab");
+      await expect(application).toHaveAttribute("aria-activedescendant", await returns.getAttribute("id"));
+      await page.keyboard.press("Shift+Tab");
+      await expect(application).toHaveAttribute("aria-activedescendant", await shipping.getAttribute("id"));
       await capture("keyboard-focus");
       expect(await page.locator("#osprey-diagnostics").textContent()).toBe("");
 

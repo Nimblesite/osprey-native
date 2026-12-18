@@ -50,9 +50,21 @@ type QuestionnaireSession {
     submission: Option<List<QuestionnaireAnswer>>
 }
 
+type QuestionnaireSummaryChoice {
+    choice: Int
+    text: String
+}
+
+type QuestionnaireSummaryField {
+    question: Int
+    label: String
+    choices: List<QuestionnaireSummaryChoice>
+}
+
 union QuestionnaireProjection {
     QuestionPanel { question: Int }
     QuestionChoice { question: Int, choice: Int }
     QuestionIssue
     QuestionSubmission
+    QuestionSummary { fields: List<QuestionnaireSummaryField> }
 }

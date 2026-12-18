@@ -214,7 +214,10 @@ module FormJourney
         expect (chosen (root, forward, platform), true)
         done = press (root, forward, "Submit")
         expect (visible (root, done, "Your plan was submitted"), true)
-        expect (visible (root, done, platform), false)
+        expect (visible (root, done, platform), true)
+        match Living::afloat (Living::shown (done, root))
+            [notice] => expect (contains (Elements::heard notice.element) "Runtime: native · Platform: desktop-and-web", true)
+            _ => expect ("missing", "the submission toast")
 
     guided () =
         runtime = "Native application"
@@ -222,8 +225,11 @@ module FormJourney
         plan = [question (1, true, false, false, [10], None), question (2, true, false, false, [20], None)]
         first = guidance (runtime, 1, 10, Questionnaire::next ([], []), shadcn_ui::QuestionnaireNextStep)
         second = guidance (platform, 2, 20, Questionnaire::submit ([], []), shadcn_ui::QuestionnaireSubmitStep)
-        message = Elements::named (Elements::box ("", [Elements::said "Your plan was submitted"]), shadcn_ui::OtherRole, "")
-        match Questionnaire::guided (plan, 1, [], [first, second, Questionnaire::completion message])
+        message = Questionnaire::notification ("Your plan was submitted", [
+            Questionnaire::summaryField (1, "Runtime", [Questionnaire::summaryChoice (10, "native")]),
+            Questionnaire::summaryField (2, "Platform", [Questionnaire::summaryChoice (20, "desktop-and-web")])
+        ])
+        match Questionnaire::guided (plan, 1, [], [first, second, message])
             Error message => expect (message, "a mounted questionnaire")
             Success form => guidedTour (form, runtime, platform)
 

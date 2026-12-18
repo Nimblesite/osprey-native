@@ -198,6 +198,18 @@ module Questionnaire
     (** `one` shown after a successful submission. *)
     export completion one = projected (one, QuestionSubmission)
 
+    (** The written value of a choice in a submission summary. *)
+    export summaryChoice (choice, text) = QuestionnaireSummaryChoice(choice = choice, text = text)
+
+    (** A field of a submission summary, with its label and written choice values. *)
+    export summaryField (question, label, choices) = QuestionnaireSummaryField(question = question, label = label, choices = choices)
+
+    (** A Sonner notice for a successful submission, including the requested answer fields. *)
+    export notification (title, fields) =
+        summary = projected (Elements::said "", QuestionSummary(fields = fields))
+        notice = Sonner::message ([], title, [Elements::box ("text-muted-foreground", [summary])])
+        completion (Sonner::layer (sessionKeeper (), [notice]))
+
     (** `<QuestionnaireChoiceDescription>`: a choice's second line.
 
     # Examples

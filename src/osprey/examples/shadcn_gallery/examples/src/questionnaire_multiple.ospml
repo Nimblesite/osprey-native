@@ -1,0 +1,42 @@
+// Upstream's examples/base/questionnaire-multiple.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+
+(** Upstream's `questionnaire-multiple`: one required question, answered with as many sources as apply. *)
+module QuestionnaireMultiple
+    question () =
+        shadcn_ui::QuestionnaireQuestion(key = 1, required = true, multiple = true, freeText = false, choices = [10, 20, 30, 40], condition = None)
+
+    // A source to inspect: a checkbox with its shortcut letter, bound to the answer.
+    source (letter, value, label) =
+        Questionnaire::bindChoice (Questionnaire::multiple (Some(value = letter), [Elements::said label]), 1, value)
+
+    // The question while it is the current one: its item and the action that shares the context.
+    asked () =
+        one = Questionnaire::item [
+            Questionnaire::title [Elements::said "What context should the agent inspect?"],
+            Questionnaire::description [Elements::said "Select every source that may affect the implementation."],
+            Questionnaire::choices [
+                source ("A", 10, "Relevant source files"),
+                source ("B", 20, "Existing tests"),
+                source ("C", 30, "Architecture documentation"),
+                source ("D", 40, "Recent commit history")
+            ],
+            Questionnaire::validation ()
+        ]
+        share = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Share context"]), shadcn_ui::QuestionnaireSubmitStep)
+        Questionnaire::panel (Elements::group [one, Questionnaire::actions [share]], 1)
+
+    shared () =
+        values = Questionnaire::summaryChoice
+        Questionnaire::notification ("Context selected", [
+            Questionnaire::summaryField (1, "Context", [values (10, "source"), values (20, "tests"), values (30, "docs"), values (40, "history")])
+        ])
+
+    (** What the example shows. *)
+    export view () =
+        match Questionnaire::guided ([question ()], 1, [], [asked (), shared ()])
+            Success form => Elements::styled (form, "mx-auto max-w-md")
+            Error message => Elements::said message

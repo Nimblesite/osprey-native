@@ -58,9 +58,10 @@ module Living
         _ => None
 
     visibleQuestion (current : QuestionnaireSession, part) = match part
-        QuestionPanel question => current.submission == None && current.current.active == question
+        QuestionPanel question => current.current.active == question
         QuestionIssue => current.issue != None
         QuestionSubmission => current.submission != None
+        QuestionSummary _ => current.submission != None
         QuestionChoice _ _ => true
 
     hidden (states, one : Element) =
@@ -146,6 +147,9 @@ module Living
         QuestionChoice question choice => Questionnaire::checked (one, QuestionnaireFlow::picked (current.current, question, choice))
         QuestionIssue => if one.kind != Said => one else match current.issue
             Some message => one(text = message)
+            None => one
+        QuestionSummary fields => match current.submission
+            Some answers => one(text = QuestionnaireFlow::summary (answers, fields))
             None => one
         _ => one
 

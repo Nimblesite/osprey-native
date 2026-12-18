@@ -20,16 +20,19 @@ module Sonner
     (** `toast.loading`: Lucide's `Loader2Icon`, turning. *)
     export loading () = Elements::icon (IconLoaderCircle, "size-4 animate-spin")
 
+    (** The contents of a toast, with its message and any extra words or actions. *)
+    export message (icons, words, extras) = Elements::named (Elements::dressed (Elements::plain (TagRow, "", listConcat icons (listConcat [Elements::said words] extras)), [CnToast]), OtherRole, words)
+
     (** One toast, `cn-toast`, there while the toaster holds its `id`: its `icons`, its `words`, then `extras`. *)
-    export notice (id, icons, words, extras) =
-        one = Elements::named (Elements::dressed (Elements::plain (TagRow, "", listConcat icons (listConcat [Elements::said words] extras)), [CnToast]), OtherRole, words)
-        Elements::shownWhile (one, keeper (), Named(name = id))
+    export notice (id, icons, words, extras) = Elements::shownWhile (message (icons, words, extras), keeper (), Named(name = id))
 
     (** `toast()` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows. *)
     export showing (one, id) = Elements::pressing (one, keeper (), Alternate, Named(name = id))
 
-    (** `<Toaster className="toaster group">`: keeps which toasts show; `notices` are its list, drawn over the page, and `kids` the page. *)
-    export toaster (notices, kids) =
+    (** The toaster layer for notices whose presence is decided by `owner`. *)
+    export layer (owner, notices) =
         frame = Elements::styled (Elements::part (TagOrdered, SlotSonner, [], notices), "toaster group")
-        list = frame(floats = Some(value = Floats(keeper = keeper (), place = Insistent, home = None)))
-        Elements::keeping (Elements::group (listConcat kids [list]), keeper (), [])
+        frame(floats = Some(value = Floats(keeper = owner, place = Insistent, home = None)))
+
+    (** `<Toaster className="toaster group">`: keeps which toasts show; `notices` are its list, drawn over the page, and `kids` the page. *)
+    export toaster (notices, kids) = Elements::keeping (Elements::group (listAppend kids (layer (keeper (), notices))), keeper (), [])

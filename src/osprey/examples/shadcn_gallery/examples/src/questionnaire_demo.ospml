@@ -1,0 +1,85 @@
+// Upstream's examples/base/questionnaire-demo.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Elements
+import shadcn_ui::Questionnaire
+
+(** Upstream's `questionnaire-demo`: a direction with a free-text answer, many progress signals, then a timing. *)
+module QuestionnaireDemo
+    question (key, required, many, freeText, choices) =
+        shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = many, freeText = freeText, choices = choices, condition = None)
+
+    questions () = [
+        question (1, true, false, true, [10, 20, 30]),
+        question (2, false, true, false, [40, 50, 60, 70]),
+        question (3, true, false, false, [80, 90, 100])
+    ]
+
+    // A choice with its shortcut letter, a checkbox when `many`, bound to question `number`'s answer.
+    bound (many, number, letter, value, kids) =
+        one = if many => Questionnaire::multiple (Some(value = letter), kids) else Questionnaire::choice (Some(value = letter), kids)
+        Questionnaire::bindChoice (one, number, value)
+
+    // A direction in medium words, with its explanation beneath.
+    way (letter, value, label, notes) =
+        words = [Elements::plain (shadcn_ui::TagSpan, "font-medium", [Elements::said label]), Elements::plain (shadcn_ui::TagSpan, "text-muted-foreground", [Elements::said notes])]
+        bound (false, 1, letter, value, words)
+
+    signal (letter, value, label) = bound (true, 2, letter, value, [Elements::said label])
+
+    timing (letter, value, label) = bound (false, 3, letter, value, [Elements::said label])
+
+    // One question's title, description, choices and error.
+    item (title, notes, choices) = Questionnaire::item [
+        Questionnaire::title [Elements::said title],
+        Questionnaire::description [Elements::said notes],
+        Questionnaire::choices choices,
+        Questionnaire::validation ()
+    ]
+
+    // The buttons of the actions row, each running its step.
+    back () = Questionnaire::control (Questionnaire::previous ([], []), shadcn_ui::QuestionnairePreviousStep)
+    skip () = Questionnaire::control (Questionnaire::skip ([], []), shadcn_ui::QuestionnaireSkipStep)
+    next () = Questionnaire::control (Questionnaire::next ([], [Elements::said "Next"]), shadcn_ui::QuestionnaireNextStep)
+    save () = Questionnaire::control (Questionnaire::submit ([], [Elements::said "Save plan"]), shadcn_ui::QuestionnaireSubmitStep)
+
+    // Question `number` while it is the current one: its progress, item and actions.
+    page (number, one, buttons) =
+        Questionnaire::panel (Elements::group [Questionnaire::progress (number, 3), one, Questionnaire::actions buttons], number)
+
+    // The first question is required, so it offers only Next.
+    direction () = page (1, item ("What should the agent build next?", "Choose a direction or describe another task.", [
+        way ("A", 10, "Tool call timeline", "Show what the agent ran and what came back."),
+        way ("B", 20, "Approval checkpoints", "Ask before sensitive or destructive actions."),
+        way ("C", 30, "Sub-agent handoffs", "Make delegated work and results easier to follow."),
+        Questionnaire::input ("Another agent feature", "Describe another feature…")
+    ]), [next ()])
+
+    // The second question may be skipped.
+    signals () = page (2, item ("What should every progress update include?", "Select all that apply, or skip this question.", [
+        signal ("A", 40, "Progress"),
+        signal ("B", 50, "Decisions"),
+        signal ("C", 60, "Risks"),
+        signal ("D", 70, "Next step")
+    ]), [back (), skip (), next ()])
+
+    // The last question is required, so it offers Previous and Submit.
+    begins () = page (3, item ("When should work begin?", "Choose when the agent should begin the work.", [
+        timing ("A", 80, "Start now"),
+        timing ("B", 90, "Next development cycle"),
+        timing ("C", 100, "Add it to the backlog")
+    ]), [back (), save ()])
+
+    saved () =
+        values = Questionnaire::summaryChoice
+        Questionnaire::notification ("Agent plan saved", [
+            Questionnaire::summaryField (1, "Direction", [values (10, "tool-calls"), values (20, "approvals"), values (30, "handoffs")]),
+            Questionnaire::summaryField (2, "Progress signals", [values (40, "progress"), values (50, "decisions"), values (60, "risks"), values (70, "next-step")]),
+            Questionnaire::summaryField (3, "Timing", [values (80, "now"), values (90, "next-cycle"), values (100, "backlog")])
+        ])
+
+    (** What the example shows. *)
+    export view () =
+        match Questionnaire::guided (questions (), 1, [], [direction (), signals (), begins (), saved ()])
+            Success form => Elements::styled (form, "mx-auto max-w-md")
+            Error message => Elements::said message

@@ -169,3 +169,17 @@ module QuestionnaireFlow
         _ => match apply (session.questions, session.current, action)
             Success current => session(current = current, issue = None, submission = None)
             Error message => session(issue = Some(value = message))
+
+    answerText (options : List<QuestionnaireSummaryChoice>, key) = match filterList (options, \one => one.choice == key)
+        [one, ..._] => one.text
+        [] => "${key}"
+
+    described answers = \(field : QuestionnaireSummaryField) =>
+        text = match response (answers, field.question)
+            Some (QuestionnaireSelected keys) => if isEmpty keys => "None" else join (mapList (keys, \key => answerText (field.choices, key))) ", "
+            Some (QuestionnaireWritten words) => words
+            _ => "None"
+        "${field.label}: ${text}"
+
+    (** A submission summary built from the recorded answers and their authored labels. *)
+    export summary (answers, fields) = join (mapList (fields, described answers)) " · "

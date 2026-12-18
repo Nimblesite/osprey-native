@@ -10,6 +10,13 @@ type Exhibited {
     mirrored: Bool
 }
 
+# The preview layout shared by examples with the same preset, direction and classes.
+type PreviewFrame {
+    preset: Preset
+    mirrored: Bool
+    classes: String
+}
+
 # What keeps an example the gallery shows from looking as upstream's does [SHADCN-GALLERY-GOLDENS].
 union Shortfall {
     PicturesDiffer

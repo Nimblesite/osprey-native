@@ -11,7 +11,7 @@ module CardImage
     cover () = Elements::photo ("https://avatar.vercel.sh/shadcn1", "Event cover", "relative z-20 aspect-video w-full object-cover brightness-60 grayscale dark:brightness-40")
 
     heading () = Card::header [
-    Card::action [Badge::root ([Badge::secondary ()], [Elements::said "Featured"])],
+    Card::action [Badge::says ([Badge::secondary ()], "Featured")],
     Card::title [Elements::said "Design systems meetup"],
     Card::description [Elements::said "A practical talk on component APIs, accessibility, and shipping faster."]
     ]
@@ -19,6 +19,6 @@ module CardImage
     (** What the example shows. *)
     export view () =
         shade = Elements::box ("absolute inset-0 z-30 aspect-video bg-black/35", [])
-        action = Elements::styled (Button::root ([], [Elements::said "View Event"]), "w-full")
+        action = Elements::styled (Button::says ([], "View Event"), "w-full")
         card = Card::root ([], [shade, cover (), heading (), Card::footer [action]])
         Elements::styled (card, "relative mx-auto w-full max-w-sm pt-0")

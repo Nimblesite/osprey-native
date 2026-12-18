@@ -8,9 +8,9 @@ import shadcn_ui::Message
 
 (** Upstream's `message-actions`. *)
 module MessageActions
-    tool (icon, label) = Elements::called (Button::root ([Button::ghost (), Button::icon ()], [Elements::icon (icon, "")]), label)
+    tool (icon, label) = Button::iconed ([Button::ghost (), Button::icon ()], icon, label)
 
-    retry () = Elements::called (Button::root ([Button::ghost (), Button::iconXs ()], [Elements::icon (shadcn_ui::IconRefreshCcw, "")]), "Retry")
+    retry () = Button::iconed ([Button::ghost (), Button::iconXs ()], shadcn_ui::IconRefreshCcw, "Retry")
 
     failed () = Elements::styled (Message::footer [
         Elements::plain (shadcn_ui::TagSpan, "font-normal text-destructive", [Elements::said "Failed to send"]),

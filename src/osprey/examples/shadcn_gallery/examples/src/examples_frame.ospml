@@ -4,7 +4,7 @@ namespace shadcn_examples
 (** Puts an example in its frame. *)
 module Frame
     (** The preview frame's default centering class. *)
-    export centered () = "items-center "
+    export centered = "items-center "
 
     framed classes = "relative flex h-72 w-full justify-center p-10 ${classes}"
 
@@ -19,6 +19,11 @@ module Frame
 
     (** `view` in the frame that upstream gives `classes`. *)
     export around (preset, mirrored, classes, view) = Some(value = Exhibited(view = shadcn_ui::Elements::box (framed classes, [view]), preset = preset, mirrored = mirrored))
+
+    (** Builds the example in the frame at its configuration index. *)
+    export configured (frames : List<PreviewFrame>, index, view) = match listGet frames index
+        Success outfit => around (outfit.preset, outfit.mirrored, outfit.classes, view)
+        Error _ => None
 
     (** The same example in the frame, preset and direction of a particular page. *)
     export presented (one : Exhibited, preset, mirrored, classes) =

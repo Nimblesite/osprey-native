@@ -78,6 +78,18 @@ module Badge
     *)
     export root (props, kids) = Elements::part (TagSpan, SlotBadge, Elements::orElse (props, usual ()), kids)
 
+    (** `<Badge variant>{words}</Badge>`: a badge reading `words`.
+    # Examples
+    ```osprey
+    badge = Badge::says ([Badge::secondary ()], "New")
+    print "${badge.tag} ${badge.slots} ${Elements::heard badge}"
+    ```
+    ```output
+    TagSpan [SlotBadge] New
+    ```
+    *)
+    export says (props, words) = root (props, [Elements::said words])
+
     (** `<Badge render={<a href>}>`: the whole badge is a link.
     # Examples
     ```osprey

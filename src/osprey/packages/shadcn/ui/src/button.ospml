@@ -188,6 +188,30 @@ module Button
     *)
     export root (props, kids) = Elements::named (Elements::part (TagButton, SlotButton, Elements::orElse (props, usual ()), kids), ButtonRole, "")
 
+    (** `<Button variant size>{words}</Button>`: a button reading `words`.
+    # Examples
+    ```osprey
+    save = Button::says ([Button::outline ()], "Save")
+    print "${save.role} ${save.slots} ${Elements::heard save}"
+    ```
+    ```output
+    ButtonRole [SlotButton] Save
+    ```
+    *)
+    export says (props, words) = root (props, [Elements::said words])
+
+    (** An icon button `label` names for assistive technology.
+    # Examples
+    ```osprey
+    up = Button::iconed ([Button::icon ()], shadcn_ui::IconArrowUp, "Submit")
+    print "${up.role} ${up.label}"
+    ```
+    ```output
+    ButtonRole Submit
+    ```
+    *)
+    export iconed (props, icon, label) = Elements::called (root (props, [Elements::icon (icon, "")]), label)
+
     (** A non-native button rendered as an anchor, with shadcn's button semantics.
     # Examples
     ```osprey

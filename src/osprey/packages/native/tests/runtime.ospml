@@ -194,13 +194,15 @@ spelledName (name, part) = match name
 // One told value spelt as one string — its name, then its value marked by its kind — so a single expectation reads a whole record and every member.
 spelledItems items = join (mapList (items, spelled)) ","
 
+wrapped (name, open, close, items) = spelledName (name, "${open}${spelledItems items}${close}")
+
 spelled told = match told
     ui::ToldText name text => spelledName (name, "\"${text}\"")
     ui::ToldCount name value => spelledName (name, "#${value}")
     ui::ToldReal name value => spelledName (name, "~${value}")
     ui::ToldFlag name on => spelledName (name, "?${on}")
-    ui::ToldRecord name members => spelledName (name, "{${spelledItems members}}")
-    ui::ToldList name items => spelledName (name, "[${spelledItems items}]")
+    ui::ToldRecord name members => wrapped (name, "{", "}", members)
+    ui::ToldList name items => wrapped (name, "[", "]", items)
     ui::ToldScene name members sketch => spelledName (name, "{scene ${sketch.sketchWidth}x${sketch.sketchHeight}x${sketch.sketchZoom},${spelledItems members}}")
 
 // `node`'s one told record, as Tell walks it.
@@ -216,17 +218,19 @@ frameMembers style = insideTold (memberTold (membersOf (Ui::framed (style, Ui::t
 // The member called `name` of `members`, spelt as `spelled` spells it.
 memberSpelled (members, name) = spelled (memberTold (members, name))
 
+expectDefault (read, absent, members, fields) = expectRead (\name => read (members, name, absent), fields)
+
 // The whole numbers of `members`' `name`d fields, each beside the value it carries, in order.
-expectCounts (members, fields) = expectRead (\name => memberCount (members, name, 0), fields)
+expectCounts (members, fields) = expectDefault (memberCount, 0, members, fields)
 
 // The texts of `members`' `name`d fields, each beside the value it carries, in order.
 expectTexts (members, fields) = expectRead (\name => memberText (members, name), fields)
 
 // The flags of `members`' `name`d fields, each beside the value it carries, in order.
-expectFlags (members, fields) = expectRead (\name => memberFlag (members, name, false), fields)
+expectFlags (members, fields) = expectDefault (memberFlag, false, members, fields)
 
 // The reals of `members`' `name`d fields, each beside the value it carries, in order.
-expectReals (members, fields) = expectRead (\name => memberReal (members, name, 0.0), fields)
+expectReals (members, fields) = expectDefault (memberReal, 0.0, members, fields)
 
 // Compare the whole component record sent to the host, with the wire fields in order.
 expectTold (node, wanted) = expect (spelled (toldOf node), wanted)
@@ -259,7 +263,7 @@ controlsOf told = match told
 wordsOfControl members = listGet (filterList ([memberText (members, "label"), memberText (members, "title"), memberText (members, "text")], \text => text != "")) 0 ?: ""
 
 // The controls of `kind` in `node`'s tree, depth first, each spelt `words@event` in the walk's order.
-eventsOf (node, kind) = join (mapList (filterList (controlsOf (toldOf node), \told => memberText (insideTold told, "kind") == kind), \told => "${wordsOfControl (insideTold told)}@${memberCount (insideTold told, "event", 0 - 1)}")) ","
+eventsOf (node, kind) = join (mapList (filterList (controlsOf (toldOf node), \told => memberText (insideTold told, "kind") == kind), \told => "${wordsOfControl (insideTold told)}@${eventOf told}")) ","
 
 // Whether the control numbered `ordinal` of `node`'s walk delivers `binding`.
 deliversBinding : (ui::Node<probe::Act>, int, ui::Binding<probe::Act>) -> bool

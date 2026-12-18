@@ -6,7 +6,8 @@ Each file in `src` is one of upstream's `examples/base/<name>.tsx`, built only f
 
 One module per upstream file: `base/ui/alert-dialog.tsx` is `packages/shadcn/ui/src/alert_dialog.ospml`, `module AlertDialog`. `button.ospml` and `item.ospml` are the pattern.
 
-- A part drops the component's name: `DialogTitle` is `Dialog::title`, and `Dialog` itself is `Dialog::root`.
+- A part drops the component's name: `CardTitle` is `Card::title`, and `Card` itself is `Card::root`.
+- Dialog, Alert Dialog, Sheet, and Drawer share `Modals`. Use a typed kind such as `ModalDialog` in `Modals::root` and `Modals::title`. The individual modules supply the parts unique to each window, such as `Dialog::content`.
 - A part takes `kids`, or `(props, kids)` when it has typed props. Each prop value is a function: `Button::outline ()`.
 - The classes come from `Slot` and `BaseProp`. Never copy a class list from a `cn-*` style into a module.
 - `render={<Button />}` is `Elements::also (button, SlotDialogTrigger)`.

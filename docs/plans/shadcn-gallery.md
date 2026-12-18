@@ -180,6 +180,7 @@ Done:
   - [x] Move shared Badge variants, Tabs text triggers, and Toast and Sonner trigger assembly into the package. Tab fixtures supply each trigger’s value and label directly.
   - [x] Move shared Resizable, Separator, Label, Skeleton, Aspect Ratio, Avatar, Empty, Button, icon, and Marker assembly into the package. Example assets and text stay in the fixtures.
   - [x] Move Attachment photo cards and remove actions into the package. The fixtures supply typed photo data.
+  - [x] Use the shared modal root, trigger, heading, and footer for Dialog, Alert Dialog, Sheet, and Drawer. The package selects slots and state by modal kind.
 - [x] 66 component journeys press, open, choose and close them (`journeys`)
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward

@@ -14,26 +14,12 @@ module SelectSamples
         "Nigeria", "South Africa", "South Korea", "United Kingdom", "United States"
     ]
 
-    (** One `<SelectItem value>{label}</SelectItem>`. *)
-    export option (value, label) = Select::item (value, [Elements::said label])
-
-    (** A labelled `<SelectGroup>`. *)
-    export group (name, items) = Select::group (listConcat [Select::label [Elements::said name]] items)
-
-    (** A labelled `<SelectGroup>` built from `[value, label]` pairs. *)
-    export groupPairs (name, pairs) = group (name, mapList (pairs, \row => option (listGet row 0 ?: "", listGet row 1 ?: "")))
-
     (** Standard fruit options, optionally with placeholder, extra fruits, and disabled Grapes. *)
     export fruits (withPlaceholder, allFive, disableGrapes) =
-        base = [option ("apple", "Apple"), option ("banana", "Banana"), option ("blueberry", "Blueberry")]
-        tail = if allFive => [if disableGrapes => Elements::disabled (option ("grapes", "Grapes"), true) else option ("grapes", "Grapes"), option ("pineapple", "Pineapple")] else []
-        head = if withPlaceholder => [option ("", "Select a fruit")] else []
+        base = [Select::textItem ("apple", "Apple"), Select::textItem ("banana", "Banana"), Select::textItem ("blueberry", "Blueberry")]
+        tail = if allFive => [if disableGrapes => Elements::disabled (Select::textItem ("grapes", "Grapes"), true) else Select::textItem ("grapes", "Grapes"), Select::textItem ("pineapple", "Pineapple")] else []
+        head = if withPlaceholder => [Select::textItem ("", "Select a fruit")] else []
         listConcat head (listConcat base tail)
-
-    (** Standard `<Select>` with a trigger and content groups. *)
-    export picker (triggerClasses, placeholder, disabled, groups) =
-        trigger = Select::trigger ([], triggerClasses, [Select::value [Elements::said placeholder]])
-        Select::root [if disabled => Elements::disabled (trigger, true) else trigger, Select::content ("", groups)]
 
 (** Shared Combobox builders. *)
 module ComboboxSamples

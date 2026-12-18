@@ -209,6 +209,20 @@ module Select
     *)
     export label kids = Slots::div (SlotSelectLabel, kids)
 
+    (** A group with a text heading and the supplied options.
+
+    # Examples
+
+    ```osprey
+    print (Select::labelledGroup ("Fruit", [Select::textItem ("apple", "Apple")])).slots
+    ```
+
+    ```output
+    [SlotSelectGroup]
+    ```
+    *)
+    export labelledGroup (name, items) = group (listPrepend items (label [Elements::said name]))
+
     tick value =
         check = Elements::icon (IconCheck, "pointer-events-none")
         ticked = Elements::part (TagSpan, SlotSelectItemIndicator, [], [check(slots = [SlotSelectItemIndicatorIcon])])
@@ -231,6 +245,37 @@ module Select
         one = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], [Slots::div (SlotSelectItemText, kids), tick (value)]), OptionRole, "")
         clickable = Elements::pressing (Elements::pressing (one, choices (), Choose, Named(name = value)), keeper (), Clear, On)
         Elements::marked (clickable, choices (), Named(name = value), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
+
+    (** An option with a plain-text label.
+
+    # Examples
+
+    ```osprey
+    print (Select::textItem ("apple", "Apple")).slots
+    ```
+
+    ```output
+    [SlotSelectItem]
+    ```
+    *)
+    export textItem (value, words) = item (value, [Elements::said words])
+
+    (** A select with a placeholder and its options or groups.
+
+    # Examples
+
+    ```osprey
+    field = Select::picker ("w-full", "Select a fruit", true, [Select::textItem ("apple", "Apple")])
+    print (length field.kids)
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export picker (classes, placeholder, disabled, groups) =
+        control = trigger ([], classes, [value [Elements::said placeholder]])
+        root [if disabled => Elements::disabled (control, true) else control, content ("", groups)]
 
     (** `<SelectSeparator>`.
 

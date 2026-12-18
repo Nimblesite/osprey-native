@@ -179,6 +179,12 @@ test ("what it cannot do, it says, and changes nothing", \() => ui::Runtime::che
 
 test ("every moment offered arrives on its day with its planet and time stopped", \() => ui::Runtime::checked (\() =>
     started ()
+    tell "mercury today play"
+    here = date ()
+    forEachList ["", "a moment no longer offered"] (\key =>
+        choose ("Moment", key)
+        expect (date (), here)
+        expect (skyStatus (), "Mercury true"))
     forEachList (Voyage::moments ()) (\m =>
         tell "mercury today play"
         choose ("Moment", m.keyword)

@@ -180,11 +180,36 @@ module Oracle
         looked = if measure.lit => [] else mapList (unlike (traits own, traits want, []), \one => "${title} looks ${one}")
         listConcat stood (listConcat spoke looked)
 
+    // The payment samples label every checkbox "Select row". Compare each accessible name to its recorded row's email.
+    rowEmail (depth, rest : List<Measured>) = match rest
+        [] => None
+        [next, ...later] =>
+            words = shadcn_ui::Reaches::words next.part.box.node.piece
+            if
+                next.part.deep < depth => None
+                contains (words, "@") => Some(value = words)
+                else => rowEmail (depth, later)
+
+    rowLabel (one : Measured, rest) =
+        part = one.part
+        box = part.box
+        node = box.node
+        label = match node.piece.label
+            "Select row" => "Select"
+            "تحديد الصف" => "تحديد"
+            _ => ""
+        // The checkbox is inside its cell. Walk the sibling cells, stopping at the next row.
+        if node.piece.role != shadcn_ui::CheckRole || label == "" => one else match rowEmail (satSub part.deep 1, rest)
+            None => one
+            Some email =>
+                piece = node.piece
+                one(part = part(box = box(node = node(piece = piece(label = "${label} ${email}")))))
+
     compared (mine : List<Part>, theirs : List<Measured>, done) = match mine
         [] => done
         [one, ...rest] => match theirs
             [] => done
-            [other, ...others] => compared (rest, others, listConcat done (faults (one, other)))
+            [other, ...others] => compared (rest, others, listConcat done (faults (one, rowLabel (other, others))))
 
     tallied (title, mine, theirs) = if listLength mine == listLength theirs => [] else ["${title} has ${listLength mine} parts, upstream ${listLength theirs}"]
 

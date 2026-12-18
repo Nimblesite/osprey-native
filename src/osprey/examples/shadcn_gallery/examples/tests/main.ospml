@@ -142,6 +142,34 @@ test ("the searchable Select closes on a choice and reopens from the selected va
         expect (length reopened.over, 1)
         expect (length (controlsNamed (reopened, "Canada")), 1)))))
 
+allRows = "Select all rows"
+
+expectRows (table, labels, expected) =
+    actual = foldList (labels, selection (table, allRows), \(all, label) => listConcat all (selection (table, label)))
+    expect (actual, expected)
+
+expectCount (table, count) =
+    words = shadcn_ui::Elements::heard (shadcn_ui::Living::shown (table.memory, table.root))
+    expect ((indexOf words "${count} of 5 row(s) selected." ?: -1) >= 0, true)
+
+test ("table selection counts independent rows and can clear all rows", \() => ui::Runtime::checked (\() => each (\theme =>
+    exampleWith (theme, "checkbox-table", \table =>
+        labels = ["Select Sarah Chen", "Select Marcus Rodriguez", "Select Priya Patel", "Select David Kim"]
+        expectRows (table, labels, [false, true, false, false, false])
+        two = pressed (table, "Select Priya Patel")
+        expectRows (two, labels, [false, true, false, true, false])
+        all = pressed (two, allRows)
+        expectRows (all, labels, [true, true, true, true, true])
+        fewer = pressed (all, "Select Marcus Rodriguez")
+        expectRows (fewer, labels, [false, true, false, true, true])
+        none = pressed (pressed (fewer, allRows), allRows)
+        expectRows (none, labels, [false, false, false, false, false]))
+    exampleWith (theme, "data-table-demo", \table =>
+        two = pressed (pressed (table, "Select ken99@example.com"), "Select Abe45@example.com")
+        expectCount (two, 2)
+        one = pressed (two, "Select ken99@example.com")
+        expectCount (one, 1)))))
+
 test ("an example the gallery shows stands, reads, looks and reacts as upstream's does", \() => ui::Runtime::checked (\() => each (\theme =>
     all = if (env "EVERY" ?: "") == "1" => Every::names () else Shown::names ()
     forEachList (chosen all) (\name => expect (join (filterList (faults theme name, \line => !Oracle::blamesEngine line)) "\n", "")))))

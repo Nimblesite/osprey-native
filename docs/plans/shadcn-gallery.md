@@ -104,6 +104,7 @@ Run `make _shadcn-gallery-content` again to check each compiled page against its
   the web and FerroUI. See [Animations](#animations-shadcn-gallery-motion). A still picture cannot prove it.
 - **[SHADCN-GALLERY-WORKS]** Each preview does what upstream's does by pointer, keyboard and touch, and meets WCAG 2.2 AA.
   Where upstream's own look fails WCAG, ours is fixed and the difference is listed here.
+  The English and Arabic payment table checkboxes name their own email address so assistive technology can distinguish rows.
 - **[SHADCN-GALLERY-PROVED]** What can be proved is proved, about the code that ships and not a copy of it: colour and contrast
   maths, and, as Osprey's proof route reaches them, popup placement and open, closed and focus states. `make design-proofs`
   refuses a shipped function in `ColourMath.lean` that no theorem is about, and prints any that Lean cannot look inside.
@@ -160,6 +161,7 @@ Done:
   - [x] Move wrapping and disclosure state from the four CodeBlock examples into the package. Exercise both initial wrapping states and both disclosure heights in the gallery oracle suite.
   - [x] Build the custom InputGroup textarea, nested Popover trigger and favorite toggle through package entry points. Pin the icon controls' names and interactions, including Combobox chip removal.
   - [x] Build the autocomplete Select trigger, list and panel in the package. Choosing a country closes the panel and the chosen value reopens it.
+  - [x] Move row selection and the payment count into the package for the Checkbox Table and both Data Table examples. The scene journey selects separate rows, selects all from a partial selection and clears all.
 - [x] 66 component journeys press, open, choose and close them (`journeys`)
 - [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward

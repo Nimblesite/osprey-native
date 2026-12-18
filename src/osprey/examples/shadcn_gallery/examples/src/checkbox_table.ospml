@@ -1,33 +1,24 @@
 // Upstream's examples/base/checkbox-table.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Checkbox
 import shadcn_ui::Elements
 import shadcn_ui::Table
 
 (** Upstream's `checkbox-table`. *)
 module CheckboxTable
-    sel () = [shadcn_ui::Trait(name = shadcn_ui::TraitDataState, value = shadcn_ui::ValSelected)]
-
-    row (idx, name, email, role) =
-        held = shadcn_ui::Own(index = idx)
-        base = Table::row [
-            Table::cell [Checkbox::driven (held, shadcn_ui::On, "")],
-            Elements::styled (Table::cell [Elements::said name], "font-medium"),
-            Table::cell [Elements::said email],
-            Table::cell [Elements::said role]
-        ]
-        Elements::marked (base, held, shadcn_ui::On, shadcn_ui::Unspoken, sel (), [])
-
-    selectAll () = foldList ([1, 2, 3, 4], Checkbox::root "", \(box, idx) =>
-        Elements::pressing (box, shadcn_ui::Own(index = idx), shadcn_ui::Choose, shadcn_ui::On))
+    row (idx, name, email, role) = Table::selectableRow (idx, [
+        Table::selectCell (idx, "Select ${name}"),
+        Elements::styled (Table::cell [Elements::said name], "font-medium"),
+        Table::cell [Elements::said email],
+        Table::cell [Elements::said role]
+    ])
 
     (** What the example shows. *)
     export view () =
         table = Table::root [
             Table::header [
                 Table::row [
-                    Elements::styled (Table::head [selectAll ()], "w-8"),
+                    Elements::styled (Table::head [Table::selectAll ([1, 2, 3, 4], false, "Select all rows")], "w-8"),
                     Table::head [Elements::said "Name"],
                     Table::head [Elements::said "Email"],
                     Table::head [Elements::said "Role"]
@@ -40,5 +31,4 @@ module CheckboxTable
                 row (4, "David Kim", "david.kim@example.com", "Editor")
             ]
         ]
-        foldList ([1, 2, 3, 4], table, \(acc, idx) =>
-            Elements::keeping (Elements::group [acc], shadcn_ui::Own(index = idx), if idx == 1 => [shadcn_ui::On] else []))
+        Table::withSelection (table, [1])

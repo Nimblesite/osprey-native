@@ -53,7 +53,7 @@ for (const colorScheme of upstream ? ["light", "dark"] : []) {
 
 const shownFile = fileURLToPath(new URL("../../../osprey/examples/shadcn_gallery/examples/src/examples_shown.ospml", import.meta.url));
 // The examples the gallery shows: only those match upstream's oracle, so only those are held to its pixels.
-const shown = () => [...fs.readFileSync(shownFile, "utf8").matchAll(/^ {8}"([a-z0-9-]+)" =>/gm)].map((match) => match[1]);
+const shown = () => [...new Set([...fs.readFileSync(shownFile, "utf8").matchAll(/^ {8}"([a-z0-9-]+)" =>/gm)].map((match) => match[1]))];
 
 // PNG width and height, from its header.
 function sized(file) {

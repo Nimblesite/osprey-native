@@ -1,0 +1,274 @@
+// [SHADCN-GALLERY-SAME] Shared behavior of paired English and Arabic examples.
+namespace shadcn_examples
+
+import shadcn_ui::Avatar
+import shadcn_ui::Button
+import shadcn_ui::Card
+import shadcn_ui::Checkbox
+import shadcn_ui::Collapsible
+import shadcn_ui::Command
+import shadcn_ui::Dialog
+import shadcn_ui::Elements
+import shadcn_ui::Field
+import shadcn_ui::Input
+import shadcn_ui::Label
+import shadcn_ui::Resizable
+import shadcn_ui::ScrollArea
+import shadcn_ui::Separator
+import shadcn_ui::Tabs
+import shadcn_ui::Table
+
+translated (rtl, english, arabic) = if rtl => arabic else english
+
+(** The shared checkbox example in English and Arabic. *)
+module CheckboxLocalized
+    terms rtl = (translated (rtl, "Accept terms and conditions", "قبول الشروط والأحكام"))
+
+    notify rtl = (translated (rtl, "Enable notifications", "تفعيل الإشعارات"))
+
+    first rtl = Field::root ([Field::horizontal ()], [
+        Checkbox::root (terms rtl),
+        Label::root [Elements::said (terms rtl)]
+    ])
+
+    second rtl = Field::root ([Field::horizontal ()], [
+        Checkbox::checked (terms rtl),
+        Field::content [
+            Field::label [Elements::said (terms rtl)],
+            Field::description [Elements::said (translated (rtl, "By clicking this checkbox, you agree to the terms.", "بالنقر على هذا المربع، فإنك توافق على الشروط."))]
+        ]
+    ])
+
+    third rtl = Field::disabled (Field::root ([Field::horizontal ()], [
+        Elements::disabled (Checkbox::root (notify rtl), true),
+        Field::label [Elements::said (notify rtl)]
+    ]))
+
+    fourth rtl = Field::label [
+        Field::root ([Field::horizontal ()], [
+            Checkbox::root (translated (rtl, "Enable notificationsYou can enable or disable notifications at any time.", "تفعيل الإشعاراتيمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت.")),
+            Field::content [
+                Field::title [Elements::said (notify rtl)],
+                Field::description [Elements::said (translated (rtl, "You can enable or disable notifications at any time.", "يمكنك تفعيل أو إلغاء تفعيل الإشعارات في أي وقت."))]
+            ]
+        ])
+    ]
+
+    (** What the example shows. *)
+    export view rtl = Elements::styled (Field::group [first rtl, second rtl, third rtl, fourth rtl], "max-w-sm")
+
+(** The shared tabs example in English and Arabic. *)
+module TabsLocalized
+    (** A tab's card. *)
+    panel (value, title, description, words) = Tabs::content (value, [
+        Card::root ([], [
+            Card::header [
+                Card::title [Elements::said title],
+                Card::description [Elements::said description]
+            ],
+            Elements::styled (Card::content [Elements::said words], "text-sm text-muted-foreground")
+        ])
+    ])
+
+    (** What the example shows. *)
+    export view rtl = Elements::styled (Tabs::root ("overview", [
+        Tabs::list ([], [
+            Tabs::trigger ("overview", [Elements::said (translated (rtl, "Overview", "نظرة عامة"))]),
+            Tabs::trigger ("analytics", [Elements::said (translated (rtl, "Analytics", "التحليلات"))]),
+            Tabs::trigger ("reports", [Elements::said (translated (rtl, "Reports", "التقارير"))]),
+            Tabs::trigger ("settings", [Elements::said (translated (rtl, "Settings", "الإعدادات"))])
+        ]),
+        panel ("overview", (translated (rtl, "Overview", "نظرة عامة")), (translated (rtl, "View your key metrics and recent project activity. Track progress across all your active projects.", "عرض مقاييسك الرئيسية وأنشطة المشروع الأخيرة. تتبع التقدم عبر جميع مشاريعك النشطة.")), (translated (rtl, "You have 12 active projects and 3 pending tasks.", "لديك ١٢ مشروعًا نشطًا و٣ مهام معلقة."))),
+        panel ("analytics", (translated (rtl, "Analytics", "التحليلات")), (translated (rtl, "Track performance and user engagement metrics. Monitor trends and identify growth opportunities.", "تتبع مقاييس الأداء ومشاركة المستخدمين. راقب الاتجاهات وحدد فرص النمو.")), (translated (rtl, "Page views are up 25% compared to last month.", "زادت مشاهدات الصفحة بنسبة ٢٥٪ مقارنة بالشهر الماضي."))),
+        panel ("reports", (translated (rtl, "Reports", "التقارير")), (translated (rtl, "Generate and download your detailed reports. Export data in multiple formats for analysis.", "إنشاء وتنزيل تقاريرك التفصيلية. تصدير البيانات بتنسيقات متعددة للتحليل.")), (translated (rtl, "You have 5 reports ready and available to export.", "لديك ٥ تقارير جاهزة ومتاحة للتصدير."))),
+        panel ("settings", (translated (rtl, "Settings", "الإعدادات")), (translated (rtl, "Manage your account preferences and options. Customize your experience to fit your needs.", "إدارة تفضيلات حسابك وخياراته. تخصيص تجربتك لتناسب احتياجاتك.")), (translated (rtl, "Configure notifications, security, and themes.", "تكوين الإشعارات والأمان والسمات.")))
+    ]), (translated (rtl, "w-[400px]", "w-full max-w-sm")))
+
+(** The shared command example in English and Arabic. *)
+module CommandLocalized
+
+    (** `<CommandItem>` with an icon before its word. *)
+    withIcon (art, word) = Command::item [Elements::icon (art, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said word])]
+
+    (** `<CommandItem>` with an icon, its word and a shortcut. *)
+    withShortcut (art, word, keys) = Command::item [Elements::icon (art, ""), Elements::plain (shadcn_ui::TagSpan, "", [Elements::said word]), Command::shortcut [Elements::said keys]]
+
+    (** What the example shows. *)
+    export view rtl = Command::root ("max-w-sm rounded-lg border", [
+        Command::input (translated (rtl, "Type a command or search...", "اكتب أمرًا أو ابحث...")),
+        Command::list [
+            Command::empty [Elements::said (translated (rtl, "No results found.", "لم يتم العثور على نتائج."))],
+            Command::group ((translated (rtl, "Suggestions", "اقتراحات")), [
+                withIcon (shadcn_ui::IconCalendar, (translated (rtl, "Calendar", "التقويم"))),
+                withIcon (shadcn_ui::IconSmile, (translated (rtl, "Search Emoji", "البحث عن الرموز التعبيرية"))),
+                Elements::disabled (withIcon (shadcn_ui::IconCalculator, (translated (rtl, "Calculator", "الآلة الحاسبة"))), true)
+            ]),
+            Command::separator (),
+            Command::group ((translated (rtl, "Settings", "الإعدادات")), [
+                withShortcut (shadcn_ui::IconUser, (translated (rtl, "Profile", "الملف الشخصي")), "⌘P"),
+                withShortcut (shadcn_ui::IconCreditCard, (translated (rtl, "Billing", "الفوترة")), "⌘B"),
+                withShortcut (shadcn_ui::IconSettings, (translated (rtl, "Settings", "الإعدادات")), "⌘S")
+            ])
+        ]
+    ])
+
+(** The shared collapsible example in English and Arabic. *)
+module CollapsibleLocalized
+    toggle () = Collapsible::trigger (Elements::called (Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [Elements::icon (shadcn_ui::IconChevronsUpDown, "")]), "size-8"), "Toggle details"))
+
+    heading rtl = Elements::box ("flex items-center justify-between gap-4 px-4", [
+        Elements::plain (shadcn_ui::TagHeading, "text-sm font-semibold", [Elements::said (translated (rtl, "Order #4189", "الطلب #4189"))]),
+        toggle ()
+    ])
+
+    status rtl = Elements::box ("flex items-center justify-between rounded-md border px-4 py-2 text-sm", [
+        Elements::plain (shadcn_ui::TagSpan, "text-muted-foreground", [Elements::said (translated (rtl, "Status", "الحالة"))]),
+        Elements::plain (shadcn_ui::TagSpan, "font-medium", [Elements::said (translated (rtl, "Shipped", "تم الشحن"))])
+    ])
+
+    lines (word, text) = Elements::box ("rounded-md border px-4 py-2 text-sm", [
+        Elements::plain (shadcn_ui::TagParagraph, "font-medium", [Elements::said word]),
+        Elements::plain (shadcn_ui::TagParagraph, "text-muted-foreground", [Elements::said text])
+    ])
+
+    (** What the example shows. *)
+    export view rtl = Collapsible::root ("flex w-[350px] flex-col gap-2", [
+        heading rtl,
+        status rtl,
+        Collapsible::content ("flex flex-col gap-2", [lines ((translated (rtl, "Shipping address", "عنوان الشحن")), "100 Market St, San Francisco"), lines ((translated (rtl, "Items", "العناصر")), (translated (rtl, "2x Studio Headphones", "2x سماعات الاستوديو")))])
+    ])
+
+(** The shared scroll area example in English and Arabic. *)
+module ScrollAreaLocalized
+
+    (** A tag over a line under it. *)
+    tag n = Elements::group [
+        Elements::box ("text-sm", [Elements::said "v1.2.0-beta.${n}"]),
+        Elements::styled (Separator::root (), "my-2")
+    ]
+
+    (** The fifty tags, newest first. *)
+    numbers () = [
+        50, 49, 48, 47, 46, 45, 44, 43, 42, 41,
+        40, 39, 38, 37, 36, 35, 34, 33, 32, 31,
+        30, 29, 28, 27, 26, 25, 24, 23, 22, 21,
+        20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
+        10, 9, 8, 7, 6, 5, 4, 3, 2, 1
+    ]
+
+    (** What the example shows. *)
+    export view rtl = ScrollArea::root ("h-72 w-48 rounded-md border", [
+        Elements::box ("p-4", [
+            Elements::plain (shadcn_ui::TagHeading, "mb-4 text-sm leading-none font-medium", [Elements::said (translated (rtl, "Tags", "العلامات"))]),
+            Elements::group (mapList (numbers (), tag))
+        ])
+    ])
+
+(** The shared dialog example in English and Arabic. *)
+module DialogLocalized
+    field (word, value) = Field::root ([], [Label::root [Elements::said word], Input::filled (word, value)])
+
+    (** What the example shows. *)
+    export view rtl = Dialog::root [
+        Elements::plain (shadcn_ui::TagForm, "", [
+            Dialog::trigger (Button::root ([Button::outline ()], [Elements::said (translated (rtl, "Open Dialog", "فتح الحوار"))])),
+            Dialog::content ("sm:max-w-sm", [
+                Dialog::header [
+                    Dialog::title [Elements::said (translated (rtl, "Edit profile", "تعديل الملف الشخصي"))],
+                    Dialog::description [Elements::said (translated (rtl, "Make changes to your profile here. Click save when you're done.", "قم بإجراء تغييرات على ملفك الشخصي هنا. انقر فوق حفظ عند الانتهاء."))]
+                ],
+                Field::group [field ((translated (rtl, "Name", "الاسم")), "Pedro Duarte"), field ((translated (rtl, "Username", "اسم المستخدم")), "@peduarte")],
+                Dialog::footer [
+                    Dialog::close (Button::root ([Button::outline ()], [Elements::said (translated (rtl, "Cancel", "إلغاء"))])),
+                    Button::root ([], [Elements::said (translated (rtl, "Save changes", "حفظ التغييرات"))])
+                ]
+            ])
+        ])
+    ]
+
+(** The shared avatar example in English and Arabic. *)
+module AvatarLocalized
+    (** One avatar: the photo, or its initials. *)
+    one (address, alt, initials) = Avatar::root ([], [Avatar::image (address, alt, ""), Avatar::fallback [Elements::said initials]])
+    (** What the example shows. *)
+    export view rtl = Elements::box ("flex flex-row flex-wrap items-center gap-6 md:gap-12", [
+        Avatar::root ([], [
+            Avatar::image ("https://github.com/shadcn.png", "@shadcn", "grayscale"),
+            Avatar::fallback [Elements::said "CN"]
+        ]),
+        Avatar::root ([], [
+            Avatar::image ("https://github.com/evilrabbit.png", "@evilrabbit", ""),
+            Avatar::fallback [Elements::said "ER"],
+            Elements::styled (Avatar::badge [], "bg-green-600 dark:bg-green-800")
+        ]),
+        Elements::styled (Avatar::group [
+            one ("https://github.com/shadcn.png", "@shadcn", "CN"),
+            one ("https://github.com/maxleiter.png", "@maxleiter", "LR"),
+            one ("https://github.com/evilrabbit.png", "@evilrabbit", "ER"),
+            Avatar::groupCount [Elements::said (translated (rtl, "+3", "+٣"))]
+        ], "grayscale")
+    ])
+
+(** The shared resizable example in English and Arabic. *)
+module ResizableLocalized
+
+    (** `<div className><span className="font-semibold">word</span></div>`. *)
+    label (classes, word) = Elements::box (classes, [Elements::plain (shadcn_ui::TagSpan, "font-semibold", [Elements::said word])])
+
+    (** What the example shows. *)
+    export view rtl = Resizable::group ("max-w-sm rounded-lg border", [
+        Resizable::panel (50, [label ("flex h-[200px] items-center justify-center p-6", (translated (rtl, "One", "واحد")))]),
+        Resizable::dividerWithGrip (),
+        Resizable::panel (50, [Resizable::vertical ("", [
+            Resizable::panel (25, [label ("flex h-full items-center justify-center p-6", (translated (rtl, "Two", "اثنان")))]),
+            Resizable::dividerWithGrip (),
+            Resizable::panel (75, [label ("flex h-full items-center justify-center p-6", (translated (rtl, "Three", "ثلاثة")))])
+        ])])
+    ])
+
+(** The invoice example with the same payments in both languages. *)
+module InvoicesLocalized
+    line (invoice, status, amount, method) = Table::row [
+        Elements::styled (Table::cell [Elements::said invoice], "font-medium"),
+        Table::cell [Elements::said status],
+        Table::cell [Elements::said method],
+        Elements::styled (Table::cell [Elements::said amount], "text-right")
+    ]
+
+    invoices (rtl, short) =
+        paid = translated (rtl, "Paid", "مدفوع")
+        pending = translated (rtl, "Pending", "قيد الانتظار")
+        unpaid = translated (rtl, "Unpaid", "غير مدفوع")
+        credit = translated (rtl, "Credit Card", "بطاقة ائتمانية")
+        transfer = translated (rtl, "Bank Transfer", "تحويل بنكي")
+        first = [
+            line ("INV001", paid, "$250.00", credit),
+            line ("INV002", pending, "$150.00", "PayPal"),
+            line ("INV003", unpaid, "$350.00", transfer)
+        ]
+        if short => first else listConcat first [
+            line ("INV004", paid, "$450.00", credit),
+            line ("INV005", paid, "$550.00", "PayPal"),
+            line ("INV006", pending, "$200.00", transfer),
+            line ("INV007", unpaid, "$300.00", credit)
+        ]
+
+    heading rtl = Table::row [
+        Elements::styled (Table::head [Elements::said (translated (rtl, "Invoice", "الفاتورة"))], "w-[100px]"),
+        Table::head [Elements::said (translated (rtl, "Status", "الحالة"))],
+        Table::head [Elements::said (translated (rtl, "Method", "الطريقة"))],
+        Elements::styled (Table::head [Elements::said (translated (rtl, "Amount", "المبلغ"))], "text-right")
+    ]
+
+    total rtl = Table::row [
+        Table::cell [Elements::said (translated (rtl, "Total", "المجموع"))],
+        Elements::styled (Table::cell [Elements::said "$2,500.00"], "text-right")
+    ]
+
+    (** The invoice example in English or Arabic. The footer example uses the first three rows. *)
+    export view (rtl, short) = Table::root [
+        Table::caption [Elements::said (translated (rtl, "A list of your recent invoices.", "قائمة بفواتيرك الأخيرة."))],
+        Table::header [heading rtl],
+        Table::body (invoices (rtl, short)),
+        Table::footer [total rtl]
+    ]

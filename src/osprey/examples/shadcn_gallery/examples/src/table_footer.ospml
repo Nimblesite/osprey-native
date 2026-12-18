@@ -1,51 +1,7 @@
 // Upstream's examples/base/table-footer.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Elements
-import shadcn_ui::Table
-
-(** One invoice upstream lists. *)
-type TableFooterInvoice =
-    invoice : String
-    status : String
-    amount : String
-    method : String
-
-(** Upstream's `table-footer`. *)
+(** Upstream's table footer example. *)
 module TableFooter
-    (** Upstream's first three invoices. *)
-    invoices () = [
-        TableFooterInvoice(invoice = "INV001", status = "Paid", amount = "$250.00", method = "Credit Card"),
-        TableFooterInvoice(invoice = "INV002", status = "Pending", amount = "$150.00", method = "PayPal"),
-        TableFooterInvoice(invoice = "INV003", status = "Unpaid", amount = "$350.00", method = "Bank Transfer")
-    ]
-
-    (** The row of headings. *)
-    heading () = Table::row [
-        Elements::styled (Table::head [Elements::said "TableFooterInvoice"], "w-[100px]"),
-        Table::head [Elements::said "Status"],
-        Table::head [Elements::said "Method"],
-        Elements::styled (Table::head [Elements::said "Amount"], "text-right")
-    ]
-
-    (** One invoice as a row. *)
-    line (one : TableFooterInvoice) = Table::row [
-        Elements::styled (Table::cell [Elements::said one.invoice], "font-medium"),
-        Table::cell [Elements::said one.status],
-        Table::cell [Elements::said one.method],
-        Elements::styled (Table::cell [Elements::said one.amount], "text-right")
-    ]
-
-    (** The row of totals. *)
-    total () = Table::row [
-        Table::cell [Elements::said "Total"],
-        Elements::styled (Table::cell [Elements::said "$2,500.00"], "text-right")
-    ]
-
     (** What the example shows. *)
-    export view () = Table::root [
-        Table::caption [Elements::said "A list of your recent invoices."],
-        Table::header [heading ()],
-        Table::body (mapList (invoices (), line)),
-        Table::footer [total ()]
-    ]
+    export view () = InvoicesLocalized::view (false, true)

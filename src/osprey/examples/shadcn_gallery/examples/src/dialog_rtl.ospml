@@ -1,31 +1,7 @@
 // Upstream's examples/base/dialog-rtl.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
-import shadcn_ui::Dialog
-import shadcn_ui::Elements
-import shadcn_ui::Field
-import shadcn_ui::Input
-import shadcn_ui::Label
-
-(** Upstream's `dialog-rtl`, in Arabic. *)
+(** The pinned dialog example. *)
 module DialogRtl
-    field (word, value) = Field::root ([], [Label::root [Elements::said word], Input::filled (word, value)])
-
     (** What the example shows. *)
-    export view () = Dialog::root [
-        Elements::plain (shadcn_ui::TagForm, "", [
-            Dialog::trigger (Button::root ([Button::outline ()], [Elements::said "فتح الحوار"])),
-            Dialog::content ("sm:max-w-sm", [
-                Dialog::header [
-                    Dialog::title [Elements::said "تعديل الملف الشخصي"],
-                    Dialog::description [Elements::said "قم بإجراء تغييرات على ملفك الشخصي هنا. انقر فوق حفظ عند الانتهاء."]
-                ],
-                Field::group [field ("الاسم", "Pedro Duarte"), field ("اسم المستخدم", "@peduarte")],
-                Dialog::footer [
-                    Dialog::close (Button::root ([Button::outline ()], [Elements::said "إلغاء"])),
-                    Button::root ([], [Elements::said "حفظ التغييرات"])
-                ]
-            ])
-        ])
-    ]
+    export view () = DialogLocalized::view true

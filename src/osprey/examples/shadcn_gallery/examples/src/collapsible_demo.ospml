@@ -1,32 +1,7 @@
 // Upstream's examples/base/collapsible-demo.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Button
-import shadcn_ui::Collapsible
-import shadcn_ui::Elements
-
-(** Upstream's `collapsible-demo`. *)
+(** The pinned collapsible example. *)
 module CollapsibleDemo
-    toggle () = Collapsible::trigger (Elements::called (Elements::styled (Button::root ([Button::ghost (), Button::icon ()], [Elements::icon (shadcn_ui::IconChevronsUpDown, "")]), "size-8"), "Toggle details"))
-
-    heading () = Elements::box ("flex items-center justify-between gap-4 px-4", [
-        Elements::plain (shadcn_ui::TagHeading, "text-sm font-semibold", [Elements::said "Order #4189"]),
-        toggle ()
-    ])
-
-    status () = Elements::box ("flex items-center justify-between rounded-md border px-4 py-2 text-sm", [
-        Elements::plain (shadcn_ui::TagSpan, "text-muted-foreground", [Elements::said "Status"]),
-        Elements::plain (shadcn_ui::TagSpan, "font-medium", [Elements::said "Shipped"])
-    ])
-
-    lines (word, text) = Elements::box ("rounded-md border px-4 py-2 text-sm", [
-        Elements::plain (shadcn_ui::TagParagraph, "font-medium", [Elements::said word]),
-        Elements::plain (shadcn_ui::TagParagraph, "text-muted-foreground", [Elements::said text])
-    ])
-
     (** What the example shows. *)
-    export view () = Collapsible::root ("flex w-[350px] flex-col gap-2", [
-        heading (),
-        status (),
-        Collapsible::content ("flex flex-col gap-2", [lines ("Shipping address", "100 Market St, San Francisco"), lines ("Items", "2x Studio Headphones")])
-    ])
+    export view () = CollapsibleLocalized::view false

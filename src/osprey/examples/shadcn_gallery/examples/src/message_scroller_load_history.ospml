@@ -1,80 +1,46 @@
 // Upstream's examples/base/message-scroller-load-history.tsx [SHADCN-GALLERY-SAME].
 namespace shadcn_examples
 
-import shadcn_ui::Bubble
-import shadcn_ui::Button
 import shadcn_ui::Card
 import shadcn_ui::Elements
 import shadcn_ui::Marker
-import shadcn_ui::Message
 import shadcn_ui::MessageScroller
-import shadcn_ui::Tooltip
 
 (** Upstream's `message-scroller-load-history`. *)
 module MessageScrollerLoadHistory
-    (** A paragraph of a message, its line breaks kept. *)
-    para text = Elements::styled (TypographySamples::paraStyled ("", text), "whitespace-pre-wrap")
+    para text = MessageScrollerDemo::para text
 
-    (** One turn: the person's words at the end of the row in a muted bubble, the assistant's at the start in a ghost one. *)
-    turn (mine, words) =
-        bubble = if mine => Bubble::root ([Bubble::muted ()], [Elements::styled (Bubble::content words, "space-y-2")]) else Bubble::root ([Bubble::ghost ()], [Elements::styled (Bubble::content words, "space-y-2")])
-        MessageScroller::item [
-            Message::root (if mine => [Message::end ()] else [], [Message::content [bubble]])
-        ]
-
-    (** The button that starts the example over, disabled until there is something to start over. *)
-    reset () = Tooltip::root [
-        Tooltip::trigger (Elements::disabled (Button::iconed ([Button::outline (), Button::icon ()], shadcn_ui::IconRotateCcw, "\"Reset loaded messages\""), true)),
-        Tooltip::content ("", [TypographySamples::paraStyled ("", "Reset")])
-    ]
+    turn (mine, words) = MessageScrollerDemo::turn (mine, words)
 
     (** The last five turns of the conversation, ending with a marker that is not a turn. *)
-    scroller () = MessageScroller::root [
-        MessageScroller::viewport [
-            Elements::styled (MessageScroller::content [
-                    turn (false, [
-                        para "Only the export queue worker changed. The deploy moved large CSV jobs onto the shared retry policy, which made each failed attempt hold a worker slot longer than before.",
-                        para "The app deploy did not include checkout, pricing, or billing API changes."
-                    ]),
-                    turn (true, [
-                        para "Do we need to roll back?"
-                    ]),
-                    turn (false, [
-                        para "Not yet. Queue depth is recovering after we reduced retry concurrency, and the oldest pending job is now under five minutes old.",
-                        para "Keep rollback ready if the queue starts climbing again, but the current trend points toward recovery."
-                    ]),
-                    turn (true, [
-                        para "Keep watching for customer-visible issues."
-                    ]),
-                    turn (false, [
-                        para "I will watch the queue and support tags for another 15 minutes. I am tracking export failures, delayed download requests, and any support thread that mentions missing reports.",
-                        para "If those stay quiet through the next batch window, we can close this as an internal degradation."
-                    ]),
-                MessageScroller::item [
-                    Marker::root ([Marker::separator ()], [Marker::content [Elements::said "End of Conversation"]])
-                ]
-            ], "p-(--card-spacing)")
-        ],
-        MessageScroller::scrollButton true
-    ]
+    scroller () = MessageScrollerDemo::scroller ([
+        turn (false, [
+            para "Only the export queue worker changed. The deploy moved large CSV jobs onto the shared retry policy, which made each failed attempt hold a worker slot longer than before.",
+            para "The app deploy did not include checkout, pricing, or billing API changes."
+        ]),
+        turn (true, [para "Do we need to roll back?"]),
+        turn (false, [
+            para "Not yet. Queue depth is recovering after we reduced retry concurrency, and the oldest pending job is now under five minutes old.",
+            para "Keep rollback ready if the queue starts climbing again, but the current trend points toward recovery."
+        ]),
+        turn (true, [para "Keep watching for customer-visible issues."]),
+        turn (false, [
+            para "I will watch the queue and support tags for another 15 minutes. I am tracking export failures, delayed download requests, and any support thread that mentions missing reports.",
+            para "If those stay quiet through the next batch window, we can close this as an internal degradation."
+        ]),
+        MessageScroller::item [
+            Marker::root ([Marker::separator ()], [Marker::content [Elements::said "End of Conversation"]])
+        ]
+    ], true)
 
     (** What the example shows: earlier messages can be loaded while the reader keeps their place. *)
-    export view () = MessageScroller::provider [
-        Elements::box ("relative flex flex-col gap-4", [
-            Elements::styled (Card::root ([], [
-                Elements::styled (Card::header [
-                    Card::title [Elements::said "Load History"],
-                    Card::description [Elements::said "Prepended messages keep your place."],
-                    Card::action [reset ()]
-                ], "gap-1 border-b"),
-                Elements::styled (Card::content [scroller ()], "flex-1 overflow-hidden p-0"),
-                Elements::styled (Card::footer [
-                    Elements::styled (Button::says ([Button::secondary ()], "Load History"), "w-full"),
-                    TypographySamples::paraStyled ("text-xs text-muted-foreground", "Restore earlier messages while keeping your place.")
-                ], "flex flex-col items-center gap-2 border-t")
-            ]), "mx-auto h-140 w-full max-w-sm gap-0"),
-            Elements::box ("mx-auto max-w-sm px-0.5 text-center text-xs text-balance text-muted-foreground", [
-                Elements::said "Click Load History to load the entire conversation"
-            ])
-        ])
-    ]
+    export view () = MessageScrollerDemo::providerCard (
+        "Load History",
+        "Prepended messages keep your place.",
+        Card::action [MessageScrollerDemo::reset ("\"Reset loaded messages\"", true)],
+        "flex-1 overflow-hidden p-0",
+        scroller (),
+        [MessageScrollerDemo::actionFooter ("Load History", "Restore earlier messages while keeping your place.")],
+        "mx-auto max-w-sm px-0.5 text-center text-xs text-balance text-muted-foreground",
+        "Click Load History to load the entire conversation"
+    )

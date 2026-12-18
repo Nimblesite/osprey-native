@@ -118,6 +118,13 @@ test("The section holds no HTML or CSS copy of shadcn, reads well, fits every wi
       for (const [width, height] of [[1440, 900], [375, 812], [900, 800]]) {
         await page.setViewportSize({ width, height });
         await open(page, where, scheme);
+        // [SHADCN-FERROUI-CREDIT] FerroUI, which draws every component, is credited and linked in the first screen.
+        const ferroui = page.getByRole("complementary", { name: "Drawn by FerroUI" }).getByRole("link", { name: "FerroUI on GitHub", exact: true });
+        await expect(ferroui).toBeVisible();
+        await expect(ferroui).toHaveAttribute("href", "https://github.com/wieslawsoltes/FerroUI");
+        const credit = await ferroui.boundingBox();
+        expect(credit.y + credit.height <= height && credit.x >= 0 && credit.x + credit.width <= width, `the FerroUI link sits in the first ${width}x${height} screen of ${where}`).toBe(true);
+        expect(credit.height).toBeGreaterThanOrEqual(24);
         // [SHADCN-GALLERY-ONLY] No imitation of a component, in any form, on any page of the section.
         await expect(page.locator("main :is([class*='ui-'], [data-style], [data-variant], iframe, img, button, input, select, textarea, details, dialog, progress, table)").and(page.locator(":not(.shadcn-gallery *)"))).toHaveCount(0);
         expect(await page.locator("link[rel='stylesheet']").evaluateAll((all) => all.map((one) => new URL(one.href).pathname).filter((name) => /^\/css\/shadcn/.test(name)))).toEqual([]);

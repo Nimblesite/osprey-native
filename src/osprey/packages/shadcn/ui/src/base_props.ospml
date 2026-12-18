@@ -5,12 +5,103 @@ namespace shadcn_ui
 (** Resolves typed BaseProp variants to Tailwind classes and typed traits. *)
 module BaseProps
 
-    joinClasses parts = join (filterList (parts, \s => s != "")) " "
-
-    // The `cn-*` classes of `part` in `preset`, then `more`.
-    cnThen (preset, part, more) = joinClasses [StyleTables::classes (preset, part), more]
 
 
+    propCns prop = match prop
+        PropAlertVariant AlertVariantDefault => [CnAlertVariantDefault]
+        PropAlertVariant AlertVariantDestructive => [CnAlertVariantDestructive]
+        PropAttachmentSize AttachmentSizeDefault => [CnAttachmentSizeDefault]
+        PropAttachmentSize AttachmentSizeSm => [CnAttachmentSizeSm]
+        PropAttachmentSize AttachmentSizeXs => [CnAttachmentSizeXs]
+        PropAttachmentOrientation AttachmentOrientationHorizontal => [CnAttachmentOrientationHorizontal]
+        PropAttachmentOrientation AttachmentOrientationVertical => [CnAttachmentOrientationVertical]
+        PropAttachmentMediaVariant AttachmentMediaVariantImage => [CnAttachmentMediaVariantImage]
+        PropBadgeVariant BadgeVariantDefault => [CnBadgeVariantDefault]
+        PropBadgeVariant BadgeVariantSecondary => [CnBadgeVariantSecondary]
+        PropBadgeVariant BadgeVariantDestructive => [CnBadgeVariantDestructive]
+        PropBadgeVariant BadgeVariantOutline => [CnBadgeVariantOutline]
+        PropBadgeVariant BadgeVariantGhost => [CnBadgeVariantGhost]
+        PropBadgeVariant BadgeVariantLink => [CnBadgeVariantLink]
+        PropBubbleVariant BubbleVariantDefault => [CnBubbleVariantDefault]
+        PropBubbleVariant BubbleVariantSecondary => [CnBubbleVariantSecondary]
+        PropBubbleVariant BubbleVariantMuted => [CnBubbleVariantMuted]
+        PropBubbleVariant BubbleVariantTinted => [CnBubbleVariantTinted]
+        PropBubbleVariant BubbleVariantOutline => [CnBubbleVariantOutline]
+        PropBubbleVariant BubbleVariantGhost => [CnBubbleVariantGhost]
+        PropBubbleVariant BubbleVariantDestructive => [CnBubbleVariantDestructive]
+        PropBubbleReactionsSide BubbleReactionsSideTop => [CnBubbleReactionsSideTop]
+        PropBubbleReactionsSide BubbleReactionsSideBottom => [CnBubbleReactionsSideBottom]
+        PropBubbleReactionsAlign BubbleReactionsAlignStart => [CnBubbleReactionsAlignStart]
+        PropBubbleReactionsAlign BubbleReactionsAlignEnd => [CnBubbleReactionsAlignEnd]
+        PropButtonGroupOrientation ButtonGroupOrientationHorizontal => [CnButtonGroupOrientationHorizontal]
+        PropButtonGroupOrientation ButtonGroupOrientationVertical => [CnButtonGroupOrientationVertical]
+        PropButtonVariant ButtonVariantDefault => [CnButtonVariantDefault]
+        PropButtonVariant ButtonVariantOutline => [CnButtonVariantOutline]
+        PropButtonVariant ButtonVariantSecondary => [CnButtonVariantSecondary]
+        PropButtonVariant ButtonVariantGhost => [CnButtonVariantGhost]
+        PropButtonVariant ButtonVariantDestructive => [CnButtonVariantDestructive]
+        PropButtonVariant ButtonVariantLink => [CnButtonVariantLink]
+        PropButtonSize ButtonSizeDefault => [CnButtonSizeDefault]
+        PropButtonSize ButtonSizeXs => [CnButtonSizeXs]
+        PropButtonSize ButtonSizeSm => [CnButtonSizeSm]
+        PropButtonSize ButtonSizeLg => [CnButtonSizeLg]
+        PropButtonSize ButtonSizeIcon => [CnButtonSizeIcon]
+        PropButtonSize ButtonSizeIconXs => [CnButtonSizeIconXs]
+        PropButtonSize ButtonSizeIconSm => [CnButtonSizeIconSm]
+        PropButtonSize ButtonSizeIconLg => [CnButtonSizeIconLg]
+        PropCodeBlockVariant CodeBlockVariantDefault => [CnCodeBlockVariantDefault]
+        PropCodeBlockVariant CodeBlockVariantDestructive => [CnCodeBlockVariantDestructive]
+        PropCodeBlockLineVariant CodeBlockLineVariantAdded => [CnCodeBlockLineVariantAdded]
+        PropCodeBlockLineVariant CodeBlockLineVariantRemoved => [CnCodeBlockLineVariantRemoved]
+        PropCodeBlockLineVariant CodeBlockLineVariantHighlighted => [CnCodeBlockLineVariantHighlighted]
+        PropEmptyMediaVariant EmptyMediaVariantDefault => [CnEmptyMediaDefault]
+        PropEmptyMediaVariant EmptyMediaVariantIcon => [CnEmptyMediaIcon]
+        PropInputGroupAddonAlign InputGroupAddonAlignInlineStart => [CnInputGroupAddonAlignInlineStart]
+        PropInputGroupAddonAlign InputGroupAddonAlignInlineEnd => [CnInputGroupAddonAlignInlineEnd]
+        PropInputGroupAddonAlign InputGroupAddonAlignBlockStart => [CnInputGroupAddonAlignBlockStart]
+        PropInputGroupAddonAlign InputGroupAddonAlignBlockEnd => [CnInputGroupAddonAlignBlockEnd]
+        PropInputGroupButtonSize InputGroupButtonSizeXs => [CnInputGroupButtonSizeXs]
+        PropInputGroupButtonSize InputGroupButtonSizeIconXs => [CnInputGroupButtonSizeIconXs]
+        PropInputGroupButtonSize InputGroupButtonSizeIconSm => [CnInputGroupButtonSizeIconSm]
+        PropItemVariant ItemVariantDefault => [CnItemVariantDefault]
+        PropItemVariant ItemVariantOutline => [CnItemVariantOutline]
+        PropItemVariant ItemVariantMuted => [CnItemVariantMuted]
+        PropItemSize ItemSizeDefault => [CnItemSizeDefault]
+        PropItemSize ItemSizeSm => [CnItemSizeSm]
+        PropItemSize ItemSizeXs => [CnItemSizeXs]
+        PropItemMediaVariant ItemMediaVariantDefault => [CnItemMediaVariantDefault]
+        PropItemMediaVariant ItemMediaVariantIcon => [CnItemMediaVariantIcon]
+        PropItemMediaVariant ItemMediaVariantImage => [CnItemMediaVariantImage]
+        PropMarkerVariant MarkerVariantSeparator => [CnMarkerVariantSeparator]
+        PropMarkerVariant MarkerVariantBorder => [CnMarkerVariantBorder]
+        PropSidebarMenuButtonVariant SidebarMenuButtonVariantDefault => [CnSidebarMenuButtonVariantDefault]
+        PropSidebarMenuButtonVariant SidebarMenuButtonVariantOutline => [CnSidebarMenuButtonVariantOutline]
+        PropSidebarMenuButtonSize SidebarMenuButtonSizeDefault => [CnSidebarMenuButtonSizeDefault]
+        PropSidebarMenuButtonSize SidebarMenuButtonSizeSm => [CnSidebarMenuButtonSizeSm]
+        PropSidebarMenuButtonSize SidebarMenuButtonSizeLg => [CnSidebarMenuButtonSizeLg]
+        PropToggleVariant ToggleVariantDefault => [CnToggleVariantDefault]
+        PropToggleVariant ToggleVariantOutline => [CnToggleVariantOutline]
+        PropToggleSize ToggleSizeDefault => [CnToggleSizeDefault]
+        PropToggleSize ToggleSizeSm => [CnToggleSizeSm]
+        PropToggleSize ToggleSizeLg => [CnToggleSizeLg]
+        _ => []
+
+    propExtra prop = match prop
+        PropAttachmentOrientation AttachmentOrientationHorizontal => "items-center"
+        PropAttachmentOrientation AttachmentOrientationVertical => "flex-col"
+        PropAttachmentMediaVariant AttachmentMediaVariantImage => "*:[img]:aspect-square *:[img]:w-full *:[img]:object-cover"
+        PropButtonGroupOrientation ButtonGroupOrientationHorizontal => "*:data-slot:rounded-r-none [&>[data-slot]~[data-slot]]:rounded-l-none [&>[data-slot]~[data-slot]]:border-l-0"
+        PropButtonGroupOrientation ButtonGroupOrientationVertical => "flex-col *:data-slot:rounded-b-none [&>[data-slot]~[data-slot]]:rounded-t-none [&>[data-slot]~[data-slot]]:border-t-0"
+        PropFieldOrientation FieldOrientationVertical => "flex-col *:w-full [&>.sr-only]:w-auto"
+        PropFieldOrientation FieldOrientationHorizontal => "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
+        PropFieldOrientation FieldOrientationResponsive => "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
+        PropInputGroupAddonAlign InputGroupAddonAlignInlineStart => "order-first"
+        PropInputGroupAddonAlign InputGroupAddonAlignInlineEnd => "order-last"
+        PropInputGroupAddonAlign InputGroupAddonAlignBlockStart => "order-first w-full justify-start"
+        PropInputGroupAddonAlign InputGroupAddonAlignBlockEnd => "order-last w-full justify-start"
+        PropTabsListVariant TabsListVariantDefault => "bg-muted"
+        PropTabsListVariant TabsListVariantLine => "gap-1 bg-transparent"
+        _ => ""
 
     (** Variant Tailwind classes for `prop` in `preset`, or empty for pure data-attribute props.
     # Examples
@@ -21,89 +112,7 @@ module BaseProps
     true
     ```
     *)
-    export classes (preset, prop) = match prop
-        PropAlertVariant AlertVariantDefault => StyleTables::classes (preset, CnAlertVariantDefault)
-        PropAlertVariant AlertVariantDestructive => StyleTables::classes (preset, CnAlertVariantDestructive)
-        PropAttachmentSize AttachmentSizeDefault => StyleTables::classes (preset, CnAttachmentSizeDefault)
-        PropAttachmentSize AttachmentSizeSm => StyleTables::classes (preset, CnAttachmentSizeSm)
-        PropAttachmentSize AttachmentSizeXs => StyleTables::classes (preset, CnAttachmentSizeXs)
-        PropAttachmentOrientation AttachmentOrientationHorizontal => cnThen (preset, CnAttachmentOrientationHorizontal, "items-center")
-        PropAttachmentOrientation AttachmentOrientationVertical => cnThen (preset, CnAttachmentOrientationVertical, "flex-col")
-        PropAttachmentMediaVariant AttachmentMediaVariantImage => cnThen (preset, CnAttachmentMediaVariantImage, "*:[img]:aspect-square *:[img]:w-full *:[img]:object-cover")
-        PropBadgeVariant BadgeVariantDefault => StyleTables::classes (preset, CnBadgeVariantDefault)
-        PropBadgeVariant BadgeVariantSecondary => StyleTables::classes (preset, CnBadgeVariantSecondary)
-        PropBadgeVariant BadgeVariantDestructive => StyleTables::classes (preset, CnBadgeVariantDestructive)
-        PropBadgeVariant BadgeVariantOutline => StyleTables::classes (preset, CnBadgeVariantOutline)
-        PropBadgeVariant BadgeVariantGhost => StyleTables::classes (preset, CnBadgeVariantGhost)
-        PropBadgeVariant BadgeVariantLink => StyleTables::classes (preset, CnBadgeVariantLink)
-        PropBubbleVariant BubbleVariantDefault => StyleTables::classes (preset, CnBubbleVariantDefault)
-        PropBubbleVariant BubbleVariantSecondary => StyleTables::classes (preset, CnBubbleVariantSecondary)
-        PropBubbleVariant BubbleVariantMuted => StyleTables::classes (preset, CnBubbleVariantMuted)
-        PropBubbleVariant BubbleVariantTinted => StyleTables::classes (preset, CnBubbleVariantTinted)
-        PropBubbleVariant BubbleVariantOutline => StyleTables::classes (preset, CnBubbleVariantOutline)
-        PropBubbleVariant BubbleVariantGhost => StyleTables::classes (preset, CnBubbleVariantGhost)
-        PropBubbleVariant BubbleVariantDestructive => StyleTables::classes (preset, CnBubbleVariantDestructive)
-        PropBubbleReactionsSide BubbleReactionsSideTop => StyleTables::classes (preset, CnBubbleReactionsSideTop)
-        PropBubbleReactionsSide BubbleReactionsSideBottom => StyleTables::classes (preset, CnBubbleReactionsSideBottom)
-        PropBubbleReactionsAlign BubbleReactionsAlignStart => StyleTables::classes (preset, CnBubbleReactionsAlignStart)
-        PropBubbleReactionsAlign BubbleReactionsAlignEnd => StyleTables::classes (preset, CnBubbleReactionsAlignEnd)
-        PropButtonGroupOrientation ButtonGroupOrientationHorizontal => cnThen (preset, CnButtonGroupOrientationHorizontal, "*:data-slot:rounded-r-none [&>[data-slot]~[data-slot]]:rounded-l-none [&>[data-slot]~[data-slot]]:border-l-0")
-        PropButtonGroupOrientation ButtonGroupOrientationVertical => cnThen (preset, CnButtonGroupOrientationVertical, "flex-col *:data-slot:rounded-b-none [&>[data-slot]~[data-slot]]:rounded-t-none [&>[data-slot]~[data-slot]]:border-t-0")
-        PropButtonVariant ButtonVariantDefault => StyleTables::classes (preset, CnButtonVariantDefault)
-        PropButtonVariant ButtonVariantOutline => StyleTables::classes (preset, CnButtonVariantOutline)
-        PropButtonVariant ButtonVariantSecondary => StyleTables::classes (preset, CnButtonVariantSecondary)
-        PropButtonVariant ButtonVariantGhost => StyleTables::classes (preset, CnButtonVariantGhost)
-        PropButtonVariant ButtonVariantDestructive => StyleTables::classes (preset, CnButtonVariantDestructive)
-        PropButtonVariant ButtonVariantLink => StyleTables::classes (preset, CnButtonVariantLink)
-        PropButtonSize ButtonSizeDefault => StyleTables::classes (preset, CnButtonSizeDefault)
-        PropButtonSize ButtonSizeXs => StyleTables::classes (preset, CnButtonSizeXs)
-        PropButtonSize ButtonSizeSm => StyleTables::classes (preset, CnButtonSizeSm)
-        PropButtonSize ButtonSizeLg => StyleTables::classes (preset, CnButtonSizeLg)
-        PropButtonSize ButtonSizeIcon => StyleTables::classes (preset, CnButtonSizeIcon)
-        PropButtonSize ButtonSizeIconXs => StyleTables::classes (preset, CnButtonSizeIconXs)
-        PropButtonSize ButtonSizeIconSm => StyleTables::classes (preset, CnButtonSizeIconSm)
-        PropButtonSize ButtonSizeIconLg => StyleTables::classes (preset, CnButtonSizeIconLg)
-        PropCodeBlockVariant CodeBlockVariantDefault => StyleTables::classes (preset, CnCodeBlockVariantDefault)
-        PropCodeBlockVariant CodeBlockVariantDestructive => StyleTables::classes (preset, CnCodeBlockVariantDestructive)
-        PropCodeBlockLineVariant CodeBlockLineVariantAdded => StyleTables::classes (preset, CnCodeBlockLineVariantAdded)
-        PropCodeBlockLineVariant CodeBlockLineVariantRemoved => StyleTables::classes (preset, CnCodeBlockLineVariantRemoved)
-        PropCodeBlockLineVariant CodeBlockLineVariantHighlighted => StyleTables::classes (preset, CnCodeBlockLineVariantHighlighted)
-        PropEmptyMediaVariant EmptyMediaVariantDefault => StyleTables::classes (preset, CnEmptyMediaDefault)
-        PropEmptyMediaVariant EmptyMediaVariantIcon => StyleTables::classes (preset, CnEmptyMediaIcon)
-        PropFieldOrientation FieldOrientationVertical => "flex-col *:w-full [&>.sr-only]:w-auto"
-        PropFieldOrientation FieldOrientationHorizontal => "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
-        PropFieldOrientation FieldOrientationResponsive => "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px"
-        PropInputGroupAddonAlign InputGroupAddonAlignInlineStart => cnThen (preset, CnInputGroupAddonAlignInlineStart, "order-first")
-        PropInputGroupAddonAlign InputGroupAddonAlignInlineEnd => cnThen (preset, CnInputGroupAddonAlignInlineEnd, "order-last")
-        PropInputGroupAddonAlign InputGroupAddonAlignBlockStart => cnThen (preset, CnInputGroupAddonAlignBlockStart, "order-first w-full justify-start")
-        PropInputGroupAddonAlign InputGroupAddonAlignBlockEnd => cnThen (preset, CnInputGroupAddonAlignBlockEnd, "order-last w-full justify-start")
-        PropInputGroupButtonSize InputGroupButtonSizeXs => StyleTables::classes (preset, CnInputGroupButtonSizeXs)
-        PropInputGroupButtonSize InputGroupButtonSizeIconXs => StyleTables::classes (preset, CnInputGroupButtonSizeIconXs)
-        PropInputGroupButtonSize InputGroupButtonSizeIconSm => StyleTables::classes (preset, CnInputGroupButtonSizeIconSm)
-        PropItemVariant ItemVariantDefault => StyleTables::classes (preset, CnItemVariantDefault)
-        PropItemVariant ItemVariantOutline => StyleTables::classes (preset, CnItemVariantOutline)
-        PropItemVariant ItemVariantMuted => StyleTables::classes (preset, CnItemVariantMuted)
-        PropItemSize ItemSizeDefault => StyleTables::classes (preset, CnItemSizeDefault)
-        PropItemSize ItemSizeSm => StyleTables::classes (preset, CnItemSizeSm)
-        PropItemSize ItemSizeXs => StyleTables::classes (preset, CnItemSizeXs)
-        PropItemMediaVariant ItemMediaVariantDefault => StyleTables::classes (preset, CnItemMediaVariantDefault)
-        PropItemMediaVariant ItemMediaVariantIcon => StyleTables::classes (preset, CnItemMediaVariantIcon)
-        PropItemMediaVariant ItemMediaVariantImage => StyleTables::classes (preset, CnItemMediaVariantImage)
-        PropMarkerVariant MarkerVariantSeparator => StyleTables::classes (preset, CnMarkerVariantSeparator)
-        PropMarkerVariant MarkerVariantBorder => StyleTables::classes (preset, CnMarkerVariantBorder)
-        PropSidebarMenuButtonVariant SidebarMenuButtonVariantDefault => StyleTables::classes (preset, CnSidebarMenuButtonVariantDefault)
-        PropSidebarMenuButtonVariant SidebarMenuButtonVariantOutline => StyleTables::classes (preset, CnSidebarMenuButtonVariantOutline)
-        PropSidebarMenuButtonSize SidebarMenuButtonSizeDefault => StyleTables::classes (preset, CnSidebarMenuButtonSizeDefault)
-        PropSidebarMenuButtonSize SidebarMenuButtonSizeSm => StyleTables::classes (preset, CnSidebarMenuButtonSizeSm)
-        PropSidebarMenuButtonSize SidebarMenuButtonSizeLg => StyleTables::classes (preset, CnSidebarMenuButtonSizeLg)
-        PropTabsListVariant TabsListVariantDefault => "bg-muted"
-        PropTabsListVariant TabsListVariantLine => "gap-1 bg-transparent"
-        PropToggleVariant ToggleVariantDefault => StyleTables::classes (preset, CnToggleVariantDefault)
-        PropToggleVariant ToggleVariantOutline => StyleTables::classes (preset, CnToggleVariantOutline)
-        PropToggleSize ToggleSizeDefault => StyleTables::classes (preset, CnToggleSizeDefault)
-        PropToggleSize ToggleSizeSm => StyleTables::classes (preset, CnToggleSizeSm)
-        PropToggleSize ToggleSizeLg => StyleTables::classes (preset, CnToggleSizeLg)
-        _ => ""
+    export classes (preset, prop) = StyleTables::compose (preset, propCns prop, propExtra prop)
 
     (** Typed `TraitName` for `prop`.
     # Examples

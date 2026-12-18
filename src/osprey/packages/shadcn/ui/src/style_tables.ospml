@@ -207,6 +207,18 @@ module StyleTables
     *)
     export allProps () = BaseProps::all ()
 
+    (** Expands `cns` in `preset` and joins them with `extra`, omitting blanks.
+    # Examples
+    ```osprey
+    print (StyleTables::compose (Nova, [CnAccordionItem], "flex"))
+    ```
+    ```output
+    not-last:border-b flex
+    ```
+    *)
+    export compose (preset : Preset, cns : List<Cn>, extra : string) =
+        joinNonEmpty (listAppend (mapList (cns, \cn => classes (preset, cn))) extra)
+
     (** Complete cascade-ordered Tailwind class string for `slot` with `props` in `preset`.
     # Examples
     ```osprey

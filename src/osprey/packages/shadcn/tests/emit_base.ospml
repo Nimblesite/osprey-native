@@ -165,29 +165,37 @@ module EmitBase
             Error _ => splitPiecesStep (cnMap, rest, buf, acc)
         else splitPiecesStep (cnMap, rest, listAppend buf tok, acc)
 
-    pieceExpr (hoisted, piece) = if startsWith (piece, "CN:") =>
-        ctor = drop (piece, 3)
-        "StyleTables::classes (preset, ${ctor})"
-    else valExpr (hoisted, piece)
-
     rawPartsOf (cnMap, raw) = splitPiecesStep (cnMap, words raw, [], [])
 
-    joined (hoisted, many) = "joinClasses [${join (mapList (many, \p => pieceExpr (hoisted, p))) ", "}]"
+    takeLeadingCns (parts, acc) = match parts
+        [] => acc
+        [head, ...rest] => if startsWith (head, "CN:") => takeLeadingCns (rest, listAppend acc (drop (head, 3))) else acc
 
-    // Most slots are their `cn-*` classes and then their own: those say so in one short call.
-    compileExpr (hoisted, parts) = match parts
-        [] => emptyStr ()
-        [one] => pieceExpr (hoisted, one)
-        [first, second] => if startsWith (first, "CN:") && !startsWith (second, "CN:") => "cnThen (preset, ${drop (first, 3)}, ${valExpr (hoisted, second)})" else joined (hoisted, parts)
-        many => joined (hoisted, many)
+    afterLeadingCns parts = match parts
+        [] => []
+        [head, ...rest] => if startsWith (head, "CN:") => afterLeadingCns rest else parts
+
+    isStandardParts parts = match afterLeadingCns parts
+        [] => true
+        [only] => !(startsWith (only, "CN:"))
+        _ => false
+
+    trailingRaw parts = match afterLeadingCns parts
+        [only] => only
+        _ => emptyStr ()
+
+    specialPieceExpr (hoisted, piece) = if startsWith (piece, "CN:") => "StyleTables::classes (preset, ${drop (piece, 3)})" else valExpr (hoisted, piece)
+
+    specialExpr (hoisted, parts) = "join (filterList ([${join (mapList (parts, \p => specialPieceExpr (hoisted, p))) ", "}], \\s => s != \"\")) \" \""
 
     collectRawChunks partsLists =
         raws = filterList (Upstream::flat partsLists, \p => !(startsWith (p, "CN:")))
         counts = foldList (raws, Map (), \(acc, s) => mapSet acc s (satAdd (mapGet acc s ?: 0) 1))
         Upstream::dedup (filterList (raws, \s => (mapGet counts s ?: 0) >= 3))
 
-    // Both generated class modules join classes the same way; most slots and props are their `cn-*` classes and then their own.
-    joinHelper () = "    joinClasses parts = join (filterList (parts, \\s => s != \"\")) \" \"\n\n    // The `cn-*` classes of `part` in `preset`, then `more`.\n    cnThen (preset, part, more) = joinClasses [StyleTables::classes (preset, part), more]"
+    cnArmLine (pat, cns) = "        ${pat} => [${join cns ", "}]"
+
+    extraArmLine (hoisted, pat, raw) = "        ${pat} => ${valExpr (hoisted, raw)}"
 
     // ---- base_slot_classes.ospml ----
     (** Generates `src/osprey/packages/shadcn/ui/src/base_slot_classes.ospml`. *)
@@ -196,13 +204,24 @@ module EmitBase
         partsList = mapList (spec.slots, \s => rawPartsOf (cnMap, s.rawClasses))
         hoisted = collectRawChunks partsList
         defs = hoistedDefs hoisted
-        arms = foldList (spec.slots, [], \(acc, s) =>
+        cnArms = foldList (spec.slots, [], \(acc, s) =>
             parts = rawPartsOf (cnMap, s.rawClasses)
-            if isEmpty parts => acc else listAppend acc "        ${s.ctor} => ${compileExpr (hoisted, parts)}")
+            cns = takeLeadingCns (parts, [])
+            if isStandardParts parts && !(isEmpty cns) => listAppend acc (cnArmLine (s.ctor, cns)) else acc)
+        extraArms = foldList (spec.slots, [], \(acc, s) =>
+            parts = rawPartsOf (cnMap, s.rawClasses)
+            raw = trailingRaw parts
+            if isStandardParts parts && raw != emptyStr () => listAppend acc (extraArmLine (hoisted, s.ctor, raw)) else acc)
+        specialArms = foldList (spec.slots, [], \(acc, s) =>
+            parts = rawPartsOf (cnMap, s.rawClasses)
+            if !(isEmpty parts) && !(isStandardParts parts) => listAppend acc "        ${s.ctor} => ${specialExpr (hoisted, parts)}" else acc)
         h = genHeader ("Typed base/ui slot classes with compile-time Cn expansion for Nova and Rhea.", "Resolves any Slot's base + cn-* Tailwind classes for a Preset.", "BaseSlotClasses")
         dCls = doc ("Base structural and `cn-*` Tailwind classes for `slot` in `preset`.", "print (BaseSlotClasses::classes (Nova, SlotAccordionItem))", accItemOut ())
         defBlock = if isEmpty defs => emptyStr () else "\n${join defs (nl ())}\n"
-        "${h}\n${joinHelper ()}\n${defBlock}\n${dCls}\n    export classes (preset, slot) = match slot\n${join arms (nl ())}\n        _ => \"\"\n"
+        cnsFn = "    slotCns slot = match slot\n${join cnArms (nl ())}\n        _ => []"
+        extraFn = "    slotExtra slot = match slot\n${join extraArms (nl ())}\n        _ => \"\""
+        body = if isEmpty specialArms => "StyleTables::compose (preset, slotCns slot, slotExtra slot)" else "match slot\n${join specialArms (nl ())}\n        _ => StyleTables::compose (preset, slotCns slot, slotExtra slot)"
+        "${h}\n${defBlock}\n${cnsFn}\n\n${extraFn}\n\n${dCls}\n    export classes (preset, slot) = ${body}\n"
 
     // ---- traits.td & traits.ospml ----
     (** Generates `src/osprey/packages/shadcn/ui/traits.td`. *)
@@ -235,10 +254,17 @@ module EmitBase
             "${dFromV}\n    export fromValue text = match filterList (allValues (), \\v => value v == text)\n        [found, ..._] => Some(value = found)\n        [] => None"] (sep ()) + nl ()
 
     // ---- base_props.ospml ----
-    propClassArms (cnMap, hoisted, spec : BaseSpec) = foldList (spec.props, [], \(acc, g) =>
+    propCnArms (cnMap, spec : BaseSpec) = foldList (spec.props, [], \(acc, g) =>
         foldList (g.values, acc, \(inner, v) =>
             parts = rawPartsOf (cnMap, v.rawClasses)
-            if isEmpty parts => inner else listAppend inner "        Prop${g.typeName} ${v.ctor} => ${compileExpr (hoisted, parts)}"))
+            cns = takeLeadingCns (parts, [])
+            if isStandardParts parts && !(isEmpty cns) => listAppend inner (cnArmLine ("Prop${g.typeName} ${v.ctor}", cns)) else inner))
+
+    propExtraArms (cnMap, hoisted, spec : BaseSpec) = foldList (spec.props, [], \(acc, g) =>
+        foldList (g.values, acc, \(inner, v) =>
+            parts = rawPartsOf (cnMap, v.rawClasses)
+            raw = trailingRaw parts
+            if isStandardParts parts && raw != emptyStr () => listAppend inner (extraArmLine (hoisted, "Prop${g.typeName} ${v.ctor}", raw)) else inner))
 
     allPropRawParts (cnMap, spec : BaseSpec) = Upstream::flat (mapList (spec.props, \g =>
         mapList (g.values, \v => rawPartsOf (cnMap, v.rawClasses))))
@@ -261,26 +287,28 @@ module EmitBase
     export emitBasePropsOspml (spec : BaseSpec) =
         cnMap = cnLookupMap spec
         classParts = allPropRawParts (cnMap, spec)
-        rawStrs = filterList (Upstream::flat classParts, \p => !(startsWith (p, "CN:")))
-        counts = foldList (rawStrs, Map (), \(acc, s) => mapSet acc s (satAdd (mapGet acc s ?: 0) 1))
-        hoisted = Upstream::dedup (filterList (rawStrs, \s => (mapGet counts s ?: 0) >= 3))
+        hoisted = collectRawChunks classParts
         defs = hoistedDefs hoisted
-        cArms = propClassArms (cnMap, hoisted, spec)
+        cCnArms = propCnArms (cnMap, spec)
+        cExtraArms = propExtraArms (cnMap, hoisted, spec)
         tNameLines = propTraitNameArms spec
         tValLines = propTraitValArms spec
         allItems = allPropItems spec
         allList = listLines (allItems, 4)
         h = genHeader ("Typed base/ui CVA and data-* prop classes and TraitName/TraitValue projections.", "Resolves typed BaseProp variants to Tailwind classes and typed traits.", "BaseProps")
         defBlock = if isEmpty defs => emptyStr () else "\n${join defs (nl ())}\n"
+        cnsFn = "    propCns prop = match prop\n${join cCnArms (nl ())}\n        _ => []"
+        extraFn = "    propExtra prop = match prop\n${join cExtraArms (nl ())}\n        _ => \"\""
         dCls = doc ("Variant Tailwind classes for `prop` in `preset`, or empty for pure data-attribute props.", "print \"${dl ()}{BaseProps::classes (Nova, PropButtonVariant(_0 = ButtonVariantLink)) != \"\"}\"", "true")
         dTN = doc ("Typed `TraitName` for `prop`.", "print (Traits::name (BaseProps::traitName (PropItemSize(_0 = ItemSizeSm))))", "data-size")
         dTV = doc ("Typed `TraitValue` for `prop`.", "print (Traits::value (BaseProps::traitValue (PropItemSize(_0 = ItemSizeSm))))", "sm")
         dAll = doc ("Every typed `BaseProp` value across all 64 `base/ui` components.", "print \"${dl ()}{length (BaseProps::all ())}\"", "${length allItems}")
         join [
             h,
-            joinHelper (),
             defBlock,
-            "${dCls}\n    export classes (preset, prop) = match prop\n${join cArms (nl ())}\n        _ => \"\"",
+            cnsFn,
+            extraFn,
+            "${dCls}\n    export classes (preset, prop) = StyleTables::compose (preset, propCns prop, propExtra prop)",
             "${dTN}\n    export traitName prop = match prop\n${join tNameLines (nl ())}",
             "${dTV}\n    export traitValue prop = match prop\n${join tValLines (nl ())}",
             "${dAll}\n    export all () = [\n${allList}\n    ]"] (sep ()) + nl ()

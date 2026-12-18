@@ -58,8 +58,10 @@ module ImportedCases
     sameSyntax () = match FixtureFiles::read "../../../examples/proof/kernel/exports/same_syntax.ndjson"
         Error problem => expect (problem, "the same_syntax export")
         Success source =>
-            expect (axiomsOf (ImportedProofs::check (source, "SameSyntax.same_syntax")), "Classical.choice,Quot.sound")
-            expect (axiomsOf (ImportedProofs::check (source, "SameSyntax.lump_eq_of_tree_eq")), "Quot.sound")
+            forEachList ([
+            { name = "SameSyntax.same_syntax", ax = "Classical.choice,Quot.sound" },
+            { name = "SameSyntax.lump_eq_of_tree_eq", ax = "Quot.sound" },
+            ], \r => expect (axiomsOf (ImportedProofs::check (source, r.name)), r.ax))
             expect (startsWith (describes (swappedProof source, "SameSyntax.same_syntax"), "error: type mismatch:"), true)
 
     axiomsOf outcome = match outcome
@@ -151,9 +153,15 @@ module ImportedFlowCases
 
     inspected (envelope, kind) = expect (AppCases::namedKind (Drive::node (envelope, "root"), proofLibraryInspection), kind)
 
-    readsSelection (envelope, name) = expect (Doc::text (current envelope, "selected"), name)
+    readsField (envelope, field, expected) = expect (Doc::text (current envelope, field), expected)
 
-    readsSource (envelope, source) = expect (Doc::text (current envelope, "source"), source)
+    readsSelection (envelope, name) = readsField (envelope, "selected", name)
+
+    readsSource (envelope, source) = readsField (envelope, "source", source)
+
+    readsLeanAt (envelope, path) =
+        readsField (envelope, "leanPath", path)
+        showsLean (envelope, path)
 
     ask () = asked (Drive::started ())
 
@@ -220,17 +228,15 @@ module ImportedFlowCases
         launched = Drive::launched ["--open", leanPath]
         opened = Drive::readCompleted (launched, proofBundled1, leanPath, leanSource)
         readsSource (opened, leanSource)
-        expect (Doc::text (current opened, "leanPath"), leanPath)
-        showsLean (opened, leanPath)
+        readsLeanAt (opened, leanPath)
         editedLean = Drive::post (opened, Drive::labelled (opened, opened, "library", "Edit Lean 4 source", Drive::quoted (leanSource + "\n")))
         readsSource (editedLean, leanSource + "\n")
         showsLean (editedLean, leanPath)
         refusedWith (Drive::readCompleted (launched, proofBundled1, leanPath, ""), "The Lean file is empty.")
         pickedLean = Drive::completedHeld (asked (Drive::started ()), proofOpened, sampleLeanPath, JsonObject [Doc::str (proofImport, leanSource)])
-        expect (Doc::text (current pickedLean, "leanPath"), sampleLeanPath)
-        showsLean (pickedLean, sampleLeanPath)
+        readsLeanAt (pickedLean, sampleLeanPath)
         switched = loaded (asked (Drive::forgetting (opened, proofImport)), Fixtures::idImp ())
-        expect (Doc::text (current switched, "leanPath"), "")
+        readsField (switched, "leanPath", "")
         shows (switched, [checkedTheorem, idImpStatement, axiomsNone])
 
     (** [WORKBENCH-LIBRARY] Work is the checked library at full width; Lessons and back keep the imported selection. *)
@@ -240,7 +246,7 @@ module ImportedFlowCases
         after = loaded (asked before, Fixtures::idImp ())
         root = Drive::node (after, "root")
         expect (AppCases::namedKind (root, proofLibraryInspection), "framed")
-        expect (Doc::text (Drive::findNode ("aside", root), "kind"), "")
+        expect (AppCases::foundField ("aside", root, "kind"), "")
         lessons = Drive::press (after, "root", "Lessons")
         inspected (lessons, "")
         back = Drive::press (lessons, "root", "Library")
@@ -277,11 +283,15 @@ module ImportedFlowCases
 
     arithmeticTree () = forallNat ("n", forallNat ("m", ui::Op "=" (addSym ("n", "m")) (addSym ("m", "n"))))
 
+    pickedShows (after, name, parts) =
+        chosen = picked (after, name)
+        shows (chosen, parts)
+        chosen
+
     (** Expects selecting a theorem to show its axioms, and a missing or non-theorem name to be refused. *)
     export selection () =
         after = askLoaded (ImportedCases::withUnused ())
-        chosen = picked (after, "id_imp")
-        shows (chosen, [axiomsNone])
+        _ = pickedShows (after, "id_imp", [axiomsNone])
         missing = picked (after, "not_present")
         refusedWith (missing, importRefused)
         axiom = picked (after, unusedAssumptionRule)
@@ -333,10 +343,8 @@ module ImportedFlowCases
     (** Expects each selected theorem to list only the axioms it uses: none for `id_imp`, `trusted_assumption` for `uses_assumption`. *)
     export axioms () =
         after = askLoaded (withUsed ())
-        clean = picked (after, "id_imp")
-        shows (clean, [axiomsNone])
-        assumed = picked (after, "uses_assumption")
-        shows (assumed, [checkedTheorem, "Axioms: trusted_assumption"])
+        _ = pickedShows (after, "id_imp", [axiomsNone])
+        assumed = pickedShows (after, "uses_assumption", [checkedTheorem, "Axioms: trusted_assumption"])
         readsSelection (assumed, "uses_assumption")
 
     (** Expects an import over the 1 MiB inline limit to be kept as a host slice, to check while the slice is held, and to be refused once the host drops it. *)
@@ -387,16 +395,19 @@ module ImportedFlowCases
     bundledRefused selected = forEachList ([Fixtures::idImpBad (), ""], \source =>
         refusedWith (bundledAt (selected, proofBundled2, source), importRefused))
 
+    staleBundled envelope =
+        stale = bundledAt (envelope, proofBundled2, Fixtures::idImpBad ())
+        AppCases::undrawn stale
+        stale
+
     bundledRaces selected =
         reopened = Drive::choose (selected, libraryActions, "Bundled proof libraries", "true")
         newer = Drive::requested (reopened, libraryActions, identityFixture, "proof:bundled:3")
-        stale = bundledAt (newer, proofBundled2, Fixtures::idImpBad ())
-        AppCases::undrawn stale
+        stale = staleBundled newer
         checked = bundledAt (stale, "proof:bundled:3", Fixtures::idImp ())
         shows (checked, [checkedTheorem])
         manual = loaded (Drive::press (selected, libraryActions, openProofLibrary), Fixtures::idImp ())
-        late = bundledAt (manual, proofBundled2, Fixtures::idImpBad ())
-        AppCases::undrawn late
+        _ = staleBundled manual
         shows (manual, [checkedTheorem])
         wrong = Drive::readCompleted (selected, proofBundled2, "proof-libraries/wrong.ndjson", Fixtures::idImp ())
         refusedWith (wrong, importRefused)
@@ -467,6 +478,8 @@ module ImportMemoCases
         Success _ => false
         Error message => startsWith message "type mismatch:"
 
-    accepts source = expect (accepted (CachedImports::check (source, "id_imp")), true)
+    checkIdImp (source, pred) = expect (pred (CachedImports::check (source, "id_imp")), true)
 
-    refuses source = expect (refused (CachedImports::check (source, "id_imp")), true)
+    accepts source = checkIdImp (source, accepted)
+
+    refuses source = checkIdImp (source, refused)

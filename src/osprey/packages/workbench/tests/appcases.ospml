@@ -34,14 +34,17 @@ module AppCases
     retired () = 9998
     (** A stroke value an old board host could still send; the retired region must refuse it. *)
     stroke () = "{\"points\":[[1,2],[30,40]],\"width\":2,\"at\":5}"
+    refusedRetired envelope =
+        unwritten envelope
+        unasked envelope
+        expect (diagnostics envelope, "Unknown control ${retired ()}")
+
     (** [WORKBENCH-BOARD] An unregistered drawing control writes no slice, draws nothing and changes nothing. *)
     export absentControls () =
         loaded = Drive::started ()
         refused = Drive::stray (loaded, retired (), stroke ())
         undrawn refused
-        unwritten refused
-        unasked refused
-        expect (diagnostics refused, "Unknown control ${retired ()}")
+        refusedRetired refused
         identical (refused, loaded)
 
     (** The diagnostics a host was told about, so a refusal is visible rather than silent. *)
@@ -51,9 +54,7 @@ module AppCases
     export lasso () =
         started = Drive::started ()
         asked = Drive::stray (started, retired (), "[0]")
-        unasked asked
-        unwritten asked
-        expect (diagnostics asked, "Unknown control ${retired ()}")
+        refusedRetired asked
         strayInk asked
 
     (** A stray legacy ink completion draws and writes nothing and changes no slice. *)
@@ -67,10 +68,12 @@ module AppCases
     (** Expects `stored` to carry none of the retired board's drawing fields. *)
     export withoutDrawing stored = lacks (stored, ["strokes", "lassoing", "clearing", "ink", "inks", "scale", "panX", "panY", "notes", "notesVisible", "panMode", "boardFocused", "preview", "samplePreview"])
 
+    expectSevenEntries envelope = expect (length (itemsOf (envelope, "entries")), 7)
+
     (** [LESSONS-FILES] [LESSONS-PROGRESS] The catalogue's lessons are read and listed; saved progress is restored. *)
     export loading () =
         listed = Drive::loaded ()
-        expect (length (itemsOf (listed, "entries")), 7)
+        expectSevenEntries listed
         expect (Drive::keys listed, "root,catalogue,lesson")
         restored = Drive::completed (listed, "lessons:progress", "{}")
         expect (join (completedOf restored, ","), "and-swap/judge-wrong-order")
@@ -94,7 +97,7 @@ module AppCases
         expect (Drive::keys (answered (lesson, stateSwappedGoal, "q ∧ p")), stage stateSwappedGoal)
         closed = Drive::press (lesson, "lesson", "All lessons")
         expect (Doc::text (Drive::stored closed, "lesson"), "")
-        expect (length (itemsOf (closed, "entries")), 7)
+        expectSevenEntries closed
         expect (Doc::text (Drive::stored (Drive::pressNth (closed, "Open", 3)), "lesson"), "and-swap")
 
     marking envelope = match listGet (Doc::fieldItems (tutorOf envelope, "tries")) 0
@@ -209,10 +212,13 @@ module AppCases
     tutorOf envelope = Doc::field (Drive::stored envelope, "tutor")
     completedOf envelope = Doc::texts (tutorOf envelope, "completed")
 
+    (** The text of `field` on the first node of `kind` inside `root`. *)
+    export foundField (kind, root, field) = Doc::text (Drive::findNode (kind, root), field)
+
     (** [LESSONS-FORMAT] The lesson occupies one natural page around all its challenges, without the fixed-height board aside or a filling pane. *)
     export lessonPageScroll () =
         page = Drive::namedIn ("lesson-page", opened (), "root")
         style = fillingPage (page, false)
         sized (style, [{ key = "gap", value = 24 }])
-        expect (Doc::text (Drive::findNode ("slot", page), "key"), "lesson")
-        expect (Doc::text (Drive::findNode ("aside", page), "kind"), "")
+        expect (foundField ("slot", page, "key"), "lesson")
+        expect (foundField ("aside", page, "kind"), "")

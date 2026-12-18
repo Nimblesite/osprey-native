@@ -1,11 +1,8 @@
 // [SHADCN-GALLERY-SAME] Shared builders for `trace-*` examples.
 namespace shadcn_examples
 
-import shadcn_ui::Bubble
-import shadcn_ui::Button
 import shadcn_ui::CodeBlock
 import shadcn_ui::Elements
-import shadcn_ui::Message
 import shadcn_ui::Trace
 
 (** Shared Trace lines, links, openers, code blocks, and streamed conversation wrappers. *)
@@ -40,18 +37,3 @@ module TraceSamples
         Trace::title [Elements::said name],
         Trace::icon [Elements::icon (shadcn_ui::IconArrowUpRight, "")]
     ])
-
-    (** A streamed question + answer trace revealed when "Send message" is pressed. *)
-    export streamed (questionText, answerTrace) =
-        sent = shadcn_ui::Nearest(part = shadcn_ui::ComponentCollapsible)
-        question = Message::root ([Message::end ()], [
-            Message::content [Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said questionText]])]
-        ])
-        answer = Message::root ([], [Elements::styled (Message::content [Trace::root [answerTrace]], "gap-4")])
-        sending = Elements::shownUntil (Elements::pressing (Elements::styled (Button::says ([Button::outline (), Button::sm ()], "Send message"), "mt-auto self-start"), sent, shadcn_ui::Flip, shadcn_ui::On), sent, shadcn_ui::On)
-        page = Elements::box ("flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm", [
-            Elements::shownWhile (question, sent, shadcn_ui::On),
-            Elements::shownWhile (answer, sent, shadcn_ui::On),
-            sending
-        ])
-        Elements::keeping (page, sent, [])

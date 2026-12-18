@@ -129,8 +129,10 @@ test ("CodeBlock wraps and reveals its content through package controls", \() =>
     wrapping (theme, "code-block-actions", true)
     forEachList ["code-block-show-more", "code-block-show-more-scroll"] (revealing theme))))
 
+sceneWords shown = shadcn_ui::Elements::heard (shadcn_ui::Living::shown (shown.memory, shown.root))
+
 expectTrace (shown, pnpmVisible) =
-    words = shadcn_ui::Elements::heard (shadcn_ui::Living::shown (shown.memory, shown.root))
+    words = sceneWords shown
     expect (contains (words, "v24.18.0"), true)
     expect (contains (words, "10.33.4"), pnpmVisible)
 
@@ -146,6 +148,19 @@ test ("the Trace control opens and closes only its own output", \() => ui::Runti
         closed = pressed (opened, hide)
         expectTrace (closed, false)
         expect (length (controlsNamed (closed, show)), 1)))))
+
+traceConversation (theme, name, question, answer) = exampleWith (theme, name, \shown =>
+    submit = "Send message"
+    expect (sceneWords shown, submit)
+    sent = pressed (shown, submit)
+    expect (controlsNamed (sent, submit), [])
+    words = sceneWords sent
+    expect (contains (words, question), true)
+    expect (contains (words, answer), true))
+
+test ("both Trace conversations replace Send message with a question and answer", \() => ui::Runtime::checked (\() => each (\theme =>
+    traceConversation (theme, "trace-thinking", "Why is the checkout deploy so slow?", "The build log")
+    traceConversation (theme, "trace-tool-calls", "Which package managers are installed?", "Running node --version"))))
 
 test ("the searchable Select closes on a choice and reopens from the selected value", \() => ui::Runtime::checked (\() => each (\theme =>
     exampleWith (theme, "select-autocomplete", \shown =>

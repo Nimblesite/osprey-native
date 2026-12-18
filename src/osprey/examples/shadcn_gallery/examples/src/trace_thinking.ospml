@@ -6,8 +6,8 @@ import shadcn_ui::Trace
 
 (** Upstream's `trace-thinking`. *)
 module TraceThinking
-    (** What the example shows: the conversation is streamed, so it starts empty with the button; once the button is used, the question and the answer's open trace are there and the button is gone. *)
-    export view () = TraceSamples::streamed ("Why is the checkout deploy so slow?", Trace::openCollapsible [
+    (** Send the scripted question and show the answer's open reasoning trace. *)
+    export view () = Trace::conversation ("Send message", "Why is the checkout deploy so slow?", Trace::openCollapsible [
         Trace::trigger [Trace::running [Trace::icon [Elements::icon (shadcn_ui::IconBrain, "")], Trace::title [Elements::said "Thinking"]]],
         Trace::content ("whitespace-pre-wrap", [Elements::said "The build log "])
     ])

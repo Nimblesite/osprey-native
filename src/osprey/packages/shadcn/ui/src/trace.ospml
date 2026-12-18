@@ -191,6 +191,35 @@ module Trace
         ])
         Elements::pressing (button, disclosure (), Flip, On)
 
+    (** Reveal a scripted question and its answer trace when the send button is pressed.
+
+    # Examples
+
+    ```osprey
+    demo () =
+        answer = shadcn_ui::Trace::line [shadcn_ui::Trace::title [shadcn_ui::Elements::said "Checked the logs"]]
+        page = shadcn_ui::Trace::conversation ("Send message", "What failed?", answer)
+        shadcn_ui::Elements::heard (shadcn_ui::Living::shown ([], page))
+    print (demo ())
+    ```
+
+    ```output
+    Send message
+    ```
+    *)
+    export conversation (sendLabel, questionText, answerTrace) =
+        question = Message::root ([Message::end ()], [
+            Message::content [Bubble::alignEnd ([Bubble::muted ()], [Bubble::content [Elements::said questionText]])]
+        ])
+        answer = Message::root ([], [Elements::styled (Message::content [root [answerTrace]], "gap-4")])
+        button = Elements::styled (Button::says ([Button::outline (), Button::sm ()], sendLabel), "mt-auto self-start")
+        submit = Elements::pressing (button, disclosure (), Choose, On)
+        controlled ("flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm", [
+            Collapsible::whenOpen question,
+            Collapsible::whenOpen answer,
+            Collapsible::untilOpen submit
+        ])
+
     (** `<TraceCollapsible defaultOpen>`: a step whose output shows from the start.
 
     # Examples

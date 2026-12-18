@@ -6,8 +6,8 @@ import shadcn_ui::Trace
 
 (** Upstream's `trace-tool-calls`. *)
 module TraceToolCalls
-    (** What the example shows: the conversation is streamed, so it starts empty with the button; once the button is used, the question and the answer's running line are there and the button is gone. *)
-    export view () = TraceSamples::streamed ("Which package managers are installed?", Trace::running [
+    (** Send the scripted question and show the answer's running tool call. *)
+    export view () = Trace::conversation ("Send message", "Which package managers are installed?", Trace::running [
         Trace::icon [Elements::icon (shadcn_ui::IconTerminal, "")],
         Trace::title [Elements::said "Running", Elements::said " ", Elements::said "node --version"]
     ])

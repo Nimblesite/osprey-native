@@ -1,8 +1,12 @@
 // [SHADCN-COMPONENTS] Upstream's `base/ui/native-select.tsx`.
 namespace shadcn_ui
 
-(** A styled native select dropdown. *)
+(** A styled native select dropdown, opening a package scene menu with typed option actions. *)
 module NativeSelect
+    menuKeeper () = Nearest(part = ComponentNativeSelect)
+
+    choices () = Nearest(part = ComponentRadioGroup)
+
     (** `size="sm"`.
 
     # Examples
@@ -35,6 +39,24 @@ module NativeSelect
     *)
     export option (value, text) = Elements::named (Elements::part (TagSpan, SlotNativeSelectOption, [], [Elements::said text]), OptionRole, value)
 
+    (** A controlled option whose press fires a typed `Value` action on `target` and closes the select menu.
+
+    # Examples
+
+    ```osprey
+    item = shadcn_ui::NativeSelect::actionOption ("January", shadcn_ui::Calendar::pageKeeper (), shadcn_ui::CalendarPage(first = shadcn_ui::CalendarDate(year = 2027, month = 1, day = 1)))
+    print "${item.label} ${length item.deeds}"
+    ```
+
+    ```output
+    January 1
+    ```
+    *)
+    export actionOption (text, target, value) =
+        one = Elements::named (Elements::part (TagSpan, SlotNativeSelectOption, [], [Elements::said text]), OptionRole, text)
+        pressed = Elements::pressing (one, target, Choose, value)
+        Elements::marked (pressed, target, value, Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
+
     (** `<NativeSelectOptGroup label>`: a labelled group of options inside a `NativeSelect`.
 
     # Examples
@@ -59,14 +81,89 @@ module NativeSelect
             [first, ..._] => optionText first
             [] => ""
 
+    tickFor (target, value) =
+        check = Elements::icon (IconCheck, "pointer-events-none")
+        ticked = Elements::part (TagSpan, SlotSelectItemIndicator, [], [check(slots = [SlotSelectItemIndicatorIcon])])
+        Elements::shownWhile (ticked, target, value)
+
+    optionIndicators (one : Element) = mapList (filterList (one.marks, \(mark : Telling) => mark.meaning == Selected), \(mark : Telling) => tickFor (mark.keeper, mark.value))
+
+    menuOption (managed, one : Element) =
+        text = optionText one
+        base = Elements::named (Elements::part (TagDiv, SlotSelectItem, [], listConcat [Elements::part (TagDiv, SlotSelectItemText, [], [Elements::said text])] (if managed => [tickFor (choices (), Named(name = one.label))] else optionIndicators one)), OptionRole, text)
+        wired = if managed =>
+            chosen = Elements::pressing (base, choices (), Choose, Named(name = one.label))
+            Elements::marked (chosen, choices (), Named(name = one.label), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
+        else
+            base(deeds = one.deeds, marks = one.marks, facts = one.facts, traits = one.traits)
+        Elements::pressing (wired, menuKeeper (), Clear, On)
+
+    menuEntries (managed, kids) = mapList (kids, \(kid : Element) =>
+        if kid.role == OtherRole => Select::group (listPrepend (menuEntries (managed, kid.kids)) (Select::label [Elements::said kid.label]))
+        else menuOption (managed, kid))
+
+    menuPopup (managed, kids) =
+        body = Elements::part (TagDiv, SlotSelectContent, [], [Elements::named (Elements::plain (TagList, "", [Select::group (menuEntries (managed, kids))]), OtherRole, "")])
+        Elements::floating (body, menuKeeper (), Beside(side = Below, lined = AtStart, gap = 4.0, shift = 0.0))
+
+    // Opens the floating menu on press without changing the native `<select>` ARIA popup flag.
+    openedTrigger (one : Element, off) =
+        anchored = one(anchors = listAppend one.anchors (menuKeeper ()), deeds = listAppend one.deeds (Deed(way = Press, keeper = menuKeeper (), move = Flip, value = On)), marks = listAppend one.marks (Telling(keeper = menuKeeper (), value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], wears = "", stays = Always)))
+        Elements::disabled (anchored, off)
+
     build (props, selected, kids, off, invalid) =
         // A screen reader hears the option a native select shows, never every option run together.
         selectedText = chosenText (selected, flatOptions kids)
         resolved = Elements::orElse (props, usual ())
         raw = Elements::entry (TagSelect, SlotNativeSelect, resolved, ComboRole, selectedText, selectedText, false)
+        echoed = raw(echoes = Some(value = choices ()))
+        flagged = if invalid => Elements::so (echoed, TraitAriaInvalid, ValTrue) else echoed
+        sel = openedTrigger (flagged, off)
+        wrapper = Elements::part (TagDiv, SlotNativeSelectWrapper, resolved, [sel, chevron (), menuPopup (true, kids)])
+        Elements::keeping (Elements::keeping (wrapper, menuKeeper (), []), choices (), [Named(name = selected)])
+
+    (** A controlled `<NativeSelect>` driven by external state: pressing it opens a real scene menu whose `actionOption` items dispatch typed `Value` actions.
+
+    # Examples
+
+    ```osprey
+    opt = shadcn_ui::NativeSelect::actionOption ("Dec", shadcn_ui::Calendar::pageKeeper (), shadcn_ui::CalendarPage(first = shadcn_ui::CalendarDate(year = 2026, month = 12, day = 1)))
+    box = shadcn_ui::NativeSelect::controlled ([shadcn_ui::NativeSelect::sm ()], "Choose the Month", "Dec", false, false, [opt])
+    print "${box.tag} ${length box.keeps}"
+    ```
+
+    ```output
+    TagDiv 1
+    ```
+    *)
+    export controlled (props, label, selectedText, off, invalid, kids) =
+        resolved = Elements::orElse (props, usual ())
+        raw = Elements::entry (TagSelect, SlotNativeSelect, resolved, ComboRole, label, selectedText, false)
         flagged = if invalid => Elements::so (raw, TraitAriaInvalid, ValTrue) else raw
-        sel = Elements::disabled (flagged, off)
-        Elements::part (TagDiv, SlotNativeSelectWrapper, resolved, [sel, chevron ()])
+        sel = openedTrigger (flagged, off)
+        wrapper = Elements::part (TagDiv, SlotNativeSelectWrapper, resolved, [sel, chevron (), menuPopup (false, kids)])
+        Elements::keeping (wrapper, menuKeeper (), [])
+
+    (** A controlled overlay `<select>` over custom visible `face` content (as used by Calendar caption month/year dropdowns), opening a real package scene menu on press.
+
+    # Examples
+
+    ```osprey
+    opt = shadcn_ui::NativeSelect::actionOption ("2026", shadcn_ui::Calendar::pageKeeper (), shadcn_ui::CalendarPage(first = shadcn_ui::CalendarDate(year = 2026, month = 12, day = 1)))
+    face = shadcn_ui::Elements::plain (shadcn_ui::TagSpan, "flex h-6 items-center gap-1 text-sm font-medium", [shadcn_ui::Elements::said "2026"])
+    box = shadcn_ui::NativeSelect::dropdown ("Choose the Year", "2026", "rounded-(--cell-radius) border border-input", "", face, false, [opt])
+    print "${box.tag} ${length box.keeps}"
+    ```
+
+    ```output
+    TagSpan 1
+    ```
+    *)
+    export dropdown (label, selectedText, wrapperClasses, selectClasses, face, off, kids) =
+        raw = Elements::styled (Elements::entry (TagSelect, SlotNativeSelect, [], ComboRole, label, selectedText, false), "absolute inset-0 bg-popover opacity-0 ${selectClasses}")
+        sel = openedTrigger (raw, off)
+        wrapper = Elements::plain (TagSpan, "relative ${wrapperClasses}", [sel, face, menuPopup (false, kids)])
+        Elements::keeping (wrapper, menuKeeper (), [])
 
     (** `<NativeSelect size>`: a wrapper with the native `<select>`, its typed options and chevron icon.
 

@@ -132,16 +132,20 @@ module Utilities
         startsWith (name, "[calc(") && endsWith (name, ")]") => points (replace name "var(--radius)" "${theme.radius}px" ?: name, \v => Success(value = max 0.0 v))
         else => points (name, \v => Success(value = v))
 
-    radius (theme : Theme, name) = match name
-        "none" => Success(value = 0.0)
-        "xs" => Success(value = 2.0)
-        "2xl" => Success(value = theme.radius * 1.8)
-        "3xl" => Success(value = theme.radius * 2.2)
-        "4xl" => Success(value = theme.radius * 2.6)
-        "full" => Success(value = 9999.0)
-        _ => match Names::radiusToken name
-            Success token => Success(value = Themes::radius (theme, token))
-            Error _ => radiusExpr (theme, name)
+    cappedRadius v = if v >= 9999.0 => 9999.0 else max 0.0 v
+
+    radius (theme : Theme, name) =
+        raw = match name
+            "none" => Success(value = 0.0)
+            "xs" => Success(value = 2.0)
+            "2xl" => Success(value = theme.radius * 1.8)
+            "3xl" => Success(value = theme.radius * 2.2)
+            "4xl" => Success(value = theme.radius * 2.6)
+            "full" => Success(value = 9999.0)
+            _ => match Names::radiusToken name
+                Success token => Success(value = Themes::radius (theme, token))
+                Error _ => radiusExpr (theme, name)
+        then (raw, \v => Success(value = cappedRadius v))
 
     oneCorner (c, v) = design::SetCorner(_0 = design::CornerRadius(corner = c, radius = v))
 

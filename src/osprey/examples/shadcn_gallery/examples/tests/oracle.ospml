@@ -122,7 +122,7 @@ module Oracle
     // The recording cut a long name short at 120 letters, and wrote all the words of an element whose name it did not find.
     named (own : shadcn_ui::Piece, want : shadcn_ui::Piece) =
         unfound = want.label != "" && startsWith (spaceless (shadcn_ui::Reaches::words want), spaceless want.label)
-        if unfound || startsWith (own.label, want.label) && length want.label >= 120 => want.label else own.label
+        if !shownOption (own, want) && (unfound || startsWith (own.label, want.label) && length want.label >= 120) => want.label else own.label
 
     // What of a look is painted: a layout's share of it is already held by where the box stands.
     traits (node : shadcn_ui::Grown) =
@@ -282,10 +282,13 @@ module Oracle
 
     chosen (one : Measured) = listContains [shadcn_ui::MenuRole, shadcn_ui::MenuCheckRole, shadcn_ui::MenuRadioRole, shadcn_ui::OptionRole] one.part.box.node.piece.role
 
-    // Upstream's page was driven from the keyboard, which lights up a menu's first item: ours opens under a pointer, which does not.
-    unlit (theirs : List<Measured>) = match filterList (theirs, chosen)
-        [] => theirs
-        [first, ..._] => mapList (theirs, \(one : Measured) => if within (first.part.box.node.piece, one.part.box.node.piece.number) => one(lit = true) else one)
+    // Upstream's page was driven from the keyboard, which lights up the selected option or a menu's first item: ours opens under a pointer, which does not.
+    unlit (theirs : List<Measured>) =
+        options = filterList (theirs, chosen)
+        picked = filterList (options, \(one : Measured) => one.part.box.node.piece.facts.selected)
+        match if !isEmpty picked => picked else options
+            [] => theirs
+            [first, ..._] => mapList (theirs, \(one : Measured) => if within (first.part.box.node.piece, one.part.box.node.piece.number) => one(lit = true) else one)
 
     within (piece : shadcn_ui::Piece, number) = piece.number == number || !isEmpty (filterList (piece.kids, \kid => within (kid, number)))
 

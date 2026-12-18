@@ -36,17 +36,19 @@ module Select
         one = empty (Elements::part (TagDiv, SlotSelectValue, [], kids))
         one(echoes = Some(value = choices ()))
 
-    (** `<SelectContent side align sideOffset alignOffset className>`: the list. Upstream's scroll buttons are there only while it overflows, so no recording shows them. *)
-    export beside (side, lined, gap, shift, classes, kids) =
-        one = Elements::styled (Elements::part (TagDiv, SlotSelectContent, [], [Elements::plain (TagList, "", kids)]), classes)
-        window = Elements::so (one, TraitDataAlignTrigger, ValTrue)
+    framed (alignTrigger, side, lined, gap, shift, classes, kids) =
+        one = Elements::styled (Elements::part (TagDiv, SlotSelectContent, [], [Elements::named (Elements::plain (TagList, "", kids), OtherRole, "")]), classes)
+        window = if alignTrigger => Elements::so (one, TraitDataAlignTrigger, ValTrue) else one
         Elements::floating (window, keeper (), Beside(side = side, lined = lined, gap = gap, shift = shift))
 
-    (** `<SelectContent className>`: below the trigger, in its middle. *)
-    export content (classes, kids) = beside (Below, InMiddle, 4.0, 0.0, classes, kids)
+    (** `<SelectContent alignItemWithTrigger={false} side align sideOffset alignOffset className>`: the list positioned beside its trigger. *)
+    export beside (side, lined, gap, shift, classes, kids) = framed (false, side, lined, gap, shift, classes, kids)
+
+    (** `<SelectContent className>`: aligned over the trigger on its selected item, upstream's default. *)
+    export content (classes, kids) = framed (true, Below, InMiddle, 4.0, 0.0, classes, kids)
 
     (** `<SelectGroup>`. *)
-    export group kids = Elements::part (TagDiv, SlotSelectGroup, [], kids)
+    export group kids = Elements::titled (Elements::part (TagDiv, SlotSelectGroup, [], kids), SlotSelectLabel)
 
     (** `<SelectLabel>`. *)
     export label kids = Elements::part (TagDiv, SlotSelectLabel, [], kids)
@@ -63,4 +65,4 @@ module Select
         Elements::marked (clickable, choices (), Named(name = value), Selected, [Trait(name = TraitDataSelected, value = ValPresent), Trait(name = TraitAriaSelected, value = ValTrue)], [Trait(name = TraitAriaSelected, value = ValFalse)])
 
     (** `<SelectSeparator>`. *)
-    export separator () = Elements::part (TagDiv, SlotSelectSeparator, [], [])
+    export separator () = Elements::named (Elements::part (TagDiv, SlotSelectSeparator, [], []), OtherRole, "")

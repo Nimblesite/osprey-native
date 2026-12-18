@@ -8,6 +8,9 @@ module Combobox
     // What is chosen, apart from whether the list is open.
     choices () = Nearest(part = ComponentRadioGroup)
 
+    // Whether any choice is currently held, so the clear button shows only then.
+    filled () = Nearest(part = ComponentInputGroup)
+
     (** How many items are in `one`. *)
     itemsIn (one : Element) = foldList (one.kids, if listContains one.slots SlotComboboxItem => 1 else 0, \(all, kid) => satAdd all (itemsIn kid))
 
@@ -31,10 +34,10 @@ module Combobox
         one(deeds = if mine => deeds else one.deeds, kids = mapList (one.kids, retuned))
 
     (** `<Combobox items defaultValue>`: one choice; `start` holds it and the list's open state. *)
-    export root (start, kids) = Elements::keeping (Elements::keeping (Elements::group kids, keeper (), []), choices (), start)
+    export root (start, kids) = Elements::keeping (Elements::keeping (Elements::keeping (Elements::group kids, keeper (), []), choices (), start), filled (), if isEmpty start => [] else [On])
 
     (** `<Combobox items defaultValue multiple>`: any number of choices. *)
-    export multiple (start, kids) = Elements::keeping (Elements::keeping (Elements::group (mapList (kids, retuned)), keeper (), []), choices (), start)
+    export multiple (start, kids) = Elements::keeping (Elements::keeping (Elements::keeping (Elements::group (mapList (kids, retuned)), keeper (), []), choices (), start), filled (), if isEmpty start => [] else [On])
 
     (** `<ComboboxValue>`: the chosen value's words, or the chips chosen, with no element of their own. *)
     export value kids = Elements::group kids
@@ -50,41 +53,46 @@ module Combobox
     (** `<ComboboxTrigger render={one}>`: `one` as a combobox, opening the list when pressed, with a chevron after its words. *)
     export trigger (one, kids) = Elements::named (opening (Elements::also (one, SlotComboboxTrigger), kids), ComboRole, "")
 
-    (** `<ComboboxClear>`: a cross that empties the choice. *)
-    export clear () = Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [passiveIcon IconX]), SlotComboboxClear), choices (), Clear, On)
+    (** `<ComboboxClear>`: a cross that empties the choice, shown only while one is held. *)
+    export clear () =
+        cleared = Elements::pressing (Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [passiveIcon IconX]), SlotComboboxClear), choices (), Clear, On), filled (), Clear, On)
+        Elements::shownWhile (cleared, filled (), On)
 
     (** The search box: an input named by its `placeholder`, which opens the list and anchors it. *)
-    box placeholder = Elements::opening (Elements::also (Elements::entry (TagInput, SlotInput, [], ComboRole, placeholder, placeholder, true), SlotInputGroupControl), Press, keeper ())
+    box (placeholder, bad) =
+        base = Elements::opening (Elements::also (Elements::entry (TagInput, SlotInput, [], ComboRole, placeholder, placeholder, true), SlotInputGroupControl), Press, keeper ())
+        echoed = base(echoes = Some(value = choices ()))
+        if bad => Elements::so (echoed, TraitAriaInvalid, ValTrue) else echoed
 
     (** The small trigger button at the end of the input, plain while the list is open. *)
     toggle () =
         button = Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], []), SlotComboboxTrigger)
         one = Elements::opening (button(kids = [chevron ()]), Press, keeper ())
-        Elements::wearing (Elements::styled (one, "group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"), keeper (), On, "text-foreground bg-transparent")
+        Elements::wearing (Elements::styled (one, "group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"), keeper (), On, "text-foreground data-popup-open:bg-transparent")
 
     (** `<ComboboxInput placeholder disabled showTrigger showClear>{extras}</ComboboxInput>`. *)
-    field (off, withCross, shown, placeholder, extras) =
+    field (off, bad, withCross, shown, placeholder, extras) =
         buttons = if !shown => [] else [Elements::disabled (toggle (), off)]
         addon = InputGroup::addon ([InputGroup::inlineEnd ()], if withCross => listConcat buttons [Elements::disabled (clear (), off)] else buttons)
-        Elements::styled (InputGroup::root (listConcat [Elements::disabled (box (placeholder), off), addon] extras), "w-auto")
+        Elements::styled (InputGroup::root (listConcat [Elements::disabled (box (placeholder, bad), off), addon] extras), "w-auto")
 
     (** `<ComboboxInput placeholder>`: with the trigger that opens the list. *)
-    export input placeholder = field (false, false, true, placeholder, [])
+    export input placeholder = field (false, false, false, true, placeholder, [])
 
     (** `<ComboboxInput placeholder showClear>`: with a cross that empties the choice. *)
-    export clearable placeholder = field (false, true, true, placeholder, [])
+    export clearable placeholder = field (false, false, true, true, placeholder, [])
 
     (** `<ComboboxInput placeholder disabled>`: cannot be used. *)
-    export disabled placeholder = field (true, false, true, placeholder, [])
+    export disabled placeholder = field (true, false, false, true, placeholder, [])
 
     (** `<ComboboxInput placeholder aria-invalid>`: marked invalid. *)
-    export invalid placeholder = Elements::so (input placeholder, TraitAriaInvalid, ValTrue)
+    export invalid placeholder = field (false, true, false, true, placeholder, [])
 
     (** `<ComboboxInput placeholder showTrigger={false}>`: the box alone, as inside the list. *)
-    export bare placeholder = field (false, false, false, placeholder, [])
+    export bare placeholder = field (false, false, false, false, placeholder, [])
 
     (** `<ComboboxInput placeholder>{addon}</ComboboxInput>`: with `addon` after the box, as a leading icon. *)
-    export inputWith (addon, placeholder) = field (false, false, true, placeholder, [addon])
+    export inputWith (addon, placeholder) = field (false, false, false, true, placeholder, [addon])
 
     (** `kids` without their empty parts once there is an item, as the primitive shows none then. *)
     emptied kids = if isEmpty (filterList (kids, \kid => itemsIn kid > 0)) => kids else filterList (kids, \kid => !listContains kid.slots SlotComboboxEmpty)
@@ -99,22 +107,22 @@ module Combobox
     export chipsContent (classes, kids) = Elements::so (content (classes, kids), TraitDataChips, ValTrue)
 
     (** `<ComboboxList>`. *)
-    export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotComboboxList, [], kids), [CnComboboxList]), "max-h-[min(calc(var(--spacing)*72---spacing(9)),calc(var(--available-height)---spacing(9)))] scroll-py-1 p-1"), OtherRole, "")
+    export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotComboboxList, [], kids), [CnComboboxList]), "scroll-py-1 p-1"), OtherRole, "")
 
     (** `<ComboboxEmpty>`. *)
     export empty kids = Elements::part (TagDiv, SlotComboboxEmpty, [], kids)
 
     (** `<ComboboxGroup>`. *)
-    export group kids = Elements::part (TagDiv, SlotComboboxGroup, [], kids)
+    export group kids = Elements::titled (Elements::part (TagDiv, SlotComboboxGroup, [], kids), SlotComboboxLabel)
 
     (** `<ComboboxLabel>`. *)
     export label kids = Elements::part (TagDiv, SlotComboboxLabel, [], kids)
 
-    (** `<ComboboxCollection>`. *)
-    export collection kids = Elements::part (TagDiv, SlotComboboxCollection, [], kids)
+    (** `<ComboboxCollection>`: renders its items directly, with no wrapper element. *)
+    export collection kids = Elements::group kids
 
     (** `<ComboboxSeparator>`. *)
-    export separator () = Elements::part (TagDiv, SlotComboboxSeparator, [], [])
+    export separator () = Elements::named (Elements::part (TagDiv, SlotComboboxSeparator, [], []), OtherRole, "")
 
     (** The tick an item shows while it is chosen. *)
     indicator value = Elements::shownWhile (Elements::dressed (Elements::plain (TagSpan, "", [passiveIcon IconCheck]), [CnComboboxItemIndicator]), choices (), Named(name = value))
@@ -122,14 +130,20 @@ module Combobox
     (** `<ComboboxItem value>`: chosen when pressed, which closes the list. *)
     export item (value, kids) =
         one = Elements::named (Elements::part (TagDiv, SlotComboboxItem, [], listConcat kids [indicator value]), OptionRole, "")
-        picked = Elements::pressing (one, choices (), Choose, Named(name = value))
+        marked = Elements::marked (one, choices (), Named(name = value), Selected, [], [])
+        picked = Elements::pressing (Elements::pressing (marked, choices (), Choose, Named(name = value)), filled (), Choose, On)
         Elements::pressing (picked, keeper (), Clear, On)
 
     (** `<ComboboxChips className>`. *)
-    export chips (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotComboboxChips, [], kids), classes)
+    export chips (classes, kids) =
+        one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotComboboxChips, [], kids), classes), OtherRole, "")
+        one(anchors = listAppend one.anchors (keeper ()))
 
     (** `<ComboboxChipsInput placeholder>`: the box a person types a chip's name into. *)
-    export chipsInput placeholder = Elements::entry (TagInput, SlotComboboxChipInput, [], ComboRole, if placeholder == "" => "New chip" else placeholder, placeholder, true)
+    export chipsInput placeholder =
+        one = Elements::entry (TagInput, SlotComboboxChipInput, [], ComboRole, if placeholder == "" => "New chip" else placeholder, placeholder, placeholder != "")
+        facts = one.facts
+        one(facts = facts(popup = true), deeds = listAppend one.deeds (Deed(way = Press, keeper = keeper (), move = Flip, value = On)), marks = listAppend one.marks (Telling(keeper = keeper (), value = On, meaning = Opened, on = [Trait(name = TraitAriaExpanded, value = ValTrue), Trait(name = TraitDataPopupOpen, value = ValPresent)], off = [Trait(name = TraitAriaExpanded, value = ValFalse)], wears = "", stays = Always)))
 
     (** The cross on a chip, which drops it. *)
     dropping value = Elements::pressing (Elements::also (Button::root ([Button::ghost (), Button::iconXs ()], [passiveIcon IconX]), SlotComboboxChipRemove), choices (), Alternate, Named(name = value))

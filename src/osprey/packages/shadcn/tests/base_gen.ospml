@@ -266,7 +266,7 @@ module BaseGen
     extraSlots (comp, src, cvas, compCtor) = match comp
         "field" => slotByCn (cvas, src, "cn-field-title", "SlotFieldTitle", "field-label", comp, compCtor)
         "input-group" =>
-            btn = match filterList (cvas, \(c : CvaDef) => c.name == "inputGroupButtonVariants")
+            btn = match filterList (cvas, \c => c.name == "inputGroupButtonVariants")
                 [def, ..._] => [BaseSlot(name = "input-group-button", ctor = "SlotInputGroupButton", comp = comp, compCtor = compCtor, rawClasses = def.baseClasses)]
                 [] => []
             txt = slotByCn (cvas, src, "cn-input-group-text", "SlotInputGroupText", emptyStr (), comp, compCtor)

@@ -62,6 +62,7 @@ module Living
         QuestionIssue => current.issue != None
         QuestionSubmission => current.submission != None
         QuestionSummary _ => current.submission != None
+        QuestionProgress => true
         QuestionChoice _ _ => true
 
     hidden (states, one : Element) =
@@ -117,7 +118,11 @@ module Living
     echoing (states, one : Element) = match one.echoes
         Some keeper => match chosen (states, keeper)
             "" => one
-            words =>
+            words => if one.kind == Entry =>
+                facts = one.facts
+                label = if one.tag == TagSelect && (one.label == "" || one.label == one.text) => words else one.label
+                one(label = label, text = words, facts = facts(hint = false))
+            else
                 told = Elements::said words
                 one(kids = [told(number = satAdd one.number 1)])
         None => one
@@ -150,6 +155,7 @@ module Living
         QuestionSummary fields => match current.submission
             Some answers => one(text = QuestionnaireFlow::summary (answers, fields))
             None => one
+        QuestionProgress => one(text = QuestionnaireFlow::progress current)
         _ => one
 
     questioned (states, one : Element) = match one.content

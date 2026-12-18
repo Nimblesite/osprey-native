@@ -5,8 +5,16 @@ namespace shadcn_ui
 module Command
     keeper () = Nearest(part = ComponentDialog)
 
+    picked () = Nearest(part = ComponentCommand)
+
+    (** The label of the first enabled item in `one`, which starts selected as `cmdk` does. *)
+    firstItem (one : Element) = if listContains one.slots SlotCommandItem && !one.facts.disabled => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else firstItem kid)
+
     (** `<Command className>`. *)
-    export root (classes, kids) = Elements::styled (Elements::part (TagDiv, SlotCommand, [], kids), classes)
+    export root (classes, kids) =
+        body = Elements::styled (Elements::part (TagDiv, SlotCommand, [], kids), classes)
+        initial = firstItem body
+        Elements::keeping (body, picked (), if initial == "" => [] else [Named(name = initial)])
 
     (** The search icon in its addon, after the search box. *)
     search () = InputGroup::addon ([], [Elements::dressed (Elements::icon (IconSearch, ""), [CnCommandInputIcon])])
@@ -29,15 +37,16 @@ module Command
     (** `kids` without their empty parts once there is an item, as the primitive shows none then. *)
     emptied kids = if isEmpty (filterList (kids, itemsIn)) => kids else filterList (kids, \kid => !listContains kid.slots SlotCommandEmpty)
 
-    (** The heading of the first group in `kids`, which names the list. *)
-    heading kids = match filterList (kids, \kid => listContains kid.slots SlotCommandGroup)
-        [group, ..._] => match group.kids
-            [first, ..._] => Elements::heard first
-            [] => ""
-        [] => ""
+    (** Wires each command item for selection and marks disabled items with `data-disabled="true"` as `cmdk` expects. *)
+    wired (one : Element) = if !listContains one.slots SlotCommandItem => one(kids = mapList (one.kids, wired)) else if one.facts.disabled =>
+        kept = filterList (one.traits, \(trait : Trait) => trait.name != TraitDataDisabled)
+        one(traits = listAppend kept (Trait(name = TraitDataDisabled, value = ValTrue)))
+    else
+        name = Named(name = Elements::heard one)
+        Elements::marked (Elements::pressing (one, picked (), Choose, name), picked (), name, Selected, [Trait(name = TraitDataSelected, value = ValTrue)], [])
 
-    (** `<CommandList>`: named by its first group's heading, without an empty part once there is an item. *)
-    export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandList, [], emptied kids), [CnCommandList]), "max-h-72 scroll-py-1"), OtherRole, heading kids)
+    (** `<CommandList>`: always named "Suggestions" as `cmdk` does, without an empty part once there is an item. *)
+    export list kids = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandList, [], [Elements::plain (TagDiv, "", mapList (emptied kids, wired))]), [CnCommandList]), "max-h-72 scroll-py-1"), OtherRole, "Suggestions")
 
     (** `<CommandEmpty>`. *)
     export empty kids = Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandEmpty, [], kids), [CnCommandEmpty]), "py-6 text-center text-sm")
@@ -46,7 +55,7 @@ module Command
     titled word = Elements::plain (TagDiv, "px-2 py-1.5 text-xs font-medium text-muted-foreground", [Elements::said word])
 
     (** `<CommandGroup heading>`: its heading, then a group of its items, as the primitive draws it. *)
-    export group (word, kids) = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandGroup, [], [titled word, Elements::named (Elements::plain (TagDiv, "", kids), OtherRole, "")]), [CnCommandGroup]), "overflow-hidden p-1 text-foreground"), OtherRole, "")
+    export group (word, kids) = Elements::named (Elements::styled (Elements::dressed (Elements::part (TagDiv, SlotCommandGroup, [], [titled word, Elements::named (Elements::plain (TagDiv, "", kids), OtherRole, word)]), [CnCommandGroup]), "overflow-hidden p-1 text-foreground"), OtherRole, "")
 
     (** `<CommandSeparator>`. *)
     export separator () = Elements::named (Elements::part (TagDiv, SlotCommandSeparator, [], []), OtherRole, "")
@@ -60,11 +69,11 @@ module Command
     (** `<CommandShortcut>`. *)
     export shortcut kids = Elements::styled (Elements::dressed (Elements::part (TagSpan, SlotCommandShortcut, [], kids), [CnCommandShortcut]), "ml-auto text-xs tracking-widest text-muted-foreground")
 
-    (** `one` with its window called "Command Palette", as the hidden title upstream keeps names it. *)
-    named one = if listContains one.slots SlotDialogContent => one(label = "Command Palette") else one(kids = mapList (one.kids, named))
+    (** `one` with its window called "Command Palette" and dressed as a command dialog, as the hidden title upstream keeps names it. *)
+    named one = if listContains one.slots SlotDialogContent => Elements::dressed (one(label = "Command Palette"), [CnCommandDialog]) else one(kids = mapList (one.kids, named))
 
     (** `<CommandDialog className showCloseButton={false}>` without its `<Dialog>`, for an opener written beside it. *)
-    export window (classes, kids) = named (Elements::dressed (Dialog::bare ("top-1/3 translate-y-0 overflow-hidden p-0 ${classes}", kids), [CnCommandDialog]))
+    export window (classes, kids) = named (Dialog::bare ("top-1/3 translate-y-0 overflow-hidden p-0 ${classes}", kids))
 
     (** `<CommandDialog className>`: a window over the page that keeps its own open state. *)
     export dialog (classes, kids) = Dialog::root [window (classes, kids)]

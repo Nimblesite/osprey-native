@@ -21,7 +21,7 @@ module Growing
 
     largest (nodes, of) = foldList (nodes, 0.0, \(all, one) => max all (of one))
 
-    flowing nodes = filterList (nodes, \(one : Grown) => one.dress.lay.standing != Lifted)
+    flowing nodes = filterList (nodes, \(one : Grown) => one.dress.lay.standing != Lifted && !one.dress.lay.hidden)
 
     gaps (lay : Lay, nodes) = lay.columnGap * toFloat (satSub (listLength nodes) 1)
 
@@ -68,7 +68,7 @@ module Growing
 
     measured (piece : Piece, dress : Dress, kids, wrapped, of) =
         lay = dress.lay
-        entry = if wrapped && zeroed lay.leastWide => 0.0 else 154.0
+        entry = if wrapped && zeroed lay.leastWide => 0.0 else 170.0
         content = if piece.kind == Entry => entry else widest (lay, flowing kids, of, wrapped)
         bounded (lay, held (lay.wide, content + edging lay))
 

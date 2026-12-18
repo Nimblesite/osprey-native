@@ -40,11 +40,9 @@ module Surfaces
     popover () =
         content = OfPopover(_0 = PopoverContent)
         header = OfPopover(_0 = PopoverHeader)
-        Anatomy::sheet (CompPopover, design::Overlay, design::Dismissed, [design::Open], [
-        Anatomy::part (content, None, design::Dialog, "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"),
-        Anatomy::child (header, content, design::Group, "flex flex-col gap-1 text-sm"),
-        Anatomy::child (OfPopover(_0 = PopoverTitle), header, design::Heading, "font-medium"),
-        Anatomy::child (OfPopover(_0 = PopoverDescription), header, design::PlainText, "text-muted-foreground")
+        Anatomy::sheet (CompPopover, design::Overlay, design::Dismissed, [design::Open], Anatomy::joined [
+            [Anatomy::part (content, None, design::Dialog, "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95")],
+            Anatomy::headed (header, content, "flex flex-col gap-1 text-sm", OfPopover(_0 = PopoverTitle), design::Heading, "font-medium", OfPopover(_0 = PopoverDescription), "text-muted-foreground")
         ])
 
     // Opens at once, with an arrow.
@@ -86,14 +84,17 @@ module Surfaces
     sonner () =
         root = OfSonner(_0 = Toast)
         content = OfSonner(_0 = ToastContent)
-        Anatomy::sheet (CompSonner, design::Overlay, design::Dismissed, [design::Hover, design::Pressed, design::FocusVisible], [
-        Anatomy::part (root, None, design::Status, "flex items-center gap-1.5 w-[356px] rounded-lg border border-border bg-popover p-4 text-[13px] leading-[1.5] text-popover-foreground shadow-toast transition-[transform,opacity,height,box-shadow] duration-400 ease-[ease]"),
-        Anatomy::child (OfSonner(_0 = ToastIcon), root, design::Presentation, "flex items-center size-4 -ml-[3px] mr-1 transition-[opacity] duration-400 ease-[ease]"),
-        Anatomy::child (content, root, design::Group, "flex flex-col gap-0.5 transition-[opacity] duration-400 ease-[ease]"),
-        Anatomy::child (OfSonner(_0 = ToastTitle), content, design::PlainText, "font-medium leading-[1.5]"),
-        Anatomy::child (OfSonner(_0 = ToastDescription), content, design::PlainText, "font-normal leading-[1.4] text-sonner-description"),
-        Anatomy::centred (OfSonner(_0 = ToastCancel), root, design::Button, "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover-foreground bg-sonner-cancel transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40"),
-        Anatomy::centred (OfSonner(_0 = ToastAction), root, design::Button, "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium text-popover bg-popover-foreground transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40")
+        toastBtn = "flex items-center ml-auto h-6 rounded-[4px] px-2 text-[12px] leading-[1.5] font-medium transition-[opacity,box-shadow] duration-400 ease-[ease] focus-visible:ring-2 focus-visible:ring-black/40"
+        Anatomy::sheet (CompSonner, design::Overlay, design::Dismissed, [design::Hover, design::Pressed, design::FocusVisible], Anatomy::joined [
+            [
+                Anatomy::part (root, None, design::Status, "flex items-center gap-1.5 w-[356px] rounded-lg border border-border bg-popover p-4 text-[13px] leading-[1.5] text-popover-foreground shadow-toast transition-[transform,opacity,height,box-shadow] duration-400 ease-[ease]"),
+                Anatomy::child (OfSonner(_0 = ToastIcon), root, design::Presentation, "flex items-center size-4 -ml-[3px] mr-1 transition-[opacity] duration-400 ease-[ease]")
+            ],
+            Anatomy::headed (content, root, "flex flex-col gap-0.5 transition-[opacity] duration-400 ease-[ease]", OfSonner(_0 = ToastTitle), design::PlainText, "font-medium leading-[1.5]", OfSonner(_0 = ToastDescription), "font-normal leading-[1.4] text-sonner-description"),
+            [
+                Anatomy::centred (OfSonner(_0 = ToastCancel), root, design::Button, "${toastBtn} text-popover-foreground bg-sonner-cancel"),
+                Anatomy::centred (OfSonner(_0 = ToastAction), root, design::Button, "${toastBtn} text-popover bg-popover-foreground")
+            ]
         ])
 
     (** Every component in this file.

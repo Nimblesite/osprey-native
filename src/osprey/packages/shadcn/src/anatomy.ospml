@@ -68,6 +68,52 @@ module Anatomy
     *)
     export centred (partId, parent, role, classes) = partOf (partId, Some(value = parent), role, ReachSelf, "text-center", classes, [])
 
+    (** A header group carrying a title and description inside `parent`.
+    # Examples
+    ```osprey
+    parts = Anatomy::headed (OfPopover(_0 = PopoverHeader), OfPopover(_0 = PopoverContent), "flex", OfPopover(_0 = PopoverTitle), design::Heading, "font-medium", OfPopover(_0 = PopoverDescription), "text-muted-foreground")
+    print "${length parts}"
+    ```
+    ```output
+    3
+    ```
+    *)
+    export headed (header, parent, headerCls, title, titleRole, titleCls, desc, descCls) = [
+        child (header, parent, design::Group, headerCls),
+        child (title, header, titleRole, titleCls),
+        child (desc, header, design::PlainText, descCls)
+    ]
+
+    (** A presentation wrapper carrying an SVG icon inside `parent`.
+    # Examples
+    ```osprey
+    parts = Anatomy::marked (OfCheckbox(_0 = CheckboxIndicator), OfCheckbox(_0 = CheckboxRoot), "grid", OfCheckbox(_0 = CheckboxIndicatorIcon), "size-3.5")
+    print "${length parts}"
+    ```
+    ```output
+    2
+    ```
+    *)
+    export marked (holder, parent, holderCls, icon, iconCls) = [
+        child (holder, parent, design::Presentation, holderCls),
+        svg (icon, holder, iconCls)
+    ]
+
+    (** A centred interactive control carrying an SVG icon inside `parent`.
+    # Examples
+    ```osprey
+    parts = Anatomy::trigger (OfDialog(_0 = DialogClose), OfDialog(_0 = DialogContent), design::Button, "rounded-xs", OfDialog(_0 = DialogCloseIcon), "")
+    print "${length parts}"
+    ```
+    ```output
+    2
+    ```
+    *)
+    export trigger (partId, parent, role, classes, icon, iconCls) = [
+        centred (partId, parent, role, classes),
+        svg (icon, partId, iconCls)
+    ]
+
     (** A part with explicit child reach selector, browser defaults and typed prop-value class additions.
     # Examples
     ```osprey

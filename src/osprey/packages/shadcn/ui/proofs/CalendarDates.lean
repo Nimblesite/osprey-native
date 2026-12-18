@@ -42,4 +42,19 @@ theorem days_in_row_share_week (first row offset : Int) (inRow : 0 ≤ offset �
   unfold weekIndex
   omega
 
+def civilKey (year month day : Int) : Int := year * 10000 + month * 100 + day
+
+theorem civil_key_orders_years (y₁ y₂ m₁ m₂ d₁ d₂ : Int)
+    (earlier : y₁ < y₂) (months : 1 ≤ m₁ ∧ m₁ ≤ 12 ∧ 1 ≤ m₂ ∧ m₂ ≤ 12)
+    (days : 1 ≤ d₁ ∧ d₁ ≤ 31 ∧ 1 ≤ d₂ ∧ d₂ ≤ 31) :
+    civilKey y₁ m₁ d₁ < civilKey y₂ m₂ d₂ := by
+  unfold civilKey
+  omega
+
+theorem civil_key_orders_months (year m₁ m₂ d₁ d₂ : Int)
+    (earlier : m₁ < m₂) (days : 1 ≤ d₁ ∧ d₁ ≤ 31 ∧ 1 ≤ d₂ ∧ d₂ ≤ 31) :
+    civilKey year m₁ d₁ < civilKey year m₂ d₂ := by
+  unfold civilKey
+  omega
+
 end Shadcn.CalendarDates

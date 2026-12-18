@@ -91,6 +91,8 @@ module FormJourney
         closed = press (root, memory, "Done")
         expect (length (Living::afloat (Living::shown (closed, root))), 0)
 
+    januaryChoice () = "Monday, January 18th, 2027"
+
     dateField (calendar, label, before) =
         date = "January 18th, 2027"
         selectedDate = if label == "" => date else "${label}, ${date}"
@@ -98,7 +100,7 @@ module FormJourney
         opened = press (root, [], before)
         expect (length (Living::afloat (Living::shown (opened, root))), 1)
         january = press (root, opened, "Go to the Next Month")
-        selected = press (root, january, "Monday, January 18th, 2027")
+        selected = press (root, january, januaryChoice ())
         shown = Living::shown (selected, root)
         expect (length (Living::afloat shown), 1)
         _ = match find (shown, selectedDate)
@@ -107,16 +109,33 @@ module FormJourney
         closed = press (root, selected, selectedDate)
         expect (length (Living::afloat (Living::shown (closed, root))), 0)
         reopened = press (root, closed, selectedDate)
-        expect (chosen (root, reopened, "Monday, January 18th, 2027"), true)
+        expect (chosen (root, reopened, januaryChoice ()), true)
 
     datePicker () =
-        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
+        month = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::SingleDay)
         _ = match shadcn_ui::DatePicker::month (month, "Date", "Pick a date", [])
             Error message => expect (message, "a date picker")
             Success calendar => dateField (calendar, "Date", "Date")
         match shadcn_ui::DatePicker::popup (month, "Pick a date", "w-[212px]", [Elements::icon (shadcn_ui::IconChevronDown, "size-4")], [])
             Error message => expect (message, "a date popup")
             Success picker => dateField (picker, "", "Pick a date")
+
+    dateSpan () =
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
+        label = "Travel dates"
+        match shadcn_ui::DatePicker::range (spec, label, "Pick dates", [])
+            Error message => expect (message, "a date range field")
+            Success picker =>
+                root = Living::numbered (picker, 0)
+                opened = press (root, [], label)
+                first = press (root, opened, "Thursday, December 17th, 2026")
+                both = press (root, first, januaryChoice ())
+                picked = "${label}, Dec 17, 2026 - Jan 18, 2027"
+                expect (visible (root, both, picked), true)
+                closed = press (root, both, picked)
+                expect (length (Living::afloat (Living::shown (closed, root))), 0)
+                reopened = press (root, closed, picked)
+                expect (chosen (root, reopened, "Wednesday, January 6th, 2027"), true)
 
     question (key, required, multiple, freeText, choices, condition) =
         shadcn_ui::QuestionnaireQuestion(key = key, required = required, multiple = multiple, freeText = freeText, choices = choices, condition = condition)
@@ -215,6 +234,7 @@ module FormJourney
         dismissal (shadcn_ui::Before, true)
         dismissal (shadcn_ui::Beyond, false)
         datePicker ()
+        dateSpan ()
         submitted false
         submitted true
         guided ()

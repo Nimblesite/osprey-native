@@ -72,8 +72,9 @@ module CalendarJourney
         expect (selected (root, cleared, today), multiple)
 
     monthSelection multiple =
+        selection = if multiple => shadcn_ui::MultipleDays else shadcn_ui::SingleDay
         date = civil (2026, 12, 17)
-        one = shadcn_ui::CalendarMonth(year = date.year, month = date.month, first = shadcn_ui::CalendarSunday, today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], fixedWeeks = false, weekNumbers = false, multiple = multiple)
+        one = shadcn_ui::CalendarMonth(year = date.year, month = date.month, months = 1, first = shadcn_ui::CalendarSunday, today = Some(value = date), selected = [date], unavailable = [civil (2026, 12, 19)], fixedWeeks = false, weekNumbers = false, selection = selection)
         match shadcn_ui::Calendar::month (one, "", [])
             Error message => expect (message, "a selectable month")
             Success calendar => selecting (calendar, multiple)
@@ -99,7 +100,7 @@ module CalendarJourney
         expect (selected (root, again, january), true)
 
     navigation () =
-        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = true)
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 1, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::MultipleDays)
         match shadcn_ui::Calendar::paged (spec, "")
             Error message => expect (message, "a navigable calendar")
             Success calendar => navigated calendar
@@ -112,6 +113,31 @@ module CalendarJourney
         expect (CalendarDates::week (december, shadcn_ui::CalendarMonday) ?: 0, 52)
         expect (CalendarDates::week (civil (2020, 12, 31), shadcn_ui::CalendarFriday) ?: 0, 53)
         expect (CalendarDates::week (civil (2026, 1, 4), shadcn_ui::CalendarSunday) ?: 0, 2)
+
+    crossed (one, from, to, middle) =
+        root = shadcn_ui::Living::numbered (one, 0)
+        expect (byLabel (shadcn_ui::Living::shown ([], root), "December 2026") != None, true)
+        expect (byLabel (shadcn_ui::Living::shown ([], root), "January 2027") != None, true)
+        first = pick (root, [], to)
+        expect (selected (root, first, to), true)
+        expect (selected (root, first, middle), false)
+        interval = pick (root, first, from)
+        expect (selected (root, interval, from), true)
+        expect (selected (root, interval, to), true)
+        expect (selected (root, interval, middle), true)
+        resumed = pick (root, interval, middle)
+        expect (selected (root, resumed, from), false)
+        expect (selected (root, resumed, to), false)
+        expect (selected (root, resumed, middle), true)
+
+    ranges () =
+        from = "Thursday, December 17th, 2026"
+        to = "Sunday, January 17th, 2027"
+        between = "Wednesday, January 6th, 2027"
+        spec = shadcn_ui::CalendarMonth(year = 2026, month = 12, months = 2, first = shadcn_ui::CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = shadcn_ui::DayRange)
+        match shadcn_ui::Calendar::paged (spec, "")
+            Error message => expect (message, "two months for a range")
+            Success calendar => crossed (calendar, from, to, between)
 
     export run () =
         forEachList [1900, 2100, 2200] (\year => checked (year, 28))
@@ -127,3 +153,4 @@ module CalendarJourney
         monthSelection true
         navigation ()
         numberedWeeks ()
+        ranges ()

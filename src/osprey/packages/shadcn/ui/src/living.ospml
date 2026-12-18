@@ -128,12 +128,18 @@ module Living
 
     datePrompt (one : Element) = if one.kind == Said => one else Elements::so (one, TraitDataEmpty, ValTrue)
 
+    namedDate (one, formatted) = match formatted
+        Success words => dated (one, words)
+        Error _ => datePrompt one
+
     dating (states, one : Element) = match one.content
         Some (DateContent home) => match held (states, home)
-            [SelectedDate date] => match Calendar::dateLabel date
-                Success words => dated (one, words)
-                Error _ => datePrompt one
+            [SelectedDate date] => namedDate (one, Calendar::dateLabel date)
+            [CalendarRangeValue interval] => namedDate (one, Calendar::rangeLabel interval)
             _ => datePrompt one
+        Some (RangeContent home date) => match held (states, home)
+            [CalendarRangeValue interval] => Calendar::showRange (one, interval, date)
+            _ => one
         _ => one
 
     questionPart (one : Element, current : QuestionnaireSession, part) = match part
@@ -168,6 +174,10 @@ module Living
             _ => kept.values
         _ => kept.values
 
+    ranged (kept : Kept, choice) = match choice
+        SelectedDate date => Calendar::pickRange (kept.values, date)
+        _ => kept.values
+
     changed (kept : Kept, deed : Deed) =
         has = holding (kept.values, deed.value)
         match deed.move
@@ -176,6 +186,7 @@ module Living
             Flip => if has => [] else [deed.value]
             Clear => []
             ApplyQuestionnaire => answered (kept, deed.value)
+            SelectRange => ranged (kept, deed.value)
 
     done (states, way) = \(memory, deed : Deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
         Some kept => told (memory, kept.key, changed (kept(values = values (memory, kept.key, kept.values)), deed))

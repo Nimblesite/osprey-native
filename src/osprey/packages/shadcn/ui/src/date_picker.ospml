@@ -1,22 +1,22 @@
 // [SHADCN-COMPONENTS] A labelled date field and its calendar popup.
 namespace shadcn_ui
 
-(** A date picker showing one month at a time. *)
+(** Date and range fields with calendar popups. *)
 module DatePicker
     home () = Own(index = 0)
 
     dateContent (one : Element) = one(content = Some(value = DateContent(home = home ())))
 
-    trigger (label, prompt, classes, trailing) =
+    trigger (label, prompt, classes, leading, trailing) =
         hint = Elements::said prompt
         text = Elements::plain (TagSpan, "", [dateContent hint])
-        button = Button::root ([Button::outline ()], listPrepend trailing text)
+        button = Button::root ([Button::outline ()], listConcat leading (listPrepend trailing text))
         Popover::trigger (dateContent (Elements::called (Elements::styled (button, "font-normal ${classes}"), label)))
 
     (** A date field whose popup starts in `spec`. Pass controls to customize how the month is shown.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
     match DatePicker::month (spec, "Date", "Pick a date", [])
         Error message => print message
         Success field => print (listContains field.slots SlotField)
@@ -26,15 +26,14 @@ module DatePicker
     ```
     *)
     export month (spec : CalendarMonth, label, prompt, navigation) =
-        classes = "justify-start data-popup-open:bg-background data-popup-open:text-foreground dark:data-popup-open:bg-input/30"
-        use picker <- andThen (parts (spec, label, prompt, classes, [], navigation))
-        field = Field::root ([], [Field::label [Elements::said label], picker])
-        Success(value = remembered (spec, field))
+        classes = "justify-start data-popup-open:bg-background data-popup-open:text-[#000000] dark:data-popup-open:bg-input/30 dark:data-popup-open:text-foreground"
+        one = spec(selected = listTakeOne spec.selected, selection = SingleDay)
+        field (one, label, prompt, classes, [], navigation)
 
     (** A date popup with a self-describing trigger and optional trailing icon.
     # Examples
     ```osprey
-    spec = CalendarMonth(year = 2026, month = 12, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, multiple = false)
+    spec = CalendarMonth(year = 2026, month = 12, months = 1, first = CalendarSunday, today = None, selected = [], unavailable = [], fixedWeeks = false, weekNumbers = false, selection = SingleDay)
     match DatePicker::popup (spec, "Pick a date", "w-[212px]", [], [])
         Error message => print message
         Success picker => print (length picker.keeps)
@@ -44,16 +43,23 @@ module DatePicker
     ```
     *)
     export popup (spec : CalendarMonth, prompt, classes, trailing, navigation) =
-        use picker <- andThen (parts (spec, "", prompt, classes, trailing, navigation))
-        Success(value = remembered (spec, picker))
+        one = spec(selected = listTakeOne spec.selected, selection = SingleDay)
+        use picker <- andThen (parts (one, "", prompt, classes, [], trailing, navigation))
+        Success(value = remembered (one, picker))
 
-    remembered (spec : CalendarMonth, one) = Elements::keeping (one, home (), mapList (listTakeOne spec.selected, Calendar::dateKey))
+    (** A labelled range field with an optional leading icon. *)
+    export range (spec : CalendarMonth, label, prompt, leading) = field (spec(selection = DayRange), label, prompt, "justify-start px-2.5", leading, [])
 
-    parts (spec : CalendarMonth, label, prompt, classes, trailing, navigation) =
-        single = spec(multiple = false)
-        use calendar <- andThen (if isEmpty navigation => Calendar::pagedBound (single, home (), "") else Calendar::bound (single, home (), "", navigation))
+    remembered (spec : CalendarMonth, one) = Elements::keeping (one, home (), Calendar::initial spec)
+
+    field (spec, label, prompt, classes, leading, navigation) =
+        use picker <- andThen (parts (spec, label, prompt, classes, leading, [], navigation))
+        Success(value = remembered (spec, Field::root ([], [Field::label [Elements::said label], picker])))
+
+    parts (spec : CalendarMonth, label, prompt, classes, leading, trailing, navigation) =
+        use calendar <- andThen (if isEmpty navigation => Calendar::pagedBound (spec, home (), "") else Calendar::bound (spec, home (), "", navigation))
         popup = Popover::aligned (AtStart, "w-auto p-0", [calendar])
-        Success(value = Popover::root [trigger (label, prompt, classes, trailing), popup])
+        Success(value = Popover::root [trigger (label, prompt, classes, leading, trailing), popup])
 
     listTakeOne dates = match dates
         [first, ..._] => [first]

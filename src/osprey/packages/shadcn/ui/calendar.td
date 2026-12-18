@@ -30,15 +30,24 @@ type CalendarCell {
     outside: Bool
 }
 
+union CalendarSelection { SingleDay MultipleDays DayRange }
+
+# The first endpoint and, once the range is complete, the second endpoint.
+type CalendarInterval {
+    start: CalendarDate
+    end: Option<CalendarDate>
+}
+
 # A displayed Gregorian month and which of its dates can be selected.
 type CalendarMonth {
     year: Int
     month: Int
+    months: Int
     first: CalendarWeekday
     today: Option<CalendarDate>
     selected: List<CalendarDate>
     unavailable: List<CalendarDate>
     fixedWeeks: Bool
     weekNumbers: Bool
-    multiple: Bool
+    selection: CalendarSelection
 }

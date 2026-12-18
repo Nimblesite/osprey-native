@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch shadcn_ui::CalendarDate shadcn_ui::CalendarMonth shadcn_ui::QuestionnaireAction shadcn_ui::QuestionnaireSession shadcn_ui::QuestionnaireProjection
+# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch shadcn_ui::CalendarDate shadcn_ui::CalendarMonth shadcn_ui::CalendarInterval shadcn_ui::QuestionnaireAction shadcn_ui::QuestionnaireSession shadcn_ui::QuestionnaireProjection
 # [SHADCN-COMPONENTS] What a component is made of: typed parts with their props and state, and no look of their own. `Dressing` gives them
 # upstream's classes in one style, theme and width.
 
@@ -64,6 +64,7 @@ union Value {
     Typed { text: String }
     SelectedDate { date: CalendarDate }
     CalendarPage { first: CalendarDate }
+    CalendarRangeValue { interval: CalendarInterval }
     QuestionnaireStateValue { session: QuestionnaireSession }
     QuestionnaireActionValue { action: QuestionnaireAction }
 }
@@ -93,6 +94,7 @@ union Move {
     Flip
     Clear
     ApplyQuestionnaire
+    SelectRange
 }
 
 type Deed {
@@ -159,6 +161,7 @@ type Floats {
 union SceneContent {
     MonthContent { month: CalendarMonth, home: Keeper, classes: String, capacity: Int }
     DateContent { home: Keeper }
+    RangeContent { home: Keeper, date: CalendarDate }
     QuestionnaireContent { home: Keeper, projection: QuestionnaireProjection }
 }
 

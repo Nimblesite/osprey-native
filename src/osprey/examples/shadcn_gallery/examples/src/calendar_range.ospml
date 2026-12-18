@@ -1,0 +1,20 @@
+// Upstream's examples/base/calendar-range.tsx [SHADCN-GALLERY-SAME].
+namespace shadcn_examples
+
+import shadcn_ui::Calendar
+import shadcn_ui::CalendarDates
+import shadcn_ui::Elements
+
+(** A calendar with two visible months and a selected range. *)
+module CalendarRange
+    (** The recorded year's January view and its initial range of `days` from `day`. *)
+    export fromJanuary (day, days) =
+        sample = CalendarBasic::example ()
+        use first <- andThen (CalendarDates::date (sample.year, 1, day))
+        use last <- andThen (CalendarDates::after (first, days))
+        Success(value = sample(month = first.month, months = 2, selection = shadcn_ui::DayRange, selected = [first, last]))
+
+    (** What the example shows. *)
+    export view () = match andThen (fromJanuary (12, 30), \month => Calendar::paged (month, "rounded-lg border"))
+        Success calendar => calendar
+        Error message => Elements::said message

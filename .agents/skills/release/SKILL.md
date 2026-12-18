@@ -6,7 +6,7 @@ description: Drives the current branch to a live osprey-native release — one c
 # Release
 
 ```
-captain lock → FREEZE → push + PR → local CI races remote CI → squash merge on green
+/submit-pr (captain, FREEZE, push, PR, race CI to green) → squash merge
    → release-review → regressions? → fix → back to push
                     → clean?      → tag → verify-release
 ```
@@ -17,30 +17,15 @@ captain lock → FREEZE → push + PR → local CI races remote CI → squash me
 
 ## 🛑 Hard rules (broken → fix it at once, keep going, list it in the report)
 
-1. **ONE captain:** whoever holds the TMC lock `release:osprey-native`. ❌ claiming captain by message, ❌ per-branch release locks.
+1. **ONE captain:** whoever holds the TMC lock `captain:osprey-native` (`/submit-pr` step 0). ❌ claiming captain by message, ❌ per-branch release locks.
 2. **ONLY the captain pushes**, to any branch, until the tag is out. Others commit locally and send the SHA. A non-captain push gets reverted and reported to the user.
 3. **FREEZE** until the tag: ❌ features, refactors, migrations, dedup. Only fixes the captain assigns.
-4. **Local CI runs WHILE remote CI runs**, on the same SHA, so failures are fixed before CI reports them.
-5. **❌ reruns.** A flake is a bug: reproduce it, remove the nondeterminism. ❌ `gh run rerun`, "unrelated flake", retry loops.
-6. **[CI-PHASES] first:** a broken phase or over-budget job is fixed before anything else.
+4. **Local CI races remote CI** on the same SHA; ❌ reruns, flakes get fixed (`/submit-pr`).
+5. **[CI-PHASES] first:** a broken phase or over-budget job is fixed before anything else.
 
-## 0. Captain or assist
+## 1. `/submit-pr`
 
-- `lock query release:osprey-native`.
-  - **Held** → not captain. Send the holder "ACK <name>: <uncommitted files or none>"; take only its assignments.
-  - **Free** → `lock acquire` it, reason `<branch> <PR>`, renew every turn. Expired → the next agent takes over with the same branch and PR.
-- Captain broadcasts: "RELEASE[<branch>] captain <name>. FREEZE. Only I push. Commit locally, send SHAs." Agents ACK within 10 minutes; silent ones go in the user report.
-
-## 1. Push, open the PR, race it
-
-1. Captain: clean tree, `git push`, `/submit-pr` (❌ closing keywords; issues close in step 6).
-2. **Immediately**, on that SHA, run every CI job locally (`/ci-prep`): one `make` target per agent, matching one CI job each. Each posts "<target> PASS|FAIL <SHA> <minutes>".
-3. A job whose local time exceeds half its CI `timeout-minutes` is red now: split it.
-4. Local red → assigned agent fixes the **root cause** test-first (`fix-bug`), sends the SHA. The captain batches every fix from the run and pushes **once** (it cancels the doomed run). ❌ one push per fix.
-5. Remote red local missed → `gh run view <id> --log-failed`, fix it, and teach `/ci-prep` or the `make` target to catch it.
-6. A host this machine can't run (Windows, Android): run the nearest equivalent; watch that job first.
-
-❌ skipped or weakened tests, raised thresholds or timeouts, lint `allow`s, `continue-on-error`, new `if:` skips.
+Captaincy, freeze, push, PR and local CI racing remote CI to green. The captain keeps `captain:osprey-native` through step 5.
 
 ## [CI-PHASES] CI shape (global rule)
 
@@ -62,12 +47,12 @@ Hostile review of `main` HEAD against the last tag: every changed file read, eve
 
 ## 4. Loop or tag
 
-- **Regressions:** branch off `main`, fix each with a pinning test, back to step 1. Captain keeps the lock.
-- **Clean on the exact HEAD:** bump from `gh release view --json tagName -q .tagName` (minor for features, patch for fixes), `git tag vX.Y.Z && git push origin vX.Y.Z`. Watch `release.yml` as in step 1.
+- **Regressions:** branch off `main`, fix each with a pinning test, back to step 1.
+- **Clean on the exact HEAD:** bump from `gh release view --json tagName -q .tagName` (minor for features, patch for fixes), `git tag vX.Y.Z && git push origin vX.Y.Z`. Watch `release.yml`; fix reds at the root as in `/submit-pr`.
 
 ## 5. Unlock
 
-Release green → release the lock; broadcast "RELEASE[<branch>] vX.Y.Z live. Pushes open, branch off main."
+Release green → release `captain:osprey-native`; broadcast "RELEASE[<branch>] vX.Y.Z live. Pushes open, branch off main."
 
 ## 6. `verify-release`
 

@@ -17,7 +17,7 @@ one branch → join or set the SHARED deadline on TMC → loop { choose → do �
 
 🛑 **Never stop early, never ask.** A failed item is parked; only the deadline ends the loop.
 🛑 **No full suite before the release.** ❌ `make ci`, `make test` or any whole-repo suite or lint run until `/release` step 1; there it runs once, split across agents, racing remote CI on the pushed SHA. Before that, run only the tests and checks related to your item.
-🛑 **One captain, only it pushes.** The factory captain (holder of `factory:<F>`) is the only pusher during the loop; the release captain (holder of `release:osprey-native`) is the only pusher during the release.
+🛑 **One captain, only it pushes.** The factory captain (holder of `factory:<F>`) is the only pusher during the loop; the holder of `captain:osprey-native` is the only pusher during a PR or release.
 🛑 **Sync is mandatory.** Every factory agent works to the SAME deadline and no one starts the release until all are DONE. TMC is the only source of that truth: ❌ private deadlines, ❌ releasing alone.
 🛑 **Same factory ID only.** A factory is one working tree on one branch, identified by its factory ID `<F>` (step 1). Any agent with a different factory ID, or none, MUST be EXCLUDED from all factory conversation on TMC: never message it about the factory, never read or answer its factory messages, never wait on it, never put it on the roster.
 🛑 **Leave the machine clean.** Watch CPU and memory (`ps -Ao pid,pcpu,rss,etime,command -r | head`): kill your own stray processes (dev servers, watchers, test runners, emulators, hung builds) the moment they're no longer needed. Delete the scratch files, folders and build output you made once you're done with them. ❌ killing or deleting anything another agent owns.
@@ -56,7 +56,7 @@ Each turn:
 2. **Choose:** next unclaimed item in the scope, claimed per [choose-work-item step 4](../choose-work-item/SKILL.md#4-claim); no scope or scope exhausted → `/choose-work-item <mode>`. Mode exhausted → switch modes.
 3. **Do it.** Bugs through `/fix-bug`. Mid-item, run only the item's own test or repro.
 4. **Check once when done:** the tests that cover the code you touched, plus build, format and lint of the touched crate or package. Fix red, rerun only what failed, commit locally. ❌ weakened, skipped or deleted tests.
-5. **Push:** only the factory captain pushes; others send it "FACTORY[<F>] SHA <sha>". The captain pushes committed work between items; a branch push never needs `make ci`. `release:osprey-native` held by anyone → ❌ pushes at all, see [`/release`](../release/SKILL.md) hard rules.
+5. **Push:** only the factory captain pushes; others send it "FACTORY[<F>] SHA <sha>". The captain pushes committed work between items; a branch push never needs `make ci`. `captain:osprey-native` held by another agent → ❌ pushes, see [`/submit-pr`](../submit-pr/SKILL.md).
 6. **Log:** one line in `target/factory/log.md`: item, SHA, `done` or `parked: <why>`.
 7. **Clean up:** kill the processes this item started and delete its temporary files and folders; check `df -h .` and CPU before the next item.
 
@@ -74,9 +74,9 @@ Captain:
 
 4. Wait until every agent in the roster has sent DONE. An agent silent 45 minutes past the deadline: one direct message, then 15 more minutes, then mark it `absent` in the log and proceed without its unpushed work.
 5. Nothing committed by anyone → no release; send the roster "FACTORY[<F>] END no release".
-6. Otherwise run **`/release`** from step 0: acquire `release:osprey-native`. Got it → send the roster "FACTORY[<F>] RELEASE captain <name>", release `factory:<F>`, and drive it to a live, verified release. Held by another agent → you are not captain: tell the roster who is and assist like everyone else. The release is outside the time budget.
+6. Otherwise run **`/release`**; its `/submit-pr` acquires `captain:osprey-native`. Got it → send the roster "FACTORY[<F>] RELEASE captain <name>", release `factory:<F>`, and drive it to a live, verified release. Held by another agent → you are not captain: tell the roster who is and assist like everyone else. The release is outside the time budget.
 
-Everyone else: stay registered and follow [`/release`](../release/SKILL.md) as non-captains: ACK the captain, run the local CI job it assigns on the pushed SHA, fix only what it assigns. ❌ pushes, ❌ new items.
+Everyone else: stay registered and follow [`/submit-pr`](../submit-pr/SKILL.md) as non-captains: ACK the captain, run the local CI job it assigns on the pushed SHA, fix only what it assigns. ❌ pushes, ❌ new items.
 
 ## Report
 

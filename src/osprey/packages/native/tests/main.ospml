@@ -29,6 +29,7 @@ type Ranked =
     rank : int
 // [UI-COMPONENTS-MATH]: each layout variant preserves its semantic children.
 mathCase (layout, encoded) = { layout = layout, encoded = encoded }
+scriptMath (kind, layout) = mathCase (layout, "{\"kind\":\"${kind}\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}")
 
 mathSamples () =
     x = ui::Sym "x"
@@ -37,8 +38,8 @@ mathSamples () =
     mathCase (x, "{\"kind\":\"sym\",\"text\":\"x\"}"),
     mathCase (two, "{\"kind\":\"num\",\"text\":\"2\"}"),
     mathCase (ui::Seq [], "{\"kind\":\"seq\",\"items\":[]}"),
-    mathCase (ui::Sup x two, "{\"kind\":\"sup\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}"),
-    mathCase (ui::Sub x two, "{\"kind\":\"sub\",\"base\":{\"kind\":\"sym\",\"text\":\"x\"},\"script\":{\"kind\":\"num\",\"text\":\"2\"}}"),
+    scriptMath ("sup", ui::Sup x two),
+    scriptMath ("sub", ui::Sub x two),
     mathCase (ui::Frac two x, "{\"kind\":\"frac\",\"top\":{\"kind\":\"num\",\"text\":\"2\"},\"bottom\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
     mathCase (ui::Root x, "{\"kind\":\"root\",\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
     mathCase (ui::Binder "∀" [x] x, "{\"kind\":\"binder\",\"symbol\":\"∀\",\"names\":[{\"kind\":\"sym\",\"text\":\"x\"}],\"body\":{\"kind\":\"sym\",\"text\":\"x\"}}"),
@@ -67,6 +68,7 @@ ui::Picker(label = "P", choices = [Ui::choice ("a", "A")], selected = "a", bind 
 
 // `walked` binds exactly `count` controls.
 binds (walked, count) = expect (length walked.walkBound, count)
+nodeBinds (node, count) = binds (drawnOf node, count)
 
 // Every binding in `inputs` reaches `node`'s controls in the walk's order, ordinal by ordinal.
 delivers (node, inputs) = expect (foldList (inputs, 0, \(at, input) =>
@@ -95,16 +97,18 @@ hears (sceneOf probe::Load, "", "A scene control was sent a value of the wrong k
 ]
 
 // The value kinds that carry words, each beside the message those words route.
+hearsLoad (binding, words, kind, value) = hears (binding, words, "${kind} load:${value}")
+
 saidValueCases () = [
 hears (tapOf probe::Load, "ignored", "tap load"),
-hears (flagOf probe::Load, "true", "flag load:true"),
-hears (flagOf probe::Load, "yes", "flag load:false"),
-hears (choiceOf probe::Load, "b", "text load:b"),
+hearsLoad (flagOf probe::Load, "true", "flag", "true"),
+hearsLoad (flagOf probe::Load, "yes", "flag", "false"),
+hearsLoad (choiceOf probe::Load, "b", "text", "b"),
 hears (textOf probe::Typed, "Zoë", "text typed:Zoë"),
-hears (sizeOf probe::Load, "junk", "integer load:${Splitters::least}"),
-hears (sizeOf probe::Load, "99999", "integer load:${Splitters::most}"),
-hears (placeOf probe::Load, "-4", "integer load:0"),
-hears (placeOf probe::Load, "12", "integer load:12"),
+hearsLoad (sizeOf probe::Load, "junk", "integer", "${Splitters::least}"),
+hearsLoad (sizeOf probe::Load, "99999", "integer", "${Splitters::most}"),
+hearsLoad (placeOf probe::Load, "-4", "integer", "0"),
+hearsLoad (placeOf probe::Load, "12", "integer", "12"),
 ]
 
 // `held` reports no problem.
@@ -167,7 +171,7 @@ walkedWords held = join (mapList ((Probes::seen held).walkRows, \r => r.placedWo
 // [UI-COMPONENTS]: a disclosure binds before the controls it reveals.
 revealed () = Ui::layer [Ui::disclosure ("Limits", true, probe::Load, [Ui::label ("Scope", "info"), ui::Spacer, Ui::button ("Go", "play", probe::Increment)]), Ui::slot "alert"]
 test ("a disclosure takes its ordinal before the controls it reveals", \() => ui::Runtime::checked (\() =>
-    binds (drawnOf (revealed ()), 2)
+    nodeBinds (revealed (), 2)
     expectChild (revealed (), 0, "{kind=\"disclosure\",title=\"Limits\",expanded=?true,event=#0,children=[{kind=\"label\",label=\"Scope\",symbol=\"info\"},{kind=\"spacer\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}")
     delivers (revealed (), [flagOf probe::Load, tapOf probe::Increment])))
 test ("a screen's toolbar controls take ordinals before its children", \() => ui::Runtime::checked (\() =>
@@ -182,9 +186,9 @@ test ("an aside's pane takes ordinals before its column and rows keep their symb
 // [UI-COMPONENTS-SPLITTER]: the splitter between an aside's pane and its column carries the
 // column's width and limits, and binds in walking order: after the pane's controls, before the column's.
 test ("an aside's splitter carries the column width and its limits and binds after both columns", \() => ui::Runtime::checked (\() =>
-    binds (drawnOf (inspected ()), 3)
+    nodeBinds (inspected (), 3)
     members = membersOf (inspected ())
-    expectCounts (members, [intEntry ("width", 420), { name = "least", value = Splitters::least }, { name = "most", value = Splitters::most }, { name = "keep", value = Splitters::keep }])
+    expectCounts (members, [intEntry ("width", 420), intEntry ("least", Splitters::least), intEntry ("most", Splitters::most), intEntry ("keep", Splitters::keep)])
     expect (Splitters::least, 260)
     expect (Splitters::most, 640)
     expect (Splitters::keep, 340)
@@ -214,12 +218,12 @@ test ("a link carries its label and web address and takes no ordinal", \() => ui
     binds (drawnOf paged, 1)
     delivers (paged, [tapOf probe::Increment])))
 test ("controls take depth-first ordinals in drawing order", \() => ui::Runtime::checked (\() =>
-    binds (drawnOf (tree ()), 3)))
+    nodeBinds (tree (), 3)))
 // How many rows of `held`'s frame carry the words `key`: the frame's own count of a region's records.
 countRows (held, key) = length (filterList ((Probes::seen held).walkRows, \row => row.placedWords == key))
 
 test ("an encoded region decodes with its components and text intact", \() => ui::Runtime::checked (\() =>
-    binds (drawnOf (tree ()), 3)
+    nodeBinds (tree (), 3)
     expectTold ((tree ()), "{kind=\"stack\",axis=\"vertical\",children=[{kind=\"text\",text=\"Title \"quoted\"\n\",role=\"body\",tone=\"primary\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0},{kind=\"section\",title=\"S\",footer=\"\",children=[{kind=\"field\",label=\"Q\",value=\"\",prompt=\"\",secure=?false,multiline=?false,commit=\"submit\",event=#1}]},{kind=\"picker\",label=\"P\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#2}]}")))
 test ("a control carries the ordinal of its binding", \() => ui::Runtime::checked (\() =>
     children = memberItems (membersOf (tree ()), "children")
@@ -384,7 +388,7 @@ ui::Tabs(tabs = [Ui::tab ("one", "One", "1.circle", Ui::button ("Go", "play", pr
 ui::Segments(tones = [ui::Good, ui::Danger], label = "2 states"),
 ]
 test ("tabs carry their pages and bind after the pages' controls, and segments carry their tones", \() => ui::Runtime::checked (\() =>
-    binds (drawnOf (tabbed ()), 2)
+    nodeBinds (tabbed (), 2)
     // The chosen tab's page control binds first; the tabs' choice binds after every page's controls.
     expectChild (tabbed (), 0, "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"text\",text=\"Second\",role=\"caption\",tone=\"secondary\"}}],event=#1}")
     delivers (tabbed (), [tapOf probe::Increment, choiceOf probe::Load])
@@ -550,11 +554,9 @@ test ("presentation frames explicitly disable viewport sizing by default", \() =
     binds (drawnOf framed, 1)
     // A plain frame tells no authored size, and its style record says why: no viewport sizing, scrolling or selection group.
     styleMembers = insideTold (memberTold (membersOf framed, "style"))
-    expect (memberCount (styleMembers, "width", 1), 0)
-    expect (memberCount (styleMembers, "height", 1), 0)
+    forEachList (["width", "height"], \k => expect (memberCount (styleMembers, k, 1), 0))
     expect (memberCount (styleMembers, "viewportHeightInset", 0), 0 - 1)
-    expect (memberFlag (styleMembers, "scrollY", true), false)
-    expect (memberFlag (styleMembers, "selectionGroup", true), false)))
+    forEachList (["scrollY", "selectionGroup"], \k => expect (memberFlag (styleMembers, k, true), false))))
 
 test ("presentation frames preserve exact dimensions and inner control provenance", \() => ui::Runtime::checked (\() =>
     base = Frames::plain
@@ -732,8 +734,12 @@ stroking (ordinal, at) = journeyPlaced (Hosting::stroke, ordinal, 3.0, at, false
 
 journeyStep (held, touch) = Views::shared (\() => Hosting::event (held, journeyProgram (), touch))
 
+journeyAct (held, kind, ordinal, words, down) = journeyStep (held, journeyAt (kind, ordinal, words, down))
+
 // Why the shared frame refuses `touch` on `held`.
 refusedBy (held, touch) = (journeyStep (held, touch)).surfaceProblem
+
+expectRefusedAt (held, kind, ordinal, words, down, reason) = expect (refusedBy (held, journeyAt (kind, ordinal, words, down)), reason)
 
 heardAll held = join held.surfaceSession.sessionStore "|"
 
@@ -759,40 +765,40 @@ journeyCase () =
     expect (Hosting::answer empty, 1)
     expect (refusedBy (pointed, stroking (go, 78.0)), "A non-board control was sent a value of the wrong kind")
     // A lasso arrives as the strokes it encloses, then its close.
-    enclosed = journeyStep (journeyStep (stroked, journeyAt (Hosting::enclose, 0, "", false)), journeyAt (Hosting::enclose, 2, "", false))
+    enclosed = journeyAct (journeyAct (stroked, Hosting::enclose, 0, "", false), Hosting::enclose, 2, "", false)
     expect (join (mapList (enclosed.surfaceEnclosed, \i => "${i}")) ",", "0,2")
-    lassoed = journeyStep (enclosed, journeyAt (Hosting::lasso, lasso, "", false))
+    lassoed = journeyAct (enclosed, Hosting::lasso, lasso, "", false)
     expect (heardAll lassoed, "stroke increment:2/3/77|lasso typed:0,2")
     expect (length lassoed.surfaceEnclosed, 0)
-    expect (refusedBy (enclosed, journeyAt (Hosting::lasso, board, "", false)), "A non-lasso control was sent a value of the wrong kind")
+    expectRefusedAt (enclosed, Hosting::lasso, board, "", false, "A non-lasso control was sent a value of the wrong kind")
     unknownControl = "Unknown control 40"
-    expect (refusedBy (enclosed, journeyAt (Hosting::lasso, 40, "", false)), unknownControl)
+    expectRefusedAt (enclosed, Hosting::lasso, 40, "", false, unknownControl)
     expect (refusedBy (pointed, journeyPlaced (Hosting::stroke, 40, 3.0, 1.0, false)), unknownControl)
     // The scene takes keys, the pointer, context clicks and its measured size; a number that is not finite is refused.
-    keyed = journeyStep (lassoed, journeyAt (Hosting::key, scene, "space", true))
+    keyed = journeyAct (lassoed, Hosting::key, scene, "space", true)
     pressedScene = journeyStep (keyed, journeyPlaced (Hosting::pointer, scene, 5.0, 5.0, true))
     contexted = journeyStep (pressedScene, journeyPlaced (12, scene, 6.0, 7.0, false))
     measured = journeyStep (contexted, journeyPlaced (Hosting::viewed, scene, 40.0, 20.0, false))
     expect (heardAll measured, "stroke increment:2/3/77|lasso typed:0,2|controlled|controlled|controlled|controlled")
     // Words typed over a scene arrive whole, whatever the keyboard or input method made them from; only a scene takes them.
-    written = journeyStep (measured, journeyAt (Hosting::written, scene, "Ada, É!", true))
+    written = journeyAct (measured, Hosting::written, scene, "Ada, É!", true)
     expect (heardAll written, "${heardAll measured}|text load:Ada, É!")
-    expect (refusedBy (measured, journeyAt (Hosting::written, board, "a", true)), "A non-scene control was sent a value of the wrong kind")
-    expect (refusedBy (measured, journeyAt (Hosting::written, 40, "a", true)), unknownControl)
+    expectRefusedAt (measured, Hosting::written, board, "a", true, "A non-scene control was sent a value of the wrong kind")
+    expectRefusedAt (measured, Hosting::written, 40, "a", true, unknownControl)
     blown = journeyStep (measured, journeyPlaced (Hosting::pointer, scene, exp 1000.0, 0.0, false))
     expect (blown.surfaceProblem, "A scene was sent a number that is not finite")
     // Completions, phases and frames reach `update`; an unknown kind and a negative frame are refused.
     done = journeyStep (measured, journeyTouch (Hosting::completed, 0, "job:1", "result", 0.0, 0.0, true))
-    phased = journeyStep (done, journeyAt (Hosting::phase, 0, "active", false))
+    phased = journeyAct (done, Hosting::phase, 0, "active", false)
     framed = journeyStep (phased, journeyPlaced (Hosting::frame, 0, 0.016, 0.0, false))
     expect (heardAll framed, "stroke increment:2/3/77|lasso typed:0,2|controlled|controlled|controlled|controlled|completed job:1|phase active|frame")
-    expect (refusedBy (framed, journeyAt (42, 0, "", false)), "Unknown event kind 42")
+    expectRefusedAt (framed, 42, 0, "", false, "Unknown event kind 42")
     expect (refusedBy (framed, journeyPlaced (Hosting::frame, 0, 0.0 - 1.0, 0.0, false)), invalidFrameElapsedTime)
     // A change of appearance redraws dark and delivers nothing; the button still taps.
-    dark = journeyStep (framed, journeyAt (Hosting::appearance, 0, "", true))
+    dark = journeyAct (framed, Hosting::appearance, 0, "", true)
     expect (dark.surfaceDark, true)
     expect (heardAll dark, heardAll framed)
-    tapped = journeyStep (dark, journeyAt (Hosting::control, go, "", false))
+    tapped = journeyAct (dark, Hosting::control, go, "", false)
     expect (length tapped.surfaceSession.sessionStore, 10)
     // Every scene row the frame was sent, as a reader reads them: marker, atlas, two shapes and the five elements' roles.
     drawn = Surfaces::seen (tapped, journeyProgram ())
@@ -811,10 +817,9 @@ journeyCase () =
     // Every symbol has its own name.
     expect (join (mapList ([ui::Clock, ui::Person, ui::Cursor, ui::Chevron, ui::Send, ui::Terminal, ui::Edit, ui::Panel, ui::Sparkle], \symbol => Symbols::name symbol)) ",", "clock,person,cursor,chevron,send,terminal,edit,panel,sparkle")
 
-test ("a board, its lasso and an accessible scene take every typed host event through the shared frame", \() => ui::Runtime::checked (\() => journeyCase ()))
-
-test ("the probe conformance fixture regenerates identical frames across every boundary step", \() => ui::Runtime::checked (\() => conformanceCase ()))
-
-test ("boundary extras cover launch arguments, context clicks, lettering rows, assign levers and phrases", \() => ui::Runtime::checked (\() => boundaryExtrasCase ()))
-
-test ("policy-aware process runs and native binary PCM audio helpers build exact host-call rows", \() => ui::Runtime::checked (\() => AdditionCases::hostAudioAndPolicyRequestsCase ()))
+guardedCases [
+{ name = "a board, its lasso and an accessible scene take every typed host event through the shared frame", work = journeyCase },
+{ name = "the probe conformance fixture regenerates identical frames across every boundary step", work = conformanceCase },
+{ name = "boundary extras cover launch arguments, context clicks, lettering rows, assign levers and phrases", work = boundaryExtrasCase },
+{ name = "policy-aware process runs and native binary PCM audio helpers build exact host-call rows", work = AdditionCases::hostAudioAndPolicyRequestsCase },
+]

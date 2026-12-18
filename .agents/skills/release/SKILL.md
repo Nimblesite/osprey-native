@@ -22,7 +22,7 @@ captain lock → FREEZE → push + PR → local CI races remote CI → squash me
 3. **FREEZE** until the tag: ❌ features, refactors, migrations, dedup. Only fixes the captain assigns.
 4. **Local CI runs WHILE remote CI runs**, on the same SHA, so failures are fixed before CI reports them.
 5. **❌ reruns.** A flake is a bug: reproduce it, remove the nondeterminism. ❌ `gh run rerun`, "unrelated flake", retry loops.
-6. **[CI-PHASES] first.** A mixed or missing phase, or a job over budget, is fixed before anything else.
+6. **[CI-PHASES] first:** a broken phase or over-budget job is fixed before anything else.
 
 ## 0. Captain or assist
 
@@ -85,5 +85,5 @@ You own every line.
 ## Rules
 
 - One branch, one worktree. Commit every step; only the captain pushes.
-- Never kill a VS Code process.
+- ❌ kill VS Code processes.
 - Report: captain, PR, pushes (count, why), merge commit, review verdict, tag, release URL, issues verified.

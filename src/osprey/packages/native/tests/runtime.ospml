@@ -27,6 +27,20 @@ expectRead (read, fields) = forEachList (fields, \field => expect (read field.na
 expectVia (read, doc, fields) = expectRead (\name => read (doc, name), fields)
 expectPresence (doc, fields) = expectVia (Doc::has, doc, fields)
 
+tapOf (action : probe::Act) = ui::Tap(action = action)
+flagOf (action : probe::Act) = ui::FlagInput(action = action)
+choiceOf (action : probe::Act) = ui::ChoiceInput(action = action)
+textOf (action : probe::Act) = ui::TextInput(action = action)
+sizeOf (action : probe::Act) = ui::SizeInput(action = action)
+placeOf (action : probe::Act) = ui::PlaceInput(action = action)
+strokeOf (action : probe::Act) = ui::StrokeInput(action = action)
+lassoOf (action : probe::Act) = ui::LassoInput(action = action)
+sceneOf (action : probe::Act) = ui::SceneInput(action = action)
+flagEntry (name : string, value : bool) = { name = name, value = value }
+intEntry (name : string, value : int) = { name = name, value = value }
+realEntry (name : string, value : float) = { name = name, value = value }
+textEntry (name : string, value : string) = { name = name, value = value }
+
 tallied () = (perform Signal<probe::Tally>.read ()).tally
 
 memoed () = (perform Signal<probe::Memo>.read ()).memo

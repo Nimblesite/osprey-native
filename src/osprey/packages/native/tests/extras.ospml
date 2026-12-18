@@ -115,7 +115,7 @@ module Extras
         ]
         binds (drawnOf paged, 4)
         expectChild (paged, 0, "{kind=\"tabs\",selected=\"three\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"First\",symbol=\"\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"picker\",label=\"Pick\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#1}},{key=\"three\",label=\"Three\",symbol=\"3.circle\",child={kind=\"toggle\",label=\"On\",on=?false,event=#2}}],event=#3}")
-        delivers (paged, [ui::Tap(action = probe::Increment), ui::ChoiceInput(action = probe::Load), ui::FlagInput(action = probe::Typed), ui::ChoiceInput(action = probe::Load)])
+        delivers (paged, [tapOf probe::Increment, choiceOf probe::Load, flagOf probe::Typed, choiceOf probe::Load])
 
     (** "inline text retains mathematical emphasis and semantic source colours without bindings (extra: explicit emphasis tells under its own name)". *)
     export inlineEmphasis () =
@@ -194,7 +194,7 @@ module Extras
         noted = Machines::put (fresh, "caption", Values::text "Typed")
         expect (Machines::text (noted, "caption"), "Typed")
         levelled = Machines::put (noted, "level", Values::number 0.75)
-        expectVia (Machines::number, levelled, [{ name = "level", value = 0.75 }, { name = "caption", value = 0.0 }])
+        expectVia (Machines::number, levelled, [realEntry ("level", 0.75), realEntry ("caption", 0.0)])
         chosen = Machines::put (levelled, "selected", Values::text "three")
         expect (Machines::text (chosen, "selected"), "three")
         expect (Machines::textual (chosen, "level"), false)
@@ -221,7 +221,7 @@ module Extras
         connecting = realFire (playerReady (realSkinned (playerMachine (), "midnight"), "Demo track"), "play")
         expect (length (Machines::requests connecting) > 0, true)
         fed = playerPlaying (connecting, 25.0, 100.0)
-        expectVia (nativeShows, fed, [{ name = "00:25", value = true }, { name = "01:40", value = true }])
+        expectVia (nativeShows, fed, [flagEntry ("00:25", true), flagEntry ("01:40", true)])
         expect (nativeLetters (realSkinned (fed, "sherbet"), "00:25"), true)
         forEachList (["sherbet", "midnight", "poolside"], \skin => skinCarries (fed, skin)))
 

@@ -87,22 +87,22 @@ hears (binding, words, expected) = { binding = binding, words = words, expected 
 
 // The value kinds that accept no words, each beside the refusal it names; a lasso is sent `lassoWords`.
 wrongKindCases lassoWords = [
-hears (ui::StrokeInput(action = probe::Load), "1,2", "A board control was sent a value of the wrong kind"),
-hears (ui::LassoInput(action = probe::Load), lassoWords, "A lasso control was sent a value of the wrong kind"),
-hears (ui::SceneInput(action = probe::Load), "", "A scene control was sent a value of the wrong kind"),
+hears (strokeOf probe::Load, "1,2", "A board control was sent a value of the wrong kind"),
+hears (lassoOf probe::Load, lassoWords, "A lasso control was sent a value of the wrong kind"),
+hears (sceneOf probe::Load, "", "A scene control was sent a value of the wrong kind"),
 ]
 
 // The value kinds that carry words, each beside the message those words route.
 saidValueCases () = [
-hears (ui::Tap(action = probe::Load), "ignored", "tap load"),
-hears (ui::FlagInput(action = probe::Load), "true", "flag load:true"),
-hears (ui::FlagInput(action = probe::Load), "yes", "flag load:false"),
-hears (ui::ChoiceInput(action = probe::Load), "b", "text load:b"),
-hears (ui::TextInput(action = probe::Typed), "Zoë", "text typed:Zoë"),
-hears (ui::SizeInput(action = probe::Load), "junk", "integer load:${Splitters::least}"),
-hears (ui::SizeInput(action = probe::Load), "99999", "integer load:${Splitters::most}"),
-hears (ui::PlaceInput(action = probe::Load), "-4", "integer load:0"),
-hears (ui::PlaceInput(action = probe::Load), "12", "integer load:12"),
+hears (tapOf probe::Load, "ignored", "tap load"),
+hears (flagOf probe::Load, "true", "flag load:true"),
+hears (flagOf probe::Load, "yes", "flag load:false"),
+hears (choiceOf probe::Load, "b", "text load:b"),
+hears (textOf probe::Typed, "Zoë", "text typed:Zoë"),
+hears (sizeOf probe::Load, "junk", "integer load:${Splitters::least}"),
+hears (sizeOf probe::Load, "99999", "integer load:${Splitters::most}"),
+hears (placeOf probe::Load, "-4", "integer load:0"),
+hears (placeOf probe::Load, "12", "integer load:12"),
 ]
 
 // `held` reports no problem.
@@ -167,22 +167,22 @@ revealed () = Ui::layer [Ui::disclosure ("Limits", true, probe::Load, [Ui::label
 test ("a disclosure takes its ordinal before the controls it reveals", \() => ui::Runtime::checked (\() =>
     binds (drawnOf (revealed ()), 2)
     expectChild (revealed (), 0, "{kind=\"disclosure\",title=\"Limits\",expanded=?true,event=#0,children=[{kind=\"label\",label=\"Scope\",symbol=\"info\"},{kind=\"spacer\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}")
-    delivers (revealed (), [ui::FlagInput(action = probe::Load), ui::Tap(action = probe::Increment)])))
+    delivers (revealed (), [flagOf probe::Load, tapOf probe::Increment])))
 test ("a screen's toolbar controls take ordinals before its children", \() => ui::Runtime::checked (\() =>
     // The toolbar's field binds first; the child's button second.
-    checked (Ui::screen ("T", "", [Ui::field ("F", "", "p", probe::Typed)], [Ui::button ("Go", "play", probe::Increment)]), 2, "{kind=\"screen\",title=\"T\",subtitle=\"\",toolbar=[{kind=\"field\",label=\"F\",value=\"\",prompt=\"p\",secure=?false,multiline=?false,commit=\"edit\",event=#0}],children=[{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}", [ui::TextInput(action = probe::Typed), ui::Tap(action = probe::Increment)])))
+    checked (Ui::screen ("T", "", [Ui::field ("F", "", "p", probe::Typed)], [Ui::button ("Go", "play", probe::Increment)]), 2, "{kind=\"screen\",title=\"T\",subtitle=\"\",toolbar=[{kind=\"field\",label=\"F\",value=\"\",prompt=\"p\",secure=?false,multiline=?false,commit=\"edit\",event=#0}],children=[{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]}", [textOf probe::Typed, tapOf probe::Increment])))
 // [UI-COMPONENTS]: an aside's pane takes ordinals before its column; rows carry their symbol and group.
 inspected () = Ui::aside (Ui::rows ([Ui::entry ("a", "star", "Recent", Ui::text "A")], "a", probe::Load), ui::Trailing, Ui::column [Ui::icon "info", ui::Divider, Ui::button ("Go", "play", probe::Increment)], 420, probe::Typed)
 
 test ("an aside's pane takes ordinals before its column and rows keep their symbol and group", \() => ui::Runtime::checked (\() =>
     // The row's selection binds first and the column's button second; the splitter binds after both columns.
-    checked (inspected (), 3, "{kind=\"aside\",side=\"trailing\",pane={kind=\"rows\",selected=\"a\",rows=[{key=\"a\",symbol=\"star\",group=\"Recent\",child={kind=\"text\",text=\"A\",role=\"body\",tone=\"primary\"}}],event=#0},aside={kind=\"stack\",axis=\"vertical\",children=[{kind=\"icon\",symbol=\"info\"},{kind=\"divider\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]},width=#420,least=#260,most=#640,keep=#340,event=#2}", [ui::ChoiceInput(action = probe::Load), ui::Tap(action = probe::Increment), ui::SizeInput(action = probe::Typed)])))
+    checked (inspected (), 3, "{kind=\"aside\",side=\"trailing\",pane={kind=\"rows\",selected=\"a\",rows=[{key=\"a\",symbol=\"star\",group=\"Recent\",child={kind=\"text\",text=\"A\",role=\"body\",tone=\"primary\"}}],event=#0},aside={kind=\"stack\",axis=\"vertical\",children=[{kind=\"icon\",symbol=\"info\"},{kind=\"divider\"},{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#1}]},width=#420,least=#260,most=#640,keep=#340,event=#2}", [choiceOf probe::Load, tapOf probe::Increment, sizeOf probe::Typed])))
 // [UI-COMPONENTS-SPLITTER]: the splitter between an aside's pane and its column carries the
 // column's width and limits, and binds in walking order: after the pane's controls, before the column's.
 test ("an aside's splitter carries the column width and its limits and binds after both columns", \() => ui::Runtime::checked (\() =>
     binds (drawnOf (inspected ()), 3)
     members = membersOf (inspected ())
-    expectCounts (members, [{ name = "width", value = 420 }, { name = "least", value = Splitters::least }, { name = "most", value = Splitters::most }, { name = "keep", value = Splitters::keep }])
+    expectCounts (members, [intEntry ("width", 420), { name = "least", value = Splitters::least }, { name = "most", value = Splitters::most }, { name = "keep", value = Splitters::keep }])
     expect (Splitters::least, 260)
     expect (Splitters::most, 640)
     expect (Splitters::keep, 340)
@@ -192,7 +192,7 @@ test ("an aside's splitter carries the column width and its limits and binds aft
     expect (eventOf (childTold (memberTold (members, "aside"), 2)), 1)))
 
 resized value =
-    delivered = match Surfaces::told (ui::SizeInput(action = probe::Typed), value)
+    delivered = match Surfaces::told (sizeOf probe::Typed, value)
         Success message => message
         Error _ => ui::Act(act = probe::Load)
     routed delivered
@@ -210,7 +210,7 @@ test ("a link carries its label and web address and takes no ordinal", \() => ui
     paged = Ui::column [Ui::link ("Osprey guide", "https://example.test/guide"), Ui::button ("Go", "play", probe::Increment)]
     expect (spelled (childTold (toldOf paged, 0)), "{kind=\"link\",label=\"Osprey guide\",url=\"https://example.test/guide\"}")
     binds (drawnOf paged, 1)
-    delivers (paged, [ui::Tap(action = probe::Increment)])))
+    delivers (paged, [tapOf probe::Increment])))
 test ("controls take depth-first ordinals in drawing order", \() => ui::Runtime::checked (\() =>
     binds (drawnOf (tree ()), 3)))
 // How many rows of `held`'s frame carry the words `key`: the frame's own count of a region's records.
@@ -227,7 +227,7 @@ test ("a control carries the ordinal of its binding", \() => ui::Runtime::checke
     sectionField = childTold (toldAt (children, 2), 0)
     expect (eventOf sectionField, 1)
     expect (eventOf (toldAt (children, 3)), 2)
-    delivers (tree (), [ui::Tap(action = probe::Increment), ui::TextInput(action = probe::Typed), ui::ChoiceInput(action = probe::Load)])))
+    delivers (tree (), [tapOf probe::Increment, textOf probe::Typed, choiceOf probe::Load])))
 test ("start sends every region once with the theme", \() => ui::Runtime::checked (\() =>
     first = Probes::started ()
     surfaceBinds (first, 5)
@@ -385,7 +385,7 @@ test ("tabs carry their pages and bind after the pages' controls, and segments c
     binds (drawnOf (tabbed ()), 2)
     // The chosen tab's page control binds first; the tabs' choice binds after every page's controls.
     expectChild (tabbed (), 0, "{kind=\"tabs\",selected=\"two\",tabs=[{key=\"one\",label=\"One\",symbol=\"1.circle\",child={kind=\"button\",label=\"Go\",symbol=\"play\",role=\"plain\",enabled=?true,event=#0}},{key=\"two\",label=\"Two\",symbol=\"2.circle\",child={kind=\"text\",text=\"Second\",role=\"caption\",tone=\"secondary\"}}],event=#1}")
-    delivers (tabbed (), [ui::Tap(action = probe::Increment), ui::ChoiceInput(action = probe::Load)])
+    delivers (tabbed (), [tapOf probe::Increment, choiceOf probe::Load])
     expectChild (tabbed (), 1, "{kind=\"segments\",tones=[\"good\",\"danger\"],label=\"2 states\"}")))
 // [UI-COMPONENTS]: every constructor tells as the component it names, with its role, tone, axis and enabled state.
 built () = Ui::split [Ui::row [Ui::styled ("H", ui::Heading, ui::Accent), Ui::pair ("Label", "Value"), Ui::badge ("Partial", "info", ui::Caution), Ui::empty ("inbox", "Nothing", "Why"), Ui::action ("Stop", "stop", ui::Destructive, false, probe::Load), Ui::toggle ("AI", true, probe::Typed), Ui::picker ("Model", [Ui::choice ("a", "A")], "a", probe::Load), Ui::rows ([Ui::item ("k", Ui::text "cell")], "k", probe::Load)]]
@@ -406,7 +406,7 @@ test ("every constructor encodes as the component it names", \() => ui::Runtime:
     expect (spelled (toldAt (parts, 5)), "{kind=\"toggle\",label=\"AI\",on=?true,event=#1}")
     expect (spelled (toldAt (parts, 6)), "{kind=\"picker\",label=\"Model\",choices=[{key=\"a\",label=\"A\"}],selected=\"a\",event=#2}")
     expect (spelled (toldAt (parts, 7)), "{kind=\"rows\",selected=\"k\",rows=[{key=\"k\",symbol=\"\",group=\"\",child={kind=\"text\",text=\"cell\",role=\"body\",tone=\"primary\"}}],event=#3}")
-    delivers (builtTree, [ui::Tap(action = probe::Load), ui::FlagInput(action = probe::Typed), ui::ChoiceInput(action = probe::Load), ui::ChoiceInput(action = probe::Load)])))
+    delivers (builtTree, [tapOf probe::Load, flagOf probe::Typed, choiceOf probe::Load, choiceOf probe::Load])))
 
 // [UI-EFFECTS]: a run and an HTTP request send their bounds, headers and the slices their output lands in.
 runRequest plist = Requests::ask ("ps", ui::Run(executable = "/bin/ps", arguments = ["-axo", "pid="], timeout = 10000, outputLimit = 8000000, plist = plist, runSlice = "work/run"))
@@ -434,7 +434,7 @@ nightNamed key = tokenNamed (key, \token => token.tokenDark)
 // [UI-SIGNALS] [UI-THEME]: documents, lists and themes read totally, and a host-held slice counts as changed only when written.
 test ("documents, lists, themes and slice writes are read totally", \() => ui::Runtime::checked (\() =>
     doc = Doc::parse "{\"a\":1,\"b\":null}"
-    expectPresence (doc, [{ name = "b", value = true }, { name = "c", value = false }])
+    expectPresence (doc, [flagEntry ("b", true), flagEntry ("c", false)])
     expect (length (Doc::members doc), 2)
     expect (length (Doc::members JsonNull), 0)
     expect (Lists::all ([2, 4], \n => n > 1), true)
@@ -497,7 +497,7 @@ test ("host capabilities preserve namespace operation arguments and bounds", \()
     expectHostCall (ui::HostCall(hostNamespace = "vscode", hostOperation = "workspace.snapshot", hostArguments = [ui::Header(headerName = "workspace", headerValue = "file:///app")], hostTimeout = 1000, hostLimit = 4096, hostSlice = "workspace"), "host:1", "0/11/host:1;1/0/vscode;2/0/workspace.snapshot;3/0/workspace;3/0/file:///app;4/1000/;5/4096/;6/0/workspace")))
 // [UI-COMPONENTS-CONTEXT-MENU]: menu commands use the same issued bindings.
 test ("context menus bind actions after their content controls", \() => ui::Runtime::checked (\() =>
-    checked (Ui::contextMenu (Ui::button ("Select", "package", probe::Increment), [Ui::button ("Remove", "delete", probe::Load)]), 2, "{kind=\"context-menu\",body={kind=\"button\",label=\"Select\",symbol=\"package\",role=\"plain\",enabled=?true,event=#0},items=[{kind=\"button\",label=\"Remove\",symbol=\"delete\",role=\"plain\",enabled=?true,event=#1}]}", [ui::Tap(action = probe::Increment), ui::Tap(action = probe::Load)])))
+    checked (Ui::contextMenu (Ui::button ("Select", "package", probe::Increment), [Ui::button ("Remove", "delete", probe::Load)]), 2, "{kind=\"context-menu\",body={kind=\"button\",label=\"Select\",symbol=\"package\",role=\"plain\",enabled=?true,event=#0},items=[{kind=\"button\",label=\"Remove\",symbol=\"delete\",role=\"plain\",enabled=?true,event=#1}]}", [tapOf probe::Increment, tapOf probe::Load])))
 
 // Registers each `{ name, work }` case in order, its body run with integer faults resolved, so arithmetic in a view or a package helper never escapes it.
 guardedCases cases = forEachList (cases, \probe => test (probe.name, \() => ui::Runtime::checked probe.work))
@@ -549,9 +549,9 @@ test ("presentation frames explicitly disable viewport sizing by default", \() =
     binds (drawnOf framed, 1)
     // A plain frame tells no authored size, and its style record says why: no viewport sizing, scrolling or selection group.
     styleMembers = insideTold (memberTold (membersOf framed, "style"))
-    expectRead (\name => memberCount (styleMembers, name, 1), [{ name = "width", value = 0 }, { name = "height", value = 0 }])
+    expectRead (\name => memberCount (styleMembers, name, 1), [intEntry ("width", 0), intEntry ("height", 0)])
     expect (memberCount (styleMembers, "viewportHeightInset", 0), 0 - 1)
-    expectRead (\name => memberFlag (styleMembers, name, true), [{ name = "scrollY", value = false }, { name = "selectionGroup", value = false }])))
+    expectRead (\name => memberFlag (styleMembers, name, true), [flagEntry ("scrollY", false), flagEntry ("selectionGroup", false)])))
 
 test ("presentation frames preserve exact dimensions and inner control provenance", \() => ui::Runtime::checked (\() =>
     base = Frames::plain
@@ -559,20 +559,20 @@ test ("presentation frames preserve exact dimensions and inner control provenanc
     framed = Ui::framed (style, Ui::button ("Continue", "", probe::Increment))
     walked = drawnOf framed
     // The frame's whole style record crosses with every member: its box, edges, colours, type and control metrics.
-    expectCounts (frameMembers style, [{ name = "width", value = 430 }, { name = "height", value = 440 }, { name = "left", value = 30 }, { name = "textSize", value = 27 }, { name = "symbolSize", value = 13 }])
+    expectCounts (frameMembers style, [intEntry ("width", 430), intEntry ("height", 440), intEntry ("left", 30), intEntry ("textSize", 27), intEntry ("symbolSize", 13)])
     expect (memberSpelled (membersOf framed, "style"), "style={name=\"solution-column\",width=#430,height=#440,viewportHeightInset=#270,scrollY=?true,top=#34,right=#30,bottom=#30,left=#30,radius=#0,gap=#24,fill=\"canvas\",ink=\"\",line=\"\",lineEdge=\"all\",grow=?false,font=\"serif\",textSize=#27,mathScale=~1.08,lineHeight=~34.72,tracking=~-0.6,italic=?true,hug=?true,align=\"center\",cross=\"end\",controlHeight=#40,controlPadding=#12,symbolSize=#13,quietControls=?true,iconOnly=?false,fadeBackdrop=?true,trailingSymbols=?true,flatRows=?false,selectionGroup=?true,shadow=\"floating\"}")
     AdditionCases::frameTypography style
     binds (walked, 1)
     // The frame's only control keeps its provenance: the button inside binds first.
     expect (eventOf (memberTold (membersOf framed, "body")), 0)
-    delivers (framed, [ui::Tap(action = probe::Increment)])))
+    delivers (framed, [tapOf probe::Increment])))
 
 // A theme scoped to the single token `name`, its spacing and timing the probe's.
 scopedTheme name = ui::Theme(tokens = [ui::Token(tokenName = name, tokenLight = "#202723", tokenDark = "#202723")], spacing = [8], feedback = 140, settle = 240)
 
 test ("scoped themes and dialogs retain their inner controls and dismissal provenance", \() => ui::Runtime::checked (\() =>
     // The dismissal binds before the body the dialog shows.
-    checked (Ui::themed (scopedTheme "canvas", Ui::dialog ("Review transcription", Ui::button ("Insert", "", probe::Increment), probe::Load)), 2, "{kind=\"themed\",theme={tokens=[{name=\"canvas\",light=\"#202723\",dark=\"#202723\"}],spacing=[#8],feedback=#140,settle=#240},body={kind=\"dialog\",title=\"Review transcription\",event=#0,body={kind=\"button\",label=\"Insert\",symbol=\"\",role=\"plain\",enabled=?true,event=#1}}}", [ui::Tap(action = probe::Load), ui::Tap(action = probe::Increment)])
+    checked (Ui::themed (scopedTheme "canvas", Ui::dialog ("Review transcription", Ui::button ("Insert", "", probe::Increment), probe::Load)), 2, "{kind=\"themed\",theme={tokens=[{name=\"canvas\",light=\"#202723\",dark=\"#202723\"}],spacing=[#8],feedback=#140,settle=#240},body={kind=\"dialog\",title=\"Review transcription\",event=#0,body={kind=\"button\",label=\"Insert\",symbol=\"\",role=\"plain\",enabled=?true,event=#1}}}", [tapOf probe::Load, tapOf probe::Increment])
     // A scoped theme's own tokens cross with the subtree it inks.
     expect (memberSpelled (membersOf (Ui::themed (scopedTheme "text", Ui::text "Scoped")), "theme"), "theme={tokens=[{name=\"text\",light=\"#202723\",dark=\"#202723\"}],spacing=[#8],feedback=#140,settle=#240}")))
 
@@ -737,10 +737,10 @@ heardAll held = join held.surfaceSession.sessionStore "|"
 journeyCase () =
     opened = Views::shared (\() => Hosting::opened (Surfaces::idle [], journeyProgram (), 1, 0, "macos", "", false))
     surfaceBinds (opened, 4)
-    board = numbered (opened, ui::StrokeInput(action = probe::Increment))
-    lasso = numbered (opened, ui::LassoInput(action = probe::Typed))
-    scene = numbered (opened, ui::SceneInput(action = probe::Load))
-    go = numbered (opened, ui::Tap(action = probe::Increment))
+    board = numbered (opened, strokeOf probe::Increment)
+    lasso = numbered (opened, lassoOf probe::Typed)
+    scene = numbered (opened, sceneOf probe::Load)
+    go = numbered (opened, tapOf probe::Increment)
     expect ("${board},${lasso},${scene},${go}", "0,1,2,3")
     // A stroke arrives as its points, then its end: width 3 at clock 77.
     pointed = journeyStep (journeyStep (opened, journeyPlaced (Hosting::point, 0, 2.0, 3.0, false)), journeyPlaced (Hosting::point, 0, 4.0, 6.0, false))
@@ -804,7 +804,7 @@ journeyCase () =
     expectFault (\() => 7 % zero, RemainderByZero)
     expectFault (\() => biggest + 1, Overflow)
     // A scene in window pixels has no unit space: it tells a zero size at a zoom of one.
-    toldAndDelivered (Ui::canvas ([Scenes::disc (1.0, 1.0, 1.0, 0, 0)], probe::Load), "{scene 0.0x0.0x1.0,kind=\"scene\",width=~0.0,height=~0.0,zoom=~1.0,event=#0}", [ui::SceneInput(action = probe::Load)])
+    toldAndDelivered (Ui::canvas ([Scenes::disc (1.0, 1.0, 1.0, 0, 0)], probe::Load), "{scene 0.0x0.0x1.0,kind=\"scene\",width=~0.0,height=~0.0,zoom=~1.0,event=#0}", [sceneOf probe::Load])
     // Every symbol has its own name.
     expect (join (mapList ([ui::Clock, ui::Person, ui::Cursor, ui::Chevron, ui::Send, ui::Terminal, ui::Edit, ui::Panel, ui::Sparkle], \symbol => Symbols::name symbol)) ",", "clock,person,cursor,chevron,send,terminal,edit,panel,sparkle")
 

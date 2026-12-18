@@ -107,7 +107,7 @@ sceneCaseASceneEncodesItsPrimitivesAsFlat () =
     zoomed = Ui::zoomed (0.75, 1536.0, 828.0, [], drawn, probe::Typed)
     expect (etchedAt (firstRows (drawnOf zoomed), 0), "20 2 1536.0 828.0 0.75 0.0 0.0 0 0 ")
     // A host multiplies the told width by the told zoom: 1536 at 0.75 paints 1152 window pixels.
-    expectReals (membersOf zoomed, [{ name = "width", value = 1536.0 }, { name = "height", value = 828.0 }, { name = "zoom", value = 0.75 }])
+    expectReals (membersOf zoomed, [realEntry ("width", 1536.0), realEntry ("height", 828.0), realEntry ("zoom", 0.75)])
 
 (** colours pack as RRGGBBAA. *)
 sceneCaseColoursPackAsRrggbbaa () =
@@ -145,18 +145,18 @@ sceneCaseAPathEncodesItsStepsOutlinePaint () =
 
 (** a scene binding delivers keys, pointer positions and its region's size in scene units. *)
 sceneCaseASceneBindingDeliversKeysAndPointer () =
-    scene = ui::SceneInput(action = probe::Typed)
+    scene = sceneOf probe::Typed
     expect (sceneSaid (scene, SceneEvents::key ("ArrowLeft", true)), "key ArrowLeft true")
     expect (sceneSaid (scene, SceneEvents::pointer (12.5, 3.0, false, false)), "pointer 12.5 3.0 false false")
     expect (sceneSaid (scene, SceneEvents::pointer (1.0, 2.0, true, true)), "pointer 1.0 2.0 true true")
     expect (sceneSaid (scene, sceneViewInput (1536.0, 1008.0)), "viewed 1536.0 1008.0")
     expect (sceneSaid (scene, sceneViewInput (0.5, 2.25)), "viewed 0.5 2.25")
-    notScene (ui::Tap(action = probe::Load), SceneEvents::key ("ArrowLeft", true))
-    notScene (ui::TextInput(action = probe::Load), SceneEvents::pointer (1.0, 2.0, false, false))
-    notScene (ui::FlagInput(action = probe::Load), sceneViewInput (4.0, 2.0))
-    notScene (ui::ChoiceInput(action = probe::Load), SceneEvents::key ("a", false))
+    notScene (tapOf probe::Load, SceneEvents::key ("ArrowLeft", true))
+    notScene (textOf probe::Load, SceneEvents::pointer (1.0, 2.0, false, false))
+    notScene (flagOf probe::Load, sceneViewInput (4.0, 2.0))
+    notScene (choiceOf probe::Load, SceneEvents::key ("a", false))
     // Every remaining control that takes another value kind refuses the same key value.
-    forEachList ([ui::SizeInput(action = probe::Load), ui::PlaceInput(action = probe::Load), ui::StrokeInput(action = probe::Load), ui::LassoInput(action = probe::Load)], \binding => notScene (binding, SceneEvents::key ("a", true)))
+    forEachList ([sizeOf probe::Load, placeOf probe::Load, strokeOf probe::Load, lassoOf probe::Load], \binding => notScene (binding, SceneEvents::key ("a", true)))
     // A surface that drew no scene at that control number refuses too.
     bare = Surfaces::idle 0
     expect (problemOr (Surfaces::scene (bare, 0, SceneEvents::key ("a", true)), "delivered"), "Unknown control 0")
@@ -222,7 +222,7 @@ sceneCaseLabelsIconsBadgesEmptyStatesButtonsTabs () =
     // The plain row carries no symbol or group; the led row's icon and group lead its cell.
     { index = 6, wanted = "{kind=\"rows\",selected=\"plain\",rows=[{key=\"plain\",symbol=\"\",group=\"\",child={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"}},{key=\"led\",symbol=\"person\",group=\"G\",child={kind=\"text\",text=\"q\",role=\"body\",tone=\"primary\"}}],event=#2}" } ])
     expect (tabSymbol tabs, "clock")
-    delivers (held, [ui::Tap(action = probe::Increment), ui::ChoiceInput(action = probe::Load), ui::ChoiceInput(action = probe::Load)])
+    delivers (held, [tapOf probe::Increment, choiceOf probe::Load, choiceOf probe::Load])
 
 // [UI-COMPONENTS]: a pair sends its label and value and takes no ordinal.
 (** a pair sends its label and value without a binding. *)
@@ -231,7 +231,7 @@ sceneCaseAPairEncodesItsLabelAndValue () =
     binds (drawnOf held, 1)
     expectChild (held, 0, "{kind=\"pair\",label=\"Digest\",value=\"sha256:ab\"}")
     expect (childEvent (held, 0), 0 - 1)
-    delivers (held, [ui::Tap(action = probe::Increment)])
+    delivers (held, [tapOf probe::Increment])
 
 isLinux platform = match platform
     ui::Linux => true
@@ -375,12 +375,12 @@ sceneCaseAnIdleSurfaceHoldsOnlyItsStore () =
 // [UI-EVENTS]: toggles deliver flags and pickers deliver keys, and controls that take other kinds refuse text.
 (** toggles and pickers deliver their own value kinds. *)
 sceneCaseTogglesAndPickersDeliverTheirOwnValue () =
-    expect (said (ui::FlagInput(action = probe::Typed), "true"), "flag typed:true")
-    expect (said (ui::FlagInput(action = probe::Typed), "on"), "flag typed:false")
-    expect (said (ui::ChoiceInput(action = probe::Load), "b"), "text load:b")
+    expect (said (flagOf probe::Typed, "true"), "flag typed:true")
+    expect (said (flagOf probe::Typed, "on"), "flag typed:false")
+    expect (said (choiceOf probe::Load, "b"), "text load:b")
     expect (routed (ui::Phase(phase = "active")), "phase active")
-    expect (said (ui::StrokeInput(action = probe::Load), "0"), "A board control was sent a value of the wrong kind")
-    expect (said (ui::SceneInput(action = probe::Load), "0"), "A scene control was sent a value of the wrong kind")
+    expect (said (strokeOf probe::Load, "0"), "A board control was sent a value of the wrong kind")
+    expect (said (sceneOf probe::Load, "0"), "A scene control was sent a value of the wrong kind")
 
 // [UI-COMPONENTS]: progress, swatches, alerts, prominent buttons and leading asides keep every told member.
 (** progress, swatches, alerts, prominent buttons and leading asides tell. *)
@@ -396,7 +396,7 @@ sceneCaseProgressSwatchesAlertsProminentButtonsAndLeading () =
     { index = 3, wanted = "{kind=\"button\",label=\"Go\",symbol=\"play\",role=\"prominent\",enabled=?true,event=#1}" },
     // A leading aside tells its side, its pane and its column, 300 points wide, with the splitter's binding after them.
     { index = 4, wanted = "{kind=\"aside\",side=\"leading\",pane={kind=\"text\",text=\"p\",role=\"body\",tone=\"primary\"},aside={kind=\"text\",text=\"c\",role=\"body\",tone=\"primary\"},width=#300,least=#260,most=#640,keep=#340,event=#2}" } ])
-    delivers (held, [ui::Tap(action = probe::Load), ui::Tap(action = probe::Increment), ui::SizeInput(action = probe::Typed)])
+    delivers (held, [tapOf probe::Load, tapOf probe::Increment, sizeOf probe::Typed])
 
 // A drawn meter's clamped amount and total, checked against what its amount clamps to.
 meterTold probe =

@@ -108,6 +108,10 @@ pinsOf placement = match placement
     design::Flowing => []
     design::Pinned pins => mapList ([pins.top, pins.right, pins.bottom, pins.left], pointsOf)
 
+edgeList edges = [edges.top, edges.right, edges.bottom, edges.left]
+
+setCorner (corner, radius) = design::SetCorner(_0 = design::CornerRadius(corner = corner, radius = radius))
+
 test ("each edit changes its own field and leaves every other one alone, and a later edit wins", \() =>
     box = Styles::styled (start (), [
     design::SetPadding(_0 = side (design::Top, 1.0)), design::SetPadding(_0 = side (design::Right, 2.0)), design::SetPadding(_0 = side (design::Bottom, 3.0)), design::SetPadding(_0 = side (design::Left, 4.0)),
@@ -115,9 +119,9 @@ test ("each edit changes its own field and leaves every other one alone, and a l
     design::SetPin(_0 = design::Pin(edge = design::Top, at = Styles::fixed 6.0)), design::SetPin(_0 = design::Pin(edge = design::Left, at = Styles::fixed 7.0)),
     design::SetWidth(_0 = Styles::fixed 8.0), design::SetHeight(_0 = Styles::fixed 9.0), design::SetMinWidth(_0 = Styles::fixed 10.0), design::SetMinHeight(_0 = Styles::fixed 11.0), design::SetMaxWidth(_0 = Styles::fixed 12.0), design::SetMaxHeight(_0 = Styles::fixed 13.0),
     design::SetRowGap(_0 = 14.0), design::SetColumnGap(_0 = 15.0), design::SetColumn(_0 = 2), design::SetRow(_0 = 3), design::SetRowSpan(_0 = 4), design::SetOpacity(_0 = 0.2), design::SetOpacity(_0 = 0.5)])
-    expect ([box.padding.top, box.padding.right, box.padding.bottom, box.padding.left], [1.0, 2.0, 3.0, 4.0])
-    expect ([box.margin.top, box.margin.right, box.margin.bottom, box.margin.left], [0.0, 0.0, 0.0, 5.0])
-    expect ([box.border.widths.top, box.border.widths.right, box.border.widths.bottom, box.border.widths.left], [0.0, 0.0, 1.0, 0.0])
+    expect (edgeList box.padding, [1.0, 2.0, 3.0, 4.0])
+    expect (edgeList box.margin, [0.0, 0.0, 0.0, 5.0])
+    expect (edgeList box.border.widths, [0.0, 0.0, 1.0, 0.0])
     expect (Colours::hex box.border.colour, "#737373")
     expect (pinsOf box.placement, [6.0, -1.0, -1.0, 7.0])
     expect (mapList ([box.size.width, box.size.height, box.size.minWidth, box.size.minHeight, box.size.maxWidth, box.size.maxHeight], pointsOf), [8.0, 9.0, 10.0, 11.0, 12.0, 13.0])
@@ -148,10 +152,10 @@ test ("direction, leading, durations and entrances follow CSS, and a child inher
     expect (Colours::hex child.ink, "#0A0A0A")
     expect (child.motion.animation.duration, 0)
     cornered = Styles::styled (start (), [
-    design::SetCorner(_0 = design::CornerRadius(corner = design::TopLeft, radius = 2.0)),
-    design::SetCorner(_0 = design::CornerRadius(corner = design::TopRight, radius = 4.0)),
-    design::SetCorner(_0 = design::CornerRadius(corner = design::BottomRight, radius = 6.0)),
-    design::SetCorner(_0 = design::CornerRadius(corner = design::BottomLeft, radius = 8.0)),
+    setCorner (design::TopLeft, 2.0),
+    setCorner (design::TopRight, 4.0),
+    setCorner (design::BottomRight, 6.0),
+    setCorner (design::BottomLeft, 8.0),
     design::SetLetterSpacing(_0 = -0.4)])
     scaled = Styles::styled (start (), [design::SetTextSize(_0 = 12.8)])
     expect ([scaled.text.size, round (scaled.text.lineHeight * 100.0)], [12.8, 1920.0])

@@ -217,13 +217,11 @@ shows (store, view, text) = Views::shows (Drive::showing (store, view), text)
 // Whether the told rows `walk` was sent, or the choices and rich runs they rebuild, hold `text` in some words.
 mentions (walk, text) = Lists::any ((Read::seen (walk, [])).renderedControls, \one => contains one.controlText text || contains one.controlHint text) || Lists::any (wordsOf walk, \words => contains words text)
 
-expectMention (walk, text, want) = expect (mentions (walk, text), want)
-
 // Expect the told rows of `walk` to hold `text` in some control's, choice's or run's words.
-expectMentions (walk, text) = expectMention (walk, text, true)
+expectMentions (walk, text) = expect (mentions (walk, text), true)
 
 // Expect the told rows of `walk` to hold `text` in no words.
-expectOmits (walk, text) = expectMention (walk, text, false)
+expectOmits (walk, text) = expect (mentions (walk, text), false)
 
 // The control labelled `label` that `view` of `store` draws.
 controlOf (store, view, label) = Views::control (Drive::showing (store, view), label)
@@ -240,13 +238,11 @@ composerShows (store, text) = expectMentions (composerWalk store, text)
 // The same, expecting `text` nowhere.
 composerLacks (store, text) = expectOmits (composerWalk store, text)
 
-expectTranscript (store, text, want) = expect (shows (store, View::transcript, text), want)
-
 // Expect the transcript of `store` to draw `text` as a control's words.
-transcriptShows (store, text) = expectTranscript (store, text, true)
+transcriptShows (store, text) = expect (shows (store, View::transcript, text), true)
 
 // The same, expecting `text` nowhere.
-transcriptLacks (store, text) = expectTranscript (store, text, false)
+transcriptLacks (store, text) = expect (shows (store, View::transcript, text), false)
 
 // Expect the transcript of `store` to say `wanted` and never `unwanted`.
 transcriptSays (store, wanted, unwanted) =
@@ -291,10 +287,14 @@ expectOpenPair (store, first, firstWant, second, secondWant) =
     expectOpen (store, second, secondWant)
 
 // Expect the active conversation to be on `model` at `effort`.
-expectChosen (store, model, effort) = expectOpenPair (store, \active => active.chatModel, model, \active => active.chatEffort, effort)
+expectChosen (store, model, effort) =
+    active = Model::active store
+    expect ([active.chatModel, active.chatEffort], [model, effort])
 
 // Expect the active conversation to be titled `title` and on `model`.
-expectTitled (store, title, model) = expectOpenPair (store, \active => active.chatTitle, title, \active => active.chatModel, model)
+expectTitled (store, title, model) =
+    active = Model::active store
+    expect ([active.chatTitle, active.chatModel], [title, model])
 
 // Expect a turn refused with `status` to draw `text` in the conversation's transcript.
 refusalSays (opened, status, text) =
@@ -359,21 +359,17 @@ expectWrote (step, kinds, text) = kindsAre (step, kinds, \s => expectHas (writte
 // Expect `text` to hold each of `parts`.
 showsAll (text, parts) = forEachList (parts, \part => expectHas (text, part))
 
-expectLabels (labels, checkFn, want) = forEachList (labels, \label => expect (checkFn label, want))
-
 // Expect the told rows of `walk` to draw every one of `labels` as a control's words, a choice's key or label, or a run's text ([NATIVE-SHM-NODES]).
-labelsShown (walk, labels) = expectLabels (labels, \label => offers (walk, label), true)
-
-expectDrawn (seen, label, want) = expect (Views::shows (seen, label), want)
+labelsShown (walk, labels) = forEachList (labels, \label => expect (offers (walk, label), true))
 
 // Expect `seen` to draw a control labelled `label`.
-expectDraws (seen, label) = expectDrawn (seen, label, true)
+expectDraws (seen, label) = expect (Views::shows (seen, label), true)
 
 // Expect `seen` to draw no control labelled `label`.
-expectNotDraws (seen, label) = expectDrawn (seen, label, false)
+expectNotDraws (seen, label) = expect (Views::shows (seen, label), false)
 
 // Expect the told rows of `walk` to draw none of `labels`, in words or in a second text.
-labelsAbsent (walk, labels) = expectLabels (labels, \label => mentions (walk, label), false)
+labelsAbsent (walk, labels) = forEachList (labels, \label => expect (mentions (walk, label), false))
 
 // The key and the label a picker's choice offers.
 choiceWords entry = [Read::words (Read::inside entry, "key"), Read::words (Read::inside entry, "label")]

@@ -197,15 +197,14 @@ fn every_view_row_draws_and_its_controls_deliver(app: &mut TestAppContext) {
             frame.controls[control].kind
         );
     }
-    let picker = frame.roots[frame.roots.len() - 3];
-    let held = shows(cx, &view, &alone(&frame, picker));
-    assert!(hunt(cx, &view, &held), "a picker's option delivers its key");
-    let sheet = frame.roots[frame.roots.len() - 2];
-    let held = shows(cx, &view, &alone(&frame, sheet));
-    assert!(
-        hunt(cx, &view, &held),
-        "a sheet's close press delivers its dismissal"
-    );
+    for (offset, msg) in [
+        (3, "a picker's option delivers its key"),
+        (2, "a sheet's close press delivers its dismissal"),
+    ] {
+        let control = frame.roots[frame.roots.len() - offset];
+        let held = shows(cx, &view, &alone(&frame, control));
+        assert!(hunt(cx, &view, &held), "{msg}");
+    }
 
     let held = shows(cx, &view, &alone(&frame, 3));
     typed_into(cx, &view, &held, at(20., 8.), "!");

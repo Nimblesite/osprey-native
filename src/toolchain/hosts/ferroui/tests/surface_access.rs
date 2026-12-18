@@ -151,9 +151,12 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         assert_eq!(heard, [true, false].map(|down| Touch::key(SCENE, "escape", down)), "the application hears Escape");
         assert!(heard.iter().all(|touch| touch.kind == kind::KEY));
 
-        adopt(&host, described(5.0, false));
-        let _ = strike(window, &host, TAB);
-        assert_eq!(focused(&handles).as_deref(), Some("Volume"));
+        let tab_to = |val: f64, sel: bool, want: &str, msg: &str| {
+            adopt(&host, described(val, sel));
+            let _ = strike(window, &host, TAB);
+            assert_eq!(focused(&handles).as_deref(), Some(want), "{msg}");
+        };
+        tab_to(5.0, false, "Volume", "Tab moves to slider");
         let pressed = |touches: &[Touch]| touches.first().map(|touch| (touch.x, touch.y, touch.down));
         let up = pressed(&strike(window, &host, RIGHT)).expect("Right steps the slider");
         let at = described(5.0, false).access[1].along(5.5).expect("the slider has a range");
@@ -163,13 +166,9 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         let down = pressed(&strike(window, &host, LEFT)).expect("Left steps it back");
         assert!(down.0 < up.0, "{down:?} is left of {up:?}");
 
-        adopt(&host, described(5.5, true));
-        let _ = strike(window, &host, TAB);
-        assert_eq!(focused(&handles).as_deref(), Some("Copy"));
+        tab_to(5.5, true, "Copy", "Tab moves to menu item");
         assert_eq!(strike(window, &host, ENTER), clicked(60.0, 50.0));
-        adopt(&host, described(5.5, true));
-        let _ = strike(window, &host, TAB);
-        assert_eq!(focused(&handles).as_deref(), Some("Is it accessible?"), "a label and a picture take no focus");
+        tab_to(5.5, true, "Is it accessible?", "a label and a picture take no focus");
 
         // A click gives the focus to what it is on, so typing and Tab go on from there (WCAG 2.4.3); a label takes it from the last control.
         for (y, name) in [(100.0, "Copy"), (20.0, "Is it accessible?"), (60.0, "Volume"), (140.0, "")] {

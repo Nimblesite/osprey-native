@@ -168,18 +168,18 @@ fn smoke_drives_linked_probe_and_host_lifecycle() {
         assert!(cabi::set_str(0, "Text", "x").is_err());
         cabi::clear_error();
         crate::adapters::reap();
-        host.apply_action_for_test(crate::host::Action::Tap { event: 1 }, root, 0);
-        host.apply_action_for_test(crate::host::Action::Text { event: 1, current: "x".into() }, root, 0);
-        host.apply_action_for_test(crate::host::Action::Submit { event: 1 }, root, 0);
-        host.apply_action_for_test(crate::host::Action::Flag { event: 1, current: false }, root, 1);
-        host.apply_action_for_test(crate::host::Action::Flag { event: 1, current: true }, root, 0);
-        host.apply_action_for_test(
-            crate::host::Action::Choice { event: 1, keys: vec![Some("a".into()), Some("b".into())], current: "a".into() },
-            root,
-            1,
-        );
-        host.apply_action_for_test(crate::host::Action::Caret { event: 1, current: 0 }, root, 3);
-        host.apply_action_for_test(crate::host::Action::AsideWidth { event: 1, current: 100.0 }, root, 0);
+        for (action, arg) in [
+            (crate::host::Action::Tap { event: 1 }, 0),
+            (crate::host::Action::Text { event: 1, current: "x".into() }, 0),
+            (crate::host::Action::Submit { event: 1 }, 0),
+            (crate::host::Action::Flag { event: 1, current: false }, 1),
+            (crate::host::Action::Flag { event: 1, current: true }, 0),
+            (crate::host::Action::Choice { event: 1, keys: vec![Some("a".into()), Some("b".into())], current: "a".into() }, 1),
+            (crate::host::Action::Caret { event: 1, current: 0 }, 3),
+            (crate::host::Action::AsideWidth { event: 1, current: 100.0 }, 0),
+        ] {
+            host.apply_action_for_test(action, root, arg);
+        }
 
         assert!(!host.dark());
         host.set_dark(true);

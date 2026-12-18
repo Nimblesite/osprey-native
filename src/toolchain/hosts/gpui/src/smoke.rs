@@ -310,6 +310,10 @@ fn settle(shown: &mut Shown, now: i64, next: Shown, expect: &Expect) -> Result<(
     check_asks(&next, expect)?;
     adopt(shown, next)?;
     check_frame(shown, expect)?;
+    answer_pending(shown, now)
+}
+
+fn answer_pending(shown: &mut Shown, now: i64) -> Result<(), String> {
     let requests: Vec<Ask> = shown.requests().cloned().collect();
     answer_all(shown, now, &requests)
 }
@@ -368,8 +372,7 @@ fn answer_one(shown: &mut Shown, now: i64, ask: &Ask) -> Result<(), String> {
     let completion = completion(ask)?;
     let next = Library::event(now, &completion)?;
     adopt(shown, next)?;
-    let requests: Vec<Ask> = shown.requests().cloned().collect();
-    answer_all(shown, now, &requests)
+    answer_pending(shown, now)
 }
 
 /// The smoke run keeps no store, so every read answers as a missing entry does.

@@ -318,7 +318,7 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
-  # @osprey/shadcn documentation examples sharded across runners [DOC-DOCTEST-HARNESS].
+  # @osprey/shadcn and shadcn gallery documentation examples sharded across runners [DOC-DOCTEST-HARNESS].
   shadcn-doctests:
     name: "shadcn doctests (${{ matrix.shard }})"
     needs: [build, lint]
@@ -332,7 +332,7 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
-      - name: "@osprey/shadcn documentation examples (shard ${{ matrix.shard }})"
+      - name: "@osprey/shadcn and gallery documentation examples (shard ${{ matrix.shard }})"
         env:
           OSPREY_DOCTEST_SHARD: ${{ matrix.shard }}
         run: make -f scripts/make/osprey-native.mk shadcn-doctests OSPREY_PREBUILT=1

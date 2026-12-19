@@ -19,7 +19,7 @@ export interface PageOutput extends Pick<SessionDeps, "send" | "draw"> {
   readonly scenes?: (run: ArrayBuffer) => void;
 }
 
-/** The instance as the session's runtime: each call answers at once, in order. */
+/** The instance as the session's runtime: once it has started, each call answers at once, in order. */
 function runtime(module: WebAssembly.Module, scenes: PageOutput["scenes"]): NativeRuntime {
   const call = startInstance(module, browserGuest);
   let held: (readonly [string, string])[] = [];
@@ -32,8 +32,8 @@ function runtime(module: WebAssembly.Module, scenes: PageOutput["scenes"]): Nati
     return { ...frame, runs: { ...frame.runs, shapes: new ArrayBuffer(0) } };
   };
   return {
-    open: async (options) => told(call({ id: (id += 1), call: "open", ...options, slices: delta() })),
-    event: async (touch) => told(call({ id: (id += 1), call: "event", now: now(), ...touch, slices: delta() })),
+    open: async (options) => told((await call)({ id: (id += 1), call: "open", ...options, slices: delta() })),
+    event: async (touch) => told((await call)({ id: (id += 1), call: "event", now: now(), ...touch, slices: delta() })),
     hold: (key, text) => { held = [...held, [key, text] as const]; },
     dispose: () => { held = []; },
   };

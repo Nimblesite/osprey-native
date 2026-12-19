@@ -86,8 +86,23 @@ module Laying
                 blank = nothing ()
                 store(page = blank(key = key, problem = problem))
 
+    aloneView (store, name, key) =
+        use theme <- andThen (shadcn::Themes::documentation (appearance store))
+        use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
+        shows = Showing::alone (Showing::setting (theme, store.dark, store.wide, store.tall), name)
+        Success(value = Laid(key = key, problem = "", ground = ground, anchors = [], codes = [], shows = shows, waiting = [], tiles = []))
+
+    alone (store, name) =
+        key = "alone ${name} ${store.wide} ${store.tall} ${store.dark}"
+        if store.page.key == key => store else match aloneView (store, name, key)
+            Success page => store(page = page)
+            Error problem =>
+                blank = nothing ()
+                store(page = blank(key = key, problem = problem))
+
     (** `store` with its page laid out. The site's own address shows the sample, which has no page. *)
     export settled store = match store.navigation
-        Viewing _ "/" | Alone _ | Opening | AddressFailed _ => store
+        Viewing _ "/" | Opening | AddressFailed _ => store
+        Alone name => alone (store, name)
         Local location => located (store, location, true)
         Viewing location _ => located (store, location, false)

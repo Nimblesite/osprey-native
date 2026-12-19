@@ -205,9 +205,60 @@ module CustomInteractive
         contextMenuSamples (d0, family)
         Bench::finish (d0, [rightClickHere (), "انقر بزر الماوس الأيمن هنا"])
 
-    (** Runs Accordion, Combobox, Context Menu, Dialog and Select journeys across all three families. *)
+    checkCollapsibleToggle (d, showName, trigger, hiddenWord) =
+        expect ("${showName} closed initially: ${contains (Bench::showWords (d, showName), hiddenWord)}", "${showName} closed initially: false")
+        opened = Bench::tapIn (d, showName, trigger)
+        expect ("${showName} open selected: ${(Bench::at (opened, trigger)).accessSelected}", "${showName} open selected: true")
+        Bench::checkWord (opened, showName, hiddenWord)
+        closed = Bench::tapIn (opened, showName, trigger)
+        expect ("${showName} closed again: ${contains (Bench::showWords (closed, showName), hiddenWord)}", "${showName} closed again: false")
+        expect ("${showName} closed selected: ${(Bench::at (closed, trigger)).accessSelected}", "${showName} closed selected: false")
+
+    collapsibleSettingsName () = "collapsible-settings"
+    collapsibleTreeName () = "collapsible-file-tree"
+    radiusX2 () = "Radius X 2"
+
+    collapsibleSettings d0 =
+        name = collapsibleSettingsName ()
+        toggle = "Toggle corner radius settings"
+        rx2 = radiusX2 ()
+        expect (Bench::offered (d0, "Radius X"), true)
+        expect (Bench::offered (d0, rx2), false)
+        opened = Bench::tapIn (d0, name, toggle)
+        expect (Bench::offered (opened, rx2), true)
+        expect (Bench::offered (opened, "Radius Y 2"), true)
+        expect ((Bench::at (opened, toggle)).accessSelected, true)
+        closed = Bench::tapIn (opened, name, toggle)
+        expect (Bench::offered (closed, rx2), false)
+        expect (Bench::offered (closed, "Radius Y 2"), false)
+
+    collapsibleTree d0 =
+        name = collapsibleTreeName ()
+        comp = "components"
+        expect (Bench::offered (d0, "button.tsx"), false)
+        openedComp = Bench::tapIn (d0, name, comp)
+        expect (Bench::offered (openedComp, "ui"), true)
+        expect (Bench::offered (openedComp, "login-form.tsx"), true)
+        openedUi = Bench::tapIn (openedComp, name, "ui")
+        expect (Bench::offered (openedUi, "button.tsx"), true)
+        closedComp = Bench::tapIn (openedUi, name, comp)
+        expect (Bench::offered (closedComp, "ui"), false)
+        expect (Bench::offered (closedComp, "button.tsx"), false)
+
+    collapsible family =
+        d0 = Bench::openPage (family, "collapsible")
+        Bench::checkExamples (d0, ["collapsible-demo", "collapsible-basic", collapsibleSettingsName (), collapsibleTreeName (), "collapsible-rtl"])
+        checkCollapsibleToggle (d0, "collapsible-demo", "Toggle details", "2x Studio Headphones")
+        checkCollapsibleToggle (d0, "collapsible-basic", "Product details", "Learn More")
+        checkCollapsibleToggle (d0, "collapsible-rtl", "Toggle details, rtl", "2x سماعات الاستوديو")
+        collapsibleSettings d0
+        collapsibleTree d0
+        Bench::finish (d0, ["Toggle details", "Product details", "Toggle corner radius settings", "components"])
+
+    (** Runs Accordion, Collapsible, Combobox, Context Menu, Dialog and Select journeys across all three families. *)
     export run () = forEachList (Bench::families ()) (\family =>
         Bench::journey (family, ["accordion"], accordion)
+        collapsible family
         Bench::journey (family, ["combobox"], combobox)
         contextMenu family
         Bench::journey (family, ["dialog"], dialog)

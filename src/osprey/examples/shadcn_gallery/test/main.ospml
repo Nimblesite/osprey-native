@@ -647,3 +647,27 @@ test ("however long a page is, it sends only what is near the screen, and draws 
 
 test ("visible spinners and pulsing skeletons advance until a browser requests reduced motion", \() => ui::Runtime::checked MotionJourney::run)
 test ("the Select source panel uses the compiled capture and respects hideCode", \() => ui::Runtime::checked Layout::source)
+
+test ("an isolated ?example= preview opens collapsible-settings and context-menu-demo interactively", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    viewed (1280.0, 900.0)
+    opens "/shadcn/components/?example=collapsible-settings"
+    toggle = "Toggle corner radius settings"
+    forEachList ["Radius X", "Radius Y", toggle] (\label => offered (label, true))
+    offered ("Radius X 2", false)
+    offered ("Radius Y 2", false)
+    tap toggle
+    offered ("Radius X 2", true)
+    offered ("Radius Y 2", true)
+    expect ((at toggle).accessSelected, true)
+    tap toggle
+    offered ("Radius X 2", false)
+    offered ("Radius Y 2", false)
+    expect ((at toggle).accessSelected, false)
+    opens "/shadcn/components/?example=context-menu-demo"
+    trigger = at "Right click here"
+    step (\d => Drive::secondary (aimed (d, 0), trigger.accessLeft + trigger.accessWidth / 2.0, trigger.accessTop + trigger.accessHeight / 2.0))
+    offered ("Back⌘[", true)
+    step (\d => Drive::key (aimed (d, 0), "escape", true))
+    step (\d => Drive::key (aimed (d, 0), "escape", false))
+    offered ("Back⌘[", false)))

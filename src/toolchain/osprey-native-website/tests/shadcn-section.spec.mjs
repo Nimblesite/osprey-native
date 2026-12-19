@@ -161,11 +161,12 @@ test("The section holds no HTML or CSS copy of shadcn, reads well, fits every wi
 async function trackWasmStarts(page) {
   await page.addInitScript(() => {
     window.galleryInstances = 0;
-    WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
-      construct(target, args) {
-        const instance = Reflect.construct(target, args);
+    WebAssembly.instantiate = new Proxy(WebAssembly.instantiate, {
+      async apply(target, self, args) {
+        const started = await Reflect.apply(target, self, args);
+        const instance = started instanceof WebAssembly.Instance ? started : started.instance;
         if (typeof instance.exports.osprey_app_open === "function") window.galleryInstances++;
-        return instance;
+        return started;
       },
     });
   });

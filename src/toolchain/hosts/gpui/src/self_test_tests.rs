@@ -215,6 +215,14 @@ fn verbs_reach_ordinary_controls(frame: &Shown) {
         values(attempt_on(frame, "key", &["p"])),
         vec![Touch::key(5, "p", true), Touch::key(5, "p", false)]
     );
+    assert_eq!(
+        values(attempt_on(frame, "type", &["Play", "Ada, É!"])),
+        vec![
+            Touch::pointer(5, 60., 40., true, false),
+            Touch::pointer(5, 60., 40., false, false),
+            Touch::written(5, "Ada, É!")
+        ]
+    );
 }
 
 /// A script is a list of one-verb steps, and anything else says what is wrong.

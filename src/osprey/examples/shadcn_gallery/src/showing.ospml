@@ -67,11 +67,16 @@ module Showing
         next = Mounting::secondary (show.mounted, window, x, y)
         if structuralEquals (next.memory, show.mounted.memory) && structuralEquals (next.aim, show.mounted.aim) => show else painted next)
 
-    (** The page's examples after Escape closes an open popup. *)
-    export escaped (shows : List<Show>, window) = mapList (shows, \show =>
-        if isEmpty show.mounted.over => show else
-            next = Mounting::escaped (show.mounted, window)
-            if structuralEquals (next.memory, show.mounted.memory) => show else painted next)
+    (** The page's examples after a key press (Escape dismisses popups, edit keys update a focused field). *)
+    export keyed (shows : List<Show>, window, key) = mapList (shows, \show =>
+        next = Mounting::keyed (show.mounted, window, key)
+        if structuralEquals (next.memory, show.mounted.memory) && structuralEquals (next.touch, show.mounted.touch) => show else painted next)
+
+    (** The page's examples after committed text is typed into the focused field. *)
+    export written (shows : List<Show>, window, words) = mapList (shows, \show =>
+        if show.mounted.touch.focused < 0 => show else
+            next = Mounting::written (show.mounted, window, words)
+            if structuralEquals (next.memory, show.mounted.memory) && structuralEquals (next.touch, show.mounted.touch) => show else painted next)
 
     (** Whether an example has something open over the page. *)
     export risen (shows : List<Show>) = !isEmpty (filterList (shows, \show => !isEmpty show.mounted.over))

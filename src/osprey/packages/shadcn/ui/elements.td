@@ -56,6 +56,13 @@ union Keeper {
     Own { index: Int }
     CardSpacingKeeper
     TableSortKeeper
+    EntryTextKeeper
+}
+
+# The result of editing a text field: its updated text and byte offset of the caret.
+type Edited {
+    text: String
+    caret: Int
 }
 
 # The font weights offered by the four-sample Toggle Group.

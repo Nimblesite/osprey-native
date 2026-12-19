@@ -27,7 +27,6 @@ pub mod kind {
     pub const FRAME: i64 = 10;
     pub const APPEARANCE: i64 = 11;
     pub const SECONDARY: i64 = 12;
-    #[cfg(any(not(gpui_host), test))]
     pub const WRITTEN: i64 = 13;
 }
 
@@ -85,7 +84,6 @@ impl Touch {
     }
 
     /// `text` typed over the scene numbered `ordinal`, as the keyboard layout or an input method made it.
-    #[cfg(any(not(gpui_host), test))]
     pub fn written(ordinal: i64, text: &str) -> Self {
         Self::with_words(kind::WRITTEN, ordinal, text)
     }

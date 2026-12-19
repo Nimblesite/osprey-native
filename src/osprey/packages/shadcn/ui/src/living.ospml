@@ -225,8 +225,8 @@ module Living
 
     settled (memory, staying, above, one) =
         states = around (memory, one, above)
-        told = tabled (states, questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states))))))
-        told(kids = foldList (children (states, told), [], standing (memory, staying, states)))
+        told = Editing::applyEntry (memory, tabled (states, questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states)))))))
+        Editing::filtered (memory, told(kids = foldList (children (states, told), [], standing (memory, staying, states))))
 
     answered (kept : Kept, choice) = match kept.values
         [QuestionnaireStateValue current] => match choice
@@ -284,6 +284,21 @@ module Living
     numberedIn (memory, above, one, number) = if one.number == number => Some(value = one) else
         states = around (memory, one, above)
         foldList (children (states, one), None, \(found, kid) => if found == None && hasNumber (kid, number) => numberedIn (memory, states, kid, number) else found)
+
+    (** Finds element `number` inside `one` under `memory`, or `None`.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Living::numbered (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Go"]), 0)
+    print (shadcn_ui::Living::numberedAt ([], one, 0) != None)
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export numberedAt (memory, one : Element, number) = numberedIn (memory, [], one, number)
 
     // How a press uses `one`: `Press` when it accepts one, else `Over` so touch, keys and agents reach hover triggers;
     // `Menu` (context menu) triggers open only via `secondary` (right-click).

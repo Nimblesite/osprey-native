@@ -210,8 +210,14 @@ module App
 
     keyed (store, key, down) =
         page = store.page
-        if key == "escape" && down => ui::Runtime::step (store(page = page(shows = Showing::escaped (page.shows, visibleWindow store))))
+        if down => ui::Runtime::step (store(page = page(shows = Showing::keyed (page.shows, visibleWindow store, key))))
         else ui::Runtime::step store
+
+    written (store, words) = match store.navigation
+        Local _ | Viewing _ _ | Alone _ =>
+            page = store.page
+            ui::Runtime::step (calmed (store(page = page(shows = Showing::written (page.shows, visibleWindow store, words)))))
+        _ => ui::Runtime::step store
 
     secondary (store, x, y) = match store.navigation
         Local _ | Viewing _ _ | Alone _ =>
@@ -228,7 +234,7 @@ module App
     updated (context, held, message) =
         store = held(dark = context.hostDark)
         still = ui::Messages::ignoring (message, ui::Runtime::step store)
-        ui::Messages::dispatch (message, still(onControl = \(act, input) => touched (store, act, input), onCompleted = \(ticket, result) => completed (store, ticket, result)))
+        ui::Messages::dispatch (message, still(onText = \(_, words) => written (store, words), onControl = \(act, input) => touched (store, act, input), onCompleted = \(ticket, result) => completed (store, ticket, result)))
 
     update (context, held, message) =
         step = updated (context, held, message)

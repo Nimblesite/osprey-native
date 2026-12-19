@@ -5,7 +5,7 @@ namespace shadcn_ui
 module Mounting
     nobody = -1
 
-    still () = Touch(over = [], held = nobody, clock = 0.0, point = None)
+    still () = Touch(over = [], held = nobody, clock = 0.0, point = None, focused = nobody, caret = 0)
 
     ink (theme, token) = shadcn::Themes::colour (theme, token) ?: design::Colours::solid (0, 0, 0)
 
@@ -176,6 +176,14 @@ module Mounting
 
     hasOpen (one : Mounted, memory) = !isEmpty (Living::afloat (Living::shown (memory, one.root)))
 
+    clearIfPicked (one : Mounted, control, memory) = if control < 0 => memory else match Living::numberedAt (memory, one.root, control)
+        Some it => if listContains it.slots SlotComboboxItem || listContains it.slots SlotComboboxClear => Editing::clearTyped memory else memory
+        None => memory
+
+    focusOn (one : Mounted, memory, control, touch : Touch) = if control < 0 => touch(focused = nobody, caret = 0) else match Living::numberedAt (memory, one.root, control)
+        Some it => if Editing::isEditable it => touch(focused = control, caret = length (Editing::current (memory, it))) else touch(focused = nobody, caret = 0)
+        None => touch(focused = nobody, caret = 0)
+
     (** `one` once the pointer is at `x`, `y`, having been down before or not.
 
     # Examples
@@ -200,11 +208,12 @@ module Mounting
     export pointed (one : Mounted, window, x, y, wasDown, down) =
         here = numberAt (one, x, y)
         touch = one.touch
-        next = touch(over = overAt (one, x, y), held = if !down => nobody else if wasDown => touch.held else here, point = tracked (one, x, y))
+        base = touch(over = overAt (one, x, y), held = if !down => nobody else if wasDown => touch.held else here, point = tracked (one, x, y))
         letGo = wasDown && !down
         control = if letGo && here == touch.held => here else nobody
-        pressed = if letGo => released (one, control, !covered (one, x, y)) else one.memory
-        memory = Living::hovered (pressed, one.root, next.over)
+        pressed = if letGo => clearIfPicked (one, control, released (one, control, !covered (one, x, y))) else one.memory
+        memory = Living::hovered (pressed, one.root, base.over)
+        next = if letGo => focusOn (one, memory, control, base) else base
         aim = if hasOpen (one, memory) => one.aim else None
         told = one(touch = next, memory = memory, aim = aim)
         if structuralEquals (memory, one.memory) => told else settled (told, window)
@@ -261,6 +270,66 @@ module Mounting
         memory = Living::escaped (one.memory, Living::shown (one.memory, one.root))
         aim = if hasOpen (one, memory) => one.aim else None
         if structuralEquals (memory, one.memory) => one else settled (one(memory = memory, aim = aim), window)
+
+    reopened (one, target : Element, memory) =
+        if target.role == ComboRole && listContains target.slots SlotInputGroupControl && !hasOpen (one, memory) => Living::used (memory, one.root, target.number, Press) else memory
+
+    edited (one : Mounted, window, target, next : Edited) =
+        touch = one.touch
+        saved = Editing::remember (one.memory, target.number, next.text)
+        memory = reopened (one, target, saved)
+        told = one(memory = memory, touch = touch(caret = next.caret))
+        if structuralEquals (memory, one.memory) => told else settled (told, window)
+
+    (** `one` after a person types committed `chunk` into its focused text field.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 160.0)
+            field = shadcn_ui::Mounting::begun (setting, "Field", shadcn_ui::Input::root ("Email", "you@example.com"), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::written (field, window, "Ada")).title
+        Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Field
+    ```
+    *)
+    export written (one : Mounted, window, chunk) = if one.touch.focused < 0 || chunk == "" => one else match Living::numberedAt (one.memory, one.root, one.touch.focused)
+        Some target => if !(Editing::isEditable target) => one else edited (one, window, target, Editing::insert (Editing::current (one.memory, target), one.touch.caret, chunk))
+        None => one
+
+    (** `one` after a key press: Escape closes the topmost popup, and editing keys edit the focused text field.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 160.0)
+            field = shadcn_ui::Mounting::begun (setting, "Field", shadcn_ui::Input::root ("Email", "you@example.com"), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::keyed (field, window, "backspace")).title
+        Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Field
+    ```
+    *)
+    export keyed (one : Mounted, window, key) = if key == "escape" => escaped (one, window) else if one.touch.focused < 0 => one else match Living::numberedAt (one.memory, one.root, one.touch.focused)
+        Some target => if !(Editing::isEditable target) => one else edited (one, window, target, Editing::applyKey (Editing::current (one.memory, target), one.touch.caret, key, target.tag == TagArea))
+        None => one
 
     (** `one` at the moment `clock`, in milliseconds, in `window`: its panels go on moving.
 

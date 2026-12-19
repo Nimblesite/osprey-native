@@ -344,12 +344,14 @@ type Art {
     marks: List<Mark>
 }
 
-# What the pointer is on: the pieces under it, by number, and the control held down, or -1.
+# What the pointer is on: the pieces under it, by number, the control held down, or -1, and the focused text field and caret offset.
 type Touch {
     over: List<Int>
     held: Int
     clock: Float
     point: Option<ScenePoint>
+    focused: Int
+    caret: Int
 }
 
 # A control where it stands on the page.

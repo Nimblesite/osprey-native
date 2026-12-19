@@ -1,0 +1,94 @@
+// [SHADCN-GALLERY-WORKS] Typing and editing in Input, Textarea, Command and Combobox (#97).
+namespace shadcngallerytests
+
+import uitest::Drive
+import uitest::Semantics
+
+(** Drives text entry, Unicode backspace/delete/cursor keys, and live filtering through the gallery boundary. *)
+module EditingJourney
+    openPage slug =
+        first = Drive::idle (gallery::App::program (), gallery::App::start ())
+        browser = Drive::launched (first, "web", [])
+        opened = Drive::completed (browser, "gallery-address", true, "{\"address\":\"/shadcn/components/base/${slug}/\"}")
+        Drive::viewed (opened, 1440.0, 900.0)
+
+    sheeted one = match one
+        ui::Framed _ inner => sheeted inner
+        ui::Scene _ tall _ _ _ _ access => [Sheet(tall = tall, access = access)]
+        _ => []
+
+    sheets d = match gallery::App::scene (Drive::holding d)
+        ui::Framed _ (ui::Stack _ tiles) => foldList (tiles, [], \(all, one) => listConcat all (sheeted one))
+        other => sheeted other
+
+    canvasOf (d, label) =
+        above = foldList (sheets d, Passed(before = [], found = false), \(all : Passed, one : Sheet) => if
+            all.found || Semantics::offered (one.access, label) => all(found = true)
+            else => all(before = listAppend all.before one.tall))
+        listLength above.before
+
+    aimed (d : uitest::Driven<gallery::Store, gallery::Act>, n) =
+        seen = d.drivenSeen
+        d(drivenSeen = seen(renderedOrdinal = listGet seen.renderedScenes n ?: 0 - 1))
+
+    tap (d, label) =
+        one = Semantics::element (d.drivenSeen.renderedAccess, label)
+        tile = canvasOf (d, label)
+        x = one.accessLeft + one.accessWidth / 2.0
+        y = one.accessTop + one.accessHeight / 2.0
+        down = Drive::pointer (aimed (d, tile), x, y, true)
+        Drive::pointer (aimed (down, tile), x, y, false)
+
+    write (d, words) = Drive::written (aimed (d, 0), words)
+
+    key (d, name) =
+        down = Drive::key (aimed (d, 0), name, true)
+        Drive::key (aimed (down, 0), name, false)
+
+    offered (d, label) = Semantics::offered (d.drivenSeen.renderedAccess, label)
+
+    checkInput () =
+        d0 = openPage "input"
+        d1 = write (tap (d0, "API Key"), "Ada, É!")
+        expect (offered (d1, "API Key, Ada, É!"), true)
+        d2 = key (d1, "backspace")
+        expect (offered (d2, "API Key, Ada, É"), true)
+        d3 = key (key (d2, "left"), "delete")
+        expect (offered (d3, "API Key, Ada,"), true)
+        d4 = write (key (d3, "home"), "Hi ")
+        expect (offered (d4, "API Key, Hi Ada,"), true)
+        d5 = write (key (d4, "end"), "OK")
+        expect (offered (d5, "API Key, Hi Ada, OK"), true)
+        d6 = write (tap (d5, "Email, disabled"), "no")
+        expect (offered (d6, "Email, disabled, no"), false)
+
+    checkTextarea () =
+        d0 = openPage "textarea"
+        d1 = write (tap (d0, "Message"), "Ada, É!")
+        expect (offered (d1, "Message, Ada, É!"), true)
+        d2 = key (write (key (d1, "enter"), "Line 2"), "backspace")
+        expect (offered (d2, "Message, Ada, É!\nLine"), true)
+
+    checkCommand () =
+        d0 = openPage "command"
+        d1 = write (tap (d0, "Type a command or search..."), "cal")
+        expect (offered (d1, "Type a command or search..., cal"), true)
+        expect (offered (d1, "Calendar, selected"), true)
+        expect (offered (d1, "Search Emoji"), false)
+        d2 = write (d1, "zzz")
+        expect (offered (d2, "Calendar, selected"), false)
+
+    checkCombobox () =
+        d0 = openPage "combobox"
+        d1 = write (tap (d0, "Select a framework"), "nex")
+        expect (offered (d1, "Next.js"), true)
+        expect (offered (d1, "Remix"), false)
+        d2 = tap (d1, "Next.js")
+        expect (offered (d2, "Next.js"), false)
+
+    (** Runs Input, Textarea, Command and Combobox typing checks. *)
+    export run () =
+        checkInput ()
+        checkTextarea ()
+        checkCommand ()
+        checkCombobox ()

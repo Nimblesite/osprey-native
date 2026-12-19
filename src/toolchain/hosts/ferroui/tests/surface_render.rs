@@ -227,6 +227,8 @@ fn placement_measure_colours_paths_and_keys_work_precisely() {
         ("Tab", Some("tab")),
         ("Back", Some("backspace")),
         ("Delete", Some("delete")),
+        ("Home", Some("home")),
+        ("End", Some("end")),
         ("A", Some("a")),
         ("D7", Some("7")),
         ("F12", None),

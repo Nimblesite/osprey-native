@@ -47,15 +47,15 @@ module Panes
     reverseCurve (left, top, right, bottom, x : design::Corners, y : design::Corners) =
         arc = \(rx, ry, xTo, yTo) => ui::ArcTo(radiusX = rx, radiusY = ry, rotation = 0.0, large = false, sweep = false, toX = xTo, toY = yTo)
         [
-            ui::MoveTo(toX = left + x.topLeft, toY = top),
-            arc (x.topLeft, y.topLeft, left, top + y.topLeft),
-            step (left, bottom - y.bottomLeft),
-            arc (x.bottomLeft, y.bottomLeft, left + x.bottomLeft, bottom),
-            step (right - x.bottomRight, bottom),
-            arc (x.bottomRight, y.bottomRight, right, bottom - y.bottomRight),
-            step (right, top + y.topRight),
-            arc (x.topRight, y.topRight, right - x.topRight, top),
-            ui::Close
+        ui::MoveTo(toX = left + x.topLeft, toY = top),
+        arc (x.topLeft, y.topLeft, left, top + y.topLeft),
+        step (left, bottom - y.bottomLeft),
+        arc (x.bottomLeft, y.bottomLeft, left + x.bottomLeft, bottom),
+        step (right - x.bottomRight, bottom),
+        arc (x.bottomRight, y.bottomRight, right, bottom - y.bottomRight),
+        step (right, top + y.topRight),
+        arc (x.topRight, y.topRight, right - x.topRight, top),
+        ui::Close
         ]
 
     asymmetric (look, edge, area, paint, depth) =
@@ -173,8 +173,14 @@ module Panes
                 None => []
                 Some art => Arts::tracked (theme, Arts::turned (art, turned (touch, node.dress.lay)), look, area, depth, touch.point)
 
-    // A text field's words use its inline direction and the padding on that side.
-    entered (node : Grown, look, area : Area, depth) = if
+    // A text field's words use its inline direction and the padding on that side, plus a caret while focused.
+    caretBar (touch : Touch, node : Grown, look, x, high, wide, depth) = if touch.focused != node.piece.number => [] else
+        prefix = if node.piece.facts.hint => "" else substring (node.piece.text, 0, min touch.caret (length node.piece.text)) ?: ""
+        offset = Painter::wide (look, prefix)
+        cx = if node.dress.lay.mirrored => x + wide - offset else x + offset
+        Painter::fill (look.ink, Area(left = cx, top = high + 1.0, wide = 1.5, tall = max 12.0 (look.text.lineHeight - 2.0)), 0.0, satAdd depth 1)
+
+    entered (touch, node : Grown, look, area : Area, depth) = if
         node.piece.kind != Entry => []
         else =>
             lay = node.dress.lay
@@ -184,7 +190,7 @@ module Panes
             wide = Painter::wide (look, node.piece.text)
             inset = Arranging::textInset (look, max 0.0 (right - left - wide))
             x = if lay.mirrored => right - wide - inset else left + inset
-            Painter::words (look, node.piece.text, x, high, depth)
+            listConcat (Painter::words (look, node.piece.text, x, high, depth)) (caretBar (touch, node, look, x, high, wide, depth))
 
     place (spot : Spot) =
         lay = spot.box.node.dress.lay
@@ -225,7 +231,7 @@ module Panes
         area = Area(left = left, top = top, wide = box.wide, tall = box.tall)
         below = if isEmpty edits && above == None => None else Some(value = look)
         inner = within (box, look, area, limit)
-        own = listConcat (clipped (seen, node.dress.lay, area, limit, depth)) (listConcat (picture (theme, arts, touch, node, seen, area, limit, depth)) (entered (node, seen, area, depth)))
+        own = listConcat (clipped (seen, node.dress.lay, area, limit, depth)) (listConcat (picture (theme, arts, touch, node, seen, area, limit, depth)) (entered (touch, node, seen, area, depth)))
         said = foldList (box.runs, own, words (seen, node.piece.number, all, below != None, left, top, inner, depth))
         foldList (ordered box.spots, said, \(sofar, spot) => if spot.box.node.dress.lay.hidden => sofar else listConcat sofar (pane (theme, arts, touch, spot.box, left + spot.x, top + spot.y, all, below, inner, depth)))
 

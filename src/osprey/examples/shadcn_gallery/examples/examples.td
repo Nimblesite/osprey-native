@@ -22,3 +22,20 @@ union Shortfall {
     PicturesDiffer
     PhotosMissing
 }
+
+# How far one upstream component's previews have come in the gallery: shown live, and of those matching upstream's
+# picture, out of all it has [SHADCN-PORT-PROGRESS].
+type Ported {
+    live: Int
+    matching: Int
+    total: Int
+}
+
+# Where a component stands in the port, as the Components index chips it [SHADCN-PORT-PROGRESS]: every preview live and
+# matching upstream's picture, every preview live, some live, or none.
+union Stage {
+    Finished
+    Working
+    PartlyWorking
+    NotStarted
+}

@@ -266,8 +266,23 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
     await expect(placeholder.locator("[class*='ui-'], [data-style], canvas, button, input, select, textarea, details, dialog, pre, img")).toHaveCount(0);
     return;
   }
+  // Until the wasm draws, a spinner holds the gallery's room and a screen reader hears that it is loading.
+  await page.route("**/host.js", (route) => route.abort());
+  await page.reload();
+  const loading = gallery.getByRole("status").filter({ hasText: "Loading the gallery" });
+  await expect(loading).toBeAttached();
+  const spinner = loading.locator(".gallery-spinner");
+  await expect(spinner).toBeVisible();
+  expect((await loading.boundingBox())?.height).toBeGreaterThan(400);
+  await expect(spinner).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(spinner).toHaveCSS("animation-name", "spin");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.unroute("**/host.js");
+  await page.reload();
   const canvas = gallery.locator("canvas").first();
   await expect(canvas).toBeVisible();
+  await expect(loading).toHaveCount(0);
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
   const accordion = gallery.getByRole("button", { name: staged("Accordion") });

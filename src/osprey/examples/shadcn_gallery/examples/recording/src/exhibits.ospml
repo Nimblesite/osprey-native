@@ -18,7 +18,7 @@ module Exhibits
         [] => None
 
     // `tree` with each piece that `change` swaps replaced, wherever it lies. A swapped piece is whole: what is inside it is not swapped again.
-    applied (tree, change) = match filterList (change.swaps, \swap => swap.at == tree.number)
+    applied (tree, change : Change) = match filterList (change.swaps, \swap => swap.at == tree.number)
         [swap, ..._] => swap.piece
         [] => tree(kids = mapList (tree.kids, \kid => applied (kid, change)))
 

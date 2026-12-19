@@ -29,14 +29,19 @@ module Mounting
 
     spread (risen) = foldList (risen, [], \(all, one : Risen) => listConcat all (Reaches::everything (one.spot.box, one.spot.x, one.spot.y)))
 
+    menuAnchor (one : Mounted, fallback) = match one.aim
+        Some pt => Area(left = floor pt.x, top = floor pt.y, wide = 0.0, tall = 0.0)
+        None => fallback
+
     // Each popup goes beside its anchor, which may be in a popup below it.
     raised (one, shown, window) = \(all, popup) =>
         anchor = match areaIn (all, popup.anchor)
             Some area => area
             None => areaOf (one, popup.anchor)
+        target = if listContains popup.element.slots SlotContextMenuContent => menuAnchor (one, anchor) else anchor
         valueArea = areaOf (one, Popups::triggerValueNumber (shown, popup.anchor))
         node = grown (one.setting, popup.element, Popups::variables (anchor, window))
-        spot = Popups::positioned (popup.place, popup.element, node, anchor, valueArea, window, one.setting.mirrored)
+        spot = Popups::positioned (popup.place, popup.element, node, target, valueArea, window, one.setting.mirrored)
         listAppend all (Risen(popup = popup, spot = spot))
 
     floated (one, shown, window) = one(over = foldList (Living::afloat shown, [], raised (one, shown, window)))
@@ -107,7 +112,7 @@ module Mounting
         place = Area(left = left, top = top, wide = wide, tall = 0.0)
         bare = grown (setting, Elements::group [], [])
         empty = Boxed(node = bare, wide = 0.0, tall = 0.0, spots = [], runs = [])
-        arranged (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), lively = false, unfolded = [], unfolds = []), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall), false)
+        arranged (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), aim = None, lively = false, unfolded = [], unfolds = []), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall), false)
 
     covered (one : Mounted, x, y) = !isEmpty (filterList (one.over, \(risen) => Reaches::covers (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
 
@@ -165,6 +170,12 @@ module Mounting
             control >= 0 => Living::pressed (one.memory, one.root, control)
             else => one.memory
 
+    pageNumberAt (one : Mounted, x, y) = match Reaches::at (one.box, one.place.left, one.place.top, x, y)
+        Some reached => if Reaches::disabled reached => nobody else reached.piece.number
+        None => nobody
+
+    hasOpen (one : Mounted, memory) = !isEmpty (Living::afloat (Living::shown (memory, one.root)))
+
     (** `one` once the pointer is at `x`, `y`, having been down before or not.
 
     # Examples
@@ -194,8 +205,36 @@ module Mounting
         control = if letGo && here == touch.held => here else nobody
         pressed = if letGo => released (one, control, !covered (one, x, y)) else one.memory
         memory = Living::hovered (pressed, one.root, next.over)
-        told = one(touch = next, memory = memory)
+        aim = if hasOpen (one, memory) => one.aim else None
+        told = one(touch = next, memory = memory, aim = aim)
         if structuralEquals (memory, one.memory) => told else settled (told, window)
+
+    (** `one` once a person secondary-clicks (right-clicks) at `x`, `y` in `window`.
+
+    # Examples
+
+    ```osprey
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (shadcn_ui::Mounting::secondary (mounted, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 160.0), 2.0, 2.0)).title
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Checkout
+    ```
+    *)
+    export secondary (one : Mounted, window, x, y) =
+        here = pageNumberAt (one, x, y)
+        memory = Living::secondary (one.memory, one.root, here)
+        aim = if here >= 0 && hasOpen (one, memory) => Some(value = ScenePoint(x = x, y = y)) else None
+        if structuralEquals (memory, one.memory) && structuralEquals (aim, one.aim) => one else settled (one(memory = memory, aim = aim), window)
 
     (** `one` after Escape dismisses its topmost popup.
 
@@ -220,7 +259,8 @@ module Mounting
     *)
     export escaped (one : Mounted, window) =
         memory = Living::escaped (one.memory, Living::shown (one.memory, one.root))
-        if structuralEquals (memory, one.memory) => one else settled (one(memory = memory), window)
+        aim = if hasOpen (one, memory) => one.aim else None
+        if structuralEquals (memory, one.memory) => one else settled (one(memory = memory, aim = aim), window)
 
     (** `one` at the moment `clock`, in milliseconds, in `window`: its panels go on moving.
 

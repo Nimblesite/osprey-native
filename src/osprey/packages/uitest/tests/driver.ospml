@@ -23,7 +23,7 @@ initial context =
 pulled (machine, lever, value) = Runtime::step (Machines::pull (machine, lever, value))
 update (_, machine, message) =
     still = Messages::ignoring (message, Runtime::step machine)
-    Messages::dispatch (message, still(onTap = \lever => pulled (machine, lever, Values::none ()), onText = \(lever, text) => pulled (machine, lever, Values::text text), onToggle = \(lever, on) => pulled (machine, lever, Values::flag on), onControl = \(_, input) => Inputs::route (input, \(_, _) => Runtime::step machine, \(x, y, down, _) => Runtime::step (Canvases::pointer (machine, x, y, down)), \(width, height) => Runtime::step (Canvases::viewed (machine, width, height)), \(_, _) => Runtime::step machine)))
+    Messages::dispatch (message, still(onTap = \lever => pulled (machine, lever, Values::none ()), onText = \(lever, text) => pulled (machine, lever, Values::text text), onToggle = \(lever, on) => pulled (machine, lever, Values::flag on), onControl = \(_, input) => Inputs::route (input, \(_, _) => Runtime::step machine, \(x, y, down, _) => Runtime::step (Canvases::pointer (machine, x, y, down)), \(width, height) => Runtime::step (Canvases::viewed (machine, width, height)), \(x, y) => Runtime::step (Machines::feed (machine, [Machines::fact ("caption", Values::text "menu ${x} ${y}")])))))
 machineSlice () = perform Signal<ui::Machine>.read ()
 root () = Templates::view (machineSlice ())
 regions (before, after, frames, _) =

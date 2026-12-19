@@ -409,6 +409,27 @@ module FormJourney
             Error problem => expect (problem, "a questionnaire with cross-question validation")
             Success mounted => rulesTour (mounted, warning, done, concise, complete, audience, validate)
 
+    contextMenu () = match shadcn::Themes::standard design::Light
+        Error msg => expect (msg, "a theme")
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 320.0, tall = 240.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 320.0, tall = 240.0)
+            trigger = shadcn_ui::ContextMenu::trigger ("w-40 h-20", [Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click here"]), Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press here"])])
+            menu = shadcn_ui::Menus::root shadcn_ui::MenuContext [trigger, shadcn_ui::ContextMenu::content ("", [shadcn_ui::Menus::item shadcn_ui::MenuContext ([], [Elements::said "Copy"])])]
+            m0 = shadcn_ui::Mounting::begun (setting, "ctx", menu, 10.0, 10.0, 200.0)
+            expect (mapList (shadcn_ui::Mounting::controls m0, \c => c.accessLabel), ["Right click here"])
+            mLeft = shadcn_ui::Mounting::pointed (shadcn_ui::Mounting::pointed (m0, window, 40.0, 40.0, false, true), window, 40.0, 40.0, true, false)
+            expect (isEmpty mLeft.over, true)
+            mOpen = shadcn_ui::Mounting::secondary (mLeft, window, 40.0, 40.0)
+            expect (length mOpen.over, 1)
+            mMoved = shadcn_ui::Mounting::secondary (mOpen, window, 70.0, 60.0)
+            expect (length mMoved.over, 1)
+            mEsc = shadcn_ui::Mounting::escaped (mMoved, window)
+            expect (isEmpty mEsc.over, true)
+            expect (mEsc.aim, None)
+            mDismiss = shadcn_ui::Mounting::secondary (shadcn_ui::Mounting::secondary (mEsc, window, 40.0, 40.0), window, 300.0, 220.0)
+            expect (isEmpty mDismiss.over, true)
+
     export run () =
         siblingState ()
         answers false
@@ -426,3 +447,4 @@ module FormJourney
         guarded ()
         dialog ()
         withRules ()
+        contextMenu ()

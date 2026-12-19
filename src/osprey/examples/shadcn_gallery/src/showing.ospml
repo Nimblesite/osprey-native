@@ -62,6 +62,11 @@ module Showing
         next = Mounting::pointed (show.mounted, window, x, y, wasDown, down)
         if structuralEquals (next.touch, show.mounted.touch) && structuralEquals (next.memory, show.mounted.memory) => show else painted next)
 
+    (** The page's examples once a person secondary-clicks (right-clicks) at `x`, `y`. *)
+    export secondary (shows : List<Show>, window : shadcn_ui::Area, x, y) = mapList (shows, \show =>
+        next = Mounting::secondary (show.mounted, window, x, y)
+        if structuralEquals (next.memory, show.mounted.memory) && structuralEquals (next.aim, show.mounted.aim) => show else painted next)
+
     (** The page's examples after Escape closes an open popup. *)
     export escaped (shows : List<Show>, window) = mapList (shows, \show =>
         if isEmpty show.mounted.over => show else

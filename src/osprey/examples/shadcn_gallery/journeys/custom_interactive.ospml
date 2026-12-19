@@ -101,9 +101,114 @@ module CustomInteractive
         _ = Bench::checkDisabled (d0, disabledShow, disabledFruit)
         Bench::finish (d0, [fruit, tz, rtlFruit])
 
-    (** Runs Accordion, Combobox, Dialog and Select journeys across all three families. *)
+    contextMenuSpot (d, showName) = match listGet (Bench::overOf (d, showName)) 0
+        Success risen => [risen.spot.x, risen.spot.y]
+        Error _ => [0.0 - 1.0, 0.0 - 1.0]
+
+    contextDemo () = "context-menu-demo"
+    rightClickHere () = "Right click here"
+    showBookmarks () = "Show Bookmarks"
+    showFullUrls () = "Show Full URLs"
+    contextRtl () = "context-menu-rtl"
+    contextCheckboxes () = "context-menu-checkboxes"
+    contextRadio () = "context-menu-radio"
+
+    contextMenuDemoOpen d0 =
+        demo = contextDemo ()
+        trigger = rightClickHere ()
+        left = Bench::tapIn (d0, demo, trigger)
+        expect (isEmpty (Bench::overOf (left, demo)), true)
+        first = Bench::secondaryAt (left, demo, trigger, 0.0 - 20.0, 0.0 - 10.0)
+        expect (listLength (Bench::overOf (first, demo)), 1)
+        p1 = contextMenuSpot (first, demo)
+        second = Bench::secondaryAt (first, demo, trigger, 25.0, 15.0)
+        expect (listLength (Bench::overOf (second, demo)), 1)
+        p2 = contextMenuSpot (second, demo)
+        expect ((listGet p2 0 ?: 0.0) > (listGet p1 0 ?: 0.0) && (listGet p2 1 ?: 0.0) > (listGet p1 1 ?: 0.0), true)
+        second
+
+    contextMenuDemoItems opened =
+        demo = contextDemo ()
+        forEachList ["Back⌘[", "Forward⌘], disabled", "Reload⌘R", "More Tools", showBookmarks (), showFullUrls (), "Pedro Duarte, selected", "Colm Tuite"] (\label => expect ("${label}: ${Bench::offered (opened, label)}", "${label}: true"))
+        stay = Bench::tapIn (opened, demo, "Forward⌘], disabled")
+        expect (listLength (Bench::overOf (stay, demo)), 1)
+        unchecked = Bench::tapIn (stay, demo, showBookmarks ())
+        expect ((Bench::at (unchecked, showBookmarks ())).accessSelected, false)
+        rechecked = Bench::tapIn (unchecked, demo, showBookmarks ())
+        expect ((Bench::at (rechecked, showBookmarks ())).accessSelected, true)
+        switched = Bench::tapIn (rechecked, demo, "Colm Tuite")
+        expect (Bench::offered (switched, "Colm Tuite, selected"), true)
+        expect ((Bench::at (switched, "Pedro Duarte")).accessSelected, false)
+        switched
+
+    contextMenuDemoDismiss switched =
+        demo = contextDemo ()
+        trigger = rightClickHere ()
+        sub = Bench::hoverIn (switched, demo, "More Tools")
+        expect (listLength (Bench::overOf (sub, demo)), 2)
+        expect (Bench::offered (sub, "Save Page..."), true)
+        expect (Bench::offered (sub, "Developer Tools"), true)
+        chosen = Bench::tapIn (switched, demo, "Back⌘[")
+        expect (isEmpty (Bench::overOf (chosen, demo)), true)
+        escaped = Bench::pressKey (Bench::secondaryIn (chosen, demo, trigger), "escape")
+        expect (isEmpty (Bench::overOf (escaped, demo)), true)
+        outside = Bench::pressOutside (Bench::secondaryIn (escaped, demo, trigger))
+        expect (isEmpty (Bench::overOf (outside, demo)), true)
+
+    checkContextSample (d, showName, trigger, expectedWord, pickItem) =
+        opened = Bench::secondaryIn (d, showName, trigger)
+        expect ("${showName}: ${!isEmpty (Bench::overOf (opened, showName))}", "${showName}: true")
+        Bench::checkWord (opened, showName, expectedWord)
+        closed = Bench::tapIn (opened, showName, pickItem)
+        expect ("${showName} closed: ${isEmpty (Bench::overOf (closed, showName))}", "${showName} closed: true")
+
+    contextMenuStateSamples d0 =
+        cb = contextCheckboxes ()
+        cbOpen = Bench::secondaryIn (d0, cb, rightClickHere ())
+        expect ((Bench::at (cbOpen, "Show Bookmarks Bar")).accessSelected, true)
+        expect ((Bench::at (cbOpen, showFullUrls ())).accessSelected, false)
+        cbToggled = Bench::tapIn (cbOpen, cb, showFullUrls ())
+        expect ((Bench::at (cbToggled, showFullUrls ())).accessSelected, true)
+        rad = contextRadio ()
+        radOpen = Bench::secondaryIn (d0, rad, rightClickHere ())
+        expect (Bench::offered (radOpen, "Light, selected"), true)
+        radSwitched = Bench::tapIn (radOpen, rad, "Dark")
+        expect (Bench::offered (radSwitched, "Dark, selected"), true)
+        expect ((Bench::at (radSwitched, "Light")).accessSelected, false)
+
+    contextMenuSamples (d0, family) =
+        trig = rightClickHere ()
+        forEachList [
+        ["context-menu-basic", trig, "Reload", "Back"],
+        ["context-menu-submenu", trig, "More Tools", "Copy⌘C"],
+        ["context-menu-shortcuts", trig, "Save As...", "Reload⌘R"],
+        ["context-menu-groups", trig, "New File", "Save⌘S"],
+        ["context-menu-icons", trig, "Paste", "Copy"],
+        ["context-menu-destructive", trig, "Delete", "Edit"]
+        ] (\row => checkContextSample (d0, listGet row 0 ?: "", listGet row 1 ?: "", listGet row 2 ?: "", listGet row 3 ?: ""))
+        rtlOpened = Bench::secondaryIn (d0, contextRtl (), "انقر بزر الماوس الأيمن هنا")
+        expect (!isEmpty (Bench::overOf (rtlOpened, contextRtl ())), true)
+        Bench::checkWord (rtlOpened, contextRtl (), "الأشخاص")
+        expect (isEmpty (Bench::overOf (Bench::pressKey (rtlOpened, "escape"), contextRtl ())), true)
+        if family != "radix" =>
+            forEachList ["Right click (top)", "Right click (right)", "Right click (bottom)", "Right click (left)"] (\side =>
+                checkContextSample (d0, "context-menu-sides", side, "Reload", "Back"))
+        else expect (true, true)
+
+    contextMenu family =
+        d0 = Bench::openPage (family, "context-menu")
+        base = [contextDemo (), "context-menu-basic", "context-menu-submenu", "context-menu-shortcuts", "context-menu-groups", "context-menu-icons", contextCheckboxes (), contextRadio (), "context-menu-destructive"]
+        want = if family == "radix" => listAppend base (contextRtl ()) else listConcat base ["context-menu-sides", contextRtl ()]
+        Bench::checkExamples (d0, want)
+        contextMenuDemoDismiss (contextMenuDemoItems (contextMenuDemoOpen d0))
+        contextMenuStateSamples d0
+        contextMenuSamples (d0, family)
+        Bench::finish (d0, [rightClickHere (), "انقر بزر الماوس الأيمن هنا"])
+
+    (** Runs Accordion, Combobox, Context Menu, Dialog and Select journeys across all three families. *)
     export run () = forEachList (Bench::families ()) (\family =>
         Bench::journey (family, ["accordion"], accordion)
         Bench::journey (family, ["combobox"], combobox)
+        contextMenu family
         Bench::journey (family, ["dialog"], dialog)
         Bench::journey (family, ["select"], selectPage))

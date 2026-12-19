@@ -141,6 +141,17 @@ module Bench
     (** Sends a pointer event to canvas `tile` at (`x`, `y`). *)
     export pointerOn (d, tile, x, y, down) = ui::Views::quiet (\() => Drive::pointer (aimed (d, tile), x, y, down))
 
+    (** Sends a secondary (right) click to canvas `tile` at (`x`, `y`). *)
+    export secondaryOn (d, tile, x, y) = ui::Views::quiet (\() => Drive::secondary (aimed (d, tile), x, y))
+
+    (** Sends a key press and release (`down` then `up`) to canvas tile 0. *)
+    export pressKey (d, name) =
+        down = ui::Views::quiet (\() => Drive::key (aimed (d, 0), name, true))
+        ui::Views::quiet (\() => Drive::key (aimed (down, 0), name, false))
+
+    (** Sends committed text to canvas tile 0. *)
+    export typeText (d, words) = ui::Views::quiet (\() => Drive::written (aimed (d, 0), words))
+
     (** Clicks the center of the first accessible element called `label`. *)
     export tap (d, label) =
         one = at (d, label)
@@ -168,6 +179,14 @@ module Bench
 
     (** Clicks the center of `label` inside preview `showName`. *)
     export tapIn (d, showName, label) = atPoint (atPoint (d, showName, label, true), showName, label, false)
+
+    (** Right-clicks `label` inside preview `showName`, offset by (`dx`, `dy`) from its center. *)
+    export secondaryAt (d, showName, label, dx, dy) =
+        pt = tilePointOf (d, showName, label)
+        secondaryOn (d, floatToInt (listGet pt 0 ?: 0.0) ?: 0, (listGet pt 1 ?: 0.0) + dx, (listGet pt 2 ?: 0.0) + dy)
+
+    (** Right-clicks the center of `label` inside preview `showName`. *)
+    export secondaryIn (d, showName, label) = secondaryAt (d, showName, label, 0.0, 0.0)
 
     (** Moves the pointer over `label` inside preview `showName`. *)
     export hoverIn (d, showName, label) = atPoint (d, showName, label, false)

@@ -118,8 +118,7 @@ module Dressing
     cast (preset, one) =
         kids = mapList (one.kids, \kid => cast (preset, cased (one, kid)))
         role = if one.role == NoRole && one.tag == TagHeading => OtherRole else one.role
-        name = if role == NoRole => one.label else Elements::heard one
-        piece = Piece(number = one.number, kind = one.kind, style = if one.kind == Said => -1 else one.number, role = role, facts = one.facts, label = name, text = one.text, art = if one.picture == None => -1 else one.number, href = one.href, kids = mapList (kids, \(kid) => kid.piece))
+        piece = Piece(number = one.number, kind = one.kind, style = if one.kind == Said => -1 else one.number, role = role, facts = one.facts, label = one.label, text = one.text, art = if one.picture == None => -1 else one.number, href = one.href, kids = mapList (kids, \(kid) => kid.piece))
         Cast(piece = piece, seen = Seen(number = one.number, tag = tagName one.tag, classes = classes (preset, one), attributes = attributes one, kids = heard kids))
 
     // `space-y-2` is a margin on every child but the last.
@@ -279,9 +278,19 @@ module Dressing
         facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
         if piece.kind == Said || !mapContains wardrobe "${number}" => [] else [piece(number = number, style = number, kind = Holder, role = NoRole, facts = facts, label = "", text = "", art = -1, href = "", kids = [])]
 
+    hidden (wardrobe, piece : Piece) = match mapGet wardrobe "${piece.number}"
+        Success dress => dress.lay.hidden
+        Error _ => false
+
+    spokenWords (wardrobe, piece) = if
+        piece.kind == Said => piece.text
+        hidden (wardrobe, piece) => ""
+        else => foldList (piece.kids, "", \(all, kid) => "${all}${spokenWords (wardrobe, kid)}")
+
     flanked (wardrobe, piece) =
         kids = mapList (piece.kids, \kid => flanked (wardrobe, kid))
-        piece(kids = listConcat (listConcat (extra (wardrobe, piece, beforeAll)) kids) (extra (wardrobe, piece, afterAll)))
+        name = if piece.role == NoRole || piece.label != "" => piece.label else trim (spokenWords (wardrobe, piece))
+        piece(label = name, kids = listConcat (listConcat (extra (wardrobe, piece, beforeAll)) kids) (extra (wardrobe, piece, afterAll)))
 
     (** The component `one` as pieces to lay out, with the lines and shades its classes add before and after its parts.
 

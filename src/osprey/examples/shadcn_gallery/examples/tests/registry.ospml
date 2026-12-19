@@ -116,7 +116,7 @@ module Registry
 
     // Every component the Components index lists: the package's, and upstream's pages it has no module for yet.
     indexed () =
-        pages = mapList (filterList (listDir pagesDir ?: [], \path => endsWith (path, ".mdx")), \path => replace (replace path "${pagesDir}/" "" ?: path) ".mdx" "" ?: path)
+        pages = listSort (mapList (filterList (listDir pagesDir ?: [], \path => endsWith (path, ".mdx")), \path => replace (replace path "${pagesDir}/" "" ?: path) ".mdx" "" ?: path))
         listConcat (components ()) (filterList (pages, \page => !listContains (components ()) page))
 
     portedArm (names, shown, unfinished, name) =

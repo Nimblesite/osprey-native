@@ -315,9 +315,10 @@ design-suites: shadcn-gallery-content
 	done
 	mkdir -p target && $(BIN) src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out
 
-## shadcn-doctests: @osprey/shadcn's documentation examples (sharded in CI with OSPREY_DOCTEST_SHARD) [DOC-DOCTEST-HARNESS].
+## shadcn-doctests: @osprey/shadcn's and the shadcn gallery's documentation examples (sharded in CI with OSPREY_DOCTEST_SHARD) [DOC-DOCTEST-HARNESS].
 shadcn-doctests:
 	$(BIN) src/osprey/packages/shadcn --doctests
+	$(BIN) src/osprey/examples/shadcn_gallery --doctests
 
 ## shadcn-gallery-content: [SHADCN-GALLERY-WHOLE] Every component page of shadcn's, held to upstream at the pin byte for byte and
 ##                read with no word or preview lost. UPDATE=1 brings the pages over again.

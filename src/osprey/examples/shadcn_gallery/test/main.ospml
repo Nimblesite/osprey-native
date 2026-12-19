@@ -202,33 +202,66 @@ test ("Button and Badge frames contain their own styled parts on all three famil
         names = mapList ((store ()).page.shows, \(one : gallery::Show) => one.mounted.title)
         expect (names, ["badge-demo", "badge-variants", "badge-icon", "badge-spinner", "badge-link", "badge-colors", "badge-rtl"]))))
 
-test ("the pinned Components index lays out the whole catalog and opens Accordion by name", \() => ui::Runtime::checked (\() =>
+// [SHADCN-PORT-PROGRESS] What the Components index link of `title` says: its name, then its component's stage.
+indexed (title, slug) = match shadcn_examples::Porting::of slug
+    Some ported => "${title}, ${shadcn_examples::Stages::spoken ported}"
+    None => title
+
+// The chip, the stage and the spoken suffix of the index link of `slug`, each empty when upstream previews none of it.
+chipOf slug = match shadcn_examples::Porting::of slug
+    Some one => shadcn_examples::Stages::chip one
+    None => ""
+
+stageOf slug = match shadcn_examples::Porting::of slug
+    Some one => shadcn_examples::Stages::words (shadcn_examples::Stages::of one)
+    None => ""
+
+spokenOf slug = match shadcn_examples::Porting::of slug
+    Some one => ", ${shadcn_examples::Stages::spoken one}"
+    None => ""
+
+test ("a component's stage follows how many of its previews are live and match upstream", \() =>
+    stages = mapList ([[0, 0, 5], [1, 0, 5], [4, 3, 5], [5, 0, 5], [5, 4, 5], [5, 5, 5], [1, 1, 1], [0, 0, 1]], \n =>
+        shadcn_examples::Stages::words (shadcn_examples::Stages::of (shadcn_examples::Ported(live = listGet n 0 ?: 0, matching = listGet n 1 ?: 0, total = listGet n 2 ?: 0))))
+    expect (stages, ["Not started", "Partly working", "Partly working", "Working", "Working", "Finished", "Finished", "Not started"])
+    expect (shadcn_examples::Stages::spoken (shadcn_examples::Ported(live = 2, matching = 1, total = 6)), "Partly working: 2 of 6 samples live, 1 matches upstream")
+    expect (shadcn_examples::Stages::spoken (shadcn_examples::Ported(live = 6, matching = 6, total = 6)), "Finished: 6 of 6 samples live, 6 match upstream")
+    expect (shadcn_examples::Stages::chip (shadcn_examples::Ported(live = 4, matching = 0, total = 6)), "Partly working 4/6")
+    expect (shadcn_examples::Stages::chip (shadcn_examples::Ported(live = 7, matching = 1, total = 7)), "Working"))
+
+test ("the pinned Components index lays out the whole catalog, chips each component's stage and opens Accordion by name", \() => ui::Runtime::checked (\() =>
     root = "/osprey-native/shadcn/components/"
     launchWeb ()
     opens root
+    slugs = shadcn_content::Pages::entries shadcn_content::BaseUI
+    ported = filterList (slugs, \slug => chipOf slug != "")
+    expect (listLength ported > 60, true)
     forEachList [1440.0, 390.0, 320.0] (\wide =>
         viewed (wide, 900.0)
         controls = mapList (tree (), \one => one.accessLabel)
         expect (listContains controls "Copy Page", wide >= 640.0)
         labels = filterList (controls, \label => label != "Copy Page")
         expect (listLength labels, 68)
-        expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), ["Code Block", "Trace", "Code Block New", "Typography"])
-        accordion = at "Accordion"
-        alert = at "Alert"
-        dialog = at "Alert Dialog"
+        expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), [indexed ("Code Block", "code-block"), indexed ("Trace", "trace"), indexed ("Code Block New", "code-block"), "Typography"])
+        forEachList ported (\slug => expect ("${slug} ${listLength (filterList (labels, \label => endsWith (label, spokenOf slug))) > 0}", "${slug} true"))
+        accordion = at (indexed ("Accordion", "accordion"))
+        alert = at (indexed ("Alert", "alert"))
+        dialog = at (indexed ("Alert Dialog", "alert-dialog"))
         expect (accordion.accessTop == alert.accessTop && accordion.accessLeft < alert.accessLeft, true)
         expect (dialog.accessTop == accordion.accessTop, wide >= 768.0))
-    tap "Accordion"
+    stages = mapList (slugs, stageOf)
+    forEachList (mapList ([shadcn_examples::Finished, shadcn_examples::Working, shadcn_examples::PartlyWorking], shadcn_examples::Stages::words)) (\stage => expect ("${stage} ${listContains stages stage}", "${stage} true"))
+    tap (indexed ("Accordion", "accordion"))
     hostRequested ()
     arrive (historyTicket, "${root}base/accordion/")
     offered (shipping, true)
     arrive (historyTicket, root)
-    offered ("Accordion", true)))
+    offered (indexed ("Accordion", "accordion"), true)))
 
 test ("the desktop gallery opens a packaged Accordion without browser frame requests", \() => ui::Runtime::checked (\() =>
     launchHost "linux"
     viewed (1280.0, 900.0)
-    tap "Accordion"
+    tap (indexed ("Accordion", "accordion"))
     expectOpen ([shipping, returns], onThenOff ())
     forEachList [[false, true], [false, false]] (\expected =>
         tap returns
@@ -257,7 +290,7 @@ test ("previous and next links follow the current family on wide and narrow scre
         offered (previous, true)
         followHistory (previous, accordion)
         followHistory ("Previous component, Components", root)
-        offered ("Accordion", true))))
+        offered (indexed ("Accordion", "accordion"), true))))
 
 // What the app shows at `address`, a page of `family`'s Accordion on the published site.
 viewing (family, address) = gallery::Viewing(location = shadcn_content::Location(prefix = "/osprey-native", route = shadcn_content::ComponentPage(family = family, slug = "accordion")), address = address)
@@ -558,7 +591,7 @@ test ("a page scrolls as canvases no taller than a browser allows, and each cont
     viewed (1280.0, 2000.0)
     opens (indexPath ())
     expect ((store ()).tall, 900.0)
-    expect (mapList (sheets (), validTile), [true, true])
+    expect (mapList (sheets (), validTile), [true, true, true])
     offered ("Typography", true)))
 
 // What one canvas of the page sends the host, or nothing but its ground when it is away from the screen.

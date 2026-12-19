@@ -104,17 +104,36 @@ module Registry
     // The upstream component `preview` belongs to: the longest of `names` it starts with.
     owner (names, preview) = foldList (names, "", \(best, name) => if startsWith (preview, "${name}-") && length name > length best => name else best)
 
+    // Upstream's previews of the component `name`, one of `names`.
+    owned (names, name) = filterList (previews (), \preview => owner (names, preview) == name)
+
     // The components among `names` that have previews, every one of them in `shown`.
-    complete (names, shown) =
-        owned = \name => filterList (previews (), \preview => owner (names, preview) == name)
-        filterList (names, \name => !isEmpty (owned name) && isEmpty (filterList (owned name, \preview => !listContains shown preview)))
+    complete (names, shown) = filterList (names, \name => !isEmpty (owned (names, name)) && isEmpty (filterList (owned (names, name), \preview => !listContains shown preview)))
+
+    components () = mapList (shadcn_ui::BaseSlotOwners::allComponents (), shadcn_ui::BaseSlotNames::componentName)
+
+    portedArm (names, shown, unfinished, name) =
+        mine = owned (names, name)
+        live = filterList (mine, \preview => listContains shown preview)
+        matching = length (filterList (live, \preview => !listContains unfinished preview))
+        "        \"${name}\" => Some(value = Ported(live = ${length live}, matching = ${matching}, total = ${length mine}))\n"
+
+    (** The module that says how far each of upstream's components with previews has come: its previews the gallery shows
+    (`shown`), those of them not `unfinished`, and all upstream has [SHADCN-PORT-PROGRESS]. *)
+    export ported (shown, unfinished) =
+        names = components ()
+        arms = join (mapList (filterList (names, \name => !isEmpty (owned (names, name))), \name => portedArm (names, shown, unfinished, name))) ""
+        "${head "How far each of upstream's components has come in the gallery."}module Porting\n    (** How far the component `name` has come, or none when upstream shows no preview of it. *)\n    export of name = match name\n${arms}        _ => None\n"
+
+    (** Where the module of each component's progress is kept. *)
+    export portedFile = "../src/examples_ported.ospml"
 
     (** How far the port has come, as the website's progress meter reads it: upstream's components the package has its own
     module for and those with every preview live, and upstream's previews the gallery shows (`shown`), of which those not
     `unfinished` match upstream's picture. *)
     export progress (shown, unfinished) =
         modules = mapList (listDir packageSrc ?: [], \path => dashed (replace (replace path "${packageSrc}/" "" ?: path) ".ospml" "" ?: path))
-        names = mapList (shadcn_ui::BaseSlotOwners::allComponents (), shadcn_ui::BaseSlotNames::componentName)
+        names = components ()
         ported = length (filterList (names, \name => listContains modules name))
         matching = length (filterList (shown, \name => !listContains unfinished name))
         parts = "\"ported\": ${ported}, \"complete\": ${length (complete (names, shown))}, \"upstream\": ${length names}"

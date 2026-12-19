@@ -67,24 +67,28 @@ module Highlight
         Success close => runs (text, satAdd close 2, [Lexeme(kind = CodeComment, text = part (text, 0, satAdd close 2))])
         Error _ => Highlighted(runs = [Lexeme(kind = CodeComment, text = text)], open = true)
 
+    carried (sofar : List<Highlighted>) = match sofar
+        [last, ..._] => last.open
+        [] => false
+
     (** Each line of `rows` in runs, in order, a comment carried from line to line.
 
     # Examples
 
     ```osprey
     match gallery::Highlight::lines ["import x // y"]
-        [[one, two, three, four]] => print "${toString one.kind} ${two.text}|${toString four.kind}"
+        [[one, two, three]] => print "${toString one.kind} ${two.text}|${toString three.kind}"
+        _ => print "other"
+    match gallery::Highlight::lines ["(* y", "z *) w"]
+        [[open], [closed, after]] => print "${toString open.kind} ${toString closed.kind}|${after.text}"
         _ => print "other"
     ```
 
     ```output
     CodeKeyword  x |CodeComment
+    CodeComment CodeComment| w
     ```
     *)
-    carried (sofar : List<Highlighted>) = match sofar
-        [last, ..._] => last.open
-        [] => false
-
     export lines (rows : List<String>) =
         made = foldList (rows, [], \(sofar, row) => listPrepend sofar (line (row, carried sofar)))
         mapList (listReverse made, \(one : Highlighted) => listReverse one.runs)

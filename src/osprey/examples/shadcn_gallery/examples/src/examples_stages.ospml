@@ -1,0 +1,59 @@
+// [SHADCN-PORT-PROGRESS] Where each of upstream's components stands in the port, as the Components index chips it.
+namespace shadcn_examples
+
+(** Says where a component stands, from how many of its previews are live and match upstream's picture. *)
+module Stages
+    (** The stage of `ported`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_examples::Stages::words (shadcn_examples::Stages::of (shadcn_examples::Ported(live = 3, matching = 1, total = 6))))
+    ```
+
+    ```output
+    Partly working
+    ```
+    *)
+    export of (ported : Ported) = if
+        ported.matching == ported.total => Finished
+        ported.live == ported.total => Working
+        ported.live > 0 => PartlyWorking
+        else => NotStarted
+
+    (** The chip's words for `stage`. *)
+    export words stage = match stage
+        Finished => "Finished"
+        Working => "Working"
+        PartlyWorking => "Partly working"
+        NotStarted => "Not started"
+
+    (** The words of `ported`'s chip: its stage, and for a partly working component how many previews are live.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_examples::Stages::chip (shadcn_examples::Ported(live = 4, matching = 0, total = 6)))
+    ```
+
+    ```output
+    Partly working 4/6
+    ```
+    *)
+    export chip (ported : Ported) = match of ported
+        PartlyWorking => "Partly working ${ported.live}/${ported.total}"
+        stage => words stage
+
+    (** What a screen reader hears of `ported`: its stage and how many previews are live and match upstream's.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_examples::Stages::spoken (shadcn_examples::Ported(live = 7, matching = 1, total = 7)))
+    ```
+
+    ```output
+    Working: 7 of 7 samples live, 1 matches upstream
+    ```
+    *)
+    export spoken (ported : Ported) = "${words (of ported)}: ${ported.live} of ${ported.total} samples live, ${ported.matching} ${if ported.matching == 1 => "matches" else "match"} upstream"

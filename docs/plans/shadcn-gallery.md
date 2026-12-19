@@ -101,6 +101,11 @@ Run `make _shadcn-gallery-content` again to check each compiled page against its
   Installation and Usage say how to do it in Osprey.
 - **[SHADCN-GALLERY-COPY-PAGE]** Copy Page writes the current article's pinned source to the clipboard. On the index it expands both
   component lists, as upstream does. The canvas shows a check once the host confirms the write.
+- **[SHADCN-PORT-PROGRESS]** The website's meter and the Components index say how far the port has come, from the same counts: each
+  of upstream's previews the gallery shows, and those whose picture matches upstream's. Every component the index lists that upstream
+  previews has a chip under its name: Finished (every preview live and matching), Working (every preview live), Partly working N/M
+  (N of M live) or Not started (none live). Its link's accessible name says the same in words. The examples suite regenerates the
+  counts (`examples_ported.ospml`) and fails while the committed file differs.
 - **[SHADCN-GALLERY-SAME]** Each preview is compared with upstream's own, drawn in Chromium at the pin, light and dark, at rest and in
   each state, through `osprey-native goldens`. A person looks at each pair before it is ticked.
 - **[SHADCN-GALLERY-MOTION]** Everything that moves upstream moves here the same way: same property, distance, time and curve, on

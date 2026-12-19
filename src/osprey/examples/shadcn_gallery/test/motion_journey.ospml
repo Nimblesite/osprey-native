@@ -8,11 +8,13 @@ module MotionJourney
     frame (driven, now, reduced) =
         Drive::completed (driven, "gallery-frame", true, "{\"now\":${now},\"reduced\":${reduced}}")
 
-    (** An on-screen spinner paints the next moment, and stops with reduced motion. *)
-    export run () =
+    (** An on-screen spinner or pulsing skeleton paints the next moment, and stops with reduced motion. *)
+    export run () = forEachList ["spinner", "skeleton"] moves
+
+    moves slug =
         first = Drive::idle (gallery::App::program (), gallery::App::start ())
         browser = Drive::launched (first, "web", [])
-        article = Drive::completed (browser, "gallery-address", true, "{\"address\":\"/shadcn/components/base/spinner/\"}")
+        article = Drive::completed (browser, "gallery-address", true, "{\"address\":\"/shadcn/components/base/${slug}/\"}")
         visible = Drive::completed (article, gallery::Scrolling::ticket, true, "{\"top\":0,\"tall\":900}")
         expect ((Drive::holding visible).ticking, true)
         moving = frame (visible, 200.0, false)

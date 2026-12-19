@@ -90,7 +90,7 @@ module Sources
         _ => Change(control = 0 - 1, way = Press, swaps = [], layers = [])
 
     // `text` is a preview's lines after its name: its tree, then for each control `?`, what it swaps `-` and what it lays over `+`.
-    changed (lines, source : Source, change : Change) = match lines
+    changed (lines, source, change) = match lines
         [] => kept (source, change)
         [line, ...rest] =>
             count = plainLines (rest, 0)
@@ -105,7 +105,7 @@ module Sources
                 "+" => if change.control < 0 => changed (after, source(layers = listAppend source.layers (layer (head, body))), change) else changed (after, source, change(layers = listAppend change.layers (layer (head, body))))
                 _ => changed (after, source, change)
 
-    kept (source : Source, change : Change) = if change.control < 0 => source else source(changes = listAppend source.changes change)
+    kept (source, change) = if change.control < 0 => source else source(changes = listAppend source.changes change)
 
     (** The preview `name`, whose text is `text`. *)
     export read (name, text) =

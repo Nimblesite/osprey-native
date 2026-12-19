@@ -9,9 +9,9 @@ module Shelf
 
     // Every piece a preview can show: as it rests, and what each use swaps in or lays over it.
     pieces (source : Source) =
-        layers = foldList (source.changes, source.layers, \(all, one : Change) => listConcat all one.layers)
-        swapped = foldList (source.changes, [source.piece], \(all, one : Change) => listConcat all (mapList (one.swaps, \(swap : Swap) => swap.piece)))
-        listConcat swapped (mapList (layers, \(one : Layer) => one.piece))
+        layers = foldList (source.changes, source.layers, \(all, one) => listConcat all one.layers)
+        swapped = foldList (source.changes, [source.piece], \(all, one) => listConcat all (mapList (one.swaps, \swap => swap.piece)))
+        listConcat swapped (mapList (layers, \one => one.piece))
 
     numbers (source, of) = foldList (pieces source, [], gathered of)
 
@@ -20,7 +20,7 @@ module Shelf
         if number < 0 || mapContains all key => all else mapSet all key (read (listGet text number ?: ""))
 
     (** The styles `source` wears, by their numbers, as `theme` colours them. *)
-    export wardrobe (theme, dark, source) = foldList (numbers (source, \(one : shadcn_ui::Piece) => one.style), Map (), kept (lines (shadcn_previews::PreviewStyles::all ()), \text => shadcn_ui::Dresses::read (theme, dark, text)))
+    export wardrobe (theme, dark, source) = foldList (numbers (source, \one => one.style), Map (), kept (lines (shadcn_previews::PreviewStyles::all ()), \text => shadcn_ui::Dresses::read (theme, dark, text)))
 
     (** The pictures `source` shows, by their numbers. *)
-    export arts source = foldList (numbers (source, \(one : shadcn_ui::Piece) => one.art), Map (), kept (lines (shadcn_previews::PreviewArts::all ()), shadcn_ui::Arts::read))
+    export arts source = foldList (numbers (source, \one => one.art), Map (), kept (lines (shadcn_previews::PreviewArts::all ()), shadcn_ui::Arts::read))

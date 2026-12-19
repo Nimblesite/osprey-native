@@ -242,7 +242,7 @@ test ("the pinned Components index lays out the whole catalog, chips each compon
         expect (listContains controls "Copy Page", wide >= 640.0)
         labels = filterList (controls, \label => label != "Copy Page")
         expect (listLength labels, 68)
-        expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), [indexed ("Code Block", "code-block"), indexed ("Trace", "trace"), indexed ("Code Block New", "code-block"), "Typography"])
+        expect (mapList ([0, 1, 18, 67], \i => listGet labels i ?: ""), [indexed ("Code Block", "code-block"), indexed ("Trace", "trace"), indexed ("Code Block New", "code-block"), indexed ("Typography", "typography")])
         forEachList ported (\slug => expect ("${slug} ${listLength (filterList (labels, \label => endsWith (label, spokenOf slug))) > 0}", "${slug} true"))
         accordion = at (indexed ("Accordion", "accordion"))
         alert = at (indexed ("Alert", "alert"))
@@ -592,7 +592,7 @@ test ("a page scrolls as canvases no taller than a browser allows, and each cont
     opens (indexPath ())
     expect ((store ()).tall, 900.0)
     expect (mapList (sheets (), validTile), [true, true, true])
-    offered ("Typography", true)))
+    offered (indexed ("Typography", "typography"), true)))
 
 // What one canvas of the page sends the host, or nothing but its ground when it is away from the screen.
 sentBy one = match one

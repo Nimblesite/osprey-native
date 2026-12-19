@@ -40,19 +40,16 @@ module ComponentsIndex
 
     chipStyle ported = Document::textStyle (chipInk (shadcn_examples::Stages::of ported), 12.0, 16.0, 500, 0.0)
 
-    // Beside a one-line name when it fits there, else under the name.
-    chipBox (ported, item : design::BoxStyle, area : shadcn_ui::Area, bounds : shadcn_ui::Area, single) =
+    // Under the name, so every chip in the grid sits in the same place.
+    chipBox (ported, bounds : shadcn_ui::Area) =
         wide = shadcn_ui::Painter::wide (chipStyle ported, shadcn_examples::Stages::chip ported) + 16.0
-        beside = bounds.left + bounds.wide + 8.0
-        if
-            single && beside + wide <= area.left + area.wide => shadcn_ui::Area(left = beside, top = bounds.top + (item.text.lineHeight - 20.0) / 2.0, wide = wide, tall = 20.0)
-            else => shadcn_ui::Area(left = bounds.left, top = bounds.top + bounds.tall + 6.0, wide = wide, tall = 20.0)
+        shadcn_ui::Area(left = bounds.left, top = bounds.top + bounds.tall + 6.0, wide = wide, tall = 20.0)
 
     // The flow `all` with the chip of the component `slug`, if upstream previews it, painted after its name.
-    chipped (slug, item, area, bounds, single, all : Flow) = match shadcn_examples::Porting::of slug
+    chipped (slug, bounds, all : Flow) = match shadcn_examples::Porting::of slug
         None => all
         Some ported =>
-            box = chipBox (ported, item, area, bounds, single)
+            box = chipBox (ported, bounds)
             words = shadcn_ui::Painter::words (chipStyle ported, shadcn_examples::Stages::chip ported, box.left + 8.0, box.top + 2.0, 2)
             fill = shadcn_ui::Painter::fill (chipFill (shadcn_examples::Stages::of ported), box, 10.0, 1)
             all(bottom = max all.bottom (box.top + box.tall), shapes = listConcat (listConcat words fill) all.shapes)
@@ -74,7 +71,7 @@ module ComponentsIndex
         extra = if marked => 16.0 else 0.0
         lines = shadcn_ui::Painter::wrap (style, area.wide - extra, title)
         bounds = area(wide = min area.wide (widest (style, lines) + extra), tall = toFloat (listLength lines) * style.text.lineHeight)
-        named = chipped (slug, style, area, bounds, listLength lines == 1, all(bottom = max all.bottom (bounds.top + bounds.tall)))
+        named = chipped (slug, bounds, all(bottom = max all.bottom (bounds.top + bounds.tall)))
         Success(value = named(shapes = listConcat (inked (style, lines, marked, bounds)) named.shapes,
         anchors = listPrepend named.anchors (item (location, slug, marked, title, bounds))))
 

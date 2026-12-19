@@ -209,6 +209,9 @@ async function pressGalleryButton(page, gallery, button) {
 }
 
 const galleryOf = (page) => page.getByRole("region", { name: "Component gallery" });
+// [SHADCN-PORT-PROGRESS] A Components index link: the component's name, then its stage and how many of its previews are live.
+const staged = (title, stage = "Finished|Working|Partly working|Not started") =>
+  new RegExp(`^${title}, (${stage}): \\d+ of \\d+ samples live, \\d+ match(es)? upstream$`);
 const exactButton = (gallery, name) => gallery.getByRole("button", { name, exact: true });
 const clickCenter = (page, box) => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 const gallerySite = () => {
@@ -267,9 +270,13 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   await expect(canvas).toBeVisible();
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
-  const accordion = exactButton(gallery, "Accordion");
+  const accordion = gallery.getByRole("button", { name: staged("Accordion") });
   await expect(accordion).toHaveCSS("pointer-events", "none");
   await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(69);
+  expect(await gallery.getByRole("button", { name: staged(".+") }).count()).toBeGreaterThan(60);
+  for (const stage of ["Finished", "Working", "Partly working", "Not started"]) {
+    expect(await gallery.getByRole("button", { name: staged(".+", stage) }).count(), stage).toBeGreaterThan(0);
+  }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {

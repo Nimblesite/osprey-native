@@ -112,6 +112,13 @@ module Registry
 
     components () = mapList (shadcn_ui::BaseSlotOwners::allComponents (), shadcn_ui::BaseSlotNames::componentName)
 
+    pagesDir = "../../content/pages/base"
+
+    // Every component the Components index lists: the package's, and upstream's pages it has no module for yet.
+    indexed () =
+        pages = mapList (filterList (listDir pagesDir ?: [], \path => endsWith (path, ".mdx")), \path => replace (replace path "${pagesDir}/" "" ?: path) ".mdx" "" ?: path)
+        listConcat (components ()) (filterList (pages, \page => !listContains (components ()) page))
+
     portedArm (names, shown, unfinished, name) =
         mine = owned (names, name)
         live = filterList (mine, \preview => listContains shown preview)
@@ -121,7 +128,7 @@ module Registry
     (** The module that says how far each of upstream's components with previews has come: its previews the gallery shows
     (`shown`), those of them not `unfinished`, and all upstream has [SHADCN-PORT-PROGRESS]. *)
     export ported (shown, unfinished) =
-        names = components ()
+        names = indexed ()
         arms = join (mapList (filterList (names, \name => !isEmpty (owned (names, name))), \name => portedArm (names, shown, unfinished, name))) ""
         "${head "How far each of upstream's components has come in the gallery."}module Porting\n    (** How far the component `name` has come, or none when upstream shows no preview of it. *)\n    export of name = match name\n${arms}        _ => None\n"
 

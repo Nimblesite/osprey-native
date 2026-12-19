@@ -35,8 +35,9 @@ while IFS=$' \t\r' read -r repo commit paths; do
     clone="$workspace/target/downstream/$repo"
     if [ "$(git -C "$clone" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$commit" ]; then
         mkdir -p "$clone" && git -C "$clone" init --quiet
+        git -C "$clone" config remote.origin.url "https://github.com/Nimblesite/$repo.git"
         for try in 1 2 3; do
-            git ${auth[@]+"${auth[@]}"} -C "$clone" fetch --quiet --depth 1 "https://github.com/Nimblesite/$repo.git" "$commit" && break
+            git ${auth[@]+"${auth[@]}"} -C "$clone" fetch --quiet --depth 1 origin "$commit" && break
             [ "$try" -lt 3 ] || exit 1
             sleep 10
         done

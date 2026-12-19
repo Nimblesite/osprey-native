@@ -29,7 +29,7 @@ if [ -z "$pinned" ] || [ "$pinned" != "$(git -C "$workspace" rev-parse -q --veri
 fi
 # Code ospreylang moved to its own repositories ([REPO-SPLIT]) that this product's manifests still name by path: each
 # line of scripts/split-repos is `<repository> <commit> <path>...`, laid into the workspace at that commit.
-while read -r repo commit paths; do
+while IFS=$' \t\r' read -r repo commit paths; do
     [ -n "$repo" ] || continue
     clone="$workspace/.splits/$repo"
     if [ "$(git -C "$clone" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$commit" ]; then

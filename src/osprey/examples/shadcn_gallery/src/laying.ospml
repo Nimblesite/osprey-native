@@ -57,11 +57,12 @@ module Laying
         edge = look(paint = design::Solid(_0 = ground), border = design::Border(widths = design::Styles::around 1.0, colour = rule), corners = design::Styles::rounded 11.0)
         Success(value = foldList (frames, [], \(all, frame) => listConcat all (badge (look, edge, frame))))
 
-    article (store, location, family, slug, key, theme) =
+    article (store, location, family, slug, key, theme, local) =
         use component <- andThen (shadcn_content::Pages::find (family, slug))
         use intro <- andThen (Document::intro (component, store.wide, theme, family, slug))
         use body <- andThen (Body::laid (component, location, family, slug, intro.preview, Body::tabsTop intro.preview, Showing::setting (theme, store.dark, store.wide, store.tall), store.openCode))
         use body <- andThen (Chrome::article (store.wide, location, family, slug, body, theme))
+        use body <- andThen (if local => Chrome::localBack (store.wide, location, body, theme) else Success(value = body))
         use waiting <- andThen (awaited (theme, body.frames))
         use marked <- andThen (badges (theme, body.frames))
         laid (store, key, theme, body, listConcat intro.shapes (listConcat body.shapes (listConcat waiting marked)))
@@ -70,16 +71,30 @@ module Laying
         use body <- andThen (ComponentsIndex::laid (store, location, theme))
         laid (store, key, theme, body, body.shapes)
 
-    made (store, location : shadcn_content::Location, key) =
+    made (store, location : shadcn_content::Location, key, local) =
         use theme <- andThen (shadcn::Themes::documentation (appearance store))
         match location.route
             shadcn_content::Index => index (store, location, key, theme)
-            shadcn_content::ComponentPage family slug => article (store, location, family, slug, key, theme)
+            shadcn_content::ComponentPage family slug => article (store, location, family, slug, key, theme, local)
 
-    located (store, location) =
+    located (store, location, local) =
         opened = join store.openCode " "
-        key = "${shadcn_content::Paths::href location} ${store.wide} ${store.dark} ${opened}"
-        if store.page.key == key => store else match made (store, location, key)
+        key = "${shadcn_content::Paths::href location} ${store.wide} ${store.dark} ${opened} ${local}"
+        if store.page.key == key => store else match made (store, location, key, local)
+            Success page => store(page = page)
+            Error problem =>
+                blank = nothing ()
+                store(page = blank(key = key, problem = problem))
+
+    aloneView (store, name, key) =
+        use theme <- andThen (shadcn::Themes::documentation (appearance store))
+        use ground <- andThen (shadcn::Themes::colour (theme, shadcn::TokenBackground))
+        shows = Showing::alone (Showing::setting (theme, store.dark, store.wide, store.tall), name)
+        Success(value = Laid(key = key, problem = "", ground = ground, anchors = [], codes = [], shows = shows, waiting = [], tiles = []))
+
+    alone (store, name) =
+        key = "alone ${name} ${store.wide} ${store.tall} ${store.dark}"
+        if store.page.key == key => store else match aloneView (store, name, key)
             Success page => store(page = page)
             Error problem =>
                 blank = nothing ()
@@ -87,5 +102,7 @@ module Laying
 
     (** `store` with its page laid out. The site's own address shows the sample, which has no page. *)
     export settled store = match store.navigation
-        Viewing _ "/" | Alone _ | Opening | AddressFailed _ => store
-        Local location | Viewing location _ => located (store, location)
+        Viewing _ "/" | Opening | AddressFailed _ => store
+        Alone name => alone (store, name)
+        Local location => located (store, location, true)
+        Viewing location _ => located (store, location, false)

@@ -409,6 +409,59 @@ module FormJourney
             Error problem => expect (problem, "a questionnaire with cross-question validation")
             Success mounted => rulesTour (mounted, warning, done, concise, complete, audience, validate)
 
+    contextMenu () = match shadcn::Themes::standard design::Light
+        Error msg => expect (msg, "a theme")
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 320.0, tall = 240.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 320.0, tall = 240.0)
+            trigger = shadcn_ui::ContextMenu::trigger ("w-40 h-20", [Elements::plain (shadcn_ui::TagSpan, "hidden pointer-fine:inline-block", [Elements::said "Right click here"]), Elements::plain (shadcn_ui::TagSpan, "hidden pointer-coarse:inline-block", [Elements::said "Long press here"])])
+            menu = shadcn_ui::Menus::root shadcn_ui::MenuContext [trigger, shadcn_ui::ContextMenu::content ("", [shadcn_ui::Menus::item shadcn_ui::MenuContext ([], [Elements::said "Copy"])])]
+            m0 = shadcn_ui::Mounting::begun (setting, "ctx", menu, 10.0, 10.0, 200.0)
+            expect (mapList (shadcn_ui::Mounting::controls m0, \c => c.accessLabel), ["Right click here"])
+            mLeft = shadcn_ui::Mounting::pointed (shadcn_ui::Mounting::pointed (m0, window, 40.0, 40.0, false, true), window, 40.0, 40.0, true, false)
+            expect (isEmpty mLeft.over, true)
+            mOpen = shadcn_ui::Mounting::secondary (mLeft, window, 40.0, 40.0)
+            expect (length mOpen.over, 1)
+            mMoved = shadcn_ui::Mounting::secondary (mOpen, window, 70.0, 60.0)
+            expect (length mMoved.over, 1)
+            mEsc = shadcn_ui::Mounting::escaped (mMoved, window)
+            expect (isEmpty mEsc.over, true)
+            expect (mEsc.aim, None)
+            mDismiss = shadcn_ui::Mounting::secondary (shadcn_ui::Mounting::secondary (mEsc, window, 40.0, 40.0), window, 300.0, 220.0)
+            expect (isEmpty mDismiss.over, true)
+
+    textEditing () = match shadcn::Themes::standard design::Light
+        Error msg => expect (msg, "a theme")
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 320.0, tall = 240.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 320.0, tall = 240.0)
+            m0 = shadcn_ui::Mounting::begun (setting, "edit", shadcn_ui::Input::root ("Email", "you@example.com"), 10.0, 10.0, 200.0)
+            expect ((shadcn_ui::Mounting::written (m0, window, "x")).memory, [])
+            m1 = shadcn_ui::Mounting::pointed (shadcn_ui::Mounting::pointed (m0, window, 40.0, 25.0, false, true), window, 40.0, 25.0, true, false)
+            m2 = shadcn_ui::Mounting::written (m1, window, "Ada, É!")
+            expect (mapList (shadcn_ui::Mounting::controls m2, \c => c.accessLabel), ["Email, Ada, É!"])
+            expect (length (shadcn_ui::Mounting::drawn (m2, 0.0)) > length (shadcn_ui::Mounting::drawn (m0, 0.0)), true)
+            m3 = shadcn_ui::Mounting::keyed (shadcn_ui::Mounting::keyed (m2, window, "backspace"), window, "left")
+            m4 = shadcn_ui::Mounting::keyed (shadcn_ui::Mounting::keyed (m3, window, "right"), window, "home")
+            m5 = shadcn_ui::Mounting::keyed (shadcn_ui::Mounting::keyed (m4, window, "end"), window, "delete")
+            expect (mapList (shadcn_ui::Mounting::controls m5, \c => c.accessLabel), ["Email, Ada, É"])
+            cleared = shadcn_ui::Editing::applyKey ("", 0, "backspace", false)
+            expect (cleared.text, "")
+            expect ((shadcn_ui::Editing::applyKey ("a", 1, "enter", false)).text, "a")
+            expect ((shadcn_ui::Editing::applyKey ("a", 1, "unknown", false)).text, "a")
+            expect (shadcn_ui::Editing::nextStop ("a", 1), 1)
+            expect (shadcn_ui::Editing::prevStop ("a", 0), 0)
+            toastNotice = shadcn_ui::Toast::notice ("created", [], "Event created", "Sunday, December 3 at 9:00 AM", [shadcn_ui::Toast::showing (shadcn_ui::Toast::action ([], [Elements::said "Undo"]), "created")])
+            toast = shadcn_ui::Toast::buttonTrigger (toastNotice, "Show Toast", "created")
+            wideSetting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 1440.0, tall = 900.0, mirrored = false)
+            wideWin = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 1440.0, tall = 900.0)
+            tm0 = shadcn_ui::Mounting::begun (wideSetting, "toast", toast, 10.0, 10.0, 638.0)
+            tBtn = match shadcn_ui::Mounting::controls tm0
+                [one, ..._] => one
+                [] => shadcn_ui::Areas::pressable ("", wideWin, false)
+            tm1 = shadcn_ui::Mounting::pointed (shadcn_ui::Mounting::pointed (tm0, wideWin, tBtn.accessLeft + 4.0, tBtn.accessTop + 4.0, false, true), wideWin, tBtn.accessLeft + 4.0, tBtn.accessTop + 4.0, true, false)
+            expect (mapList (shadcn_ui::Mounting::controls tm1, \c => c.accessLabel), ["Show Toast", "Undo", "Close toast"])
+
     export run () =
         siblingState ()
         answers false
@@ -426,3 +479,5 @@ module FormJourney
         guarded ()
         dialog ()
         withRules ()
+        contextMenu ()
+        textEditing ()

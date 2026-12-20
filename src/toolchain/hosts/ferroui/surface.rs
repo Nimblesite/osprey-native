@@ -298,14 +298,14 @@ extern "C" fn on_pointer(
     let shift = (modifiers & MOD_SHIFT) != 0;
     match kind {
         cabi::FERRO_POINTER_PRESSED => {
+            if !surface_access::focus_at(ordinal, (sx, sy)) {
+                cabi::focus(object);
+            }
             let right = cabi::event_button() == 2
                 || (cfg!(target_os = "macos") && (modifiers & MOD_CONTROL) != 0);
             if right {
                 host.send(Touch::secondary(ordinal, sx, sy));
                 return 1;
-            }
-            if !surface_access::focus_at(ordinal, (sx, sy)) {
-                cabi::focus(object);
             }
             let waiting = STATES.with(|states| {
                 let mut map = states.borrow_mut();

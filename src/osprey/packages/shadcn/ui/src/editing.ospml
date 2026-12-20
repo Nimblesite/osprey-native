@@ -1,0 +1,251 @@
+// [SHADCN-COMPONENTS] Text editing and live query filtering for Entry, Command, and Combobox elements (#97).
+namespace shadcn_ui
+
+(** Manages focused text entry state, UTF-8 cursor editing, and live list filtering. *)
+module Editing
+    slice (text, from, to) = if from >= to => "" else substring (text, from, to) ?: ""
+
+    clamped (pos, limit) = if pos < 0 => 0 else if pos > limit => limit else pos
+
+    stepPrev (text, pos, at) = if at >= pos => at else match codePointAt text at
+        Error _ => at
+        Success code =>
+            next = satAdd at (codePointWidth code ?: 1)
+            if next >= pos => at else stepPrev (text, pos, next)
+
+    (** The state key holding typed text for element `number`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::keyOf 3).number
+    ```
+
+    ```output
+    3
+    ```
+    *)
+    export keyOf number = StateKey(number = number, keeper = EntryTextKeeper)
+
+    (** Whether `one` accepts typed text input.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::isEditable (shadcn_ui::Input::root ("Email", "you@example.com")))
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export isEditable (one : Element) = one.kind == Entry && !one.facts.disabled && one.role != OtherRole && one.role != SliderRole && one.tag != TagSelect
+
+    lookup (memory, number) =
+        key = keyOf number
+        match filterList (memory, \(one : Remembered) => structuralEquals (one.key, key))
+            [found, ..._] => match found.values
+                [EditedText edited, ..._] => Some(value = edited.text)
+                _ => None
+            [] => None
+
+    (** Whether `memory` holds user-typed text for element `number`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::hasTyped ([], 1))
+    ```
+
+    ```output
+    false
+    ```
+    *)
+    export hasTyped (memory, number) = lookup (memory, number) != None
+
+    (** The editable text currently in `one` under `memory` (empty string when showing a placeholder hint).
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::current ([], shadcn_ui::Input::filled ("Name", "Ada")))
+    ```
+
+    ```output
+    Ada
+    ```
+    *)
+    export current (memory, one : Element) = match lookup (memory, one.number)
+        Some text => text
+        None => if one.facts.hint => "" else one.text
+
+    (** Updates `memory` with typed `text` for element `number`.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Editing::remember ([], 2, "Ada")))
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export remember (memory : List<Remembered>, number, text) =
+        key = keyOf number
+        listAppend (filterList (memory, \one => !structuralEquals (one.key, key))) (Remembered(key = key, values = [EditedText(edited = Edited(text = text, caret = length text))]))
+
+    (** Clears all typed text states in `memory` (for example after picking a Combobox item).
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Editing::clearTyped (shadcn_ui::Editing::remember ([], 2, "nex"))))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export clearTyped (memory : List<Remembered>) = filterList (memory, \one => one.key.keeper != EntryTextKeeper)
+
+    (** The previous UTF-8 codepoint boundary before `pos` in `text`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::prevStop ("Ada, É!", length "Ada, É!"))
+    ```
+
+    ```output
+    7
+    ```
+    *)
+    export prevStop (text, pos) = if pos <= 0 => 0 else stepPrev (text, clamped (pos, length text), 0)
+
+    (** The next UTF-8 codepoint boundary after `pos` in `text`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::nextStop ("É!", 0))
+    ```
+
+    ```output
+    2
+    ```
+    *)
+    export nextStop (text, pos) =
+        limit = length text
+        at = clamped (pos, limit)
+        if at >= limit => limit else match codePointAt text at
+            Success code => min limit (satAdd at (codePointWidth code ?: 1))
+            Error _ => min limit (satAdd at 1)
+
+    (** Inserts `chunk` into `text` at byte offset `caret`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::insert ("Ada!", 3, ", É")).text
+    ```
+
+    ```output
+    Ada, É!
+    ```
+    *)
+    export insert (text, caret, chunk) =
+        pos = clamped (caret, length text)
+        Edited(text = "${slice (text, 0, pos)}${chunk}${slice (text, pos, length text)}", caret = satAdd pos (length chunk))
+
+    backspace (text, pos) = if pos <= 0 => Edited(text = text, caret = 0) else
+        cut = prevStop (text, pos)
+        Edited(text = "${slice (text, 0, cut)}${slice (text, pos, length text)}", caret = cut)
+
+    deleteAt (text, pos) =
+        limit = length text
+        if pos >= limit => Edited(text = text, caret = limit) else
+            end = nextStop (text, pos)
+            Edited(text = "${slice (text, 0, pos)}${slice (text, end, limit)}", caret = pos)
+
+    (** Applies an editing key (`backspace`, `delete`, `left`, `right`, `home`, `end`, `enter`) to `text` at `caret`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Editing::applyKey ("Ada!", 4, "backspace", false)).text
+    ```
+
+    ```output
+    Ada
+    ```
+    *)
+    export applyKey (text, caret, key, multiline) =
+        pos = clamped (caret, length text)
+        match key
+            "backspace" => backspace (text, pos)
+            "delete" => deleteAt (text, pos)
+            "left" => Edited(text = text, caret = prevStop (text, pos))
+            "right" => Edited(text = text, caret = nextStop (text, pos))
+            "home" => Edited(text = text, caret = 0)
+            "end" => Edited(text = text, caret = length text)
+            "enter" => if multiline => insert (text, pos, "\n") else Edited(text = text, caret = pos)
+            _ => Edited(text = text, caret = pos)
+
+    (** Applies remembered typed text to `one`, showing the value and announcing `label, value` when non-empty.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Living::numbered (shadcn_ui::Input::root ("Email", "you@example.com"), 0)
+    print (shadcn_ui::Editing::applyEntry (shadcn_ui::Editing::remember ([], 0, "Ada"), one)).label
+    ```
+
+    ```output
+    Email, Ada
+    ```
+    *)
+    export applyEntry (memory, one : Element) = if !(isEditable one) || !(hasTyped (memory, one.number)) => one else
+        typed = current (memory, one)
+        facts = one.facts
+        if typed == "" => one(facts = facts(hint = true)) else
+            named = if one.label == "" => typed else "${one.label}, ${typed}"
+            one(text = typed, label = named, facts = facts(hint = false))
+
+    isSearchInput (one : Element) = listContains one.slots SlotCommandInput || (one.role == ComboRole && listContains one.slots SlotInputGroupControl)
+
+    queryOf (memory, one) = if isSearchInput one && hasTyped (memory, one.number) => trim (toLowerCase (current (memory, one))) else
+        foldList (one.kids, "", \(found, kid) => if found != "" => found else queryOf (memory, kid))
+
+    isFilterItem (one : Element) = listContains one.slots SlotCommandItem || listContains one.slots SlotComboboxItem
+
+    isFilterGroup (one : Element) = listContains one.slots SlotCommandGroup || listContains one.slots SlotComboboxGroup
+
+    hasItem one = isFilterItem one || !isEmpty (filterList (one.kids, hasItem))
+
+    keepItem (query, one) =
+        if
+            isFilterItem one => if contains (toLowerCase (Elements::heard one), query) => [one] else []
+            isFilterGroup one =>
+                kept = foldList (one.kids, [], \(all, kid) => listConcat all (keepItem (query, kid)))
+                if isEmpty (filterList (kept, hasItem)) => [] else [one(kids = kept)]
+            else => [one(kids = foldList (one.kids, [], \(all, kid) => listConcat all (keepItem (query, kid))))]
+
+    isFilterHost (one : Element) = listContains one.slots SlotCommand || !isEmpty (filterList (one.keeps, \k => structuralEquals (k.keeper, Nearest(part = ComponentCombobox))))
+
+    (** Filters `Command` and `Combobox` list items when their search input holds a typed query in `memory`.
+
+    # Examples
+
+    ```osprey
+    cmd = shadcn_ui::Living::numbered (shadcn_ui::Command::root ("", [shadcn_ui::Command::input "Search"]), 0)
+    print (shadcn_ui::Editing::filtered ([], cmd)).slots
+    ```
+
+    ```output
+    [SlotCommand]
+    ```
+    *)
+    export filtered (memory, one : Element) = if !(isFilterHost one) => one else
+        query = queryOf (memory, one)
+        if query == "" => one else one(kids = foldList (one.kids, [], \(all, kid) => listConcat all (keepItem (query, kid))))

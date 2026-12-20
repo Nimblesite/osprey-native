@@ -262,11 +262,19 @@ test ("the desktop gallery opens a packaged Accordion without browser frame requ
     launchHost "linux"
     viewed (1280.0, 900.0)
     tap (indexed ("Accordion", "accordion"))
+    offered ("All Components", true)
     expectOpen ([shipping, returns], onThenOff ())
-    forEachList [[false, true], [false, false]] (\expected =>
-        tap returns
-        expectOpen ([shipping, returns], expected)
-        noRequests ())))
+    expect ([apart (shipping, returns), apart (returns, support)], ["970", "430"])
+    tap returns
+    expectOpen ([shipping, returns], [false, true])
+    expect ([apart (shipping, returns), apart (returns, support)], ["430", "1170"])
+    noRequests ()
+    tap returns
+    expectOpen ([shipping, returns], [false, false])
+    expect ([apart (shipping, returns), apart (returns, support)], ["430", "430"])
+    noRequests ()
+    tap "All Components"
+    offered (indexed ("Accordion", "accordion"), true)))
 
 followHistory (label, address) =
     tap label
@@ -311,6 +319,8 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     complete ("gallery-unknown", true, "")
     expect ((store ()).navigation, gallery::Opening)
     pointer (12.0, 32.0, true)
+    step (\d => Drive::written (d, "x"))
+    step (\d => Drive::secondary (d, 12.0, 32.0))
     initial = "/osprey-native/shadcn/components/base/accordion/"
     opens initial
     expectViewing (shadcn_content::BaseUI, initial)
@@ -348,10 +358,11 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect ((gallery::PageActions::write (cur, absent)).requests, [])
     broken = gallery::Laying::settled (cur(navigation = gallery::Local(location = absent)))
     expect (broken.page.problem, "Unknown base component")
-    match App::scene broken
-        ui::Scene wide tall _ _ shapes _ access =>
-            expect (wide == cur.wide && tall == cur.tall && listLength shapes > 1 && isEmpty access, true)
-        _ => expect ("scene", "")))
+    forEachList [broken, broken(navigation = gallery::Alone(name = "absent"))] (\failed =>
+        match App::scene failed
+            ui::Scene wide tall _ _ shapes _ access =>
+                expect (wide == cur.wide && tall == cur.tall && listLength shapes > 1 && isEmpty access, true)
+            _ => expect ("scene", ""))))
 
 shipping = "What are your shipping options?"
 returns = "What is your return policy?"
@@ -493,11 +504,11 @@ test ("each Accordion example opens its own items: one at a time, several where 
         rtlPayment = "ما هي طرق الدفع التي تقبلونها؟"
         samePair = \xs => [xs, xs]
         forEachList [
-            samePair [cardBilling, rtlPlan],
-            samePair [cardCancel, rtlPayment],
-            [[cardCancel, rtlPayment], []],
-            samePair [cardBilling, rtlPlan],
-            samePair [cardQuestion, rtlQuestion]
+        samePair [cardBilling, rtlPlan],
+        samePair [cardCancel, rtlPayment],
+        [[cardCancel, rtlPayment], []],
+        samePair [cardBilling, rtlPlan],
+        samePair [cardQuestion, rtlQuestion]
         ] (\pair => uses (listGet pair 0 ?: [], listConcat baseHead (listGet pair 1 ?: []))))
     expect (tenth ((at bordered).accessLeft - (at reset).accessLeft), "170")
     expect (tenth ((at reset).accessWidth - (at bordered).accessWidth), "340")))
@@ -638,4 +649,31 @@ test ("however long a page is, it sends only what is near the screen, and draws 
     noRequests ()))
 
 test ("visible spinners and pulsing skeletons advance until a browser requests reduced motion", \() => ui::Runtime::checked MotionJourney::run)
+test ("typing edits Input, Textarea, Command and Combobox with accents, Backspace, Delete and arrows (#97)", \() => ui::Runtime::checked EditingJourney::run)
+test ("Toast, AlertDialog, NavigationMenu, NativeSelect, Slider, Pagination, Resizable and Label work interactively", \() => ui::Runtime::checked WorkingComponentsJourney::run)
+test ("all remaining Working and Finished gallery components respond to real user interactions", \() => ui::Runtime::checked RemainingWorkingJourney::run)
 test ("the Select source panel uses the compiled capture and respects hideCode", \() => ui::Runtime::checked Layout::source)
+
+test ("an isolated ?example= preview opens collapsible-settings and context-menu-demo interactively", \() => ui::Runtime::checked (\() =>
+    launchWeb ()
+    viewed (1280.0, 900.0)
+    opens "/shadcn/components/?example=collapsible-settings"
+    toggle = "Toggle corner radius settings"
+    forEachList ["Radius X", "Radius Y", toggle] (\label => offered (label, true))
+    offered ("Radius X 2", false)
+    offered ("Radius Y 2", false)
+    tap toggle
+    offered ("Radius X 2", true)
+    offered ("Radius Y 2", true)
+    expect ((at toggle).accessSelected, true)
+    tap toggle
+    offered ("Radius X 2", false)
+    offered ("Radius Y 2", false)
+    expect ((at toggle).accessSelected, false)
+    opens "/shadcn/components/?example=context-menu-demo"
+    trigger = at "Right click here"
+    step (\d => Drive::secondary (aimed (d, 0), trigger.accessLeft + trigger.accessWidth / 2.0, trigger.accessTop + trigger.accessHeight / 2.0))
+    offered ("Back⌘[", true)
+    step (\d => Drive::key (aimed (d, 0), "escape", true))
+    step (\d => Drive::key (aimed (d, 0), "escape", false))
+    offered ("Back⌘[", false)))

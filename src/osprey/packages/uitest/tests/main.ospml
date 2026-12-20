@@ -454,7 +454,7 @@ probeRegions (_, _, frames, _) = [Keyed::region (frames, Surfaces::rootKey, [], 
 
 probeHeard (heard, message) =
     still = Messages::ignoring (message, Runtime::step heard)
-    Messages::dispatch (message, still(onTap = \_ => Runtime::asking (listAppend heard "asked", [Requests::ask ("job:1", ui::ChooseFolder)]), onControl = \(_, input) => Runtime::step (listAppend heard (Inputs::route (input, \(name, down) => "key ${name} ${down}", \(_, _, _, _) => "pointer", \(_, _) => "viewed", \(_, _) => "secondary")))))
+    Messages::dispatch (message, still(onTap = \_ => Runtime::asking (listAppend heard "asked", [Requests::ask ("job:1", ui::ChooseFolder)]), onText = \(_, text) => Runtime::step (listAppend heard "written ${text}"), onControl = \(_, input) => Runtime::step (listAppend heard (Inputs::route (input, \(name, down) => "key ${name} ${down}", \(_, _, _, _) => "pointer", \(_, _) => "viewed", \(x, y) => "secondary ${x} ${y}")))))
 
 probeProgram () = ui::Program(programInit = \_ => Runtime::step [], programUpdate = \(_, heard, message) => probeHeard (heard, message), programRender = probeRegions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
 
@@ -481,7 +481,10 @@ test ("a scene's glyphs, lettering and paths read back typed, and keys and asks 
     asked = probeSent (keyed, probeTouch (ui::Hosting::control, ask, "", false))
     probeStore (asked, "key space true|key space false|asked")
     expect (join (probeSeen asked).renderedRequests ",", "choose-folder")
-    expect (length asked.surfaceAsked, 1)))
+    expect (length asked.surfaceAsked, 1)
+    secondary = probeSent (asked, ui::Touch(touchNow = 3, touchKind = ui::Hosting::secondary, touchOrdinal = 0, touchWords = "", touchDetail = "", touchX = 12.5, touchY = 34.0, touchDown = false, touchShift = false))
+    typed = probeSent (secondary, probeTouch (ui::Hosting::written, 0, "Ada, É!", false))
+    probeStore (typed, "key space true|key space false|asked|secondary 12.5 34.0|written Ada, É!")))
 
 // [UI-MACHINE-TEST] [NATIVE-SHM-EVENT]: the wire contract's edges — a switch reads its words exactly,
 // a choice may choose the empty key, and a text keeps its line break.
@@ -502,4 +505,9 @@ test ("a resident fixture is driven by labels, pointers, completions, lifecycle 
     reading (["Pressed"], lettersIn, true)
     tick 0.5
     expectCleanSurface ()
-    levelled 0.25)))
+    levelled 0.25
+    post (\d => Drive::secondary (d, 12.5, 34.0))
+    expectCleanSurface ()
+    reading (["menu 12.5 34.0"], lettersIn, true)
+    post (\d => Drive::written (d, "Ada"))
+    expectCleanSurface ())))

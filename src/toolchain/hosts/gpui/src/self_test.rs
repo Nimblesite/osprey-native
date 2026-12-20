@@ -15,7 +15,7 @@ use crate::replay as smoke;
 
 #[path = "self_test_find.rs"]
 mod find;
-use find::{clicked, contextual, dragged, valued};
+use find::{clicked, contextual, dragged, typed, valued};
 
 /// How many display frames a windowless `wait` or `gone` runs before it fails.
 pub(crate) const FRAMES: usize = 600;
@@ -142,9 +142,10 @@ pub fn attempt(shown: &Shown, verb: &str, words: &[String]) -> Result<Attempt, S
             }
             None => Attempt::Waiting(format!("no switch \"{}\"", word(0)?)),
         },
-        "type" => match screen.control(word(0)?) {
-            Some((action, _)) => Attempt::Sending(vec![Touch::control(action, word(1)?)]),
-            None => Attempt::Waiting(format!("no field \"{}\"", word(0)?)),
+        "type" => match (screen.control(word(0)?), screen.element(word(0)?)) {
+            (Some((action, _)), _) => Attempt::Sending(vec![Touch::control(action, word(1)?)]),
+            (None, Some((action, access))) => typed(access, action, word(1)?),
+            (None, None) => Attempt::Waiting(format!("no field \"{}\"", word(0)?)),
         },
         "choose" => match screen.chooser(word(0)?) {
             Some(found) => Attempt::Sending(vec![found]),

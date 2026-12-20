@@ -21,6 +21,13 @@ pub(super) fn clicked(access: &Access, number: i64) -> Attempt {
     Attempt::Sending(pressed(number, x, y).into())
 }
 
+/// The click that focuses a canvas text field and the committed text typed into it.
+pub(super) fn typed(access: &Access, number: i64, words: &str) -> Attempt {
+    let (x, y) = middle(access);
+    let [down, up] = pressed(number, x, y);
+    Attempt::Sending(vec![down, up, Touch::written(number, words)])
+}
+
 /// A secondary click at the centre of an accessible canvas element.
 pub(super) fn contextual(access: &Access, number: i64) -> Attempt {
     let (x, y) = middle(access);

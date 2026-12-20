@@ -183,6 +183,44 @@ module Drive
     *)
     export pointer (d, x, y, down) = sent (d, touch (d, Hosting::pointer, d.drivenSeen.renderedOrdinal, "", "", x, y, down, false))
 
+    (** A secondary (right) click at `x`, `y` on the scene, opening its contextual menu.
+    # Examples
+    ```osprey
+    ui::Runtime::checked (\() =>
+        update = \(_, store, message) =>
+            still = ui::Messages::ignoring (message, ui::Runtime::step store)
+            ui::Messages::dispatch (message, still(onControl = \(_, input) => ui::Runtime::step (listAppend store (ui::Inputs::route (input, \(name, down) => "key ${name} ${down}", \(x, y, down, _) => "pointer ${x} ${y} ${down}", \(w, h) => "viewed ${w} ${h}", \(x, y) => "secondary ${x} ${y}")))))
+        regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::scene (40.0, 20.0, [], [], 1))]
+        program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
+        opened = Drive::launched (Drive::idle (program, []), "macos", [])
+        clicked = Drive::secondary (opened, 12.0, 18.0)
+        print "${Drive::holding clicked}")
+    ```
+    ```output
+    ["secondary 12.0 18.0"]
+    ```
+    *)
+    export secondary (d, x, y) = sent (d, touch (d, Hosting::secondary, d.drivenSeen.renderedOrdinal, "", "", x, y, false, false))
+
+    (** Committed text typed over the scene, as an input method or keyboard delivers it.
+    # Examples
+    ```osprey
+    ui::Runtime::checked (\() =>
+        update = \(_, store, message) =>
+            still = ui::Messages::ignoring (message, ui::Runtime::step store)
+            ui::Messages::dispatch (message, still(onText = \(_, text) => ui::Runtime::step (listAppend store "typed ${text}")))
+        regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::scene (40.0, 20.0, [], [], 1))]
+        program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
+        opened = Drive::launched (Drive::idle (program, []), "macos", [])
+        entered = Drive::written (opened, "Ada")
+        print "${Drive::holding entered}")
+    ```
+    ```output
+    ["typed Ada"]
+    ```
+    *)
+    export written (d, words) = sent (d, touch (d, Hosting::written, d.drivenSeen.renderedOrdinal, words, "", 0.0, 0.0, false, false))
+
     (** Press and release at the given fraction of an accessible canvas element.
     # Examples
     ```osprey

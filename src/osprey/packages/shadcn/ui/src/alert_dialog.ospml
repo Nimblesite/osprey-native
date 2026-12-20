@@ -3,7 +3,7 @@ namespace shadcn_ui
 
 (** A window over the page that asks a question and waits for an answer. *)
 module AlertDialog
-    keeper () = Nearest(part = ComponentAlertDialog)
+    keeper () = ModalKeeper(kind = ModalAlert)
 
     (** `size="sm"`.
 
@@ -79,7 +79,7 @@ module AlertDialog
     [SlotButton, SlotAlertDialogAction]
     ```
     *)
-    export action (props, kids) = Elements::also (Button::root (props, kids), SlotAlertDialogAction)
+    export action (props, kids) = Elements::pressing (Elements::also (Button::root (props, kids), SlotAlertDialogAction), keeper (), Clear, On)
 
     (** `<AlertDialogCancel variant size>`: a button that closes it without an answer.
 

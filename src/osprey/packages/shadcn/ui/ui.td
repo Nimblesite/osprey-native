@@ -11,17 +11,6 @@ type Area {
     tall: Float
 }
 
-type ScenePoint {
-    x: Float
-    y: Float
-}
-
-# One display frame the browser told.
-type Told {
-    now: Float
-    reduced: Bool
-}
-
 # What one piece of an upstream preview is.
 union PieceKind {
     Holder
@@ -311,7 +300,7 @@ type Hung {
 type Column {
     least: Float
     most: Float
-    given: Float
+    given: Reach
 }
 
 # An item of a grid and the cells it covers.
@@ -344,14 +333,6 @@ type Art {
     marks: List<Mark>
 }
 
-# What the pointer is on: the pieces under it, by number, and the control held down, or -1.
-type Touch {
-    over: List<Int>
-    held: Int
-    clock: Float
-    point: Option<ScenePoint>
-}
-
 # A control where it stands on the page.
 type Reached {
     piece: Piece
@@ -362,19 +343,4 @@ type Reached {
 type Clip {
     area: Area
     corners: Corners
-}
-
-# Which of upstream's menus a shared menu part is drawn for: a menu bar's menu is a dropdown menu that also wears the bar's slots.
-union MenuKind {
-    MenuDropdown
-    MenuContext
-    MenuBar
-}
-
-# Which of upstream's modal windows a shared modal part is drawn for.
-union ModalKind {
-    ModalDialog
-    ModalSheet
-    ModalAlert
-    ModalDrawer
 }

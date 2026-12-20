@@ -1,0 +1,50 @@
+// [SHADCN-GALLERY-WORKS] Typing and editing in Input, Textarea, Command and Combobox (#97).
+namespace shadcngallerytests
+
+(** Drives text entry, Unicode backspace/delete/cursor keys, and live filtering through the gallery boundary. *)
+module EditingJourney
+    checkInput () =
+        d0 = GalleryDriver::openPage "input"
+        d1 = GalleryDriver::write (GalleryDriver::tap (d0, "API Key"), "Ada, É!")
+        expect (GalleryDriver::offered (d1, "API Key, Ada, É!"), true)
+        d2 = GalleryDriver::key (d1, "backspace")
+        expect (GalleryDriver::offered (d2, "API Key, Ada, É"), true)
+        d3 = GalleryDriver::key (GalleryDriver::key (d2, "left"), "delete")
+        expect (GalleryDriver::offered (d3, "API Key, Ada,"), true)
+        d4 = GalleryDriver::write (GalleryDriver::key (d3, "home"), "Hi ")
+        expect (GalleryDriver::offered (d4, "API Key, Hi Ada,"), true)
+        d5 = GalleryDriver::write (GalleryDriver::key (d4, "end"), "OK")
+        expect (GalleryDriver::offered (d5, "API Key, Hi Ada, OK"), true)
+        d6 = GalleryDriver::write (GalleryDriver::tap (d5, "Email, disabled"), "no")
+        expect (GalleryDriver::offered (d6, "Email, disabled, no"), false)
+
+    checkTextarea () =
+        d0 = GalleryDriver::openPage "textarea"
+        d1 = GalleryDriver::write (GalleryDriver::tap (d0, "Message"), "Ada, É!")
+        expect (GalleryDriver::offered (d1, "Message, Ada, É!"), true)
+        d2 = GalleryDriver::key (GalleryDriver::write (GalleryDriver::key (d1, "enter"), "Line 2"), "backspace")
+        expect (GalleryDriver::offered (d2, "Message, Ada, É!\nLine"), true)
+
+    checkCommand () =
+        d0 = GalleryDriver::openPage "command"
+        d1 = GalleryDriver::write (GalleryDriver::tap (d0, "Type a command or search..."), "cal")
+        expect (GalleryDriver::offered (d1, "Type a command or search..., cal"), true)
+        expect (GalleryDriver::offered (d1, "Calendar, selected"), true)
+        expect (GalleryDriver::offered (d1, "Search Emoji"), false)
+        d2 = GalleryDriver::write (d1, "zzz")
+        expect (GalleryDriver::offered (d2, "Calendar, selected"), false)
+
+    checkCombobox () =
+        d0 = GalleryDriver::openPage "combobox"
+        d1 = GalleryDriver::write (GalleryDriver::tap (d0, "Select a framework"), "nex")
+        expect (GalleryDriver::offered (d1, "Next.js"), true)
+        expect (GalleryDriver::offered (d1, "Remix"), false)
+        d2 = GalleryDriver::tap (d1, "Next.js")
+        expect (GalleryDriver::offered (d2, "Next.js"), false)
+
+    (** Runs Input, Textarea, Command and Combobox typing checks. *)
+    export run () =
+        checkInput ()
+        checkTextarea ()
+        checkCommand ()
+        checkCombobox ()

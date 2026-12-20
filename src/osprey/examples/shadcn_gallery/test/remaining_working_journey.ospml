@@ -1,0 +1,190 @@
+// [SHADCN-GALLERY-WORKS] Deep interactive verification for every remaining Working and Finished component in the gallery.
+namespace shadcngallerytests
+
+(** Verifies real user state transitions across Checkbox, Switch, RadioGroup, Tabs, Toggle, ToggleGroup, Dialog, Sheet, Combobox chips/clear, Card, Table, Avatar, Item, Kbd, and display components. *)
+module RemainingWorkingJourney
+    disabledLabel () = "Disabled, disabled"
+
+    checkCheckbox () =
+        d0 = GalleryDriver::openPage "checkbox"
+        terms = "Accept terms and conditions"
+        agree = "Accept terms and conditions 2"
+        dis = "Enable notifications, disabled"
+        GalleryDriver::expectSelected (d0, "cb terms init", terms, false)
+        GalleryDriver::expectSelected (d0, "cb agree init", agree, true)
+        d1 = GalleryDriver::tap (d0, terms)
+        GalleryDriver::expectSelected (d1, "cb terms on", terms, true)
+        d2 = GalleryDriver::tap (d1, agree)
+        GalleryDriver::expectSelected (d2, "cb agree off", agree, false)
+        d3 = GalleryDriver::tap (d2, dis)
+        GalleryDriver::expectSelected (d3, "cb disabled", dis, false)
+        GalleryDriver::expectSelected (d3, "cb sarah init", "Select Sarah Chen", true)
+        GalleryDriver::expectSelected (d3, "cb marcus init", "Select Marcus Rodriguez", false)
+        d4 = GalleryDriver::tap (d3, "Select all rows")
+        GalleryDriver::expectSelected (d4, "cb all marcus", "Select Marcus Rodriguez", true)
+        GalleryDriver::expectSelected (d4, "cb all david", "Select David Kim", true)
+        d5 = GalleryDriver::tap (d4, "Select all rows")
+        GalleryDriver::expectSelected (d5, "cb none sarah", "Select Sarah Chen", false)
+        GalleryDriver::expectSelected (d5, "cb none david", "Select David Kim", false)
+
+    checkSwitch () =
+        d0 = GalleryDriver::openPage "switch"
+        mode = "Airplane Mode"
+        GalleryDriver::expectSelected (d0, "sw mode init", mode, false)
+        d1 = GalleryDriver::tap (d0, mode)
+        GalleryDriver::expectSelected (d1, "sw mode on", mode, true)
+        d2 = GalleryDriver::tap (d1, mode)
+        GalleryDriver::expectSelected (d2, "sw mode off", mode, false)
+        d3 = GalleryDriver::tap (d2, disabledLabel ())
+        GalleryDriver::expectSelected (d3, "sw disabled", disabledLabel (), false)
+        share = "Share across devicesFocus is shared across devices, and turns off when you leave the app."
+        GalleryDriver::expectSelected (d3, "sw card init", share, false)
+        d4 = GalleryDriver::tap (d3, share)
+        GalleryDriver::expectSelected (d4, "sw card on", share, true)
+
+    checkRadioGroup () =
+        d0 = GalleryDriver::openPage "radio-group"
+        GalleryDriver::expectOffered (d0, "rg comf init", "Comfortable, selected", true)
+        GalleryDriver::expectOffered (d0, "rg compact init", "Compact", true)
+        d1 = GalleryDriver::tap (d0, "Compact")
+        GalleryDriver::expectOffered (d1, "rg compact on", "Compact, selected", true)
+        GalleryDriver::expectOffered (d1, "rg comf off", "Comfortable", true)
+        d2 = GalleryDriver::tap (d1, "Default")
+        GalleryDriver::expectOffered (d2, "rg default on", "Default, selected", true)
+        d3 = GalleryDriver::tap (d2, disabledLabel ())
+        GalleryDriver::expectOffered (d3, "rg disabled keeps opt2", "Option 2, selected", true)
+
+    checkTabs () =
+        d0 = GalleryDriver::openPage "tabs"
+        demo = "tabs-demo"
+        GalleryDriver::expectOffered (d0, "tabs overview init", "Overview, selected", true)
+        GalleryDriver::expectWords (d0, "tabs overview words", demo, "12 active projects", true)
+        d1 = GalleryDriver::tap (d0, "Analytics")
+        GalleryDriver::expectOffered (d1, "tabs analytics on", "Analytics, selected", true)
+        GalleryDriver::expectWords (d1, "tabs analytics words", demo, "Page views are up 25%", true)
+        d2 = GalleryDriver::tap (d1, "Reports")
+        GalleryDriver::expectOffered (d2, "tabs reports on", "Reports, selected", true)
+        GalleryDriver::expectWords (d2, "tabs reports words", demo, "5 reports ready", true)
+        d3 = GalleryDriver::tap (d2, disabledLabel ())
+        GalleryDriver::expectOffered (d3, "tabs disabled keeps home", "Home, selected", true)
+
+    checkToggleAndGroup () =
+        t0 = GalleryDriver::openPage "toggle"
+        bm = "Toggle bookmark"
+        GalleryDriver::expectSelected (t0, "tog bm init", bm, false)
+        t1 = GalleryDriver::tap (t0, bm)
+        GalleryDriver::expectSelected (t1, "tog bm on", bm, true)
+        t2 = GalleryDriver::tap (t1, bm)
+        GalleryDriver::expectSelected (t2, "tog bm off", bm, false)
+        t3 = GalleryDriver::tap (t2, "Toggle disabled, disabled")
+        GalleryDriver::expectSelected (t3, "tog disabled", "Toggle disabled, disabled", false)
+        g0 = GalleryDriver::openPage "toggle-group"
+        bold = "Toggle bold"
+        italic = "Toggle italic"
+        g1 = GalleryDriver::tap (GalleryDriver::tap (g0, bold), italic)
+        GalleryDriver::expectSelected (g1, "tg bold on", bold, true)
+        GalleryDriver::expectSelected (g1, "tg italic on", italic, true)
+        g2 = GalleryDriver::tap (g1, bold)
+        GalleryDriver::expectSelected (g2, "tg bold off", bold, false)
+        GalleryDriver::expectSelected (g2, "tg italic kept", italic, true)
+        fw = "toggle-group-font-weight-selector"
+        GalleryDriver::expectWords (g2, "tg fw init", fw, "font- normal", true)
+        g3 = GalleryDriver::tap (g2, "Bold")
+        GalleryDriver::expectWords (g3, "tg fw bold", fw, "font- bold", true)
+
+    checkDialogAndSheet () =
+        d0 = GalleryDriver::openPage "dialog"
+        d1 = GalleryDriver::tap (d0, "Share")
+        GalleryDriver::expectOffered (d1, "dlg share close", "Close", true)
+        d2 = GalleryDriver::tap (d1, "Close")
+        GalleryDriver::expectOffered (d2, "dlg share closed", "Close", false)
+        d3 = GalleryDriver::tap (d2, "No Close Button")
+        GalleryDriver::expectWords (d3, "dlg bare open", "dialog-no-close-button", "doesn't have a close button", true)
+        d4 = GalleryDriver::key (d3, "escape")
+        GalleryDriver::expectWords (d4, "dlg bare esc", "dialog-no-close-button", "doesn't have a close button", false)
+        s0 = GalleryDriver::openPage "sheet"
+        s1 = GalleryDriver::tap (s0, "Open")
+        GalleryDriver::expectOffered (s1, "sheet open", "Save changes", true)
+        s2 = GalleryDriver::tap (s1, "Close")
+        GalleryDriver::expectOffered (s2, "sheet closed", "Save changes", false)
+        s3 = GalleryDriver::tap (s2, "top")
+        GalleryDriver::expectOffered (s3, "sheet side open", "Cancel", true)
+        s4 = GalleryDriver::key (s3, "escape")
+        GalleryDriver::expectOffered (s4, "sheet side esc", "Cancel", false)
+        s5 = GalleryDriver::tap (s4, "Open Sheet")
+        GalleryDriver::expectWords (s5, "sheet bare open", "sheet-no-close-button", "Click outside to close.", true)
+        s6 = GalleryDriver::clickAt (s5, 0, 10.0, 100.0)
+        GalleryDriver::expectWords (s6, "sheet bare outside", "sheet-no-close-button", "Click outside to close.", false)
+
+    checkComboboxExtras () =
+        c0 = GalleryDriver::openPage "combobox"
+        removeNext = "Remove Next.js"
+        usa = "United States"
+        GalleryDriver::expectOffered (c0, "combo chip init", removeNext, true)
+        c1 = GalleryDriver::tap (c0, removeNext)
+        GalleryDriver::expectOffered (c1, "combo chip removed", removeNext, false)
+        c2 = GalleryDriver::tap (c1, "Select country")
+        GalleryDriver::expectOffered (c2, "combo popup open", "Argentina", true)
+        c3 = GalleryDriver::write (GalleryDriver::tap (c2, "Search"), "United")
+        GalleryDriver::expectOffered (c3, "combo popup filtered", usa, true)
+        c4 = GalleryDriver::tap (c3, usa)
+        GalleryDriver::expectOffered (c4, "combo popup picked", usa, true)
+        GalleryDriver::expectOffered (c4, "combo popup closed", "Argentina", false)
+
+    checkInteractiveContainers () =
+        card0 = GalleryDriver::openPage "card"
+        card1 = GalleryDriver::write (GalleryDriver::tap (card0, "Email"), "ada@osprey.dev")
+        GalleryDriver::expectOffered (card1, "card email typed", "Email, ada@osprey.dev", true)
+        card2 = GalleryDriver::tap (card1, "32px")
+        GalleryDriver::expectSelected (card2, "card spacing 32px", "32px", true)
+        t0 = GalleryDriver::openPage "table"
+        t1 = GalleryDriver::tap (t0, "Open menu")
+        GalleryDriver::expectOffered (t1, "table menu open", "Duplicate", true)
+        t2 = GalleryDriver::tap (t1, "Duplicate")
+        GalleryDriver::expectOffered (t2, "table menu closed", "Duplicate", false)
+        a0 = GalleryDriver::openPage "avatar"
+        a1 = GalleryDriver::tap (a0, "CN")
+        GalleryDriver::expectOffered (a1, "avatar menu open", "Billing", true)
+        a2 = GalleryDriver::key (a1, "escape")
+        GalleryDriver::expectOffered (a2, "avatar menu closed", "Billing", false)
+        i0 = GalleryDriver::openPage "item"
+        i1 = GalleryDriver::tap (i0, "Select")
+        GalleryDriver::expectWords (i1, "item menu open", "item-dropdown", "shadcn@vercel.com", true)
+        i2 = GalleryDriver::key (i1, "escape")
+        GalleryDriver::expectWords (i2, "item menu closed", "item-dropdown", "shadcn@vercel.com", false)
+        k0 = GalleryDriver::openPage "kbd"
+        k1 = GalleryDriver::hover (k0, "Save")
+        GalleryDriver::expectWords (k1, "kbd tooltip open", "kbd-tooltip", "Save Changes", true)
+        k2 = GalleryDriver::moveTo (k1, 0, 5.0, 5.0)
+        GalleryDriver::expectWords (k2, "kbd tooltip closed", "kbd-tooltip", "Save Changes", false)
+        e0 = GalleryDriver::openPage "empty"
+        search = "Try searching for pages..."
+        e1 = GalleryDriver::write (GalleryDriver::tap (e0, search), "slider")
+        GalleryDriver::expectOffered (e1, "empty search typed", "${search}, slider", true)
+
+    checkDisplayComponents () =
+        dAlert = GalleryDriver::openPage "alert"
+        GalleryDriver::expectWords (dAlert, "alert words", "alert-action", "Dark mode is now available", true)
+        GalleryDriver::expectOffered (dAlert, "alert action button", "Enable", true)
+        dAspect = GalleryDriver::openPage "aspect-ratio"
+        GalleryDriver::expectBool ("aspect-ratio box", !isEmpty (GalleryDriver::boxWithSlot (dAspect, "aspect-ratio-demo", shadcn_ui::SlotAspectRatio)), true)
+        dBadge = GalleryDriver::openPage "badge"
+        GalleryDriver::expectWords (dBadge, "badge words", "badge-demo", "Badge", true)
+        dMarker = GalleryDriver::openPage "marker"
+        GalleryDriver::expectBool ("marker box", !isEmpty (GalleryDriver::boxWithSlot (dMarker, "marker-demo", shadcn_ui::SlotMarker)), true)
+        dSep = GalleryDriver::openPage "separator"
+        GalleryDriver::expectBool ("separator box", !isEmpty (GalleryDriver::boxWithSlot (dSep, "separator-demo", shadcn_ui::SlotSeparator)), true)
+        dSkel = GalleryDriver::openPage "skeleton"
+        GalleryDriver::expectBool ("skeleton box", !isEmpty (GalleryDriver::boxWithSlot (dSkel, "skeleton-demo", shadcn_ui::SlotSkeleton)), true)
+
+    (** Runs deep interactive and rendering checks across all remaining Working and Finished components. *)
+    export run () =
+        checkCheckbox ()
+        checkSwitch ()
+        checkRadioGroup ()
+        checkTabs ()
+        checkToggleAndGroup ()
+        checkDialogAndSheet ()
+        checkComboboxExtras ()
+        checkInteractiveContainers ()
+        checkDisplayComponents ()

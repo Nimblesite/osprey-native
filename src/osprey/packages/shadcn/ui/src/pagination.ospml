@@ -3,6 +3,10 @@ namespace shadcn_ui
 
 (** The pages of a long list, and the way to each. *)
 module Pagination
+    keeper () = Nearest(part = ComponentPagination)
+
+    initialActive one = if listContains one.slots SlotPaginationLink && !isEmpty (filterList (one.traits, \t => t.name == TraitDataActive && t.value == ValTrue)) => Elements::heard one else foldList (one.kids, "", \(found, kid) => if found != "" => found else initialActive kid)
+
     (** `<Pagination>`: the pages, called "pagination".
 
     # Examples
@@ -16,7 +20,10 @@ module Pagination
     [SlotPagination]
     ```
     *)
-    export root kids = Elements::called (Elements::named (Slots::tagged (TagNav, SlotPagination, kids), OtherRole, ""), "pagination")
+    export root kids =
+        nav = Elements::called (Elements::named (Slots::tagged (TagNav, SlotPagination, kids), OtherRole, ""), "pagination")
+        active = initialActive nav
+        Elements::keeping (nav, keeper (), if active == "" => [] else [Named(name = active)])
 
     (** `<PaginationContent>`: the pages in a row.
 
@@ -64,13 +71,15 @@ module Pagination
     export link (href, active, classes, kids) =
         one = Button::root ([if active => Button::outline () else Button::ghost (), Button::icon ()], kids)
         page = Elements::styled (Elements::also (one(tag = TagLink, href = href), SlotPaginationLink), classes)
-        if active => Elements::so (page, TraitDataActive, ValTrue) else page
+        name = Elements::heard page
+        wired = Elements::pressing (page(content = Some(value = PaginationPageContent(page = name))), keeper (), Choose, Named(name = name))
+        if active => Elements::so (wired, TraitDataActive, ValTrue) else wired
 
     // A link of the default size, called `label`: the previous and next controls.
-    step (href, label, style, kids) =
+    step (href, label, style, delta, kids) =
         one = Button::root ([Button::ghost ()], kids)
         page = Elements::also (one(tag = TagLink, href = href), SlotPaginationLink)
-        Elements::called (Elements::dressed (page, [style]), label)
+        Elements::pressing (Elements::called (Elements::dressed (page, [style]), label), keeper (), StepPage(delta = delta), On)
 
     (** `<PaginationPrevious href text>`: the way to the page before.
 
@@ -87,7 +96,7 @@ module Pagination
     *)
     export previous (href, text) =
         arrow = Elements::so (Elements::icon (IconChevronLeft, "rtl:rotate-180"), TraitDataIcon, ValInlineStart)
-        step (href, "Go to previous page", CnPaginationPrevious, [arrow, Elements::plain (TagSpan, "hidden sm:block", [Elements::said text])])
+        step (href, "Go to previous page", CnPaginationPrevious, 0 - 1, [arrow, Elements::plain (TagSpan, "hidden sm:block", [Elements::said text])])
 
     (** `<PaginationNext href text>`: the way to the page after.
 
@@ -104,7 +113,7 @@ module Pagination
     *)
     export next (href, text) =
         arrow = Elements::so (Elements::icon (IconChevronRight, "rtl:rotate-180"), TraitDataIcon, ValInlineEnd)
-        step (href, "Go to next page", CnPaginationNext, [Elements::plain (TagSpan, "hidden sm:block", [Elements::said text]), arrow])
+        step (href, "Go to next page", CnPaginationNext, 1, [Elements::plain (TagSpan, "hidden sm:block", [Elements::said text]), arrow])
 
     (** `<PaginationEllipsis>`: pages left out, "More pages" to a screen reader.
 

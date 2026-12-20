@@ -3,12 +3,8 @@ namespace gallery
 
 (** The gallery every Osprey Native host runs. *)
 module App
-    // Upstream's own Button example fills the sample at the site's root; `?example=` shows one alone.
-    demo (store, theme) =
-        setting = Showing::setting (theme, store.dark, store.wide, store.tall)
-        match store.navigation
-            Alone name => Showing::alone (setting, name)
-            _ => Showing::centred (setting, "button-demo")
+    // Upstream's own Button example fills the sample at the site's root.
+    demo (store, theme) = Showing::centred (Showing::setting (theme, store.dark, store.wide, store.tall), "button-demo")
 
     page (store, ground) = Laying::grounded (store.wide, ground, store.tall)
 
@@ -78,10 +74,17 @@ module App
             Success drawn => scrolled (store, drawn)
         reason => failure (store, reason)
 
+    aloneView store = match store.page.problem
+        "" =>
+            drawn = Showing::seen store.page.shows
+            canvas (store, listConcat (page (store, store.page.ground)) drawn.shapes, drawn.controls)
+        reason => failure (store, reason)
+
     (** The canvas for `store`: the page selected by the host's address. *)
     export scene store = match store.navigation
         Local location => shown (store, location)
-        Viewing _ "/" | Alone _ => sample store
+        Viewing _ "/" => sample store
+        Alone _ => aloneView store
         Viewing location _ => shown (store, location)
         Opening => canvas (store, [], [])
         AddressFailed reason => failure (store, reason)
@@ -94,7 +97,7 @@ module App
         store = first(dark = context.hostDark)
         match context.platform
             "web" => ui::Runtime::asking (store(navigation = Opening, window = Scrolling::opening ()), [BrowserRoute::address (), Scrolling::first ()])
-            _ => ui::Runtime::step (Laying::settled store)
+            _ => ui::Runtime::step (Laying::settled (store(calm = true)))
 
     // A press counts when the button goes up on what it went down on, as in a browser.
     samplePressed (store, theme, x, y, down) =
@@ -139,7 +142,7 @@ module App
     awake step =
         store = step.stepStore
         wakes = match store.navigation
-            Viewing _ _ => !store.ticking && stirring store
+            Viewing _ _ | Alone _ => !store.ticking && stirring store
             _ => false
         if wakes => step(stepStore = store(ticking = true), requests = listAppend step.requests (shadcn_ui::Movement::next ())) else step
 
@@ -195,7 +198,8 @@ module App
         None => located (store, x, y, down)
 
     pointer (store, x, y, down) = match store.navigation
-        Viewing _ "/" | Alone _ => samplePointer (store, x, y, down)
+        Viewing _ "/" => samplePointer (store, x, y, down)
+        Alone _ => unlinked (store, x, y, down)
         Local location | Viewing location _ => articlePointer (store, location, x, y, down)
         Opening | AddressFailed _ => ui::Runtime::step store
 
@@ -206,19 +210,31 @@ module App
 
     keyed (store, key, down) =
         page = store.page
-        if key == "escape" && down => ui::Runtime::step (store(page = page(shows = Showing::escaped (page.shows, visibleWindow store))))
+        if down => ui::Runtime::step (store(page = page(shows = Showing::keyed (page.shows, visibleWindow store, key))))
         else ui::Runtime::step store
+
+    written (store, words) = match store.navigation
+        Local _ | Viewing _ _ | Alone _ =>
+            page = store.page
+            ui::Runtime::step (calmed (store(page = page(shows = Showing::written (page.shows, visibleWindow store, words)))))
+        _ => ui::Runtime::step store
+
+    secondary (store, x, y) = match store.navigation
+        Local _ | Viewing _ _ | Alone _ =>
+            page = store.page
+            ui::Runtime::step (calmed (store(page = page(shows = Showing::secondary (page.shows, visibleWindow store, x, y)))))
+        _ => ui::Runtime::step store
 
     touched (store, act, input) =
         above = match act
             Touched tile => Tiles::top tile
-        ui::Inputs::route (input, \(key, down) => keyed (store, key, down), \(x, y, down, _) => pointer (store, x, y + above, down), \(wide, tall) => ui::Runtime::step (measured (store, wide, tall)), \(_, _) => ui::Runtime::step store)
+        ui::Inputs::route (input, \(key, down) => keyed (store, key, down), \(x, y, down, _) => pointer (store, x, y + above, down), \(wide, tall) => ui::Runtime::step (measured (store, wide, tall)), \(x, y) => secondary (store, x, y + above))
 
     // The theme follows the host's, which may change while the gallery is open.
     updated (context, held, message) =
         store = held(dark = context.hostDark)
         still = ui::Messages::ignoring (message, ui::Runtime::step store)
-        ui::Messages::dispatch (message, still(onControl = \(act, input) => touched (store, act, input), onCompleted = \(ticket, result) => completed (store, ticket, result)))
+        ui::Messages::dispatch (message, still(onText = \(_, words) => written (store, words), onControl = \(act, input) => touched (store, act, input), onCompleted = \(ticket, result) => completed (store, ticket, result)))
 
     update (context, held, message) =
         step = updated (context, held, message)

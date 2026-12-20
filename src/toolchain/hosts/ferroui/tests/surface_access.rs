@@ -175,6 +175,15 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
             assert_eq!(click(window, &host, 120.0, y), clicked(60.0, y / 2.0), "a click is heard once");
             assert_eq!(focused(&handles).as_deref(), Some(name), "clicked at {y}");
         }
+        // A secondary (right) click focuses the control under the pointer and delivers Touch::secondary.
+        let _ = host.listen();
+        for action in [1, 3] {
+            // SAFETY: a live headless window on its UI thread.
+            assert_eq!(unsafe { ferro_headless_pointer(window, action, 120.0, 20.0, 2, 0) }, FERRO_OK, "{}", cabi::last_error());
+        }
+        cabi::run_jobs().expect("run what the secondary click posted");
+        assert_eq!(host.listen(), [Touch::secondary(SCENE, 60.0, 10.0)], "right-click sends Touch::secondary");
+        assert_eq!(focused(&handles).as_deref(), Some("Is it accessible?"), "right-click focuses the target control");
 
         // A screen reader, a voice or an agent reads every range/selection property and invokes actions through the peer.
         let slider_access = &described(5.5, true).access[1];

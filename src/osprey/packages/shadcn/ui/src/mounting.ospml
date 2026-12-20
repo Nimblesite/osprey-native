@@ -5,7 +5,7 @@ namespace shadcn_ui
 module Mounting
     nobody = -1
 
-    still () = Touch(over = [], held = nobody, clock = 0.0, point = None)
+    still () = Touch(over = [], held = nobody, frame = Told(now = 0.0, reduced = false), point = None, focused = nobody, caret = 0)
 
     ink (theme, token) = shadcn::Themes::colour (theme, token) ?: design::Colours::solid (0, 0, 0)
 
@@ -29,14 +29,19 @@ module Mounting
 
     spread (risen) = foldList (risen, [], \(all, one : Risen) => listConcat all (Reaches::everything (one.spot.box, one.spot.x, one.spot.y)))
 
+    menuAnchor (one : Mounted, fallback) = match one.aim
+        Some pt => Area(left = floor pt.x, top = floor pt.y, wide = 0.0, tall = 0.0)
+        None => fallback
+
     // Each popup goes beside its anchor, which may be in a popup below it.
     raised (one, shown, window) = \(all, popup) =>
         anchor = match areaIn (all, popup.anchor)
             Some area => area
             None => areaOf (one, popup.anchor)
+        target = if listContains popup.element.slots SlotContextMenuContent => menuAnchor (one, anchor) else anchor
         valueArea = areaOf (one, Popups::triggerValueNumber (shown, popup.anchor))
         node = grown (one.setting, popup.element, Popups::variables (anchor, window))
-        spot = Popups::positioned (popup.place, popup.element, node, anchor, valueArea, window, one.setting.mirrored)
+        spot = Popups::positioned (popup.place, popup.element, node, target, valueArea, window, one.setting.mirrored)
         listAppend all (Risen(popup = popup, spot = spot))
 
     floated (one, shown, window) = one(over = foldList (Living::afloat shown, [], raised (one, shown, window)))
@@ -69,12 +74,12 @@ module Mounting
         open = Living::shown (one.memory, one.root)
         plain = grown (one.setting, Living::page open, [])
         panels = Unfolds::panels plain
-        unfolds = if turning => Unfolds::turning (one.unfolds, one.touch.clock, one.unfolded, panels) else one.unfolds
+        unfolds = if turning => Unfolds::turning (one.unfolds, one.touch.frame.now, one.unfolded, panels) else one.unfolds
         closing = Unfolds::closing unfolds
         shown = if isEmpty closing => open else Living::lingering (one.memory, closing, one.root)
         node = if isEmpty closing => plain else grown (one.setting, Living::page shown, [])
         natural = Arranging::stage (node, one.place.wide, None)
-        box = if isEmpty unfolds => natural else Arranging::stage (Unfolds::folded (node, natural, unfolds, one.touch.clock), one.place.wide, None)
+        box = if isEmpty unfolds => natural else Arranging::stage (Unfolds::folded (node, natural, unfolds, one.touch.frame.now), one.place.wide, None)
         place = one.place
         floated (one(box = box, place = place(tall = box.tall), arts = Dressing::arts shown, lively = moving node || !isEmpty unfolds, unfolded = panels, unfolds = unfolds), shown, window)
 
@@ -107,7 +112,7 @@ module Mounting
         place = Area(left = left, top = top, wide = wide, tall = 0.0)
         bare = grown (setting, Elements::group [], [])
         empty = Boxed(node = bare, wide = 0.0, tall = 0.0, spots = [], runs = [])
-        arranged (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), lively = false, unfolded = [], unfolds = []), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall), false)
+        arranged (Mounted(title = title, setting = setting, root = Living::numbered (root, 0), memory = [], place = place, box = empty, over = [], arts = [], touch = still (), aim = None, lively = false, unfolded = [], unfolds = []), Area(left = 0.0, top = 0.0, wide = setting.wide, tall = setting.tall), false)
 
     covered (one : Mounted, x, y) = !isEmpty (filterList (one.over, \(risen) => Reaches::covers (risen.spot.box, risen.spot.x, risen.spot.y, x, y)))
 
@@ -165,6 +170,34 @@ module Mounting
             control >= 0 => Living::pressed (one.memory, one.root, control)
             else => one.memory
 
+    pageNumberAt (one : Mounted, x, y) = match Reaches::at (one.box, one.place.left, one.place.top, x, y)
+        Some reached => if Reaches::disabled reached => nobody else reached.piece.number
+        None => nobody
+
+    hasOpen (one : Mounted, memory) = !isEmpty (Living::afloat (Living::shown (memory, one.root)))
+
+    clearIfPicked (one : Mounted, control, memory) = if control < 0 => memory else match Living::numberedAt (memory, one.root, control)
+        Some it => if listContains it.slots SlotComboboxItem || listContains it.slots SlotComboboxClear => Editing::clearTyped memory else memory
+        None => memory
+
+    focusOn (one : Mounted, memory, control, touch : Touch) = if control < 0 => touch(focused = nobody, caret = 0) else match Living::numberedAt (memory, one.root, control)
+        Some it => if Editing::isEditable it => touch(focused = control, caret = length (Editing::current (memory, it))) else if it.role == SliderRole => touch(focused = control, caret = 0) else touch(focused = nobody, caret = 0)
+        None => touch(focused = nobody, caret = 0)
+
+    pointerStep (one, window, x, y, wasDown, down, over) =
+        rawHere = numberAt (one, x, y)
+        here = if rawHere >= 0 => rawHere else Sliding::labelTarget (one, over)
+        touch = one.touch
+        base = touch(over = over, held = if !down => nobody else if wasDown => touch.held else here, point = tracked (one, x, y))
+        letGo = wasDown && !down
+        control = if letGo && here == touch.held => here else nobody
+        pressed = if letGo => clearIfPicked (one, control, released (one, control, !covered (one, x, y))) else one.memory
+        memory = if !down && !wasDown => Living::hovered (pressed, one.root, over) else pressed
+        next = if letGo => (if control < 0 && touch.focused >= 0 && touch.held == touch.focused => base else focusOn (one, memory, control, base)) else base
+        aim = if hasOpen (one, memory) => one.aim else None
+        told = one(touch = next, memory = memory, aim = aim)
+        if structuralEquals (memory, one.memory) => told else settled (told, window)
+
     (** `one` once the pointer is at `x`, `y`, having been down before or not.
 
     # Examples
@@ -187,15 +220,41 @@ module Mounting
     ```
     *)
     export pointed (one : Mounted, window, x, y, wasDown, down) =
-        here = numberAt (one, x, y)
-        touch = one.touch
-        next = touch(over = overAt (one, x, y), held = if !down => nobody else if wasDown => touch.held else here, point = tracked (one, x, y))
-        letGo = wasDown && !down
-        control = if letGo && here == touch.held => here else nobody
-        pressed = if letGo => released (one, control, !covered (one, x, y)) else one.memory
-        memory = Living::hovered (pressed, one.root, next.over)
-        told = one(touch = next, memory = memory)
-        if structuralEquals (memory, one.memory) => told else settled (told, window)
+        over = overAt (one, x, y)
+        if down => match Sliding::dragged (one, x, y, wasDown)
+            Some moved =>
+                touch = moved.touch
+                told = moved(touch = touch(over = over, point = tracked (one, x, y)))
+                if structuralEquals (moved.memory, one.memory) => told else settled (told, window)
+            None => pointerStep (one, window, x, y, wasDown, down, over)
+        else pointerStep (one, window, x, y, wasDown, down, over)
+
+    (** `one` once a person secondary-clicks (right-clicks) at `x`, `y` in `window`.
+
+    # Examples
+
+    ```osprey
+    show () =
+        match shadcn::Themes::standard design::Light
+            Success theme =>
+                setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+                mounted = shadcn_ui::Mounting::begun (setting, "Checkout", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 0.0, 0.0, 160.0)
+                print (shadcn_ui::Mounting::secondary (mounted, shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 160.0), 2.0, 2.0)).title
+            Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Checkout
+    ```
+    *)
+    export secondary (one : Mounted, window, x, y) =
+        here = pageNumberAt (one, x, y)
+        memory = Living::secondary (one.memory, one.root, here)
+        aim = if here >= 0 && hasOpen (one, memory) => Some(value = ScenePoint(x = x, y = y)) else None
+        if structuralEquals (memory, one.memory) && structuralEquals (aim, one.aim) => one else settled (one(memory = memory, aim = aim), window)
 
     (** `one` after Escape dismisses its topmost popup.
 
@@ -220,7 +279,70 @@ module Mounting
     *)
     export escaped (one : Mounted, window) =
         memory = Living::escaped (one.memory, Living::shown (one.memory, one.root))
-        if structuralEquals (memory, one.memory) => one else settled (one(memory = memory), window)
+        aim = if hasOpen (one, memory) => one.aim else None
+        if structuralEquals (memory, one.memory) => one else settled (one(memory = memory, aim = aim), window)
+
+    reopened (one, target : Element, memory) =
+        if target.role == ComboRole && listContains target.slots SlotInputGroupControl && !hasOpen (one, memory) => Living::used (memory, one.root, target.number, Press) else memory
+
+    edited (one : Mounted, window, target, next : Edited) =
+        touch = one.touch
+        saved = Editing::remember (one.memory, target.number, next.text)
+        memory = reopened (one, target, saved)
+        told = one(memory = memory, touch = touch(caret = next.caret))
+        if structuralEquals (memory, one.memory) => told else settled (told, window)
+
+    (** `one` after a person types committed `chunk` into its focused text field.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 160.0)
+            field = shadcn_ui::Mounting::begun (setting, "Field", shadcn_ui::Input::root ("Email", "you@example.com"), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::written (field, window, "Ada")).title
+        Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Field
+    ```
+    *)
+    export written (one : Mounted, window, chunk) = if one.touch.focused < 0 || chunk == "" => one else match Living::numberedAt (one.memory, one.root, one.touch.focused)
+        Some target => if !(Editing::isEditable target) => one else edited (one, window, target, Editing::insert (Editing::current (one.memory, target), one.touch.caret, chunk))
+        None => one
+
+    (** `one` after a key press: Escape closes the topmost popup, and editing keys edit the focused text field.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            window = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 240.0, tall = 160.0)
+            field = shadcn_ui::Mounting::begun (setting, "Field", shadcn_ui::Input::root ("Email", "you@example.com"), 0.0, 0.0, 160.0)
+            print (shadcn_ui::Mounting::keyed (field, window, "backspace")).title
+        Error message => print message
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    Field
+    ```
+    *)
+    export keyed (one : Mounted, window, key) = if key == "escape" => escaped (one, window) else if one.touch.focused < 0 => one else match Sliding::stepKey (one, key)
+        Some memory => settled (one(memory = memory), window)
+        None => match Living::numberedAt (one.memory, one.root, one.touch.focused)
+            Some target => if !(Editing::isEditable target) => one else edited (one, window, target, Editing::applyKey (Editing::current (one.memory, target), one.touch.caret, key, target.tag == TagArea))
+            None => one
 
     (** `one` at the moment `clock`, in milliseconds, in `window`: its panels go on moving.
 
@@ -245,7 +367,8 @@ module Mounting
     *)
     export ticked (one : Mounted, window, clock) =
         touch = one.touch
-        told = one(touch = touch(clock = clock))
+        frame = touch.frame
+        told = one(touch = touch(frame = frame(now = clock)))
         if isEmpty one.unfolds => told else arranged (told(unfolds = Unfolds::played (one.unfolds, clock)), window, false)
 
     (** `one` with its panels where they end, for a person who asks for less motion.
@@ -341,4 +464,5 @@ module Mounting
     *)
     export controls (one : Mounted) =
         open = foldList (one.over, [], \(all, risen) => listConcat all (Reaches::all (risen.spot.box, risen.spot.x, risen.spot.y)))
-        Reaches::labelled (one.title, listConcat (Reaches::all (one.box, one.place.left, one.place.top)) open)
+        all = listConcat (Reaches::all (one.box, one.place.left, one.place.top)) open
+        Sliding::annotate (one, all, Reaches::labelled (one.title, all))

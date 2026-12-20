@@ -101,9 +101,165 @@ module CustomInteractive
         _ = Bench::checkDisabled (d0, disabledShow, disabledFruit)
         Bench::finish (d0, [fruit, tz, rtlFruit])
 
-    (** Runs Accordion, Combobox, Dialog and Select journeys across all three families. *)
+    contextMenuSpot (d, showName) = match listGet (Bench::overOf (d, showName)) 0
+        Success risen => [risen.spot.x, risen.spot.y]
+        Error _ => [0.0 - 1.0, 0.0 - 1.0]
+
+    contextDemo () = "context-menu-demo"
+    rightClickHere () = "Right click here"
+    showBookmarks () = "Show Bookmarks"
+    showFullUrls () = "Show Full URLs"
+    contextRtl () = "context-menu-rtl"
+    contextCheckboxes () = "context-menu-checkboxes"
+    contextRadio () = "context-menu-radio"
+
+    contextMenuDemoOpen d0 =
+        demo = contextDemo ()
+        trigger = rightClickHere ()
+        left = Bench::tapIn (d0, demo, trigger)
+        expect (isEmpty (Bench::overOf (left, demo)), true)
+        first = Bench::secondaryAt (left, demo, trigger, 0.0 - 20.0, 0.0 - 10.0)
+        expect (listLength (Bench::overOf (first, demo)), 1)
+        p1 = contextMenuSpot (first, demo)
+        second = Bench::secondaryAt (first, demo, trigger, 25.0, 15.0)
+        expect (listLength (Bench::overOf (second, demo)), 1)
+        p2 = contextMenuSpot (second, demo)
+        expect ((listGet p2 0 ?: 0.0) > (listGet p1 0 ?: 0.0) && (listGet p2 1 ?: 0.0) > (listGet p1 1 ?: 0.0), true)
+        second
+
+    contextMenuDemoItems opened =
+        demo = contextDemo ()
+        forEachList ["Back⌘[", "Forward⌘], disabled", "Reload⌘R", "More Tools", showBookmarks (), showFullUrls (), "Pedro Duarte, selected", "Colm Tuite"] (\label => expect ("${label}: ${Bench::offered (opened, label)}", "${label}: true"))
+        stay = Bench::tapIn (opened, demo, "Forward⌘], disabled")
+        expect (listLength (Bench::overOf (stay, demo)), 1)
+        unchecked = Bench::tapIn (stay, demo, showBookmarks ())
+        expect ((Bench::at (unchecked, showBookmarks ())).accessSelected, false)
+        rechecked = Bench::tapIn (unchecked, demo, showBookmarks ())
+        expect ((Bench::at (rechecked, showBookmarks ())).accessSelected, true)
+        switched = Bench::tapIn (rechecked, demo, "Colm Tuite")
+        expect (Bench::offered (switched, "Colm Tuite, selected"), true)
+        expect ((Bench::at (switched, "Pedro Duarte")).accessSelected, false)
+        switched
+
+    contextMenuDemoDismiss switched =
+        demo = contextDemo ()
+        trigger = rightClickHere ()
+        sub = Bench::hoverIn (switched, demo, "More Tools")
+        expect (listLength (Bench::overOf (sub, demo)), 2)
+        expect (Bench::offered (sub, "Save Page..."), true)
+        expect (Bench::offered (sub, "Developer Tools"), true)
+        chosen = Bench::tapIn (switched, demo, "Back⌘[")
+        expect (isEmpty (Bench::overOf (chosen, demo)), true)
+        escaped = Bench::pressKey (Bench::secondaryIn (chosen, demo, trigger), "escape")
+        expect (isEmpty (Bench::overOf (escaped, demo)), true)
+        outside = Bench::pressOutside (Bench::secondaryIn (escaped, demo, trigger))
+        expect (isEmpty (Bench::overOf (outside, demo)), true)
+
+    checkContextSample (d, showName, trigger, expectedWord, pickItem) =
+        opened = Bench::secondaryIn (d, showName, trigger)
+        expect ("${showName}: ${!isEmpty (Bench::overOf (opened, showName))}", "${showName}: true")
+        Bench::checkWord (opened, showName, expectedWord)
+        closed = Bench::tapIn (opened, showName, pickItem)
+        expect ("${showName} closed: ${isEmpty (Bench::overOf (closed, showName))}", "${showName} closed: true")
+
+    contextMenuStateSamples d0 =
+        cb = contextCheckboxes ()
+        cbOpen = Bench::secondaryIn (d0, cb, rightClickHere ())
+        expect ((Bench::at (cbOpen, "Show Bookmarks Bar")).accessSelected, true)
+        expect ((Bench::at (cbOpen, showFullUrls ())).accessSelected, false)
+        cbToggled = Bench::tapIn (cbOpen, cb, showFullUrls ())
+        expect ((Bench::at (cbToggled, showFullUrls ())).accessSelected, true)
+        rad = contextRadio ()
+        radOpen = Bench::secondaryIn (d0, rad, rightClickHere ())
+        expect (Bench::offered (radOpen, "Light, selected"), true)
+        radSwitched = Bench::tapIn (radOpen, rad, "Dark")
+        expect (Bench::offered (radSwitched, "Dark, selected"), true)
+        expect ((Bench::at (radSwitched, "Light")).accessSelected, false)
+
+    contextMenuSamples (d0, family) =
+        trig = rightClickHere ()
+        forEachList [
+        ["context-menu-basic", trig, "Reload", "Back"],
+        ["context-menu-submenu", trig, "More Tools", "Copy⌘C"],
+        ["context-menu-shortcuts", trig, "Save As...", "Reload⌘R"],
+        ["context-menu-groups", trig, "New File", "Save⌘S"],
+        ["context-menu-icons", trig, "Paste", "Copy"],
+        ["context-menu-destructive", trig, "Delete", "Edit"]
+        ] (\row => checkContextSample (d0, listGet row 0 ?: "", listGet row 1 ?: "", listGet row 2 ?: "", listGet row 3 ?: ""))
+        rtlOpened = Bench::secondaryIn (d0, contextRtl (), "انقر بزر الماوس الأيمن هنا")
+        expect (!isEmpty (Bench::overOf (rtlOpened, contextRtl ())), true)
+        Bench::checkWord (rtlOpened, contextRtl (), "الأشخاص")
+        expect (isEmpty (Bench::overOf (Bench::pressKey (rtlOpened, "escape"), contextRtl ())), true)
+        if family != "radix" =>
+            forEachList ["Right click (top)", "Right click (right)", "Right click (bottom)", "Right click (left)"] (\side =>
+                checkContextSample (d0, "context-menu-sides", side, "Reload", "Back"))
+        else expect (true, true)
+
+    contextMenu family =
+        d0 = Bench::openPage (family, "context-menu")
+        base = [contextDemo (), "context-menu-basic", "context-menu-submenu", "context-menu-shortcuts", "context-menu-groups", "context-menu-icons", contextCheckboxes (), contextRadio (), "context-menu-destructive"]
+        want = if family == "radix" => listAppend base (contextRtl ()) else listConcat base ["context-menu-sides", contextRtl ()]
+        Bench::checkExamples (d0, want)
+        contextMenuDemoDismiss (contextMenuDemoItems (contextMenuDemoOpen d0))
+        contextMenuStateSamples d0
+        contextMenuSamples (d0, family)
+        Bench::finish (d0, [rightClickHere (), "انقر بزر الماوس الأيمن هنا"])
+
+    checkCollapsibleToggle (d, showName, trigger, hiddenWord) =
+        expect ("${showName} closed initially: ${contains (Bench::showWords (d, showName), hiddenWord)}", "${showName} closed initially: false")
+        opened = Bench::tapIn (d, showName, trigger)
+        expect ("${showName} open selected: ${(Bench::at (opened, trigger)).accessSelected}", "${showName} open selected: true")
+        Bench::checkWord (opened, showName, hiddenWord)
+        closed = Bench::tapIn (opened, showName, trigger)
+        expect ("${showName} closed again: ${contains (Bench::showWords (closed, showName), hiddenWord)}", "${showName} closed again: false")
+        expect ("${showName} closed selected: ${(Bench::at (closed, trigger)).accessSelected}", "${showName} closed selected: false")
+
+    collapsibleSettingsName () = "collapsible-settings"
+    collapsibleTreeName () = "collapsible-file-tree"
+    radiusX2 () = "Radius X 2"
+
+    collapsibleSettings d0 =
+        name = collapsibleSettingsName ()
+        toggle = "Toggle corner radius settings"
+        rx2 = radiusX2 ()
+        expect (Bench::offered (d0, "Radius X"), true)
+        expect (Bench::offered (d0, rx2), false)
+        opened = Bench::tapIn (d0, name, toggle)
+        expect (Bench::offered (opened, rx2), true)
+        expect (Bench::offered (opened, "Radius Y 2"), true)
+        expect ((Bench::at (opened, toggle)).accessSelected, true)
+        closed = Bench::tapIn (opened, name, toggle)
+        expect (Bench::offered (closed, rx2), false)
+        expect (Bench::offered (closed, "Radius Y 2"), false)
+
+    collapsibleTree d0 =
+        name = collapsibleTreeName ()
+        comp = "components"
+        expect (Bench::offered (d0, "button.tsx"), false)
+        openedComp = Bench::tapIn (d0, name, comp)
+        expect (Bench::offered (openedComp, "ui"), true)
+        expect (Bench::offered (openedComp, "login-form.tsx"), true)
+        openedUi = Bench::tapIn (openedComp, name, "ui")
+        expect (Bench::offered (openedUi, "button.tsx"), true)
+        closedComp = Bench::tapIn (openedUi, name, comp)
+        expect (Bench::offered (closedComp, "ui"), false)
+        expect (Bench::offered (closedComp, "button.tsx"), false)
+
+    collapsible family =
+        d0 = Bench::openPage (family, "collapsible")
+        Bench::checkExamples (d0, ["collapsible-demo", "collapsible-basic", collapsibleSettingsName (), collapsibleTreeName (), "collapsible-rtl"])
+        checkCollapsibleToggle (d0, "collapsible-demo", "Toggle details", "2x Studio Headphones")
+        checkCollapsibleToggle (d0, "collapsible-basic", "Product details", "Learn More")
+        checkCollapsibleToggle (d0, "collapsible-rtl", "Toggle details, rtl", "2x سماعات الاستوديو")
+        collapsibleSettings d0
+        collapsibleTree d0
+        Bench::finish (d0, ["Toggle details", "Product details", "Toggle corner radius settings", "components"])
+
+    (** Runs Accordion, Collapsible, Combobox, Context Menu, Dialog and Select journeys across all three families. *)
     export run () = forEachList (Bench::families ()) (\family =>
         Bench::journey (family, ["accordion"], accordion)
+        collapsible family
         Bench::journey (family, ["combobox"], combobox)
+        contextMenu family
         Bench::journey (family, ["dialog"], dialog)
         Bench::journey (family, ["select"], selectPage))

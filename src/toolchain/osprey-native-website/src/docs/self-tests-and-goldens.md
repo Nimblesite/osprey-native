@@ -8,7 +8,7 @@ prevTitle: "Web: the browser host"
 permalink: /docs/self-tests-and-goldens/
 ---
 
-Every application folder can hold a `self-test.json`. Its steps name only what a person reads and a screen reader announces: a button's label, the words a screen shows, a row's text. Because a script names nothing about pixels or positions, the same file drives the WinUI host, the GPUI host's real window and the GPUI host's C boundary alone, the macOS window, and the app running on an iOS simulator. Each `shot` step keeps a picture of the window and the accessibility tree beside it, and the goldens compare the picture with the one committed beside the application.
+Every application folder can hold a `self-test.json`. Its steps name only what a person reads and a screen reader announces: a button's label, the words a screen shows, a row's text. Because a script names nothing about pixels or positions, the same file drives the FerroUI host, the WinUI host, the GPUI host's real window and C boundary alone, the macOS window, and the app running on an iOS simulator. Each `shot` step keeps a picture of the window and the accessibility tree beside it, and the goldens compare the picture with the one committed beside the application.
 
 <figure class="video-card">
   <video controls preload="metadata" poster="/assets/videos/osprey-ui-testing-by-label-poster.jpg">
@@ -53,7 +53,7 @@ These steps name words, so every host that plays a script reads them the same wa
 | `gone` | the words | Waits until the screen no longer shows them |
 | `invoke` | a label | Presses the control that label names: a button, a context-menu command, a disclosure |
 | `toggle` | a label | Flips the switch that label names |
-| `type` | a label, the text | Enters the text into the field that label names |
+| `type` | a label, the text | Enters the text into the field (or canvas scene text entry) that label names |
 | `choose` | a row, or a picker and a row | Picks a row or a picker item by its text or key |
 | `sleep` | seconds | Waits |
 | `shot` | a name, or a name and a window title | Keeps a picture of the main window (or, headless in FerroUI, of the open window with that title, such as `["2-patch", "Patch — glow"]`) and the accessibility tree, both under that name; a title no open window has fails, naming the open one |
@@ -62,11 +62,11 @@ The desktop hosts add steps for scenes and for time:
 
 | Step | Words | Does | Hosts |
 | --- | --- | --- | --- |
-| `key` | a key | Presses and releases a key in the scene | GPUI, WinUI |
-| `frames` | a count | Lets that many display frames run | GPUI, WinUI |
-| `set` | a label, a value | Puts the slider that label names to a value | GPUI, WinUI |
-| `drag` | a label, dx, dy | Moves a movable scene element by a distance in scene units | GPUI, WinUI |
-| `context` | a label | Runs a scene element's context command | GPUI |
+| `key` | a key | Presses and releases a key in the scene | FerroUI, GPUI, WinUI |
+| `frames` | a count | Lets that many display frames run | FerroUI, GPUI, WinUI |
+| `set` | a label, a value | Puts the slider that label names to a value | FerroUI, GPUI, WinUI |
+| `drag` | a label, dx, dy | Moves a movable scene element by a distance in scene units | FerroUI, GPUI, WinUI |
+| `context` | a label | Right-clicks a scene element or runs its context command | FerroUI, GPUI |
 | `resize` | a width | Resizes an aside's splitter | macOS |
 | `panel` | `cancel` | Dismisses an open panel | macOS |
 | `select`, `selected`, `selected-contains`, `copy`, `paste-image`, `select-all` | words | Select text across a frame's selection group, then check, copy or paste it | macOS |

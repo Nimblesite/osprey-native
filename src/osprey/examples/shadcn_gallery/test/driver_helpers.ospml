@@ -1,0 +1,129 @@
+// [SHADCN-GALLERY-WORKS] Shared test driver helpers for shadcn gallery E2E journeys.
+namespace shadcngallerytests
+
+import uitest::Drive
+import uitest::Semantics
+
+(** Pure immutable driver helpers shared across gallery E2E test suites. *)
+module GalleryDriver
+    (** Opens `/shadcn/components/<family>/<slug>/` at 1440x900 desktop viewport. *)
+    export openFamily (family, slug) =
+        first = Drive::idle (gallery::App::program (), gallery::App::start ())
+        browser = Drive::launched (first, "web", [])
+        opened = Drive::completed (browser, "gallery-address", true, "{\"address\":\"/shadcn/components/${family}/${slug}/\"}")
+        Drive::viewed (opened, 1440.0, 900.0)
+
+    (** Opens `/shadcn/components/base/<slug>/` at 1440x900 desktop viewport. *)
+    export openPage slug = openFamily ("base", slug)
+
+    sheeted one = match one
+        ui::Framed _ inner => sheeted inner
+        ui::Scene _ tall _ _ _ _ access => [Sheet(tall = tall, access = access)]
+        _ => []
+
+    sheets d = match gallery::App::scene (Drive::holding d)
+        ui::Framed _ (ui::Stack _ tiles) => foldList (tiles, [], \(all, one) => listConcat all (sheeted one))
+        other => sheeted other
+
+    (** Returns which canvas tile holds `label`. *)
+    export canvasOf (d, label) =
+        above = foldList (sheets d, Passed(before = [], found = false), \(all : Passed, one : Sheet) => if
+            all.found || Semantics::offered (one.access, label) => all(found = true)
+            else => all(before = listAppend all.before one.tall))
+        listLength above.before
+
+    (** Targets scene tile `n` for subsequent pointer/key/text events. *)
+    export aimed (d : uitest::Driven<gallery::Store, gallery::Act>, n) =
+        seen = d.drivenSeen
+        d(drivenSeen = seen(renderedOrdinal = listGet seen.renderedScenes n ?: 0 - 1))
+
+    (** Finds the first accessible element named `label`. *)
+    export at (d, label) = Semantics::element (d.drivenSeen.renderedAccess, label)
+
+    (** Whether `label` is announced in the rendered accessibility tree. *)
+    export offered (d, label) = Semantics::offered (d.drivenSeen.renderedAccess, label)
+
+    (** Clicks the center of accessible control `label`. *)
+    export tap (d, label) =
+        one = at (d, label)
+        tile = canvasOf (d, label)
+        x = one.accessLeft + one.accessWidth / 2.0
+        y = one.accessTop + one.accessHeight / 2.0
+        down = Drive::pointer (aimed (d, tile), x, y, true)
+        Drive::pointer (aimed (down, tile), x, y, false)
+
+    (** Moves pointer to the center of accessible control `label` without pressing. *)
+    export hover (d, label) =
+        one = at (d, label)
+        tile = canvasOf (d, label)
+        Drive::pointer (aimed (d, tile), one.accessLeft + one.accessWidth / 2.0, one.accessTop + one.accessHeight / 2.0, false)
+
+    (** Moves pointer to `(x, y)` on canvas `tile` without pressing. *)
+    export moveTo (d, tile, x, y) = Drive::pointer (aimed (d, tile), x, y, false)
+
+    (** Clicks at `(x, y)` on canvas `tile`. *)
+    export clickAt (d, tile, x, y) =
+        down = Drive::pointer (aimed (d, tile), x, y, true)
+        Drive::pointer (aimed (down, tile), x, y, false)
+
+    (** Drags from `(x1, y1)` to `(x2, y2)` on canvas `tile`. *)
+    export dragOn (d, tile, x1, y1, x2, y2) =
+        down = Drive::pointer (aimed (d, tile), x1, y1, true)
+        moved = Drive::pointer (aimed (down, tile), x2, y2, true)
+        Drive::pointer (aimed (moved, tile), x2, y2, false)
+
+    (** Presses and releases key `name` on tile 0. *)
+    export key (d, name) =
+        down = Drive::key (aimed (d, 0), name, true)
+        Drive::key (aimed (down, 0), name, false)
+
+    (** Sends committed text `words` to tile 0. *)
+    export write (d, words) = Drive::written (aimed (d, 0), words)
+
+    showNamed (d, name) = filterList ((Drive::holding d).page.shows, \(one : gallery::Show) => one.mounted.title == name)
+
+    boxWords (box : shadcn_ui::Boxed) =
+        own = mapList (box.runs, \(run : shadcn_ui::Run) => run.text)
+        kids = foldList (box.spots, [], \(all, spot : shadcn_ui::Spot) => listConcat all (boxWords spot.box))
+        listConcat own kids
+
+    (** All rendered words in example `name` including open overlays. *)
+    export wordsOf (d, name) = match showNamed (d, name)
+        [one, ..._] =>
+            base = boxWords one.mounted.box
+            over = foldList (one.mounted.over, [], \(all, risen : shadcn_ui::Risen) => listConcat all (boxWords risen.spot.box))
+            join (listConcat base over) " "
+        [] => ""
+
+    hasSlot (one : gallery::Show, number, slot) = match shadcn_ui::Living::numberedAt (one.mounted.memory, one.mounted.root, number)
+        Some el => listContains el.slots slot
+        None => false
+
+    (** Every laid-out box in example `name` carrying `slot`. *)
+    export boxWithSlot (d, name, slot) = match showNamed (d, name)
+        [one, ..._] => filterList (shadcn_ui::Reaches::everything (one.mounted.box, one.mounted.place.left, one.mounted.place.top), \(r : shadcn_ui::Reached) => hasSlot (one, r.piece.number, slot))
+        [] => []
+
+    outlinedBox (box : shadcn_ui::Boxed, label) =
+        mine = box.node.piece.label == label && box.node.dress.lay.edge.top > 0.0 && box.node.look.border.colour.alpha > 0.0
+        mine || !isEmpty (filterList (box.spots, \(spot : shadcn_ui::Spot) => outlinedBox (spot.box, label)))
+
+    (** Whether `label` inside example `name` is painted with a visible border outline. *)
+    export isOutlined (d, name, label) = match showNamed (d, name)
+        [one, ..._] => outlinedBox (one.mounted.box, label)
+        [] => false
+
+    (** Tile index owning document coordinate `y`. *)
+    export tileOfY y = floatToInt (floor (y / gallery::Tiles::limit)) ?: 0
+
+    (** Named boolean assertion with descriptive failure tag. *)
+    export expectBool (tag, got, want) = expect ("${tag}: ${got}", "${tag}: ${want}")
+
+    (** Asserts whether control `label` is currently offered in the accessibility tree. *)
+    export expectOffered (d, tag, label, want) = expectBool (tag, offered (d, label), want)
+
+    (** Asserts whether control `label` has `accessSelected == want`. *)
+    export expectSelected (d, tag, label, want) = expectBool (tag, (at (d, label)).accessSelected, want)
+
+    (** Asserts whether example `demo`'s rendered words contain `word`. *)
+    export expectWords (d, tag, demo, word, want) = expectBool (tag, contains (wordsOf (d, demo), word), want)

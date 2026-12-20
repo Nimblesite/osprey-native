@@ -18,6 +18,8 @@ pub fn named(raw: &str) -> Option<String> {
         "Tab" => "tab",
         "Back" | "Backspace" => "backspace",
         "Delete" => "delete",
+        "Home" => "home",
+        "End" => "end",
         other => {
             let trimmed = other.strip_prefix('D').filter(|d| d.len() == 1).unwrap_or(other);
             let mut chars = trimmed.chars();

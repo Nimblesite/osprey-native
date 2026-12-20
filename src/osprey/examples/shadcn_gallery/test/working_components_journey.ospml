@@ -1,0 +1,172 @@
+// [SHADCN-GALLERY-WORKS] Deep interactive verification for Toast, AlertDialog, NavigationMenu, NativeSelect, Slider, Pagination, Resizable, and Label.
+namespace shadcngallerytests
+
+(** Drives real user interactions across all previously static or half-wired Working components. *)
+module WorkingComponentsJourney
+    checkToast () =
+        d0 = GalleryDriver::openPage "toast"
+        demo = "toast-demo"
+        created = "Event created"
+        closeBtn = "Close toast"
+        d1 = GalleryDriver::tap (d0, "Show Toast")
+        GalleryDriver::expectBool ("toast-demo open words", contains (GalleryDriver::wordsOf (d1, demo), created), true)
+        GalleryDriver::expectBool ("toast-demo close offered", GalleryDriver::offered (d1, closeBtn), true)
+        d2 = GalleryDriver::tap (d1, closeBtn)
+        GalleryDriver::expectBool ("toast-demo closed via X", contains (GalleryDriver::wordsOf (d2, demo), created), false)
+        d3Open = GalleryDriver::tap (d2, "Show Toast")
+        GalleryDriver::expectBool ("toast-demo reopen for Undo", GalleryDriver::offered (d3Open, "Undo"), true)
+        d3 = GalleryDriver::tap (d3Open, "Undo")
+        GalleryDriver::expectBool ("toast-demo closed via Undo", contains (GalleryDriver::wordsOf (d3, demo), created), false)
+        d4 = GalleryDriver::tap (GalleryDriver::tap (d3, "Default"), "Info")
+        GalleryDriver::expectBool ("toast-types info", contains (GalleryDriver::wordsOf (d4, "toast-types"), "Arrive 10 minutes before the event."), true)
+        d5 = GalleryDriver::tap (d4, "Create Event")
+        GalleryDriver::expectBool ("toast-promise loading", contains (GalleryDriver::wordsOf (d5, "toast-promise"), "Creating event…"), true)
+
+    checkAlertDialog () =
+        d0 = GalleryDriver::openPage "alert-dialog"
+        cont = "Continue"
+        d1 = GalleryDriver::tap (d0, "Show Dialog")
+        GalleryDriver::expectBool ("alert open", GalleryDriver::offered (d1, cont), true)
+        dOut = GalleryDriver::clickAt (d1, 0, 10.0, 100.0)
+        GalleryDriver::expectBool ("alert stays on outside", GalleryDriver::offered (dOut, cont), true)
+        dEsc = GalleryDriver::key (dOut, "escape")
+        GalleryDriver::expectBool ("alert stays on escape", GalleryDriver::offered (dEsc, cont), true)
+        dDone = GalleryDriver::tap (dEsc, cont)
+        GalleryDriver::expectBool ("alert closes on action", GalleryDriver::offered (dDone, cont), false)
+
+    checkNavigationMenu () =
+        d0 = GalleryDriver::openPage "navigation-menu"
+        demo = "navigation-menu-demo"
+        d1 = GalleryDriver::hover (d0, "Getting started")
+        GalleryDriver::expectBool ("nav hover started", contains (GalleryDriver::wordsOf (d1, demo), "Introduction"), true)
+        d2 = GalleryDriver::hover (d1, "Components")
+        GalleryDriver::expectBool ("nav hover components", contains (GalleryDriver::wordsOf (d2, demo), "Alert Dialog"), true)
+        GalleryDriver::expectBool ("nav started gone", contains (GalleryDriver::wordsOf (d2, demo), "Introduction"), false)
+        d3 = GalleryDriver::moveTo (d2, 0, 5.0, 5.0)
+        GalleryDriver::expectBool ("nav left closed", contains (GalleryDriver::wordsOf (d3, demo), "Alert Dialog"), false)
+        d4 = GalleryDriver::tap (d3, "With Icon")
+        GalleryDriver::expectBool ("nav click icon", contains (GalleryDriver::wordsOf (d4, demo), "Backlog"), true)
+        d5 = GalleryDriver::tap (d4, "With Icon")
+        GalleryDriver::expectBool ("nav click icon closes", contains (GalleryDriver::wordsOf (d5, demo), "Backlog"), false)
+
+    checkNativeSelect () =
+        d0 = GalleryDriver::openPage "native-select"
+        d1 = GalleryDriver::tap (d0, "Select status")
+        GalleryDriver::expectBool ("native-select open", GalleryDriver::offered (d1, "In Progress"), true)
+        d2 = GalleryDriver::tap (d1, "In Progress")
+        GalleryDriver::expectBool ("native-select picked", GalleryDriver::offered (d2, "In Progress"), true)
+        GalleryDriver::expectBool ("native-select closed", GalleryDriver::offered (d2, "Todo"), false)
+        d3 = GalleryDriver::tap (d2, "Disabled, disabled")
+        GalleryDriver::expectBool ("native-select disabled stays closed", GalleryDriver::offered (d3, "Apple"), false)
+        d4 = GalleryDriver::tap (GalleryDriver::tap (d3, "اختر الحالة"), "منجز")
+        GalleryDriver::expectBool ("native-select rtl picked", GalleryDriver::offered (d4, "منجز"), true)
+
+    checkSlider () =
+        d0 = GalleryDriver::openPage "slider"
+        demoThumb = "slider in slider-demo"
+        thumb = GalleryDriver::at (d0, demoThumb)
+        expect (thumb.accessValue, 75.0)
+        expect (thumb.accessMax, 100.0)
+        track = match GalleryDriver::boxWithSlot (d0, "slider-demo", shadcn_ui::SlotSliderTrack)
+            [one, ..._] => one.area
+            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 100.0, tall = 10.0)
+        t0 = GalleryDriver::tileOfY track.top
+        ty = track.top - gallery::Tiles::top t0 + track.tall / 2.0
+        d1 = GalleryDriver::clickAt (d0, t0, track.left + track.wide * 0.25, ty)
+        moved = GalleryDriver::at (d1, demoThumb)
+        expect (moved.accessValue < 40.0, true)
+        expect (moved.accessLeft < thumb.accessLeft, true)
+        d2 = GalleryDriver::key (GalleryDriver::key (GalleryDriver::key (d1, "right"), "up"), "left")
+        expect ((GalleryDriver::at (d2, demoThumb)).accessValue > moved.accessValue, true)
+        d2b = GalleryDriver::key (d2, "down")
+        expect ((GalleryDriver::at (d2b, demoThumb)).accessValue, moved.accessValue)
+        d3 = GalleryDriver::key (d2b, "home")
+        expect ((GalleryDriver::at (d3, demoThumb)).accessValue, 0.0)
+        d4 = GalleryDriver::key (d3, "end")
+        expect ((GalleryDriver::at (d4, demoThumb)).accessValue, 100.0)
+        vTrack = match GalleryDriver::boxWithSlot (d4, "slider-vertical", shadcn_ui::SlotSliderTrack)
+            [one, ..._] => one.area
+            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 10.0, tall = 100.0)
+        vt = GalleryDriver::tileOfY vTrack.top
+        dVert = GalleryDriver::clickAt (d4, vt, vTrack.left + vTrack.wide / 2.0, vTrack.top - gallery::Tiles::top vt + vTrack.tall * 0.2)
+        expect ((GalleryDriver::at (dVert, "slider in slider-vertical")).accessValue > 60.0, true)
+        rTrack = match GalleryDriver::boxWithSlot (dVert, "slider-rtl", shadcn_ui::SlotSliderTrack)
+            [one, ..._] => one.area
+            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 100.0, tall = 10.0)
+        rt = GalleryDriver::tileOfY rTrack.top
+        dRtl = GalleryDriver::clickAt (dVert, rt, rTrack.left + rTrack.wide * 0.2, rTrack.top - gallery::Tiles::top rt + rTrack.tall / 2.0)
+        expect ((GalleryDriver::at (dRtl, "slider in slider-rtl")).accessValue > 60.0, true)
+        ctrlThumb = "slider in slider-controlled"
+        expect ((GalleryDriver::at (dRtl, ctrlThumb)).accessValue, 0.3)
+        d5 = GalleryDriver::key (GalleryDriver::tap (dRtl, ctrlThumb), "right")
+        expect (contains (GalleryDriver::wordsOf (d5, "slider-controlled"), "0.4, 0.7"), true)
+        disThumb = "slider in slider-disabled, disabled"
+        expect ((GalleryDriver::at (d5, disThumb)).accessValue, 50.0)
+        d6 = GalleryDriver::key (GalleryDriver::tap (d5, disThumb), "right")
+        expect ((GalleryDriver::at (d6, disThumb)).accessValue, 50.0)
+
+    checkPagination () =
+        d0 = GalleryDriver::openPage "pagination"
+        demo = "pagination-demo"
+        expect (GalleryDriver::isOutlined (d0, demo, "2"), true)
+        expect (GalleryDriver::isOutlined (d0, demo, "3"), false)
+        d1 = GalleryDriver::tap (d0, "3")
+        expect (GalleryDriver::isOutlined (d1, demo, "3"), true)
+        expect (GalleryDriver::isOutlined (d1, demo, "2"), false)
+        d2 = GalleryDriver::tap (d1, "Go to previous page")
+        expect (GalleryDriver::isOutlined (d2, demo, "2"), true)
+        d3 = GalleryDriver::tap (d2, "Go to next page")
+        expect (GalleryDriver::isOutlined (d3, demo, "3"), true)
+
+    checkResizable () =
+        d0 = GalleryDriver::openPage "resizable"
+        name = "resizable-handle"
+        w0 = match GalleryDriver::boxWithSlot (d0, name, shadcn_ui::SlotResizablePanel)
+            [first, ..._] => first.area.wide
+            [] => 0.0
+        d1 = match GalleryDriver::boxWithSlot (d0, name, shadcn_ui::SlotResizableHandle)
+            [h, ..._] =>
+                t = GalleryDriver::tileOfY h.area.top
+                hy = h.area.top - gallery::Tiles::top t + h.area.tall / 2.0
+                hx = h.area.left + h.area.wide / 2.0
+                GalleryDriver::dragOn (d0, t, hx, hy, hx + 50.0, hy)
+            [] => d0
+        w1 = match GalleryDriver::boxWithSlot (d1, name, shadcn_ui::SlotResizablePanel)
+            [first, ..._] => first.area.wide
+            [] => 0.0
+        expect (w1 > w0 + 20.0, true)
+        vName = "resizable-vertical"
+        h0 = match GalleryDriver::boxWithSlot (d1, vName, shadcn_ui::SlotResizablePanel)
+            [first, ..._] => first.area.tall
+            [] => 0.0
+        d2 = match GalleryDriver::boxWithSlot (d1, vName, shadcn_ui::SlotResizableHandle)
+            [h, ..._] =>
+                t = GalleryDriver::tileOfY h.area.top
+                hy = h.area.top - gallery::Tiles::top t + h.area.tall / 2.0
+                hx = h.area.left + h.area.wide / 2.0
+                GalleryDriver::dragOn (d1, t, hx, hy, hx, hy + 40.0)
+            [] => d1
+        h1 = match GalleryDriver::boxWithSlot (d2, vName, shadcn_ui::SlotResizablePanel)
+            [first, ..._] => first.area.tall
+            [] => 0.0
+        expect (h1 > h0 + 15.0, true)
+
+    checkLabel () =
+        d0 = GalleryDriver::openPage "switch"
+        mode = "Airplane Mode"
+        sw = GalleryDriver::at (d0, mode)
+        expect (sw.accessSelected, false)
+        t = GalleryDriver::canvasOf (d0, mode)
+        d1 = GalleryDriver::clickAt (d0, t, sw.accessLeft + sw.accessWidth + 30.0, sw.accessTop + sw.accessHeight / 2.0)
+        expect ((GalleryDriver::at (d1, mode)).accessSelected, true)
+
+    (** Runs deep interactive checks across all eight components. *)
+    export run () =
+        checkToast ()
+        checkAlertDialog ()
+        checkNavigationMenu ()
+        checkNativeSelect ()
+        checkSlider ()
+        checkPagination ()
+        checkResizable ()
+        checkLabel ()

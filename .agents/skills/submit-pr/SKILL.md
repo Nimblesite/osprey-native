@@ -15,6 +15,8 @@ description: Takes the push captaincy, pushes the branch, opens or updates its P
 
 ## 1. Push and open the PR
 
+📝 **Docs first:** run `/update-docs` on the branch's diff and commit its fixes before every push. A behaviour change without its doc is not ready.
+
 Captain: never from `main` (branch first); clean tree; `git push`; `gh pr create` (title = the change; body = what, why, how tested, spec IDs; ❌ closing keywords, issues close only after a release is verified). PR exists → update its body.
 
 ## 2. Race it

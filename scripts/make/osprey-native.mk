@@ -13,7 +13,9 @@ include Makefile
 osprey-lints:
 	for m in $$(git -C .split ls-files '*osprey.toml'); do grep -q '^\[package\]' $$m || continue; \
 	  grep -qx 'unexampled-export = "deny"' $$m || { echo "$$m: a package must deny unexampled-export [DOC-EXPORT-EXAMPLE-REQUIRED]"; exit 1; }; done
-	git -C .split ls-files '*osprey.toml' | xargs -n 1 dirname | xargs -P 8 -I {} $(BIN) {} --check --analyse --warnings-as-errors
+	jobs=$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4); \
+	git -C .split ls-files '*osprey.toml' | while IFS= read -r m; do d=$$(dirname "$$m"); printf '%d\t%s\n' "$$(du -sk "$$d" | cut -f1)" "$$d"; done \
+	  | sort -rn | cut -f2- | xargs -P "$$jobs" -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line

@@ -94,6 +94,12 @@ module Living
 
     children (states, one) = match one.content
         Some (MonthContent spec home classes _) => monthAt (states, one, spec, home, classes)
+        Some (SliderContent defaults lo hi vertical off) =>
+            live = Sliding::amounts (held (states, Nearest(part = ComponentSlider)), defaults)
+            if same (live, defaults) => one.kids else [numbered (Slider::controlBox (live, lo, hi, vertical, off), satAdd one.number 1)]
+        Some (ResizableContent _ defaults) =>
+            live = Sliding::amounts (held (states, Nearest(part = ComponentResizable)), defaults)
+            if same (live, defaults) => one.kids else Sliding::resizeKids (one.kids, live)
         _ => one.kids
 
     (** `one` in the state `memory` has it in, without what is hidden.
@@ -213,6 +219,12 @@ module Living
 
     tabled (states, one) = match one.content
         Some (TableSelectAllContent _ _ | TableSelectedCountContent) => Table::selectionView (one, held (states, Table::selection ()))
+        Some (SliderReadoutContent lo hi) =>
+            vals = Sliding::amounts (held (states, Nearest(part = ComponentSlider)), [])
+            if isEmpty vals => one else one(text = Sliding::readout (vals, lo, hi))
+        Some (PaginationPageContent page) => match held (states, Nearest(part = ComponentPagination))
+            [Named active, ..._] => Sliding::pageLink (one, page, active)
+            _ => one
         _ => one
 
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
@@ -225,8 +237,8 @@ module Living
 
     settled (memory, staying, above, one) =
         states = around (memory, one, above)
-        told = tabled (states, questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states))))))
-        told(kids = foldList (children (states, told), [], standing (memory, staying, states)))
+        told = Editing::applyEntry (memory, tabled (states, questioned (states, dating (states, echoing (states, housed (states, foldList (one.marks, one, marked states)))))))
+        Editing::filtered (memory, told(kids = foldList (children (states, told), [], standing (memory, staying, states))))
 
     answered (kept : Kept, choice) = match kept.values
         [QuestionnaireStateValue current] => match choice
@@ -252,6 +264,7 @@ module Living
             ApplyQuestionnaire => answered (kept, deed.value)
             SelectRange => ranged (kept, deed.value)
             ToggleRows => rowsToggled (kept, deed.value)
+            StepPage delta => Sliding::stepPage (kept.holder, kept.values, delta)
 
     done (states, way) = \(memory, deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
         Some kept => told (memory, kept.key, changed (kept(values = values (memory, kept.key, kept.values)), deed))
@@ -285,10 +298,27 @@ module Living
         states = around (memory, one, above)
         foldList (children (states, one), None, \(found, kid) => if found == None && hasNumber (kid, number) => numberedIn (memory, states, kid, number) else found)
 
-    // How a press uses `one`: in its own way, or else the only way it has, so that touch, keys and agents reach what a pointer rests on.
-    wayOf (one : Element) = match one.deeds
-        [deed, ..._] => if isEmpty (filterList (one.deeds, \(each) => each.way == Press)) => deed.way else Press
-        [] => Press
+    (** Finds element `number` inside `one` under `memory`, or `None`.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Living::numbered (shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Go"]), 0)
+    print (shadcn_ui::Living::numberedAt ([], one, 0) != None)
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export numberedAt (memory, one : Element, number) = numberedIn (memory, [], one, number)
+
+    // How a press uses `one`: `Press` when it accepts one, else `Over` so touch, keys and agents reach hover triggers;
+    // `Menu` (context menu) triggers open only via `secondary` (right-click).
+    wayOf (one : Element) = if
+        !isEmpty (filterList (one.deeds, \(each) => each.way == Press)) => Press
+        !isEmpty (filterList (one.deeds, \(each) => each.way == Over)) => Over
+        else => Press
 
     (** `memory` once a person presses the element `number` of `one`. Choosing from a menu closes it.
 
@@ -307,6 +337,22 @@ module Living
         Some it =>
             next = used (memory, one, number, wayOf it)
             if it.role == MenuRole && !it.facts.popup && !it.facts.disabled => dismissed (next, shown (next, one)) else next
+
+    (** `memory` once a person secondary-clicks (right-clicks) the element `number` of `one`: closes any open dismissable popup and opens a context menu on `number`.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Living::secondary ([], shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Continue"]), 2)))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export secondary (memory, one : Element, number) =
+        closed = dismissed (memory, shown (memory, one))
+        if number >= 0 => used (closed, one, number, Menu) else closed
 
     floating (one : Element) =
         own = match one.floats
@@ -373,22 +419,39 @@ module Living
         Some key => told (all, key, [])
         None => all
 
-    beckons (one : Element) = !isEmpty (filterList (one.deeds, \(deed) => deed.way == Over))
+    overKey (states, one : Element, deed : Deed) = if deed.way != Over => [] else match nearest (states, deed.keeper)
+        Some kept => [kept.key]
+        None => filterList (one.homes, \k => same (k.keeper, deed.keeper))
+
+    overKeys (states, one) = foldList (one.deeds, [], \(all, deed) => listConcat all (overKey (states, one, deed)))
 
     // The states that open while the pointer rests on something.
-    beckoning (one) = foldList (one.kids, if beckons one => one.homes else [], \(all, kid) => listConcat all (beckoning kid))
+    beckoningIn (above, one) =
+        states = around ([], one, above)
+        own = overKeys (states, one)
+        foldList (one.kids, own, \(all, kid) => listConcat all (beckoningIn (states, kid)))
+
+    beckoning one = beckoningIn ([], one)
 
     // The states whose control or popup the pointer is on, or whose popup holds one that it is on.
-    rested (over, one) =
-        inside = foldList (one.kids, [], \(all, kid) => listConcat all (rested (over, kid)))
+    restedIn (over, above, one) =
+        states = around ([], one, above)
+        inside = foldList (one.kids, [], \(all, kid) => listConcat all (restedIn (over, states, kid)))
         mine = listContains over one.number
-        own = if mine && beckons one => one.homes else []
-        around = match one.floats
+        own = if mine => overKeys (states, one) else []
+        aroundHere = match one.floats
             Some floats => match floats.home
                 Some key => if mine || !isEmpty inside => [key] else []
                 None => []
             None => []
-        listConcat (listConcat inside own) around
+        listConcat (listConcat inside own) aroundHere
+
+    overVal (states, one, key, deed) = if deed.way != Over => [] else if hasKey (overKey (states, one, deed), key) => [deed.value] else []
+
+    hoveredValue (over, above, one, key) =
+        states = around ([], one, above)
+        mine = if listContains over one.number => foldList (one.deeds, [], \(all, deed) => listConcat all (overVal (states, one, key, deed))) else []
+        if !isEmpty mine => mine else foldList (one.kids, [], \(found, kid) => if !isEmpty found => found else hoveredValue (over, states, kid, key))
 
     (** `memory` while the pointer rests on the elements `over` of `one`: what opens under it is open, and shuts once it leaves.
 
@@ -404,9 +467,10 @@ module Living
     *)
     export hovered (memory, one : Element, over) =
         whole = shown (memory, one)
-        on = rested (over, whole)
+        on = restedIn (over, [], whole)
         foldList (beckoning whole, memory, \(all, key) =>
-            want = if hasKey (on, key) => [On] else []
+            picked = hoveredValue (over, [], whole, key)
+            want = if !isEmpty picked => picked else if hasKey (on, key) => values (all, key, []) else []
             if same (values (all, key, []), want) => all else told (all, key, want))
 
     (** `memory` with every state `keeper` in `one` holding `values`, as when all photos have loaded.

@@ -80,6 +80,19 @@ module Chrome
             use newer <- andThen (links (next, older, \(all, route) => bottomLink (location, style, bounds, false, all, route)))
             Success(value = newer(bottom = bounds.top + 48.0))
 
+    (** A back-to-index button above the article heading for the standalone desktop app. *)
+    export localBack (wide, location : shadcn_content::Location, body : Flow, theme) =
+        use style <- andThen (button (theme, shadcn::ButtonSizeSm, true))
+        area = Document::column wide
+        title = "All Components"
+        wideBtn = shadcn_ui::Painter::wide (style, title) + 44.0
+        bounds = shadcn_ui::Area(left = area.left, top = max 4.0 (area.top - 36.0), wide = wideBtn, tall = 28.0)
+        paint = shadcn_ui::Painter::box (style, bounds, 0)
+        icon = shadcn_ui::Painter::icon (style, arrow true, bounds.left + 10.0, bounds.top + 6.0, 16.0, 1)
+        words = shadcn_ui::Painter::words (style, title, bounds.left + 32.0, bounds.top + (bounds.tall - style.text.lineHeight) / 2.0, 1)
+        address = shadcn_content::Paths::href (location(route = shadcn_content::Index))
+        Success(value = joined (body, listConcat (listConcat paint icon) words, Anchor(label = title, address = address, place = bounds)))
+
     (** The previous and next buttons in the article heading and after its last block. *)
     export article (wide, location, family, slug, body, theme) =
         pages = shadcn_content::Pages::entries family

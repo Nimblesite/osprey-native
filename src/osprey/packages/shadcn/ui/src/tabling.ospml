@@ -17,13 +17,19 @@ module Tabling
         [first, ..._] => satAdd (span first) (satSub totalCols (rowSpans cells))
         [] => 1
 
-    none () = Column(least = 0.0, most = 0.0, given = 0.0)
+    none () = Column(least = 0.0, most = 0.0, given = Unset)
+
+    givenPoints reach = match reach
+        Exact share points => if share == 0.0 => points else 0.0
+        _ => 0.0
+
+    widerGiven (a, b) = if givenPoints b > givenPoints a => b else a
 
     widened (column : Column, node : Grown) =
         given = match node.dress.lay.wide
-            Exact share points => if share == 0.0 => points else 0.0
-            _ => 0.0
-        Column(least = max column.least node.least, most = max column.most (max node.least node.most), given = max column.given given)
+            Exact share points => if share == 0.0 => Exact(share = 0.0, points = points) else Unset
+            _ => Unset
+        Column(least = max column.least node.least, most = max column.most (max node.least node.most), given = widerGiven (column.given, given))
 
     // One row read into the columns so far; a cell over several columns asks nothing of any one.
     read (columns : List<Column>, cells, first, done) = match cells
@@ -38,15 +44,19 @@ module Tabling
 
     // A column with a width keeps it; the others take what they ask, and share what is left by how much that is.
     shared (columns : List<Column>, wide) =
-        open = filterList (columns, \one => one.given == 0.0)
-        room = wide - total (columns, \one => if one.given > 0.0 => max one.least one.given else 0.0)
+        open = filterList (columns, \one => givenPoints one.given == 0.0)
+        room = wide - total (columns, \one =>
+            g = givenPoints one.given
+            if g > 0.0 => max one.least g else 0.0)
         most = total (open, \one => one.most)
         least = total (open, \one => one.least)
-        mapList (columns, \one => if
-            one.given > 0.0 => max one.least one.given
-            room >= most => if most > 0.0 => one.most * room / most else 0.0
-            most > least => one.least + (one.most - one.least) * max 0.0 (room - least) / (most - least)
-            else => one.least)
+        mapList (columns, \one =>
+            g = givenPoints one.given
+            if
+                g > 0.0 => max one.least g
+                room >= most => if most > 0.0 => one.most * room / most else 0.0
+                most > least => one.least + (one.most - one.least) * max 0.0 (room - least) / (most - least)
+                else => one.least)
 
     upTo (sizes, count) = listReverse (listDrop (listReverse sizes) (satSub (listLength sizes) count))
 
@@ -151,7 +161,7 @@ module Tabling
     print (shown (try (Tabling::columns ([body]))))
     ```
     ```output
-    100.0 100.0 100.0 200.0 200.0 200.0
+    100.0 100.0 Exact { share: 0.0, points: 100.0 } 200.0 200.0 Exact { share: 0.0, points: 200.0 }
     ```
     *)
     export columns (kids : List<Grown>) =

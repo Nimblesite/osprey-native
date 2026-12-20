@@ -160,7 +160,7 @@ enum TestResources {
     }
 
     /// Lets AppKit settle queued work — focus, sheets and scrolling.
-    static func settle(_ seconds: TimeInterval = 0.2) {
+    static func settle(_ seconds: TimeInterval = 0.03) {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
     }
 

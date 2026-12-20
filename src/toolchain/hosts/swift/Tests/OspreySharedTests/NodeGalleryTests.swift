@@ -34,12 +34,18 @@ final class NodeGalleryTests: RenderingTestCase {
         let (host, window) = TestResources.hosted(view, width: width, height: height)
         defer { window.close() }
         let bitmap = try TestResources.raster(host)
+        guard let raw = bitmap.bitmapData else { return 0 }
+        let strideBytes = bitmap.bytesPerRow
+        let step = bitmap.samplesPerPixel
+        let widthPx = bitmap.pixelsWide
+        let heightPx = bitmap.pixelsHigh
         var inked = 0
-        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 2) {
-            for x in stride(from: 0, to: bitmap.pixelsWide, by: 2) {
-                guard let colour = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-                let level = (colour.redComponent + colour.greenComponent + colour.blueComponent) / 3
-                if dark ? level > 0.02 : level < 0.98 { inked += 1 }
+        for y in stride(from: 0, to: heightPx, by: 2) {
+            let row = y * strideBytes
+            for x in stride(from: 0, to: widthPx, by: 2) {
+                let at = row + x * step
+                let sum = Int(raw[at]) + Int(raw[at + 1]) + Int(raw[at + 2])
+                if dark ? sum > 15 : sum < 750 { inked += 1 }
             }
         }
         return inked

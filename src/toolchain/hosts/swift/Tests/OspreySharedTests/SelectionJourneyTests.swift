@@ -81,7 +81,7 @@ final class SelectionJourneyTests: RenderingTestCase {
     func testASelectionStepThatCannotHoldGivesUpByName() async throws {
         for steps in [[("select", ["nowhere", "lazy"] as Any)], [("selected", "words nobody selected")], [("copy", "never copied")],
                       [("click", "absent")], [("press", "No such button")], [("select-all", "")], [("paste-image", "")]] {
-            let passed = try await play([("wait", "lazy dog")] + steps, patience: "1")
+            let passed = try await play([("wait", "lazy dog")] + steps, patience: "0.15")
             XCTAssertFalse(passed, "\(steps) gives up when it cannot hold")
         }
     }
@@ -97,19 +97,29 @@ final class SelectionJourneyTests: RenderingTestCase {
         XCTAssertTrue(held, "The same page matches its golden")
 
         let empty = folder("no-goldens")
-        let missing = try await play(shot, patience: "1", extra: ["--goldens", empty.path])
+        let missing = try await play(shot, patience: "0.15", extra: ["--goldens", empty.path])
         XCTAssertFalse(missing, "A shot with no golden fails")
 
         try Data("not a picture".utf8).write(to: golden)
-        let unreadable = try await play(shot, patience: "1", extra: ["--goldens", goldens.path])
+        let unreadable = try await play(shot, patience: "0.15", extra: ["--goldens", goldens.path])
         XCTAssertFalse(unreadable, "A golden that is no picture cannot be compared")
 
         let size = try XCTUnwrap(NSBitmapImageRep(data: data))
         let picture = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size.pixelsWide, pixelsHigh: size.pixelsHigh, bitsPerSample: 8,
                                                      samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        for y in 0..<picture.pixelsHigh { for x in 0..<picture.pixelsWide { picture.setColor(NSColor(deviceRed: 1, green: 0, blue: 0, alpha: 1), atX: x, y: y) } }
+        if let raw = picture.bitmapData {
+            let total = picture.bytesPerRow * picture.pixelsHigh
+            var at = 0
+            while at + 3 < total {
+                raw[at] = 255
+                raw[at + 1] = 0
+                raw[at + 2] = 0
+                raw[at + 3] = 255
+                at += 4
+            }
+        }
         try XCTUnwrap(picture.representation(using: .png, properties: [:])).write(to: golden)
-        let differs = try await play(shot, patience: "1", extra: ["--goldens", goldens.path])
+        let differs = try await play(shot, patience: "0.15", extra: ["--goldens", goldens.path])
         XCTAssertFalse(differs, "A page unlike its golden fails")
     }
 
@@ -125,18 +135,18 @@ final class SelectionJourneyTests: RenderingTestCase {
         let paste = NSApp.nextEvent(matching: .keyDown, until: Date(timeIntervalSinceNow: 1), inMode: .default, dequeue: true)
         XCTAssertEqual(paste?.charactersIgnoringModifiers, "v", "Its Cmd-V waits in the event queue")
         XCTAssertEqual(paste?.modifierFlags.contains(.command), true)
-        for _ in 0..<50 where !PastedImage.receivers.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<100 where !PastedImage.receivers.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertTrue(PastedImage.receivers.isEmpty, "A finished run's window leaves, and its field takes no more pastes")
 
         let opener = Task { @MainActor in
-            try await Task.sleep(for: .milliseconds(300))
+            try await Task.sleep(for: .milliseconds(50))
             return NSOpenPanel().runModal()
         }
         let cancelled = try await play([("wait", "lazy dog"), ("panel", "cancel"), ("wait", "lazy dog")])
         XCTAssertTrue(cancelled, "The run cancels the open panel it was told to")
         let answer = try await opener.value
         XCTAssertEqual(answer, .cancel, "The panel was cancelled, not chosen from")
-        let nothing = try await play([("wait", "lazy dog"), ("panel", "cancel")], patience: "1")
+        let nothing = try await play([("wait", "lazy dog"), ("panel", "cancel")], patience: "0.15")
         XCTAssertFalse(nothing, "With no open panel showing, the step gives up")
     }
 }

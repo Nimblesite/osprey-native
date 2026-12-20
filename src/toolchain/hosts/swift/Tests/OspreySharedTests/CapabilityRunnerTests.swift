@@ -20,7 +20,7 @@ private final class LateAdapter: CapabilityAdapter, @unchecked Sendable {
 
     func perform(_ ask: Ask, slices: SliceStore) async throws -> AskResult {
         // The cancellation ends the wait early; the answer still comes, as a slow server's would.
-        try? await Task.sleep(for: .seconds(5))
+        try? await Task.sleep(for: .seconds(1))
         slices.write("late", "should never land")
         return .bare("late answer to \(ask.ticket)")
     }
@@ -37,7 +37,7 @@ private struct QuietAdapter: CapabilityAdapter {
     let kinds = ["reveal"]
 
     func perform(_ ask: Ask, slices: SliceStore) async throws -> AskResult {
-        try? await Task.sleep(for: .seconds(5))
+        try? await Task.sleep(for: .seconds(1))
         return .bare("unheard")
     }
 }

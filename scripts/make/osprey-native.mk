@@ -4,7 +4,7 @@
 include Makefile
 
 .PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
-	gpui-apps gpui-smoke gpui-self-test gpui-app-self-test gpui-suites \
+	gpui-apps gpui-smoke gpui-self-test gpui-headless gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
 ## osprey-lints: Every project this repository tracks checks with every analyzer rule, and one warning fails it
@@ -14,8 +14,10 @@ osprey-lints:
 	for m in $$(git -C .split ls-files '*osprey.toml'); do grep -q '^\[package\]' $$m || continue; \
 	  grep -qx 'unexampled-export = "deny"' $$m || { echo "$$m: a package must deny unexampled-export [DOC-EXPORT-EXAMPLE-REQUIRED]"; exit 1; }; done
 	jobs=$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4); \
+	shard="$${LINT_SHARD:-1/1}"; idx="$${shard%/*}"; total="$${shard#*/}"; \
 	git -C .split ls-files '*osprey.toml' | while IFS= read -r m; do d=$$(dirname "$$m"); printf '%d\t%s\n' "$$(du -sk "$$d" | cut -f1)" "$$d"; done \
-	  | sort -rn | cut -f2- | xargs -P "$$jobs" -I {} $(BIN) {} --check --analyse --warnings-as-errors
+	  | sort -rn | cut -f2- | awk -v i="$$idx" -v n="$$total" '(NR - 1) % n == (i - 1)' \
+	  | xargs -P "$$jobs" -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
 ## canary: The @osprey/native package suite [REPO-SPLIT-CANARY], every documented example's doctest, then its run under each managed memory backend (gc, arc)
 ##         against tests/expected_output.txt byte for byte. NATIVE_COVERAGE=<file> writes its line
@@ -174,7 +176,7 @@ define swift-lcov
 endef
 
 # The suites that need another application linked than Tally: <name>:<app folder>:<the suites' class prefix>.
-SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
+SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayoutTests workbench-extra:src/osprey/packages/workbench/app:WorkbenchLayoutExtraTests painting:src/osprey/examples/gpui/painting:LinkedPainting
 
 ## swift-host-tally: The SwiftUI host in Swift 6 mode linked to Tally, with line coverage to
 ##                   $(NATIVE_COVERAGE_DIR)/swift.lcov, then its launcher's packaging test. macOS only.
@@ -373,7 +375,7 @@ ORACLE_PLAYWRIGHT := 1.64.1
 ORACLE_CHROMIUM := 1248
 ORACLE_SYSTEM = $(if $(MAC),macos-$(firstword $(subst ., ,$(shell sw_vers -productVersion))),$(shell uname -s))
 shadcn-oracle: goldens-launcher
-	npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell
+	ls "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell >/dev/null 2>&1 || npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell
 	chromium=$$(ls -d "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell 2>/dev/null); \
 	cd "$(CURDIR)" && CHROMIUM="$$chromium" GOLDENS_ENVIRONMENT="$(ORACLE_SYSTEM)-chromium-$(ORACLE_CHROMIUM)" OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" OSPREY_UPDATE_GOLDENS=$(if $(UPDATE),1) SHADCN_ONLY=$(ONLY) "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/oracle && \
 	CHROMIUM="$$chromium" LUCIDE_REACT_DIR="$(CURDIR)/target/shadcn-oracle/node_modules/lucide-react" \
@@ -485,6 +487,14 @@ gpui-self-test: gpui-apps
 	for pair in $(GPUI_SELF_TESTS); do \
 		app=$${pair%%:*}; script=$${pair##*:}; \
 		$(GPUI_RUN) $$app/run.sh --self-test "$(CURDIR)/$$script/self-test.json" "$(CURDIR)/target/gpui-self-test/$$(basename $$script)" $(GPUI_WINDOW) || exit 1; \
+	done
+
+## gpui-headless: Every desktop app's headless smoke and headless self-test back to back per app so each relinks once.
+gpui-headless: gpui-apps
+	for pair in $(GPUI_SELF_TESTS); do \
+		app=$${pair%%:*}; script=$${pair##*:}; \
+		$(GPUI_RUN) $$app/run.sh --smoke || exit 1; \
+		$(GPUI_RUN) $$app/run.sh --self-test "$(CURDIR)/$$script/self-test.json" "$(CURDIR)/target/gpui-self-test/$$(basename $$script)" --headless || exit 1; \
 	done
 
 ## gpui-app-self-test: One app's self-test.json on the GPUI host [UI-MACHINE-SELF-TEST]: APP_DIR=<the folder with run.sh>,

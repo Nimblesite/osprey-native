@@ -26,12 +26,30 @@ public enum SelfTestPicture {
     /// The share of pixels that differ; nil when the pictures cannot be compared.
     public static func difference(_ first: Data, _ second: Data) -> Double? {
         guard let one = pixels(first), let two = pixels(second), one.width == two.width, one.height == two.height, one.width > 0, one.height > 0 else { return nil }
-        var differing = 0
-        for pixel in 0 ..< one.width * one.height {
-            let at = pixel * 4
-            if (0 ..< 4).contains(where: { abs(Int(one.bytes[at + $0]) - Int(two.bytes[at + $0])) > channelDelta }) { differing += 1 }
+        let total = one.width * one.height
+        let delta = UInt8(channelDelta)
+        let differing: Int = one.bytes.withUnsafeBufferPointer { firstPtr in
+            two.bytes.withUnsafeBufferPointer { secondPtr in
+                var count = 0
+                var at = 0
+                let end = total * 4
+                while at < end {
+                    let a0 = firstPtr[at], b0 = secondPtr[at]
+                    let a1 = firstPtr[at + 1], b1 = secondPtr[at + 1]
+                    let a2 = firstPtr[at + 2], b2 = secondPtr[at + 2]
+                    let a3 = firstPtr[at + 3], b3 = secondPtr[at + 3]
+                    if (a0 > b0 ? a0 - b0 : b0 - a0) > delta ||
+                        (a1 > b1 ? a1 - b1 : b1 - a1) > delta ||
+                        (a2 > b2 ? a2 - b2 : b2 - a2) > delta ||
+                        (a3 > b3 ? a3 - b3 : b3 - a3) > delta {
+                        count += 1
+                    }
+                    at += 4
+                }
+                return count
+            }
         }
-        return Double(differing) / Double(one.width * one.height)
+        return Double(differing) / Double(total)
     }
 }
 
@@ -74,7 +92,7 @@ public final class SelfTestRun {
     }
 
     private func settle() async {
-        try? await Task.sleep(for: .milliseconds(300))
+        try? await Task.sleep(for: .milliseconds(30))
         window.contentView?.layoutSubtreeIfNeeded()
     }
 
@@ -192,7 +210,7 @@ public final class SelfTestRun {
 
     private func hold(_ reason: String, until deadline: Date) async throws {
         guard Date() < deadline else { throw SelfTestProblem("Gave up after \(Int(options.patience)) s: \(reason)") }
-        try await Task.sleep(for: .milliseconds(50))
+        try await Task.sleep(for: .milliseconds(15))
     }
 
     // Always twice the window's points, whatever screen the runner has.
@@ -206,11 +224,11 @@ public final class SelfTestRun {
         return data
     }
 
-    /// The first picture no different from the one 100 ms before: a fixed wait can catch a layout mid-move on a loaded machine.
+    /// The first picture no different from the one 30 ms before: a fixed wait can catch a layout mid-move on a loaded machine.
     private func steadyPicture() async throws -> Data {
         var earlier = try picture()
-        for _ in 0..<50 {
-            try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<80 {
+            try await Task.sleep(for: .milliseconds(30))
             window.contentView?.layoutSubtreeIfNeeded()
             let later = try picture()
             if let moved = SelfTestPicture.difference(earlier, later), moved <= SelfTestPicture.tolerance { return later }
@@ -241,7 +259,7 @@ public final class SelfTestRun {
     // A modal panel keeps the main actor's queue to itself, so this wait rides a timer in `.common`, the one mode set a panel's run loop still serves.
     private static func cancelOpenPanel(deadline: Date, message: String) async throws {
         try await withCheckedThrowingContinuation { continuation in
-            let timer = Timer(timeInterval: 0.05, repeats: true) { timer in
+            let timer = Timer(timeInterval: 0.015, repeats: true) { timer in
                 // The timer runs on the main run loop, so its body is on the main actor.
                 let finished = MainActor.assumeIsolated { () -> Bool in
                     if let panel = NSApp.modalWindow as? NSOpenPanel, panel.isVisible {
@@ -304,7 +322,7 @@ public final class SelfTestRun {
                 try await hold(problem, until: deadline)
             case let .waiting(reason):
                 guard Date() < deadline else { throw SelfTestProblem("Gave up after \(Int(options.patience)) s: \(reason)") }
-                try await Task.sleep(for: .milliseconds(50))
+                try await Task.sleep(for: .milliseconds(15))
             }
         }
     }

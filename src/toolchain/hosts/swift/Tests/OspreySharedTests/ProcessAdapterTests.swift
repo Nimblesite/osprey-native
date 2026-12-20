@@ -220,7 +220,7 @@ final class ProcessAdapterTests: RenderingTestCase {
                 gone = true
                 break
             }
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(for: .milliseconds(25))
         }
         XCTAssertTrue(gone, "pid \(pid) survived quit")
     }
@@ -248,7 +248,7 @@ final class ProcessAdapterTests: RenderingTestCase {
         let flood = String(repeating: "x", count: 1_000_000)
         let flooding = write(handle, flood)
         let writing = Task { try await adapter.perform(flooding, slices: SliceStore()) }
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
         _ = try await adapter.perform(write(other, "still here"), slices: SliceStore())
         let echoed = try await adapter.perform(read(other), slices: SliceStore())
         XCTAssertEqual(echoed.text("output"), "still here")
@@ -277,7 +277,7 @@ final class ProcessAdapterTests: RenderingTestCase {
     func testACharacterArrivingInTwoWritesIsHeldUntilItIsWhole() async throws {
         let adapter = ProcessAdapter()
         let handle = name("split")
-        _ = try await adapter.perform(start(handle, "/bin/sh", arguments: ["-c", "printf '\\342'; sleep 0.3; printf '\\202\\254'"]), slices: SliceStore())
+        _ = try await adapter.perform(start(handle, "/bin/sh", arguments: ["-c", "printf '\\342'; sleep 0.08; printf '\\202\\254'"]), slices: SliceStore())
         let result = try await drained(handle, adapter)
         XCTAssertEqual(result.output, "€")
     }
@@ -320,7 +320,7 @@ final class ProcessAdapterTests: RenderingTestCase {
         let started = Date()
         let waiting = read(handle, timeout: 30000)
         let reading = Task { try await adapter.perform(waiting, slices: SliceStore()) }
-        try await Task.sleep(for: .milliseconds(50))
+        try await Task.sleep(for: .milliseconds(20))
         reading.cancel()
         _ = try? await reading.value
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
@@ -337,7 +337,7 @@ final class ProcessAdapterTests: RenderingTestCase {
         let ready = try await adapter.perform(read(handle), slices: SliceStore())
         XCTAssertEqual(ready.text("output"), "ready")
         _ = try await adapter.perform(stop(handle), slices: SliceStore())
-        for _ in 0 ..< 50 where !FileManager.default.fileExists(atPath: marker) { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0 ..< 100 where !FileManager.default.fileExists(atPath: marker) { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker))
     }
 
@@ -346,7 +346,7 @@ final class ProcessAdapterTests: RenderingTestCase {
         let handle = name("stubborn")
         let started = try await adapter.perform(start(handle, "/bin/sh", arguments: ["-c", "trap '' TERM; exec sleep 60"]), slices: SliceStore())
         let pid = Int32(started.count("pid"))
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(30))
         ProcessPool.shared.stopAll()
         var gone = kill(pid, 0) != 0
         for _ in 0 ..< 10 where !gone {

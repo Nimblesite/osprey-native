@@ -16,8 +16,11 @@ runtime="$repo/src/toolchain/compiler/runtime"
 mkdir -p "$here/build/app"
 # Packaging still checks types; advisory annotation proofs belong to analysis.
 "$compiler" "$app" --compile --target=macos --memory=arc --quiet --no-warnings -o "$here/build/app/libOspreyApp.a"
-cp "$here/build/app/libOspreyApp.h" "$here/Sources/OspreyViewApp/include/libOspreyApp.h"
-cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$here/Sources/OspreyViewApp/include/"
+# Preserve timestamps when headers did not change so SwiftPM keeps its cached build.
+for header in "$here/build/app/libOspreyApp.h" "$runtime/native_bridge.h" "$runtime/native_abi.h"; do
+    dest="$here/Sources/OspreyViewApp/include/$(basename "$header")"
+    cmp -s "$header" "$dest" || cp "$header" "$dest"
+done
 symbols="$(nm "$here/build/app/libOspreyApp.a" 2>/dev/null)"
 for symbol in osprey_main osprey_app_argument osprey_app_open osprey_app_event osprey_host_abi_version; do
     grep -q " T _$symbol\$" <<<"$symbols" || { echo "The application does not export $symbol" >&2; exit 1; }

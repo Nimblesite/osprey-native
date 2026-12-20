@@ -52,6 +52,7 @@ public final class RegionStore: ObservableObject {
     public let shared: SharedStore
     private let arguments: [String]
     private var watching: Set<AnyCancellable> = []
+    private var lastFrame: (roots: [Int], controls: [RowControl])?
 
     public init(shared: SharedStore, arguments: [String] = []) {
         self.shared = shared
@@ -77,6 +78,8 @@ public final class RegionStore: ObservableObject {
 
     /// Keeps the regions of a frame: a region whose tree did not change keeps its cell untouched.
     private func adopt(_ shown: Shown) {
+        if shown.scenes.isEmpty, let previous = lastFrame, previous.roots == shown.roots, previous.controls == shown.controls { return }
+        lastFrame = shown.scenes.isEmpty ? (shown.roots, shown.controls) : nil
         guard let frame = Told.frame(shown) else {
             told = shown.controls.isEmpty
             return

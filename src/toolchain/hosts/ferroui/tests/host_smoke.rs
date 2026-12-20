@@ -255,7 +255,7 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
             .iter()
             .any(|d| d.contains("dropped a re-entrant event")));
 
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::thread::sleep(std::time::Duration::from_millis(15));
         cabi::run_jobs().expect("run jobs");
     });
 }

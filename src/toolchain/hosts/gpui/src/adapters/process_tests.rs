@@ -134,7 +134,7 @@ fn process_deadlines_and_cancellation_reap_real_children() {
     let request = request("/bin/sh", &["-c", "sleep 12 & wait"], 15_000, 100, "process-cancel");
     std::thread::scope(|scope| {
         let running = scope.spawn(|| cancellable(&request, &cancel));
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(25));
         cancel.store(true, Ordering::Release);
         assert_eq!(running.join().expect("process thread").err().as_deref(), Some("Run cancelled"));
     });

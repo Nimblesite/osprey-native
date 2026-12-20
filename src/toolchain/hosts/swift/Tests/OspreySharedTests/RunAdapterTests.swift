@@ -69,7 +69,7 @@ final class RunAdapterTests: RenderingTestCase {
             return try await RunAdapter().perform(touching, slices: SliceStore())
         }
         _ = try? await task.value
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(60))
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
     }
 

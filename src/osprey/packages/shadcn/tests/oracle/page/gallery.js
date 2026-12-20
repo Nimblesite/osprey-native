@@ -17,7 +17,7 @@
   async function stilled() {
     const look = () => [...document.querySelectorAll("[data-slot], [data-sonner-toast], [data-radix-popper-content-wrapper]")].map(el => Object.values(el.getBoundingClientRect().toJSON()).join(" ")).join("|")
     for (let [last, same] = [look(), 0]; same < 3;) {
-      await new Promise(done => setTimeout(done, 20))
+      await new Promise(done => setTimeout(done, 10))
       const now = look()
       same = now === last ? same + 1 : 0
       last = now
@@ -34,9 +34,11 @@
     await window.oracle.show(v.scene, v.app, v.dark)
     const at = window.subject(scene)
     await stilled()
-    // A submenu may be placed before its menu is, so every layer is placed once more from where things stand.
-    dispatchEvent(new Event("resize"))
-    await stilled()
+    if (document.querySelector("[data-radix-popper-content-wrapper], [data-sonner-toast]")) {
+      // A submenu may be placed before its menu is, so every layer is placed once more from where things stand.
+      dispatchEvent(new Event("resize"))
+      await stilled()
+    }
     const inert = v.app.includes("disabled") && getComputedStyle(at).pointerEvents === "none"
     if (v.app.includes("disabled") && (inert ? v.host !== "" : v.host.includes("focus"))) return parent.postMessage({ id: v.id, skip: true }, "*")
     window.force(at, v.host.split(",").filter(Boolean).flatMap(h => (h === "hover" && focusFollowsPointer.test(scene.primary) && !scene.primary.startsWith("radio") ? ["hover", "focus"] : forced[h])))

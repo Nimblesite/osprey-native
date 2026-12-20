@@ -12,7 +12,7 @@ use crate::self_test::{attempt, clean, failed, record, Attempt, Run, FRAME_SECON
 
 /// How long a windowed step waits for what it needs before it fails, and how often it looks.
 const PATIENCE: Duration = Duration::from_secs(60);
-const POLL: Duration = Duration::from_millis(50);
+const POLL: Duration = Duration::from_millis(15);
 
 /// Saves what the window shows beside the run, and refuses a blank picture: the shot must
 /// have size and at least two different pixels, or the step fails saying why.

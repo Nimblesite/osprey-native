@@ -228,7 +228,7 @@ fn reveal_validates_paths_and_host_dispatches_new_capabilities() {
             asks,
         ));
         host.answer_pending_for_test();
-        std::thread::sleep(std::time::Duration::from_millis(80));
+        std::thread::sleep(std::time::Duration::from_millis(20));
         cabi::run_jobs().expect("run UI jobs");
         cabi::frame_clear(root);
         cabi::release(root);

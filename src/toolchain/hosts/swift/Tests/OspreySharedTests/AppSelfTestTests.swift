@@ -64,7 +64,7 @@ final class LinkedPaintingTests: AppSelfTest {
     func testPicturesAreRecordedAsGoldensThenComparedWithThem() async throws {
         let goldens = folder("goldens")
         let steps = [("wait", "Clear"), ("press", "Dashed"), ("wait", "Solid"), ("invoke", "Clear"), ("wait", "Clear"),
-                     ("sleep", "0.2"), ("shot", "pressed")]
+                     ("sleep", "0.02"), ("shot", "pressed")]
         let recorded = try await play(steps: steps, ["--goldens", goldens.path, "--update-goldens"])
         XCTAssertTrue(recorded.passed, "Pressing a button by its name holds, and the golden is written")
         XCTAssertNotNil(try? Data(contentsOf: goldens.appendingPathComponent("pressed.png")), "The golden is written")
@@ -88,26 +88,26 @@ final class LinkedPaintingTests: AppSelfTest {
     /// A step that never holds gives up after the patience allowed; a script that is not one fails.
     func testAStepThatNeverHoldsAndABrokenScriptFail() async throws {
         let started = Date()
-        let waited = try await play(steps: [("wait", "Nothing by this name")], patience: "1")
+        let waited = try await play(steps: [("wait", "Nothing by this name")], patience: "0.15")
         XCTAssertFalse(waited.passed, "Nothing shows the words")
         XCTAssertLessThan(Date().timeIntervalSince(started), 10, "Patience bounds the wait")
-        let gone = try await play(steps: [("gone", "Clear")], patience: "1")
+        let gone = try await play(steps: [("gone", "Clear")], patience: "0.15")
         XCTAssertFalse(gone.passed, "Clear never goes")
-        let pressed = try await play(steps: [("press", "No such button")], patience: "1")
+        let pressed = try await play(steps: [("press", "No such button")], patience: "0.15")
         XCTAssertFalse(pressed.passed, "No button has that name")
-        let clicked = try await play(steps: [("click", "No such words")], patience: "1")
+        let clicked = try await play(steps: [("click", "No such words")], patience: "0.15")
         XCTAssertFalse(clicked.passed, "No words to click")
-        let keyed = try await play(steps: [("select-all", "")], patience: "1")
+        let keyed = try await play(steps: [("select-all", "")], patience: "0.15")
         XCTAssertFalse(keyed.passed, "Painting holds no field a key could reach")
-        let pasted = try await play(steps: [("paste-image", "")], patience: "1")
+        let pasted = try await play(steps: [("paste-image", "")], patience: "0.15")
         XCTAssertFalse(pasted.passed, "Painting holds no focused field to paste a picture into")
-        let noPanel = try await play(steps: [("panel", "cancel")], patience: "1")
+        let noPanel = try await play(steps: [("panel", "cancel")], patience: "0.15")
         XCTAssertFalse(noPanel.passed, "No open panel is showing to cancel")
         let broken = folder("broken").appendingPathExtension("json")
         try "{\"steps\": 3}".write(to: broken, atomically: true, encoding: .utf8)
         let refused = try await play(script: broken.path)
         XCTAssertFalse(refused.passed, "A script is a list of steps")
-        let unknown = try await play(steps: [("dance", "Clear")], patience: "1")
+        let unknown = try await play(steps: [("dance", "Clear")], patience: "0.15")
         XCTAssertFalse(unknown.passed, "A verb no host knows is refused")
     }
 }

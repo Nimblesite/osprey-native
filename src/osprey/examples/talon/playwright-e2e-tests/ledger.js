@@ -58,7 +58,7 @@ async function start() {
       await stop();
       throw new Error(`The Talon server never answered: ${running.output()}`);
     }
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    await new Promise((resolve) => setTimeout(resolve, 40));
   }
   return stop;
 }

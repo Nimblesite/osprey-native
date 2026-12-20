@@ -26,7 +26,11 @@ jobs:
   # ── Phase 1: build & checks ──────────────────────────────────────────────────────────────────────────────────────
 
   build:
-    name: Build
+    name: "Build (${{ matrix.shard }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,23 +48,71 @@ jobs:
         uses: ./.split/.github/actions/released-osprey
       # Every program this repository tracks compiles, with no red ([CI-PROGRAMS-COMPILE]). The
       # workspace's index is narrowed to this repository's files and to ospreylang's apps built on
-      # them, so a change here that breaks an app is red here, and the host fragments those apps
-      # include (host/slices.ospml) are checked as part of them.
-      - name: Every program, and every ospreylang app built on Osprey Native, compiles
+      # them, then partitioned cleanly across shards by [project] directory; standalone files
+      # outside every manifest (and outside any relative path a manifest imports) run on shard 1.
+      - name: Every program, and every ospreylang app built on Osprey Native, compiles (shard ${{ matrix.shard }})
+        env:
+          BUILD_SHARD: ${{ matrix.shard }}
         run: |
+          set -euo pipefail
           git rm -r -q --cached .
           xargs -d "\n" git add -f -- < .split/paths
           git grep -l --no-index -e "native/src" -e "hosts/kit/app" -- 'src/osprey/examples/**/osprey.toml' 'src/osprey/packages/**/osprey.toml' 'src/osprey/packages/workbench/**osprey.toml' \
             | xargs -n 1 dirname | xargs git add -f --
-          # `_check_programs` without its editor-parity sweep, which is ospreylang's own gate and refuses a narrowed index
-          # laid over its own checkout (Nimblesite/osprey#591): the gate's self-test, then the check itself.
+          idx="${BUILD_SHARD%/*}"; total="${BUILD_SHARD#*/}"
+          rm -f /tmp/all-manifest-dirs.txt /tmp/k-refs.txt /tmp/d-refs.txt
+          touch /tmp/all-manifest-dirs.txt /tmp/k-refs.txt /tmp/d-refs.txt
+          git ls-files '*/osprey.toml' | while IFS= read -r m; do
+            d=$(dirname "$m")
+            printf '%s\n' "$d" >> /tmp/all-manifest-dirs.txt
+            { grep -oE '"\.\./[^"]+"' "$m" || true; } | tr -d '"' | while IFS= read -r rel; do
+              [ -e "$d/$rel" ] && realpath --relative-to=. "$d/$rel" >> /tmp/all-manifest-dirs.txt || true
+            done
+            grep -qx '\[project\]' "$m" || continue
+            sz=$(find "$d" -maxdepth 3 \( -name '*.osp' -o -name '*.ospml' \) -exec cat {} + 2>/dev/null | wc -c | tr -d ' ')
+            # Weight projects that import shadcn/ui or shadcn_gallery so heavy test suites spread across shards.
+            grep -q 'shadcn' "$m" && sz=$((sz + 2000000))
+            printf '%d\t%s\n' "${sz:-0}" "$d"
+          done | sort -rn | cut -f2- > /tmp/all-projects.txt
+          awk -v i="$idx" -v n="$total" '{ kind = ((NR - 1) % n == (i - 1)) ? "K" : "D"; printf "%06d\t%s\t%s\n", length($0), kind, $0 }' /tmp/all-projects.txt \
+            | sort > /tmp/plan-projects.txt
+          git ls-files '*.osp' '*.ospml' '*.py' '*.ts' > /tmp/all-sources.txt
+          awk 'NR==FNR { p[$0"/"]=1; exact[$0]=1; next } { if ($0 in exact) next; for (d in p) if (index($0, d)==1) next; print }' /tmp/all-manifest-dirs.txt /tmp/all-sources.txt \
+            > /tmp/standalone-files.txt
+          git rm -r -q --cached .
+          while IFS=$'\t' read -r _ kind dir; do
+            if [ "$kind" = K ]; then
+              git add -f -- "$dir"
+              { grep -oE '"\.\./[^"]+"' "$dir/osprey.toml" || true; } | tr -d '"' | while IFS= read -r rel; do
+                [ -e "$dir/$rel" ] && realpath --relative-to=. "$dir/$rel" >> /tmp/k-refs.txt || true
+              done
+            else
+              git rm -r -q --cached --ignore-unmatch -- "$dir"
+              { grep -oE '"\.\./[^"]+"' "$dir/osprey.toml" || true; } | tr -d '"' | while IFS= read -r rel; do
+                [ -e "$dir/$rel" ] && realpath --relative-to=. "$dir/$rel" >> /tmp/d-refs.txt || true
+              done
+            fi
+          done < /tmp/plan-projects.txt
+          { grep -vxFf /tmp/k-refs.txt /tmp/d-refs.txt || true; } | sort -u | while IFS= read -r ref; do
+            [ -n "$ref" ] && git rm -r -q --cached --ignore-unmatch -- "$ref" || true
+          done
+          if [ "$idx" = "1" ] && [ -s /tmp/standalone-files.txt ]; then
+            xargs -d "\n" git add -f -- < /tmp/standalone-files.txt
+          fi
           export OSPREY_BIN="$PWD/target/release/osprey"
-          node scripts/ci/test-check-programs.mjs --compiler "$OSPREY_BIN"
+          export OSPREY_TEST_JOBS="$(nproc)"
+          if [ "$idx" = "1" ]; then
+            node scripts/ci/test-check-programs.mjs --compiler "$OSPREY_BIN"
+          fi
           "$OSPREY_BIN" scripts/ci/check-programs.py --run --quiet --no-warnings | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
 
   # Analysis, parallel to Build: duplication, every Osprey lint, the CI shape and the host coverage matrix.
   lint:
-    name: Analyze
+    name: "Analyze (${{ matrix.shard }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -71,18 +123,24 @@ jobs:
           lfs: true
       # Duplicated lines stay under .deslop.toml's threshold ([NATIVE-LINTS]); it only ratchets down.
       - name: Duplication under .deslop.toml's threshold (deslop)
+        if: matrix.shard == '4/4'
         run: bash .split/scripts/deslop.sh
       - *workspace
       - *compiler
       - name: CI is three phases, every test job within its 15 minutes ([CI-PHASES])
+        if: matrix.shard == '4/4'
         run: CI_WORKFLOW=.split/.github/workflows/ci.yml target/release/osprey .split/scripts/ci-phases.py --run | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
       - name: One Osprey warning anywhere fails the build; info findings pass ([NATIVE-LINTS])
+        env:
+          LINT_SHARD: ${{ matrix.shard }}
         run: make -f scripts/make/osprey-native.mk osprey-lints
       - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.shard == '4/4'
         with:
           node-version: "24"
       - name: Host coverage matrix is current ([NATIVE-HOSTS-COVERAGE])
+        if: matrix.shard == '4/4'
         run: |
           python3 .split/scripts/coverage-matrix.py --check
           python3 .split/scripts/test-coverage-matrix.py
@@ -207,6 +265,20 @@ jobs:
         with:
           path: ~/.cache/osprey-native/ferroui-page/tools
           key: &ferroui-page-tools-key ferroui-page-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}
+      - name: Restore FerroUI browser Cargo build cache
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
+        id: ferroui-page-cargo
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target
+          key: &ferroui-page-cargo-key ferroui-page-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version', 'src/toolchain/hosts/ferroui/browser/page/Cargo.lock') }}
+          restore-keys: ferroui-page-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-
+      - name: Cache npm downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('src/toolchain/hosts/web/package-lock.json', 'src/toolchain/vscode-extension/package-lock.json', 'src/toolchain/osprey-native-website/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
       - name: Website build with the embedded FerroUI WASM gallery
         run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
       - name: Save FerroUI browser tools
@@ -221,6 +293,15 @@ jobs:
         with:
           path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
           key: *ferroui-page-key
+      - name: Trim and save FerroUI browser Cargo build cache
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-cargo.outputs.cache-hit != 'true'
+        run: bash .split/scripts/trim-cargo-cache.sh ~/.cache/osprey-native/ferroui-page/crate/target
+      - name: Save FerroUI browser Cargo build cache
+        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey-native/ferroui-page/crate/target
+          key: *ferroui-page-cargo-key
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: website-gallery-bundle
@@ -230,51 +311,73 @@ jobs:
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
 
   canary:
-    name: "Canary (${{ matrix.os }})"
-    needs: [build, lint, ferroui-page-build]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: Canary (ubuntu-latest)
+    needs: [build, lint]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
       - *compiler
       - name: Canary (the @osprey/native suite), with line coverage
-        run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/canary-${{ matrix.os }}.json
+        run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/canary-ubuntu-latest.json
       # Flock's and Painting's suites [UI-MACHINE-TEST]: the GPUI part of the suites ospreylang's CI ran.
       - name: GPUI suites (Flock, Painting and its comparison script), with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk gpui-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk gpui-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-ubuntu-latest
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: runner.os == 'Linux'
         with:
           node-version: "24"
       - name: Web host suites, with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk web-host NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk web-host NATIVE_COVERAGE_DIR=target/coverage/canary-ubuntu-latest
+      - name: libshadcn C ABI library, 20,000-call flat memory check, identical cross-target headers and cleanroom C guide example
+        run: make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-canary-ubuntu-latest
+          path: target/coverage/
+          if-no-files-found: error
+
+  # The apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT].
+  app-suites:
+    name: App and UI suites (ubuntu-latest)
+    needs: [build, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - name: Storage, the mobile Inbox domain, Talon Bank and UI suites, with line coverage
+        run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/apps
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-apps
+          path: target/coverage/
+          if-no-files-found: error
+
+  # Website and embedded WASM gallery journeys: only this job waits for the FerroUI browser bundle.
+  website-test:
+    name: Website and WASM gallery journeys (ubuntu-latest)
+    needs: [build, lint, ferroui-page-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - *node
       - name: Download the built gallery bundle
-        if: runner.os == 'Linux'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: website-gallery-bundle
           path: src/toolchain/hosts/web/build/shadcn
       - name: Website and embedded WASM gallery journeys, with line coverage of the website script
-        if: runner.os == 'Linux'
         run: |
           export SHADCN_GALLERY_BUNDLE="$PWD/src/toolchain/hosts/web/build/shadcn"
-          make -f scripts/make/osprey-native.mk website-test NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
-      # The apps no host suite drives, which ospreylang's CI ran before the split [REPO-SPLIT].
-      - name: Storage, the mobile Inbox domain, Talon Bank and UI suites, with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
-      - name: libshadcn C ABI library, 20,000-call flat memory check, identical cross-target headers and cleanroom C guide example
-        run: make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
+          make -f scripts/make/osprey-native.mk website-test NATIVE_COVERAGE_DIR=target/coverage/website
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-canary-${{ matrix.os }}
+          name: coverage-website
           path: target/coverage/
           if-no-files-found: error
 
@@ -300,9 +403,9 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
-  # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content and guide output.
+  # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content, guide output and Lean 4 design proofs.
   design-suites:
-    name: design and shadcn core suites
+    name: design, shadcn core & Lean proofs (ubuntu-latest)
     needs: [build, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -310,8 +413,20 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
+      - name: Cache Lean toolchains (elan)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: Linux-elan-${{ hashFiles('src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
+          restore-keys: Linux-elan-
       - name: gallery content, design doctests, design/shadcn/C ABI suites (gc + arc) and guide, with line coverage
         run: make -f scripts/make/osprey-native.mk design-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/design
+      - name: Lean 4 formal proofs for @osprey/design, gallery tiling and @osprey/shadcn UI
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          fi
+          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-design
@@ -325,7 +440,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]
+        shard: ["1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16", "16/16"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -377,6 +492,11 @@ jobs:
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
         if: runner.os == 'Linux'
         run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
+      - name: Canary and libshadcn C ABI on macOS, with line coverage
+        if: runner.os == 'macOS'
+        run: |
+          make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-unit-macos-latest/canary-macos-latest.json
+          make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
       - name: Trim GPUI unit and launcher cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
         run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target src/toolchain/hosts/kit/target
@@ -419,13 +539,19 @@ jobs:
       - name: ospreylang's @osprey/ferroui suite (633/633 C11 ABI, headless & golden)
         if: runner.os != 'Windows'
         run: make -f scripts/make/osprey-native.mk ferroui-raw-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
-      - name: Lean and compiled tag proofs and real headless and windowed C ABI journeys
+      - name: Cache Lean toolchains (elan)
+        if: runner.os == 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: macOS-elan-${{ hashFiles('src/toolchain/hosts/ferroui/tests/proofs/lean-toolchain', 'src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
+          restore-keys: macOS-elan-
+      - name: FerroUI Lean/Z3 tag proofs and real headless and windowed C ABI journeys
         if: runner.os == 'macOS'
         run: |
-          command -v z3 >/dev/null || brew install z3
-          command -v elan >/dev/null || brew install elan-init
+          HOMEBREW_NO_AUTO_UPDATE=1 command -v z3 >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install z3
+          HOMEBREW_NO_AUTO_UPDATE=1 command -v elan >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install elan-init
           PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
-          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -472,6 +598,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+      - name: Cache oracle Chromium browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ms-playwright/chromium_headless_shell-1248
+          key: macos-26-playwright-chromium-1248
       - name: Every component drawn from Osprey's styles is shadcn's, pixel for pixel, and matches its golden
         run: make -f scripts/make/osprey-native.mk shadcn-oracle OSPREY_PREBUILT=1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -514,17 +645,8 @@ jobs:
           if-no-files-found: ignore
 
   swift-host:
-    name: "SwiftUI host (${{ matrix.suite }})"
+    name: SwiftUI host (macos-latest)
     needs: [build, lint]
-    strategy:
-      fail-fast: false
-      matrix:
-        # Workbench's memory soak is six minutes on its own; it runs beside Tally and Painting [CI-SPEED-SWIFT-SOAK].
-        include:
-          - suite: tally
-            goals: swift-host-tally swift-host-linked-painting
-          - suite: workbench
-            goals: swift-host-linked-workbench
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -539,10 +661,12 @@ jobs:
             src/toolchain/hosts/swift/.build
             src/toolchain/hosts/swift/.build-workbench
             src/toolchain/hosts/swift/.build-painting
-          key: macOS-swift-${{ matrix.suite }}-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
-          restore-keys: macOS-swift-${{ matrix.suite }}-
-      - name: SwiftUI host suites (${{ matrix.suite }}), with line coverage
-        run: make -f scripts/make/osprey-native.mk ${{ matrix.goals }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift-${{ matrix.suite }}
+          key: macOS-swift-all-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
+          restore-keys: |
+            macOS-swift-all-
+            macOS-swift-tally-
+      - name: SwiftUI host suites (tally, painting, workbench), with line coverage
+        run: make -f scripts/make/osprey-native.mk swift-host-tally swift-host-linked-painting swift-host-linked-workbench OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift
       - name: Save SwiftUI build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -554,7 +678,7 @@ jobs:
           key: ${{ steps.swift-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-swift-${{ matrix.suite }}
+          name: coverage-swift
           path: target/coverage/
           if-no-files-found: error
 
@@ -662,12 +786,9 @@ jobs:
         with:
           path: src/toolchain/hosts/gpui/target
           key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
-      - name: Every desktop app's headless smoke
+      - name: Every desktop app's headless smoke and self-test (one relink per app)
         if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk -o gpui-apps gpui-smoke OSPREY_PREBUILT=1
-      - name: Every desktop app's headless self-test
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk -o gpui-apps gpui-self-test OSPREY_PREBUILT=1
+        run: make -f scripts/make/osprey-native.mk -o gpui-apps gpui-headless OSPREY_PREBUILT=1
       - name: Every desktop app's self-test in a real window
         if: runner.os == 'macOS'
         run: make -f scripts/make/osprey-native.mk -o gpui-apps gpui-self-test OSPREY_PREBUILT=1 GPUI_WINDOW=
@@ -747,29 +868,6 @@ jobs:
         with:
           path: src/toolchain/hosts/gpui/target
           key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
-      # The WinUI core's boundary suites [WINUI-HOST-DLL] drive the examples compiled to DLLs with the released compiler.
-      - name: The examples' DLLs for the WinUI core's boundary suites
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          for app in src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting src/osprey/examples/tally src/osprey/examples/storage; do
-            target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
-          done
-      - name: libshadcn C ABI DLL, 20,000-call flat memory check and cleanroom C guide example (Windows x64)
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          OSPREY_BIN="$PWD/target/release/osprey.exe" bash scripts/shadcn-capi.sh test
-          OSPREY_BIN="$PWD/target/release/osprey.exe" bash scripts/shadcn-capi.sh package
-      # PowerShell, never MSYS2: its runtime enables the backup privilege, which reads folders their ACLs deny.
-      - name: WinUI app and core, every analyzer an error, then the core's suites with line coverage
-        shell: pwsh
-        run: src/toolchain/hosts/winui/test.ps1 "$env:GITHUB_WORKSPACE/target/coverage/winui.cobertura.xml"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-windows
-          path: target/coverage/
-          if-no-files-found: error
       # PowerShell starts the host from MSYS2's environment, so it finds the UCRT64 libraries it was linked with.
       - name: Flock and Painting in a real window
         if: ${{ !cancelled() }}
@@ -797,6 +895,67 @@ jobs:
           name: gpui-windows
           path: ${{ runner.temp }}/gpui
           if-no-files-found: warn
+
+  # WinUI core boundary suites and Windows libshadcn C ABI DLL run in parallel with GPUI Windows.
+  winui-windows:
+    name: WinUI host & libshadcn (windows-latest)
+    needs: [build, lint]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            diffutils
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-llvm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-sqlite3
+      - name: Build C runtime archives (MinGW)
+        shell: msys2 {0}
+        run: make _runtime CC=gcc AR=ar
+      - *compiler
+      - name: Pin the MinGW clang and llvm-ar
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
+          echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
+      # The WinUI core's boundary suites [WINUI-HOST-DLL] drive the examples compiled to DLLs with the released compiler.
+      - name: The examples' DLLs for the WinUI core's boundary suites
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          for app in src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting src/osprey/examples/tally src/osprey/examples/storage; do
+            target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
+          done
+      - name: libshadcn C ABI DLL, 20,000-call flat memory check and cleanroom C guide example (Windows x64)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          OSPREY_BIN="$PWD/target/release/osprey.exe" bash scripts/shadcn-capi.sh test
+          OSPREY_BIN="$PWD/target/release/osprey.exe" bash scripts/shadcn-capi.sh package
+      # PowerShell, never MSYS2: its runtime enables the backup privilege, which reads folders their ACLs deny.
+      - name: WinUI app and core, every analyzer an error, then the core's suites with line coverage
+        shell: pwsh
+        run: src/toolchain/hosts/winui/test.ps1 "$env:GITHUB_WORKSPACE/target/coverage/winui.cobertura.xml"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-windows
+          path: target/coverage/
+          if-no-files-found: error
 
   # FerroUI C ABI on Windows MSVC (#17, #38): restores cached ferroui_capi.dll + ferroui.h,
   # builds ferroui-osprey-native in seconds without any FerroUI Rust crates, runs strict clippy,
@@ -935,7 +1094,7 @@ jobs:
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [canary, shadcn-suites, design-suites, gpui-unit, ferroui-host, swift-host, android-host, gpui, gpui-windows]
+    needs: [canary, app-suites, website-test, shadcn-suites, design-suites, gpui-unit, ferroui-host, swift-host, android-host, gpui, winui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -962,7 +1121,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, coverage]
+    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       # [CI-PHASES] budget: 15-20 minutes. Over 20 is a mandatory ci-speed investigation (release skill).
@@ -986,6 +1145,8 @@ jobs:
           test "${{ needs.ferroui-capi-build.result }}" = success && \
           test "${{ needs.ferroui-page-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
+          test "${{ needs.app-suites.result }}" = success && \
+          test "${{ needs.website-test.result }}" = success && \
           test "${{ needs.shadcn-suites.result }}" = success && \
           test "${{ needs.design-suites.result }}" = success && \
           test "${{ needs.shadcn-doctests.result }}" = success && \
@@ -1000,4 +1161,5 @@ jobs:
           test "${{ needs.talon-e2e.result }}" = success && \
           test "${{ needs.gpui.result }}" = success && \
           test "${{ needs.gpui-windows.result }}" = success && \
+          test "${{ needs.winui-windows.result }}" = success && \
           test "${{ needs.coverage.result }}" = success

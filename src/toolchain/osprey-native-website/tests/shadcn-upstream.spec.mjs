@@ -82,6 +82,7 @@ function matches(shots, colorScheme, name) {
 
 let serverHandle;
 const comparing = process.env.SHADCN_GALLERY_GOLDENS === "1" && process.env.SHADCN_GALLERY_BUNDLE;
+test.describe.configure({ mode: "parallel" });
 test.beforeAll(async () => { if (comparing) serverHandle = await startServer(0); });
 test.afterAll(async () => { if (serverHandle) await new Promise((resolve) => serverHandle.server.close(resolve)); });
 

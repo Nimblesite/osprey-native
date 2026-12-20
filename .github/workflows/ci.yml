@@ -123,12 +123,12 @@ jobs:
           lfs: true
       # Duplicated lines stay under .deslop.toml's threshold ([NATIVE-LINTS]); it only ratchets down.
       - name: Duplication under .deslop.toml's threshold (deslop)
-        if: matrix.shard == '1/4'
+        if: matrix.shard == '4/4'
         run: bash .split/scripts/deslop.sh
       - *workspace
       - *compiler
       - name: CI is three phases, every test job within its 15 minutes ([CI-PHASES])
-        if: matrix.shard == '1/4'
+        if: matrix.shard == '4/4'
         run: CI_WORKFLOW=.split/.github/workflows/ci.yml target/release/osprey .split/scripts/ci-phases.py --run | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
       - name: One Osprey warning anywhere fails the build; info findings pass ([NATIVE-LINTS])
         env:
@@ -136,11 +136,11 @@ jobs:
         run: make -f scripts/make/osprey-native.mk osprey-lints
       - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: matrix.shard == '1/4'
+        if: matrix.shard == '4/4'
         with:
           node-version: "24"
       - name: Host coverage matrix is current ([NATIVE-HOSTS-COVERAGE])
-        if: matrix.shard == '1/4'
+        if: matrix.shard == '4/4'
         run: |
           python3 .split/scripts/coverage-matrix.py --check
           python3 .split/scripts/test-coverage-matrix.py
@@ -453,9 +453,13 @@ jobs:
         run: make -f scripts/make/osprey-native.mk shadcn-doctests OSPREY_PREBUILT=1
 
   gpui-unit:
-    name: GPUI unit suites & launcher (ubuntu-latest)
+    name: "GPUI unit suites (${{ matrix.os }})"
     needs: [build, lint]
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - *checkout
@@ -483,10 +487,16 @@ jobs:
           key: ${{ runner.os }}-gpui-unit-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/kit/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: ${{ runner.os }}-gpui-unit-
       - name: GPUI host, strict clippy, then its suites with line coverage
-        run: make -f scripts/make/osprey-native.mk gpui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-ubuntu-latest
+        run: make -f scripts/make/osprey-native.mk gpui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
       # The launcher a developer installs [NATIVE-KIT-CLI]: its journey fetches, builds and serves from kits packed in the test.
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
-        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-ubuntu-latest
+        if: runner.os == 'Linux'
+        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
+      - name: Canary and libshadcn C ABI on macOS, with line coverage
+        if: runner.os == 'macOS'
+        run: |
+          make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-unit-macos-latest/canary-macos-latest.json
+          make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
       - name: Trim GPUI unit and launcher cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
         run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target src/toolchain/hosts/kit/target
@@ -500,7 +510,7 @@ jobs:
           key: ${{ steps.gpui-unit-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-gpui-unit-ubuntu-latest
+          name: coverage-gpui-unit-${{ matrix.os }}
           path: target/coverage/
           if-no-files-found: error
 
@@ -787,12 +797,6 @@ jobs:
         run: bash scripts/mobile/test-macos.sh
         env:
           OSPREY_BIN: ${{ github.workspace }}/target/release/osprey
-      - name: Canary, libshadcn C ABI and GPUI unit suites on macOS, with line coverage
-        if: runner.os == 'macOS'
-        run: |
-          make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-macos-latest/canary-macos-latest.json
-          make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
-          make -f scripts/make/osprey-native.mk gpui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/gpui-macos-latest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-gpui-${{ matrix.os }}

@@ -48,8 +48,11 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
       restore; expected 14.1 → about 6 min
 - [x] [CI-SPEED-SWIFT-SOAK] Run the Workbench soak tests in their own parallel job, with every iteration and
       threshold unchanged; the Swift jobs become Tally + Painting (about 8.7 min) and Workbench (about 8 min), down from 11.1 min
-- [ ] [CI-SPEED-SWIFT-TALLY] Profile the tally suites' 336 s per test (same method: `Test Case … passed (n
-      seconds)`) and fix the slowest without dropping assertions
+- [x] [CI-SPEED-SWIFT-TALLY] Profile the tally suites' 336 s per test (same method: `Test Case … passed (n
+      seconds)`) and fix the slowest without dropping assertions: tally 328 tests cut 336 s → 93 s
+      (`NodeGalleryTests` direct RGBA scan, `SelectionJourneyTests` 52.3 s → 5.2 s, `LinkedPaintingTests` 58.4 s → 7.6 s,
+      `SelfTestPicture.difference` unsafe buffer, `TestResources.settle` 0.2 → 0.03 s, `RegionStore` unchanged-frame fast path
+      cutting Workbench soak 243 s → 170 s and extra soak 49.8 s → 34.8 s)
 - [ ] [CI-SPEED-GPUI-RELINK] Build `osprey-gpui` once in kit mode for the window self-tests and load each app's
       library, as the shipped kit does; saves about 1.5 min per OS
 - [x] [CI-SPEED-TOOLCHAIN] Skip `apt-get update`/install and `brew install` for packages already on the runner

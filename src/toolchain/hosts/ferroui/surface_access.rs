@@ -40,6 +40,7 @@ const CLASSES: [Class; 4] = [
 struct Placed {
     host: Weak<Host>,
     ordinal: i64,
+    key: String,
     access: Access,
 }
 
@@ -47,6 +48,8 @@ thread_local! {
     static PLACED: RefCell<Vec<Placed>> = const { RefCell::new(Vec::new()) };
     /// Retained live controls with the last state assistive technology was told of a slider or a menu item.
     static TOLD: RefCell<HashMap<FerroHandle, (usize, Option<f64>)>> = RefCell::new(HashMap::new());
+    /// The `(ordinal, key)` of the scene control focused before the current frame commit, if any.
+    static RESTORE_FOCUS: RefCell<Option<(i64, String)>> = const { RefCell::new(None) };
 }
 
 fn class_of(role: Role) -> &'static Class {
@@ -76,14 +79,40 @@ fn registered<const KIND: usize>() -> Result<(), String> {
     peer::describe_class(id, class.control, class.patterns, automation::<KIND>)
 }
 
-/// Forgets the last frame's controls.
+/// Snapshot the currently focused scene control before clearing the frame, so a reordered sibling keeps focus (#109).
+fn focused_key() -> Option<(i64, String)> {
+    let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, (kind, _))| (*object, *kind)).collect());
+    live.into_iter().find_map(|(object, kind)| {
+        cabi::get_bool(object, "IsFocused", false)
+            .then(|| placed_at(object, kind).map(|found| (found.ordinal, found.key)))
+            .flatten()
+    })
+}
+
+/// Restores keyboard focus when a frame commit detached and re-inserted the previously focused keyed control.
+fn restore_focus(live: &[(FerroHandle, (usize, Option<f64>))]) {
+    let Some((ordinal, key)) = RESTORE_FOCUS.with(|slot| slot.borrow_mut().take()) else { return };
+    if live.iter().any(|(object, _)| cabi::get_bool(*object, "IsFocused", false)) {
+        return;
+    }
+    if let Some((object, _)) = live.iter().find(|(object, (kind, _))| {
+        placed_at(*object, *kind).is_some_and(|found| found.ordinal == ordinal && found.key == key)
+    }) {
+        cabi::focus(*object);
+    }
+}
+
+/// Remembers any focused control and forgets the last frame's controls.
 pub fn begin_frame() {
+    let focused = focused_key();
+    RESTORE_FOCUS.with(|slot| *slot.borrow_mut() = focused);
     PLACED.with(|placed| placed.borrow_mut().clear());
 }
 
-/// Tells assistive technology which values and selections the committed frame changed.
+/// Restores focus across reordered siblings and tells assistive technology which values and selections changed.
 pub fn end_frame() {
     let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, state)| (*object, *state)).collect());
+    restore_focus(&live);
     for (object, (kind, told)) in live {
         if !announces(kind) { continue }
         let Some(now) = placed_at(object, kind).map(|found| value_of(&found.access)) else { continue };
@@ -105,25 +134,37 @@ fn value_of(access: &Access) -> f64 {
     }
 }
 
+/// Stable reconciliation key for `access`: keeps focus on a control across sibling insertions and value updates.
+fn control_key<'a>(seen: &mut HashMap<(&'static str, &'a str), usize>, class_name: &'static str, label: &'a str) -> String {
+    let base = label.split_once(", ").map_or(label, |(head, _)| head);
+    let count = seen.entry((class_name, base)).or_insert(0);
+    let key = format!("{class_name}:{count}:{base}");
+    *count += 1;
+    key
+}
+
 /// Emits the controls of the scene numbered `ordinal`, drawn at `scale`, over its surface.
 pub fn emit(host: &Rc<Host>, ordinal: i64, controls: &[Access], scale: f64) -> Result<(), String> {
     cabi::frame_open("Canvas", 0)?;
     cabi::frame_bool("IsHitTestVisible", false)?;
     cabi::frame_bool("ClipToBounds", true)?;
+    let mut seen: HashMap<(&'static str, &str), usize> = HashMap::new();
     for access in controls {
-        emit_control(host, ordinal, access, scale)?;
+        let key = control_key(&mut seen, class_of(access.role).name, &access.label);
+        emit_control(host, ordinal, access, scale, &key)?;
     }
     cabi::frame_close()
 }
 
-fn emit_control(host: &Rc<Host>, ordinal: i64, access: &Access, scale: f64) -> Result<(), String> {
+fn emit_control(host: &Rc<Host>, ordinal: i64, access: &Access, scale: f64, key: &str) -> Result<(), String> {
     let class = class_of(access.role);
     let place = PLACED.with(|placed| {
         let mut placed = placed.borrow_mut();
-        placed.push(Placed { host: Rc::downgrade(host), ordinal, access: access.clone() });
+        placed.push(Placed { host: Rc::downgrade(host), ordinal, key: key.to_owned(), access: access.clone() });
         i64::try_from(placed.len() - 1).unwrap_or(-1)
     });
     cabi::frame_open(class.name, 0)?;
+    cabi::frame_key_str(key)?;
     cabi::frame_i64(class.place, place)?;
     cabi::frame_str("AutomationProperties.Name", &access.label)?;
     for (property, at) in [("Canvas.Left", access.x), ("Canvas.Top", access.y), ("Width", access.w), ("Height", access.h)] {

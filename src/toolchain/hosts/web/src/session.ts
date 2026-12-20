@@ -19,8 +19,26 @@ export interface PageOutput extends Pick<SessionDeps, "send" | "draw"> {
   readonly scenes?: (run: ArrayBuffer) => void;
 }
 
+interface DeferredKind {
+  readonly kind: number;
+  readonly detail: string;
+}
+
+/** Workaround for Nimblesite/osprey#801: admit Hosting::secondary (12) and Hosting::written (13)
+ * through `createWorkspaceSession`, whose `parseTouch` drops kinds above `EVENT.lasso` (7). */
+function extendedTouch(raw: unknown): DeferredKind | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const e = raw as Record<string, unknown>;
+  if (e.type !== "event" || (e.kind !== 12 && e.kind !== 13)) return undefined;
+  if (typeof e.ordinal !== "number" || !Number.isInteger(e.ordinal) || e.ordinal < 0) return undefined;
+  if (typeof e.words !== "string" || typeof e.detail !== "string") return undefined;
+  if (typeof e.x !== "number" || !Number.isFinite(e.x) || typeof e.y !== "number" || !Number.isFinite(e.y)) return undefined;
+  if (typeof e.down !== "boolean" || typeof e.shift !== "boolean") return undefined;
+  return { kind: e.kind, detail: e.detail };
+}
+
 /** The instance as the session's runtime: once it has started, each call answers at once, in order. */
-function runtime(module: WebAssembly.Module, scenes: PageOutput["scenes"]): NativeRuntime {
+function runtime(module: WebAssembly.Module, scenes: PageOutput["scenes"], deferred: Map<string, DeferredKind>): NativeRuntime {
   const call = startInstance(module, browserGuest);
   let held: (readonly [string, string])[] = [];
   let id = 0;
@@ -33,9 +51,16 @@ function runtime(module: WebAssembly.Module, scenes: PageOutput["scenes"]): Nati
   };
   return {
     open: async (options) => told((await call)({ id: (id += 1), call: "open", ...options, slices: delta() })),
-    event: async (touch) => told((await call)({ id: (id += 1), call: "event", now: now(), ...touch, slices: delta() })),
+    event: async (touch) => {
+      const saved = touch.kind === 0 ? deferred.get(touch.detail) : undefined;
+      if (saved !== undefined) {
+        deferred.delete(touch.detail);
+        touch = { ...touch, kind: saved.kind, detail: saved.detail };
+      }
+      return told((await call)({ id: (id += 1), call: "event", now: now(), ...touch, slices: delta() }));
+    },
     hold: (key, text) => { held = [...held, [key, text] as const]; },
-    dispose: () => { held = []; },
+    dispose: () => { held = []; deferred.clear(); },
   };
 }
 
@@ -74,12 +99,29 @@ export function browserSession(module: WebAssembly.Module, { scenes, ...output }
               : ask.kind === "http" ? tracked(ask, fetched)
                 : fetched(ask)
   );
-  return createWorkspaceSession({
+  const deferred = new Map<string, DeferredKind>();
+  const nonce = new Uint8Array(8);
+  browserGuest.random(nonce);
+  const tag = Array.from(nonce, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  let seq = 0;
+  const inner = createWorkspaceSession({
     ...output,
-    runtime: runtime(module, scenes),
+    runtime: runtime(module, scenes, deferred),
     execute,
     report: (error) => console.error("Osprey Native application:", error),
   });
+  return {
+    start: (options) => inner.start(options),
+    appearance: (dark) => inner.appearance(dark),
+    dispose: () => { deferred.clear(); inner.dispose(); },
+    message: (raw) => {
+      const ext = extendedTouch(raw);
+      if (ext === undefined) { inner.message(raw); return; }
+      const token = `${tag}:${(seq += 1)}`;
+      deferred.set(token, ext);
+      inner.message({ ...(raw as Record<string, unknown>), kind: 0, detail: token });
+    },
+  };
 }
 
 /** Start the application in `module`, drawing into the shared browser client. */

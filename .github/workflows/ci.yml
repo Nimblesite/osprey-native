@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/4", "2/4", "3/4", "4/4"]
+        shard: ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -48,7 +48,8 @@ jobs:
         uses: ./.split/.github/actions/released-osprey
       # Every program this repository tracks compiles, with no red ([CI-PROGRAMS-COMPILE]). The
       # workspace's index is narrowed to this repository's files and to ospreylang's apps built on
-      # them, then partitioned cleanly across shards by [project] directory and standalone file.
+      # them, then partitioned cleanly across shards by [project] directory; standalone files
+      # outside every manifest (and outside any relative path a manifest imports) run on shard 1.
       - name: Every program, and every ospreylang app built on Osprey Native, compiles (shard ${{ matrix.shard }})
         env:
           BUILD_SHARD: ${{ matrix.shard }}
@@ -59,24 +60,45 @@ jobs:
           git grep -l --no-index -e "native/src" -e "hosts/kit/app" -- 'src/osprey/examples/**/osprey.toml' 'src/osprey/packages/**/osprey.toml' 'src/osprey/packages/workbench/**osprey.toml' \
             | xargs -n 1 dirname | xargs git add -f --
           idx="${BUILD_SHARD%/*}"; total="${BUILD_SHARD#*/}"
+          rm -f /tmp/all-manifest-dirs.txt /tmp/k-refs.txt /tmp/d-refs.txt
+          touch /tmp/all-manifest-dirs.txt /tmp/k-refs.txt /tmp/d-refs.txt
           git ls-files '*/osprey.toml' | while IFS= read -r m; do
-            grep -qx '\[project\]' "$m" || continue
             d=$(dirname "$m")
+            printf '%s\n' "$d" >> /tmp/all-manifest-dirs.txt
+            { grep -oE '"\.\./[^"]+"' "$m" || true; } | tr -d '"' | while IFS= read -r rel; do
+              [ -e "$d/$rel" ] && realpath --relative-to=. "$d/$rel" >> /tmp/all-manifest-dirs.txt || true
+            done
+            grep -qx '\[project\]' "$m" || continue
             printf '%d\t%s\n' "$(du -sk "$d" | cut -f1)" "$d"
           done | sort -rn | cut -f2- > /tmp/all-projects.txt
           awk -v i="$idx" -v n="$total" '{ kind = ((NR - 1) % n == (i - 1)) ? "K" : "D"; printf "%06d\t%s\t%s\n", length($0), kind, $0 }' /tmp/all-projects.txt \
             | sort > /tmp/plan-projects.txt
           git ls-files '*.osp' '*.ospml' '*.py' '*.ts' > /tmp/all-sources.txt
-          awk 'NR==FNR { p[$0"/"]=1; next } { for (d in p) if (index($0, d)==1) next; print }' /tmp/all-projects.txt /tmp/all-sources.txt \
-            | awk -v i="$idx" -v n="$total" '(NR - 1) % n == (i - 1)' > /tmp/keep-files.txt
+          awk 'NR==FNR { p[$0"/"]=1; exact[$0]=1; next } { if ($0 in exact) next; for (d in p) if (index($0, d)==1) next; print }' /tmp/all-manifest-dirs.txt /tmp/all-sources.txt \
+            > /tmp/standalone-files.txt
           git rm -r -q --cached .
           while IFS=$'\t' read -r _ kind dir; do
-            if [ "$kind" = K ]; then git add -f -- "$dir"; else git rm -r -q --cached --ignore-unmatch -- "$dir"; fi
+            if [ "$kind" = K ]; then
+              git add -f -- "$dir"
+              { grep -oE '"\.\./[^"]+"' "$dir/osprey.toml" || true; } | tr -d '"' | while IFS= read -r rel; do
+                [ -e "$dir/$rel" ] && realpath --relative-to=. "$dir/$rel" >> /tmp/k-refs.txt || true
+              done
+            else
+              git rm -r -q --cached --ignore-unmatch -- "$dir"
+              { grep -oE '"\.\./[^"]+"' "$dir/osprey.toml" || true; } | tr -d '"' | while IFS= read -r rel; do
+                [ -e "$dir/$rel" ] && realpath --relative-to=. "$dir/$rel" >> /tmp/d-refs.txt || true
+              done
+            fi
           done < /tmp/plan-projects.txt
-          if [ -s /tmp/keep-files.txt ]; then xargs -d "\n" git add -f -- < /tmp/keep-files.txt; fi
+          { grep -vxFf /tmp/k-refs.txt /tmp/d-refs.txt || true; } | sort -u | while IFS= read -r ref; do
+            [ -n "$ref" ] && git rm -r -q --cached --ignore-unmatch -- "$ref" || true
+          done
+          if [ "$idx" = "1" ] && [ -s /tmp/standalone-files.txt ]; then
+            xargs -d "\n" git add -f -- < /tmp/standalone-files.txt
+          fi
           export OSPREY_BIN="$PWD/target/release/osprey"
           export OSPREY_TEST_JOBS="$(nproc)"
-          if [ "$BUILD_SHARD" = "1/4" ]; then
+          if [ "$idx" = "1" ]; then
             node scripts/ci/test-check-programs.mjs --compiler "$OSPREY_BIN"
           fi
           "$OSPREY_BIN" scripts/ci/check-programs.py --run --quiet --no-warnings | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
@@ -87,7 +109,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/3", "2/3", "3/3"]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -98,12 +120,12 @@ jobs:
           lfs: true
       # Duplicated lines stay under .deslop.toml's threshold ([NATIVE-LINTS]); it only ratchets down.
       - name: Duplication under .deslop.toml's threshold (deslop)
-        if: matrix.shard == '1/3'
+        if: matrix.shard == '1/4'
         run: bash .split/scripts/deslop.sh
       - *workspace
       - *compiler
       - name: CI is three phases, every test job within its 15 minutes ([CI-PHASES])
-        if: matrix.shard == '1/3'
+        if: matrix.shard == '1/4'
         run: CI_WORKFLOW=.split/.github/workflows/ci.yml target/release/osprey .split/scripts/ci-phases.py --run | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
       - name: One Osprey warning anywhere fails the build; info findings pass ([NATIVE-LINTS])
         env:
@@ -111,11 +133,11 @@ jobs:
         run: make -f scripts/make/osprey-native.mk osprey-lints
       - &node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: matrix.shard == '1/3'
+        if: matrix.shard == '1/4'
         with:
           node-version: "24"
       - name: Host coverage matrix is current ([NATIVE-HOSTS-COVERAGE])
-        if: matrix.shard == '1/3'
+        if: matrix.shard == '1/4'
         run: |
           python3 .split/scripts/coverage-matrix.py --check
           python3 .split/scripts/test-coverage-matrix.py

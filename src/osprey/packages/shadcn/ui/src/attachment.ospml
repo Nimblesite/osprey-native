@@ -311,17 +311,16 @@ module Attachment
     (** A vertical photo attachment, with remove and open controls when `linked` is true.
     # Examples
     ```osprey
-    image = shadcn_ui::AttachmentPhoto(name = "workspace.png", description = "PNG · 820 KB", address = "/workspace.png", alt = "Workspace")
-    print (length (Attachment::photoCard (image, true)).kids)
+    print (length (Attachment::photoCard ("workspace.png", "PNG · 820 KB", "/workspace.png", "Workspace", true)).kids)
     ```
     ```output
     4
     ```
     *)
-    export photoCard (photo : AttachmentPhoto, linked) =
+    export photoCard (name, detail, address, alt, linked) =
         base = [
-            media ([imageMedia ()], [Elements::photo (photo.address, photo.alt, "")]),
-            content [title [Elements::said photo.name], description [Elements::said photo.description]]
+        media ([imageMedia ()], [Elements::photo (address, alt, "")]),
+        content [title [Elements::said name], description [Elements::said detail]]
         ]
-        extra = if linked => [actions [removeAction photo.name], link (photo.address, "Open ${photo.name}")] else []
+        extra = if linked => [actions [removeAction name], link (address, "Open ${name}")] else []
         root ([vertical ()], listConcat base extra)

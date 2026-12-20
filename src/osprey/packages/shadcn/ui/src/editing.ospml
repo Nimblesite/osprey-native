@@ -45,7 +45,7 @@ module Editing
         key = keyOf number
         match filterList (memory, \(one : Remembered) => structuralEquals (one.key, key))
             [found, ..._] => match found.values
-                [Typed text, ..._] => Some(value = text)
+                [EditedText edited, ..._] => Some(value = edited.text)
                 _ => None
             [] => None
 
@@ -93,7 +93,7 @@ module Editing
     *)
     export remember (memory : List<Remembered>, number, text) =
         key = keyOf number
-        listAppend (filterList (memory, \one => !structuralEquals (one.key, key))) (Remembered(key = key, values = [Typed(text = text)]))
+        listAppend (filterList (memory, \one => !structuralEquals (one.key, key))) (Remembered(key = key, values = [EditedText(edited = Edited(text = text, caret = length text))]))
 
     (** Clears all typed text states in `memory` (for example after picking a Combobox item).
 

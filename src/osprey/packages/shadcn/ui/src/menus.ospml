@@ -77,7 +77,7 @@ module Menus
     barred (kind, one, slot) = among (kind, one, one, Elements::also (one, slot))
 
     // The menu that holds `kind`'s open state.
-    keeper kind = Nearest(part = pick (kind, ComponentDropdownMenu, ComponentContextMenu))
+    keeper kind = MenuKeeper(kind = pick (kind, MenuDropdown, MenuContext))
 
     // Where an item's tick goes: the kind's indicator slot, or the right edge of a context menu's item.
     tickAt (kind, dropdown, bar) = among (kind, Elements::part (TagSpan, dropdown, [], []), Elements::plain (TagSpan, "absolute right-2 pointer-events-none", []), Elements::part (TagSpan, bar, [], []))

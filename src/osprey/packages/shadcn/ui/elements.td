@@ -1,7 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
-# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Piece shadcn_ui::Seen shadcn_ui::Ruling shadcn_ui::Want shadcn_ui::Attribute shadcn_ui::Lay shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::ScenePoint shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::Touch shadcn_ui::CalendarDate shadcn_ui::CalendarDateFormat shadcn_ui::CalendarMonth shadcn_ui::CalendarInterval shadcn_ui::QuestionnaireAction shadcn_ui::QuestionnaireSession shadcn_ui::QuestionnaireProjection
+# osprey import shadcn::Theme shadcn_ui::TraitName shadcn_ui::TraitValue shadcn_ui::PieceKind shadcn_ui::Slot shadcn_ui::BaseProp shadcn_ui::PieceRole shadcn_ui::Facts shadcn_ui::Preset shadcn_ui::Art shadcn_ui::BaseComponent shadcn_ui::Cn shadcn_ui::Area shadcn_ui::Boxed shadcn_ui::Spot shadcn_ui::CalendarDate shadcn_ui::CalendarDateFormat shadcn_ui::CalendarMonth shadcn_ui::CalendarInterval shadcn_ui::QuestionnaireAction shadcn_ui::QuestionnaireSession shadcn_ui::QuestionnaireProjection
 # [SHADCN-COMPONENTS] What a component is made of: typed parts with their props and state, and no look of their own. `Dressing` gives them
 # upstream's classes in one style, theme and width.
 
@@ -50,9 +50,26 @@ type Trait {
     value: TraitValue
 }
 
+# Which of upstream's menus a shared menu part is drawn for: a menu bar's menu is a dropdown menu that also wears the bar's slots.
+union MenuKind {
+    MenuDropdown
+    MenuContext
+    MenuBar
+}
+
+# Which of upstream's modal windows a shared modal part is drawn for.
+union ModalKind {
+    ModalDialog
+    ModalSheet
+    ModalAlert
+    ModalDrawer
+}
+
 # Who keeps a state: the nearest part of one component around a control, as a React provider is, or an example's own `useState`.
 union Keeper {
     Nearest { part: BaseComponent }
+    MenuKeeper { kind: MenuKind }
+    ModalKeeper { kind: ModalKind }
     Own { index: Int }
     CardSpacingKeeper
     TableSortKeeper
@@ -73,26 +90,13 @@ union ToggleFontWeight {
     ToggleFontBold
 }
 
-# The final option of a bold, italic and decoration toolbar.
-union ToggleDecoration {
-    ToggleUnderline
-    ToggleStrikethrough
-}
-
-# Image and descriptive text displayed on a photo attachment.
-type AttachmentPhoto {
-    name: String
-    description: String
-    address: String
-    alt: String
-}
-
 # One value a state can hold. `Named` is an app's own data, such as a tab's `value`.
 union Value {
     On
     Named { name: String }
     Amount { amount: Float }
     Typed { text: String }
+    EditedText { edited: Edited }
     SelectedDate { date: CalendarDate }
     CalendarPage { first: CalendarDate }
     CalendarRangeValue { interval: CalendarInterval }
@@ -253,30 +257,26 @@ type Setting {
     mirrored: Bool
 }
 
-# A piece, and the element CSS sees for it.
-type Cast {
-    piece: Piece
-    seen: Seen
+# A point in scene coordinates, in points.
+type ScenePoint {
+    x: Float
+    y: Float
 }
 
-# A class that may reach further than the element it is written on, and that element's number.
-type Reacher {
-    ruling: Ruling
-    owner: Int
+# One display frame the host told.
+type Told {
+    now: Float
+    reduced: Bool
 }
 
-# A class that holds of an element, and what a person must be doing for it to.
-type Held {
-    ruling: Ruling
-    wants: List<Want>
-}
-
-# What an element hands down to those inside it.
-type Passed {
-    reachers: List<Reacher>
-    variables: List<Attribute>
-    lay: Lay
-    size: Float
+# What the pointer is on: the pieces under it, by number, the control held down, or -1, the current frame clock, and the focused text field and caret offset.
+type Touch {
+    over: List<Int>
+    held: Int
+    frame: Told
+    point: Option<ScenePoint>
+    focused: Int
+    caret: Int
 }
 
 # A state around an element: who keeps it, the keeping element's number, and what it holds now.

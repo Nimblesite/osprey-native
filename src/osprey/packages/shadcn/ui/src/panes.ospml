@@ -208,7 +208,7 @@ module Panes
                 Some(value = Clip(area = kept, corners = trimmed (corners, kept, clip)))
 
     // How far through its round of `period` milliseconds the clock is, from 0 to 1.
-    round (touch : Touch, period) = touch.clock / period - floor (touch.clock / period)
+    round (touch : Touch, period) = touch.frame.now / period - floor (touch.frame.now / period)
 
     // How far a spinner has turned: once round each second.
     turned (touch, lay : Lay) = if lay.motion == Spinning => lay.turn + 360.0 * round (touch, 1000.0) else lay.turn

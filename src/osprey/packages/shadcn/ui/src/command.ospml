@@ -3,7 +3,7 @@ namespace shadcn_ui
 
 (** A search box over a list of commands, which narrows as a person types. *)
 module Command
-    keeper () = Nearest(part = ComponentDialog)
+    keeper () = ModalKeeper(kind = ModalDialog)
 
     picked () = Nearest(part = ComponentCommand)
 
@@ -52,7 +52,7 @@ module Command
     ```
     *)
     export input placeholder = Elements::dressed (Elements::styled (Elements::part (TagDiv, SlotCommandInputWrapper, [], [
-        Elements::dressed (InputGroup::root [box placeholder, search ()], [CnCommandInputGroup])
+    Elements::dressed (InputGroup::root [box placeholder, search ()], [CnCommandInputGroup])
     ]), "p-1 pb-0"), [CnCommandInputWrapper])
 
     (** Whether any item is in `one`. *)

@@ -43,9 +43,24 @@ type Trait =
     name : shadcn_ui::TraitName
     value : shadcn_ui::TraitValue
 
+type MenuKind =
+    MenuDropdown
+    MenuContext
+    MenuBar
+
+type ModalKind =
+    ModalDialog
+    ModalSheet
+    ModalAlert
+    ModalDrawer
+
 type Keeper =
     Nearest
         part : shadcn_ui::BaseComponent
+    MenuKeeper
+        kind : MenuKind
+    ModalKeeper
+        kind : ModalKind
     Own
         index : int
     CardSpacingKeeper
@@ -62,16 +77,6 @@ type ToggleFontWeight =
     ToggleFontMedium
     ToggleFontBold
 
-type ToggleDecoration =
-    ToggleUnderline
-    ToggleStrikethrough
-
-type AttachmentPhoto =
-    name : string
-    description : string
-    address : string
-    alt : string
-
 type Value =
     On
     Named
@@ -80,6 +85,8 @@ type Value =
         amount : float
     Typed
         text : string
+    EditedText
+        edited : Edited
     SelectedDate
         date : shadcn_ui::CalendarDate
     CalendarPage
@@ -250,23 +257,21 @@ type Setting =
     tall : float
     mirrored : bool
 
-type Cast =
-    piece : shadcn_ui::Piece
-    seen : shadcn_ui::Seen
+type ScenePoint =
+    x : float
+    y : float
 
-type Reacher =
-    ruling : shadcn_ui::Ruling
-    owner : int
+type Told =
+    now : float
+    reduced : bool
 
-type Held =
-    ruling : shadcn_ui::Ruling
-    wants : List<shadcn_ui::Want>
-
-type Passed =
-    reachers : List<Reacher>
-    variables : List<shadcn_ui::Attribute>
-    lay : shadcn_ui::Lay
-    size : float
+type Touch =
+    over : List<int>
+    held : int
+    frame : Told
+    point : Option<ScenePoint>
+    focused : int
+    caret : int
 
 type Kept =
     key : StateKey
@@ -305,8 +310,8 @@ type Mounted =
     box : shadcn_ui::Boxed
     over : List<Risen>
     arts : List<NumberedArt>
-    touch : shadcn_ui::Touch
-    aim : Option<shadcn_ui::ScenePoint>
+    touch : Touch
+    aim : Option<ScenePoint>
     lively : bool
     unfolded : List<int>
     unfolds : List<Unfold>

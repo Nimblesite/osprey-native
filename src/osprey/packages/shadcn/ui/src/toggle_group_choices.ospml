@@ -19,29 +19,40 @@ module ToggleGroupChoices
 
     iconItem (value, name, art) = Elements::called (ToggleGroup::item (value, [], [Elements::icon (art, "")]), name)
 
-    decorationName decoration = match decoration
-        ToggleUnderline => "underline"
-        ToggleStrikethrough => "strikethrough"
+    formatting name =
+        [
+        iconItem ("bold", "Toggle bold", IconBold),
+        iconItem ("italic", "Toggle italic", IconItalic),
+        iconItem (name, "Toggle ${name}", IconUnderline)
+        ]
 
-    (** Bold, italic and a text decoration. Both decoration choices use upstream's underline icon.
+    (** Bold, italic and underline toggles.
 
     # Examples
 
     ```osprey
-    print (mapList (ToggleGroupChoices::formatting ToggleUnderline, \one => one.label))
+    print (mapList (ToggleGroupChoices::formattingUnderline (), \one => one.label))
     ```
 
     ```output
     ["Toggle bold", "Toggle italic", "Toggle underline"]
     ```
     *)
-    export formatting decoration =
-        name = decorationName decoration
-        [
-            iconItem ("bold", "Toggle bold", IconBold),
-            iconItem ("italic", "Toggle italic", IconItalic),
-            iconItem (name, "Toggle ${name}", IconUnderline)
-        ]
+    export formattingUnderline () = formatting "underline"
+
+    (** Bold, italic and strikethrough toggles.
+
+    # Examples
+
+    ```osprey
+    print (mapList (ToggleGroupChoices::formattingStrikethrough (), \one => one.label))
+    ```
+
+    ```output
+    ["Toggle bold", "Toggle italic", "Toggle strikethrough"]
+    ```
+    *)
+    export formattingStrikethrough () = formatting "strikethrough"
 
     (** A single-choice group for the four physical sides, starting at the top.
 
@@ -56,8 +67,8 @@ module ToggleGroupChoices
     ```
     *)
     export sides props = ToggleGroup::root (props, [Named(name = "top")], [
-        textItem ("top", "Toggle top", "Top"),
-        textItem ("bottom", "Toggle bottom", "Bottom"),
-        textItem ("left", "Toggle left", "Left"),
-        textItem ("right", "Toggle right", "Right")
+    textItem ("top", "Toggle top", "Top"),
+    textItem ("bottom", "Toggle bottom", "Bottom"),
+    textItem ("left", "Toggle left", "Left"),
+    textItem ("right", "Toggle right", "Right")
     ])

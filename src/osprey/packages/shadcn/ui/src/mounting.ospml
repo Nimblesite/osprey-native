@@ -5,7 +5,7 @@ namespace shadcn_ui
 module Mounting
     nobody = -1
 
-    still () = Touch(over = [], held = nobody, clock = 0.0, point = None, focused = nobody, caret = 0)
+    still () = Touch(over = [], held = nobody, frame = Told(now = 0.0, reduced = false), point = None, focused = nobody, caret = 0)
 
     ink (theme, token) = shadcn::Themes::colour (theme, token) ?: design::Colours::solid (0, 0, 0)
 
@@ -74,12 +74,12 @@ module Mounting
         open = Living::shown (one.memory, one.root)
         plain = grown (one.setting, Living::page open, [])
         panels = Unfolds::panels plain
-        unfolds = if turning => Unfolds::turning (one.unfolds, one.touch.clock, one.unfolded, panels) else one.unfolds
+        unfolds = if turning => Unfolds::turning (one.unfolds, one.touch.frame.now, one.unfolded, panels) else one.unfolds
         closing = Unfolds::closing unfolds
         shown = if isEmpty closing => open else Living::lingering (one.memory, closing, one.root)
         node = if isEmpty closing => plain else grown (one.setting, Living::page shown, [])
         natural = Arranging::stage (node, one.place.wide, None)
-        box = if isEmpty unfolds => natural else Arranging::stage (Unfolds::folded (node, natural, unfolds, one.touch.clock), one.place.wide, None)
+        box = if isEmpty unfolds => natural else Arranging::stage (Unfolds::folded (node, natural, unfolds, one.touch.frame.now), one.place.wide, None)
         place = one.place
         floated (one(box = box, place = place(tall = box.tall), arts = Dressing::arts shown, lively = moving node || !isEmpty unfolds, unfolded = panels, unfolds = unfolds), shown, window)
 
@@ -367,7 +367,8 @@ module Mounting
     *)
     export ticked (one : Mounted, window, clock) =
         touch = one.touch
-        told = one(touch = touch(clock = clock))
+        frame = touch.frame
+        told = one(touch = touch(frame = frame(now = clock)))
         if isEmpty one.unfolds => told else arranged (told(unfolds = Unfolds::played (one.unfolds, clock)), window, false)
 
     (** `one` with its panels where they end, for a person who asks for less motion.

@@ -1,6 +1,7 @@
 typeDiagram
 
 # osprey namespace shadcn_ui
+# osprey import shadcn_ui::Piece shadcn_ui::Lay
 # [SHADCN-TAILWIND] Upstream restyles one component from another with CSS selectors (`has-[…]`, `group-data-…`, `*:data-slot`). This is
 # what they say, read once, and the tree they are asked of. Text here is upstream's own CSS; components use typed slots and traits.
 
@@ -122,4 +123,30 @@ type Want {
 type Gap {
     at: Int
     join: Join
+}
+
+# A piece, and the element CSS sees for it.
+type Cast {
+    piece: Piece
+    seen: Seen
+}
+
+# A class that may reach further than the element it is written on, and that element's number.
+type Reacher {
+    ruling: Ruling
+    owner: Int
+}
+
+# A class that holds of an element, and what a person must be doing for it to.
+type Held {
+    ruling: Ruling
+    wants: List<Want>
+}
+
+# What an element hands down to those inside it.
+type Passed {
+    reachers: List<Reacher>
+    variables: List<Attribute>
+    lay: Lay
+    size: Float
 }

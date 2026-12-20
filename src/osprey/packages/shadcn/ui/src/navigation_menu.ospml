@@ -87,7 +87,9 @@ module NavigationMenu
     export trigger (value, kids) =
         one = Elements::named (Elements::part (TagButton, SlotNavigationMenuTrigger, [], listAppend kids (Elements::dressed (Elements::icon (IconChevronDown, ""), [CnNavigationMenuTriggerIcon]))), ButtonRole, "")
         chosen = Named(name = value)
-        Elements::popping (Elements::marked (Elements::pressing (one, keeper (), Choose, chosen), keeper (), chosen, Opened, openTraits (), closedTraits ()))
+        clicked = Elements::pressing (one, keeper (), Flip, chosen)
+        hoverable = clicked(deeds = listAppend clicked.deeds (Deed(way = Over, keeper = keeper (), move = Choose, value = chosen)))
+        Elements::popping (Elements::marked (hoverable, keeper (), chosen, Opened, openTraits (), closedTraits ()))
 
     (** `<NavigationMenuContent className>` of the item `value`: below the row, at its start, only while that item is open.
 

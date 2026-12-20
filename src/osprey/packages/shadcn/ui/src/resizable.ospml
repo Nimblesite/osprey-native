@@ -6,11 +6,23 @@ module Resizable
     (** `kid`, a handle told it runs across the group. *)
     crossing (horizontal, kid) = if listContains kid.slots SlotResizableHandle => Elements::so (kid, TraitAriaOrientation, if horizontal => ValVertical else ValHorizontal) else kid
 
+    panelSize (kid : Element) =
+        words = split kid.classes " " ?: []
+        found = filterList (words, \w => startsWith (w, "grow-"))
+        match found
+            [one, ..._] => toFloat (parseInt (drop one 5) ?: 50)
+            [] => 50.0
+
+    initialSizes kids = mapList (filterList (kids, \kid => listContains kid.slots SlotResizablePanel), panelSize)
+
     (** `<ResizablePanelGroup orientation className>`. *)
     set (horizontal, classes, kids) =
         side = if horizontal => ValHorizontal else ValVertical
+        sizes = initialSizes kids
         one = Elements::named (Elements::styled (Elements::part (TagDiv, SlotResizablePanelGroup, [], mapList (kids, \kid => crossing (horizontal, kid))), classes), OtherRole, "")
-        Elements::so (Elements::so (one, TraitDataOrientation, side), TraitAriaOrientation, side)
+        oriented = Elements::so (Elements::so (one, TraitDataOrientation, side), TraitAriaOrientation, side)
+        stated = oriented(content = Some(value = ResizableContent(horizontal = horizontal, sizes = sizes)))
+        Elements::keeping (stated, Nearest(part = ComponentResizable), mapList (sizes, \s => Amount(amount = s)))
 
     (** `<ResizablePanelGroup className>`: side by side.
 
@@ -91,7 +103,7 @@ module Resizable
     export dividerWithGrip () = Elements::named (Elements::part (TagDiv, SlotResizableHandle, [], [Elements::dressed (Elements::plain (TagDiv, "z-10 flex shrink-0", []), [CnResizableHandleIcon])]), OtherRole, "")
 
     textPane (size, words) = panel (size, [
-        Elements::box ("flex h-full items-center justify-center p-6", [Elements::plain (TagSpan, "font-semibold", [Elements::said words])])
+    Elements::box ("flex h-full items-center justify-center p-6", [Elements::plain (TagSpan, "font-semibold", [Elements::said words])])
     ])
 
     (** Two text panes initially split 25 to 75, with optional vertical layout and grip.

@@ -94,6 +94,12 @@ module Living
 
     children (states, one) = match one.content
         Some (MonthContent spec home classes _) => monthAt (states, one, spec, home, classes)
+        Some (SliderContent defaults lo hi vertical off) =>
+            live = Sliding::amounts (held (states, Nearest(part = ComponentSlider)), defaults)
+            if same (live, defaults) => one.kids else [numbered (Slider::controlBox (live, lo, hi, vertical, off), satAdd one.number 1)]
+        Some (ResizableContent _ defaults) =>
+            live = Sliding::amounts (held (states, Nearest(part = ComponentResizable)), defaults)
+            if same (live, defaults) => one.kids else Sliding::resizeKids (one.kids, live)
         _ => one.kids
 
     (** `one` in the state `memory` has it in, without what is hidden.
@@ -213,6 +219,12 @@ module Living
 
     tabled (states, one) = match one.content
         Some (TableSelectAllContent _ _ | TableSelectedCountContent) => Table::selectionView (one, held (states, Table::selection ()))
+        Some (SliderReadoutContent lo hi) =>
+            vals = Sliding::amounts (held (states, Nearest(part = ComponentSlider)), [])
+            if isEmpty vals => one else one(text = Sliding::readout (vals, lo, hi))
+        Some (PaginationPageContent page) => match held (states, Nearest(part = ComponentPagination))
+            [Named active, ..._] => Sliding::pageLink (one, page, active)
+            _ => one
         _ => one
 
     // What stands where `kid` is written: itself, nothing while it is hidden, or what is in it when it is no element of its own.
@@ -252,6 +264,7 @@ module Living
             ApplyQuestionnaire => answered (kept, deed.value)
             SelectRange => ranged (kept, deed.value)
             ToggleRows => rowsToggled (kept, deed.value)
+            StepPage delta => Sliding::stepPage (kept.holder, kept.values, delta)
 
     done (states, way) = \(memory, deed) => if deed.way != way => memory else match nearest (states, deed.keeper)
         Some kept => told (memory, kept.key, changed (kept(values = values (memory, kept.key, kept.values)), deed))
@@ -406,22 +419,41 @@ module Living
         Some key => told (all, key, [])
         None => all
 
-    beckons (one : Element) = !isEmpty (filterList (one.deeds, \(deed) => deed.way == Over))
+    overKey (states, deed : Deed) = if deed.way != Over => [] else match nearest (states, deed.keeper)
+        Some kept => [kept.key]
+        None => []
+
+    overKeys (states, one : Element) = foldList (one.deeds, [], \(all, deed) => listConcat all (overKey (states, deed)))
 
     // The states that open while the pointer rests on something.
-    beckoning (one) = foldList (one.kids, if beckons one => one.homes else [], \(all, kid) => listConcat all (beckoning kid))
+    beckoningIn (above, one) =
+        states = around ([], one, above)
+        own = overKeys (states, one)
+        foldList (one.kids, own, \(all, kid) => listConcat all (beckoningIn (states, kid)))
+
+    beckoning one = beckoningIn ([], one)
 
     // The states whose control or popup the pointer is on, or whose popup holds one that it is on.
-    rested (over, one) =
-        inside = foldList (one.kids, [], \(all, kid) => listConcat all (rested (over, kid)))
+    restedIn (over, above, one) =
+        states = around ([], one, above)
+        inside = foldList (one.kids, [], \(all, kid) => listConcat all (restedIn (over, states, kid)))
         mine = listContains over one.number
-        own = if mine && beckons one => one.homes else []
-        around = match one.floats
+        own = if mine => overKeys (states, one) else []
+        aroundHere = match one.floats
             Some floats => match floats.home
                 Some key => if mine || !isEmpty inside => [key] else []
                 None => []
             None => []
-        listConcat (listConcat inside own) around
+        listConcat (listConcat inside own) aroundHere
+
+    overVal (states, key, deed : Deed) = if deed.way != Over => [] else match nearest (states, deed.keeper)
+        Some kept => if same (kept.key, key) => [deed.value] else []
+        None => []
+
+    hoveredValue (over, above, one, key) =
+        states = around ([], one, above)
+        mine = if listContains over one.number => foldList (one.deeds, [], \(all, deed) => listConcat all (overVal (states, key, deed))) else []
+        if !isEmpty mine => mine else foldList (one.kids, [], \(found, kid) => if !isEmpty found => found else hoveredValue (over, states, kid, key))
 
     (** `memory` while the pointer rests on the elements `over` of `one`: what opens under it is open, and shuts once it leaves.
 
@@ -437,9 +469,10 @@ module Living
     *)
     export hovered (memory, one : Element, over) =
         whole = shown (memory, one)
-        on = rested (over, whole)
+        on = restedIn (over, [], whole)
         foldList (beckoning whole, memory, \(all, key) =>
-            want = if hasKey (on, key) => [On] else []
+            picked = hoveredValue (over, [], whole, key)
+            want = if !isEmpty picked => picked else if hasKey (on, key) => values (all, key, []) else []
             if same (values (all, key, []), want) => all else told (all, key, want))
 
     (** `memory` with every state `keeper` in `one` holding `values`, as when all photos have loaded.

@@ -451,6 +451,16 @@ module FormJourney
             expect ((shadcn_ui::Editing::applyKey ("a", 1, "unknown", false)).text, "a")
             expect (shadcn_ui::Editing::nextStop ("a", 1), 1)
             expect (shadcn_ui::Editing::prevStop ("a", 0), 0)
+            toastNotice = shadcn_ui::Toast::notice ("created", [], "Event created", "Sunday, December 3 at 9:00 AM", [shadcn_ui::Toast::showing (shadcn_ui::Toast::action ([], [Elements::said "Undo"]), "created")])
+            toast = shadcn_ui::Toast::buttonTrigger (toastNotice, "Show Toast", "created")
+            wideSetting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 1440.0, tall = 900.0, mirrored = false)
+            wideWin = shadcn_ui::Area(left = 0.0, top = 0.0, wide = 1440.0, tall = 900.0)
+            tm0 = shadcn_ui::Mounting::begun (wideSetting, "toast", toast, 10.0, 10.0, 638.0)
+            tBtn = match shadcn_ui::Mounting::controls tm0
+                [one, ..._] => one
+                [] => shadcn_ui::Areas::pressable ("", wideWin, false)
+            tm1 = shadcn_ui::Mounting::pointed (shadcn_ui::Mounting::pointed (tm0, wideWin, tBtn.accessLeft + 4.0, tBtn.accessTop + 4.0, false, true), wideWin, tBtn.accessLeft + 4.0, tBtn.accessTop + 4.0, true, false)
+            expect (mapList (shadcn_ui::Mounting::controls tm1, \c => c.accessLabel), ["Show Toast", "Undo", "Close toast"])
 
     export run () =
         siblingState ()

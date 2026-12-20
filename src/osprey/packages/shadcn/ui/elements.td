@@ -139,6 +139,7 @@ union Move {
     ApplyQuestionnaire
     SelectRange
     ToggleRows
+    StepPage { delta: Int }
 }
 
 type Deed {
@@ -209,6 +210,10 @@ union SceneContent {
     QuestionnaireContent { home: Keeper, projection: QuestionnaireProjection }
     TableSelectAllContent { rows: List<Int>, showPartial: Bool }
     TableSelectedCountContent
+    SliderContent { values: List<Float>, lo: Float, hi: Float, vertical: Bool, off: Bool }
+    SliderReadoutContent { lo: Float, hi: Float }
+    PaginationPageContent { page: String }
+    ResizableContent { horizontal: Bool, sizes: List<Float> }
 }
 
 # One element of a component. `TagNothing` is no element of its own: what is in it stands in its place. It looks like every slot it fills and answers to the last, as upstream's `render` merges them. `styles` are upstream's own styles on a part that fills no slot. `classes` are the ones an app adds itself, after the component's own.

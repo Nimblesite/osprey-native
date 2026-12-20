@@ -187,7 +187,7 @@ module Toast
     *)
     export notice (id, icons, head, text, extras) =
         words = Elements::box ("flex min-w-0 flex-1 flex-col gap-1", [title [Elements::said head], description [Elements::said text]])
-        one = root (id, [content (listConcat icons (listConcat (listConcat [words] extras) [close ()]))])
+        one = root (id, [content (listConcat icons (listConcat (listConcat [words] extras) [showing (close (), id)]))])
         one(label = if head != "" => head else text)
 
     (** `toast.add()` or `toast.close(id)` on a control: shows the toast `id` when pressed, and hides it when pressed while it shows.
@@ -218,7 +218,9 @@ module Toast
     []
     ```
     *)
-    export portal kids = Elements::group kids
+    export portal kids =
+        frame = Elements::box ("pointer-events-none h-full w-full", kids)
+        frame(floats = Some(value = Floats(keeper = keeper (), place = Insistent, home = None)))
 
     (** `<ToastViewport>`: drawn over the page, at the bottom.
 
@@ -233,9 +235,7 @@ module Toast
     [SlotToastViewport]
     ```
     *)
-    export viewport kids =
-        frame = Slots::tagged (TagOrdered, SlotToastViewport, kids)
-        frame(floats = Some(value = Floats(keeper = keeper (), place = Insistent, home = None)))
+    export viewport kids = Slots::tagged (TagOrdered, SlotToastViewport, kids)
 
     (** `<Toaster>`: keeps which toasts show; `notices` stand in its viewport, `kids` in the page.
 

@@ -1,0 +1,420 @@
+// [SHADCN-COMPONENTS] Interactive state helpers for Slider, Resizable, Pagination, and Label clicks.
+namespace shadcn_ui
+
+(** Drives Slider values/keys/a11y ranges, Resizable handle dragging, Pagination stepping, and Label forwarding. *)
+module Sliding
+    clamped (v, lo, hi) = if v < lo => lo else if v > hi => hi else v
+
+    addAmount (all, one) = match one
+        Amount amount => listAppend all amount
+        _ => all
+
+    (** Extracts float `Amount` values from `values`, falling back to `defaults` when empty.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sliding::amounts ([shadcn_ui::Amount(amount = 42.0)], [10.0]))
+    ```
+
+    ```output
+    [42.0]
+    ```
+    *)
+    export amounts (values : List<Value>, defaults : List<Float>) =
+        found = foldList (values, [], addAmount)
+        if isEmpty found => defaults else found
+
+    stepFor (lo, hi) = if hi - lo <= 2.0 => 0.1 else 1.0
+
+    snapped (raw, lo, hi) =
+        v = clamped (raw, lo, hi)
+        if hi - lo <= 2.0 => try ((round (v * 10.0)) / 10.0) ?: v else round v
+
+    formatOne (v, lo, hi) = if hi - lo <= 2.0 => "${try ((round (v * 10.0)) / 10.0) ?: v}" else "${floatToInt (round v) ?: 0}"
+
+    (** Formats slider `values` as a comma-separated readout string.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Sliding::readout ([0.3, 0.7], 0.0, 1.0))
+    ```
+
+    ```output
+    0.3, 0.7
+    ```
+    *)
+    export readout (values, lo, hi) = join (mapList (values, \v => formatOne (v, lo, hi))) ", "
+
+    replaceGrow (classes, pct) =
+        parts = mapList (split classes " " ?: [], \w => if startsWith (w, "grow-") => "grow-${pct}" else w)
+        join parts " "
+
+    repanel (kids, sizes, idx) = match kids
+        [] => []
+        [kid, ...rest] => if !listContains kid.slots SlotResizablePanel => listPrepend (repanel (rest, sizes, idx)) kid else
+            pct = floatToInt (round (listGet sizes idx ?: 50.0)) ?: 50
+            listPrepend (repanel (rest, sizes, satAdd idx 1)) (kid(classes = replaceGrow (kid.classes, pct)))
+
+    (** Rebuilds `Resizable` panel `grow-*` classes from live `sizes`.
+
+    # Examples
+
+    ```osprey
+    print (length (shadcn_ui::Sliding::resizeKids ([], [])))
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export resizeKids (kids : List<Element>, sizes : List<Float>) = repanel (kids, sizes, 0)
+
+    variantOf want = \p => match p
+        PropButtonVariant _ => PropButtonVariant(_0 = want)
+        other => other
+
+    swapVariant (props, want) = mapList (props, variantOf want)
+
+    (** Updates a `PaginationLink` button's outline/ghost variant and `data-active` trait for `activePage`.
+
+    # Examples
+
+    ```osprey
+    one = shadcn_ui::Pagination::link ("#", false, "", [shadcn_ui::Elements::said "2"])
+    print (shadcn_ui::Sliding::pageLink (one, "2", "2")).slots
+    ```
+
+    ```output
+    [SlotButton, SlotPaginationLink]
+    ```
+    *)
+    export pageLink (one : Element, page, activePage) =
+        on = page == activePage
+        keptTraits = filterList (one.traits, \t => t.name != TraitDataActive)
+        traits = if on => listAppend keptTraits (Trait(name = TraitDataActive, value = ValTrue)) else keptTraits
+        one(props = swapVariant (one.props, if on => ButtonVariantOutline else ButtonVariantGhost), traits = traits)
+
+    collectPages (one : Element) =
+        own = match one.content
+            Some (PaginationPageContent page) => [page]
+            _ => []
+        foldList (one.kids, own, \(all, kid) => listConcat all (collectPages kid))
+
+    indexOfPage (pages, want, at) = match pages
+        [] => 0
+        [one, ...rest] => if one == want => at else indexOfPage (rest, want, satAdd at 1)
+
+    (** Steps the active pagination page by `delta` within the pages inside `holder`.
+
+    # Examples
+
+    ```osprey
+    nav = shadcn_ui::Pagination::root [shadcn_ui::Pagination::link ("#", true, "", [shadcn_ui::Elements::said "1"]), shadcn_ui::Pagination::link ("#", false, "", [shadcn_ui::Elements::said "2"])]
+    print (length (shadcn_ui::Sliding::stepPage (nav, [shadcn_ui::Named(name = "1")], 1)))
+    ```
+
+    ```output
+    1
+    ```
+    *)
+    export stepPage (holder : Element, values : List<Value>, delta) =
+        pages = collectPages holder
+        if isEmpty pages => values else
+            current = match values
+                [Named name, ..._] => name
+                _ => listGet pages 0 ?: ""
+            idx = indexOfPage (pages, current, 0)
+            target = clamped (toFloat (satAdd idx delta), 0.0, toFloat (satSub (listLength pages) 1))
+            [Named(name = listGet pages (floatToInt target ?: 0) ?: current)]
+
+    remembered (memory : List<Remembered>, key) = match filterList (memory, \one => structuralEquals (one.key, key))
+        [found, ..._] => Some(value = found.values)
+        [] => None
+
+    saveKey (memory : List<Remembered>, key, vals) = listAppend (filterList (memory, \one => !structuralEquals (one.key, key))) (Remembered(key = key, values = vals))
+
+    hasKeeper (one : Element, keeper) = !isEmpty (filterList (one.keeps, \k => structuralEquals (k.keeper, keeper)))
+
+    sliderKey (one, above) = if hasKeeper (one, Nearest(part = ComponentSlider)) => StateKey(number = one.number, keeper = Nearest(part = ComponentSlider)) else above
+
+    thumbNumbers (one : Element) =
+        own = if one.role == SliderRole => [one.number] else []
+        foldList (one.kids, own, \(all, kid) => listConcat all (thumbNumbers kid))
+
+    firstSlot (one : Element, slot) = if listContains one.slots slot => one.number else foldList (one.kids, -1, \(found, kid) => if found >= 0 => found else firstSlot (kid, slot))
+
+    areaOf (one : Mounted, number) = match filterList (Reaches::everything (one.box, one.place.left, one.place.top), \r => r.piece.number == number)
+        [found, ..._] => Some(value = found.area)
+        [] => None
+
+    liveVals (memory, key, defaults) = match remembered (memory, key)
+        Some vals => amounts (vals, defaults)
+        None => defaults
+
+    thumbEntry (nums, vals, lo, hi, idx) = match nums
+        [] => []
+        [n, ...rest] => listPrepend (thumbEntry (rest, vals, lo, hi, satAdd idx 1)) [toFloat n, listGet vals idx ?: lo, lo, hi]
+
+    collectSliders (memory, one, above) =
+        key = sliderKey (one, above)
+        own = match one.content
+            Some (SliderContent defaults lo hi _ _) => thumbEntry (thumbNumbers one, liveVals (memory, key, defaults), lo, hi, 0)
+            _ => []
+        foldList (one.kids, own, \(all, kid) => listConcat all (collectSliders (memory, kid, key)))
+
+    findThumb (entries, number) = match entries
+        [] => None
+        [row, ...rest] => if (floatToInt (listGet row 0 ?: -1.0) ?: -1) == number => Some(value = row) else findThumb (rest, number)
+
+    pairControls (entries, reached, controls) = match reached
+        [r, ...rs] => match controls
+            [c, ...cs] =>
+                next = if r.piece.role != SliderRole => c else match findThumb (entries, r.piece.number)
+                    Some row => c(accessValue = listGet row 1 ?: 0.0, accessMin = listGet row 2 ?: 0.0, accessMax = listGet row 3 ?: 100.0)
+                    None => c
+                listPrepend (pairControls (entries, rs, cs)) next
+            [] => []
+        [] => controls
+
+    (** Annotates every `Slidable` control in `controls` with its live value, min, and max from `one`.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            m = shadcn_ui::Mounting::begun (setting, "s", shadcn_ui::Slider::root ([75.0], 0.0, 100.0), 0.0, 0.0, 200.0)
+            print (length (shadcn_ui::Sliding::annotate (m, [], [])))
+        Error msg => print msg
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    0
+    ```
+    *)
+    export annotate (one : Mounted, reached : List<Reached>, controls : List<ui::Accessible>) =
+        entries = collectSliders (one.memory, one.root, StateKey(number = -1, keeper = Nearest(part = ComponentSlider)))
+        if isEmpty entries => controls else pairControls (entries, reached, controls)
+
+    nearestThumb (vals, target, idx, bestIdx, bestDist) = match vals
+        [] => bestIdx
+        [v, ...rest] =>
+            d = abs (v - target)
+            if d < bestDist => nearestThumb (rest, target, satAdd idx 1, idx, d) else nearestThumb (rest, target, satAdd idx 1, bestIdx, bestDist)
+
+    indexOfInt (xs, want, idx) = match xs
+        [] => -1
+        [n, ...rest] => if n == want => idx else indexOfInt (rest, want, satAdd idx 1)
+
+    replaceFloat (vals, idx, next, at) = match vals
+        [] => []
+        [v, ...rest] => listPrepend (replaceFloat (rest, idx, next, satAdd at 1)) (if at == idx => next else v)
+
+    sliderFraction (area : Area, vertical, mirrored, x, y) =
+        raw = if
+            vertical => if area.tall <= 0.0 => 0.0 else 1.0 - (try ((y - area.top) / area.tall) ?: 0.0)
+            mirrored => if area.wide <= 0.0 => 0.0 else 1.0 - (try ((x - area.left) / area.wide) ?: 0.0)
+            else => if area.wide <= 0.0 => 0.0 else try ((x - area.left) / area.wide) ?: 0.0
+        clamped (raw, 0.0, 1.0)
+
+    hitsSlider (one, slider, x, y, held) =
+        thumbs = thumbNumbers slider
+        if held >= 0 && listContains thumbs held => true else if held >= 0 => false else
+            controlNum = firstSlot (slider, SlotSliderControl)
+            match areaOf (one, controlNum)
+                Some area => Areas::contains (Area(left = area.left - 8.0, top = area.top - 8.0, wide = area.wide + 16.0, tall = area.tall + 16.0), x, y)
+                None => false
+
+    dragSliderNode (one, slider, key, x, y, held) = match slider.content
+        Some (SliderContent defaults lo hi vertical off) => if off || !hitsSlider (one, slider, x, y, held) => None else
+            match areaOf (one, firstSlot (slider, SlotSliderTrack))
+                None => None
+                Some track =>
+                    thumbs = thumbNumbers slider
+                    cur = liveVals (one.memory, key, defaults)
+                    target = snapped (lo + sliderFraction (track, vertical, one.setting.mirrored, x, y) * (hi - lo), lo, hi)
+                    heldIdx = indexOfInt (thumbs, held, 0)
+                    idx = if heldIdx >= 0 => heldIdx else nearestThumb (cur, target, 0, 0, 1000000.0)
+                    thumbNum = listGet thumbs idx ?: held
+                    updated = mapList (replaceFloat (cur, idx, target, 0), \v => Amount(amount = v))
+                    touch = one.touch
+                    Some(value = one(memory = saveKey (one.memory, key, updated), touch = touch(held = thumbNum, focused = thumbNum)))
+        _ => None
+
+    pickFirst (items, check) = match items
+        [] => None
+        [kid, ...rest] => match check kid
+            Some found => Some(value = found)
+            None => pickFirst (rest, check)
+
+    walkSliders (one, el, above, x, y, held) =
+        key = sliderKey (el, above)
+        match dragSliderNode (one, el, key, x, y, held)
+            Some done => Some(value = done)
+            None => pickFirst (el.kids, \kid => walkSliders (one, kid, key, x, y, held))
+
+    handleNumbers (one : Element) = mapList (filterList (one.kids, \kid => listContains kid.slots SlotResizableHandle), \kid => kid.number)
+
+    hitHandle (one, handles, x, y, held, idx) = match handles
+        [] => -1
+        [h, ...rest] => if held == h => idx else if held >= 0 => hitHandle (one, rest, x, y, held, satAdd idx 1) else
+            match areaOf (one, h)
+                Some area => if Areas::contains (Area(left = area.left - 6.0, top = area.top - 6.0, wide = area.wide + 12.0, tall = area.tall + 12.0), x, y) => idx else hitHandle (one, rest, x, y, held, satAdd idx 1)
+                None => hitHandle (one, rest, x, y, held, satAdd idx 1)
+
+    sumBefore (vals, stop, idx) = match vals
+        [] => 0.0
+        [v, ...rest] => if idx >= stop => 0.0 else v + sumBefore (rest, stop, satAdd idx 1)
+
+    dragResizeNode (one, grp, x, y, held) = match grp.content
+        Some (ResizableContent horizontal defaults) =>
+            handles = handleNumbers grp
+            hIdx = hitHandle (one, handles, x, y, held, 0)
+            if hIdx < 0 => None else match areaOf (one, grp.number)
+                None => None
+                Some area =>
+                    key = StateKey(number = grp.number, keeper = Nearest(part = ComponentResizable))
+                    cur = liveVals (one.memory, key, defaults)
+                    total = foldList (cur, 0.0, \(a, b) => a + b)
+                    share = sliderFraction (area, !horizontal, one.setting.mirrored, x, y)
+                    pos = if !horizontal => (1.0 - share) * total else share * total
+                    before = sumBefore (cur, hIdx, 0)
+                    a = listGet cur hIdx ?: 50.0
+                    b = listGet cur (satAdd hIdx 1) ?: 50.0
+                    pair = a + b
+                    nextA = clamped (pos - before, 10.0, max 10.0 (pair - 10.0))
+                    nextB = pair - nextA
+                    vals = replaceFloat (replaceFloat (cur, hIdx, nextA, 0), satAdd hIdx 1, nextB, 0)
+                    hNum = listGet handles hIdx ?: held
+                    touch = one.touch
+                    Some(value = one(memory = saveKey (one.memory, key, mapList (vals, \v => Amount(amount = v))), touch = touch(held = hNum)))
+        _ => None
+
+    walkResizable (one, el, x, y, held) =
+        match pickFirst (el.kids, \kid => walkResizable (one, kid, x, y, held))
+            Some inner => Some(value = inner)
+            None => dragResizeNode (one, el, x, y, held)
+
+    (** Handles pointer press/drag on any `Slider` or `Resizable` handle inside `one`.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            m = shadcn_ui::Mounting::begun (setting, "s", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Go"]), 0.0, 0.0, 200.0)
+            print (shadcn_ui::Sliding::dragged (m, 10.0, 10.0, false) == None)
+        Error msg => print msg
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export dragged (one : Mounted, x, y, wasDown) =
+        held = if wasDown => one.touch.held else -1
+        match walkSliders (one, one.root, StateKey(number = -1, keeper = Nearest(part = ComponentSlider)), x, y, held)
+            Some moved => Some(value = moved)
+            None => walkResizable (one, one.root, x, y, held)
+
+    stepValue (v, lo, hi, key) =
+        delta = stepFor (lo, hi)
+        match key
+            "left" | "down" => snapped (v - delta, lo, hi)
+            "right" | "up" => snapped (v + delta, lo, hi)
+            "home" => lo
+            "end" => hi
+            _ => v
+
+    walkStep (one : Mounted, el, above, key) =
+        sKey = sliderKey (el, above)
+        match el.content
+            Some (SliderContent defaults lo hi _ off) =>
+                idx = indexOfInt (thumbNumbers el, one.touch.focused, 0)
+                if off || idx < 0 => None else
+                    cur = liveVals (one.memory, sKey, defaults)
+                    prev = listGet cur idx ?: lo
+                    next = stepValue (prev, lo, hi, key)
+                    if next == prev => None else Some(value = saveKey (one.memory, sKey, mapList (replaceFloat (cur, idx, next, 0), \v => Amount(amount = v))))
+            _ => pickFirst (el.kids, \kid => walkStep (one, kid, sKey, key))
+
+    (** Applies arrow/home/end keyboard steps when a `Slider` thumb has focus.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            m = shadcn_ui::Mounting::begun (setting, "s", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Go"]), 0.0, 0.0, 200.0)
+            print (shadcn_ui::Sliding::stepKey (m, "right") == None)
+        Error msg => print msg
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    true
+    ```
+    *)
+    export stepKey (one : Mounted, key) = if one.touch.focused < 0 => None else walkStep (one, one.root, StateKey(number = -1, keeper = Nearest(part = ComponentSlider)), key)
+
+    isTargetControl (el : Element) = !el.facts.disabled && (el.role == CheckRole || el.role == SwitchRole || el.role == RadioRole || el.role == EntryRole || el.role == ComboRole)
+
+    firstControl el = if isTargetControl el => el.number else foldList (el.kids, -1, \(found, kid) => if found >= 0 => found else firstControl kid)
+
+    hasChildNumber (el : Element, num) = !isEmpty (filterList (el.kids, \kid => kid.number == num))
+
+    findParent (el, num) = if hasChildNumber (el, num) => Some(value = el) else pickFirst (el.kids, \kid => findParent (kid, num))
+
+    controlForLabel (root, labelEl) =
+        inside = firstControl labelEl
+        if inside >= 0 => inside else match findParent (root, labelEl.number)
+            Some parent =>
+                sibling = firstControl parent
+                if sibling >= 0 => sibling else match findParent (root, parent.number)
+                    Some grand => firstControl grand
+                    None => -1
+            None => -1
+
+    labelHit (root, memory, over) = match over
+        [] => -1
+        [num, ...rest] => match Living::numberedAt (memory, root, num)
+            Some el => if el.tag == TagLabel =>
+                found = controlForLabel (root, el)
+                if found >= 0 => found else labelHit (root, memory, rest)
+            else labelHit (root, memory, rest)
+            None => labelHit (root, memory, rest)
+
+    (** Resolves a click on a `<Label>` to its enclosed or sibling form control's element number, or -1.
+
+    # Examples
+
+    ```osprey
+    show () = match shadcn::Themes::standard design::Light
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 240.0, tall = 160.0, mirrored = false)
+            m = shadcn_ui::Mounting::begun (setting, "s", shadcn_ui::Button::root ([], [shadcn_ui::Elements::said "Go"]), 0.0, 0.0, 200.0)
+            print (shadcn_ui::Sliding::labelTarget (m, []))
+        Error msg => print msg
+    match try (show ())
+        Success done => done
+        Error fault => print fault
+    ```
+
+    ```output
+    -1
+    ```
+    *)
+    export labelTarget (one : Mounted, over : List<Int>) = labelHit (one.root, one.memory, listReverse over)

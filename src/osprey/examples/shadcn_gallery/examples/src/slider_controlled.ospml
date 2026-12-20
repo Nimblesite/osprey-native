@@ -8,10 +8,14 @@ import shadcn_ui::Slider
 (** Upstream's `slider-controlled`. *)
 module SliderControlled
     (** What the example shows. *)
-    export view () = Elements::box ("mx-auto grid w-full max-w-xs gap-3", [
+    export view () =
+        raw = Elements::said "0.3, 0.7"
+        readout = raw(content = Some(value = shadcn_ui::SliderReadoutContent(lo = 0.0, hi = 1.0)))
+        box = Elements::box ("mx-auto grid w-full max-w-xs gap-3", [
         Elements::box ("flex items-center justify-between gap-2", [
-            Label::root [Elements::said "Temperature"],
-            TypographySamples::spanStyled ("text-sm text-muted-foreground", "0.3, 0.7")
+        Label::root [Elements::said "Temperature"],
+        Elements::plain (shadcn_ui::TagSpan, "text-sm text-muted-foreground", [readout])
         ]),
-        Slider::root ([0.3, 0.7], 0.0, 1.0)
-    ])
+        Slider::controlled ([0.3, 0.7], 0.0, 1.0)
+        ])
+        Elements::keeping (box, shadcn_ui::Nearest(part = shadcn_ui::ComponentSlider), [shadcn_ui::Amount(amount = 0.3), shadcn_ui::Amount(amount = 0.7)])

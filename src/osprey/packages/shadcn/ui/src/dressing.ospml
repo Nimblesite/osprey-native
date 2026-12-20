@@ -278,18 +278,24 @@ module Dressing
         facts = Facts(disabled = false, selected = false, open = false, popup = false, hint = false)
         if piece.kind == Said || !mapContains wardrobe "${number}" => [] else [piece(number = number, style = number, kind = Holder, role = NoRole, facts = facts, label = "", text = "", art = -1, href = "", kids = [])]
 
-    hidden (wardrobe, piece : Piece) = match mapGet wardrobe "${piece.number}"
+    hidden (wardrobe, number) = match mapGet wardrobe "${number}"
         Success dress => dress.lay.hidden
         Error _ => false
 
-    spokenWords (wardrobe, piece) = if
-        piece.kind == Said => piece.text
-        hidden (wardrobe, piece) => ""
-        else => foldList (piece.kids, "", \(all, kid) => "${all}${spokenWords (wardrobe, kid)}")
+    spokenWords (wardrobe, one : Element) = if
+        one.kind == Said => one.text
+        hidden (wardrobe, one.number) => ""
+        else => foldList (one.kids, "", \(all, kid) => "${all}${spokenWords (wardrobe, kid)}")
 
-    flanked (wardrobe, piece) =
-        kids = mapList (piece.kids, \kid => flanked (wardrobe, kid))
-        name = if piece.role == NoRole || piece.label != "" => piece.label else trim (spokenWords (wardrobe, piece))
+    flankedKids (wardrobe, pieces, raws) = match pieces
+        [p, ...ps] => match raws
+            [r, ...rs] => listPrepend (flankedKids (wardrobe, ps, rs)) (flanked (wardrobe, p, r))
+            [] => []
+        [] => []
+
+    flanked (wardrobe, piece, raw) =
+        kids = flankedKids (wardrobe, piece.kids, raw.kids)
+        name = if piece.role == NoRole || piece.label != "" => piece.label else trim (spokenWords (wardrobe, raw))
         piece(label = name, kids = listConcat (listConcat (extra (wardrobe, piece, beforeAll)) kids) (extra (wardrobe, piece, afterAll)))
 
     (** The component `one` as pieces to lay out, with the lines and shades its classes add before and after its parts.
@@ -308,7 +314,7 @@ module Dressing
     Continue
     ```
     *)
-    export piece (setting : Setting, one : Element, wardrobe) = flanked (wardrobe, (cast (setting.preset, one)).piece)
+    export piece (setting : Setting, one : Element, wardrobe) = flanked (wardrobe, (cast (setting.preset, one)).piece, one)
 
     (** What every piece of `one` wears, by its number. `known` are the CSS variables around it, such as `--anchor-width`.
 

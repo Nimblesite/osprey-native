@@ -4,10 +4,10 @@ namespace shadcn_ui
 (** A control for choosing one or more values along a range. *)
 module Slider
     orientTraits vertical = if vertical => [
-        Trait(name = TraitDataVertical, value = ValPresent),
-        Trait(name = TraitDataOrientation, value = ValVertical)] else [
-        Trait(name = TraitDataHorizontal, value = ValPresent),
-        Trait(name = TraitDataOrientation, value = ValHorizontal)]
+    Trait(name = TraitDataVertical, value = ValPresent),
+    Trait(name = TraitDataOrientation, value = ValVertical)] else [
+    Trait(name = TraitDataHorizontal, value = ValPresent),
+    Trait(name = TraitDataOrientation, value = ValHorizontal)]
 
     decorate (one, vertical, off) =
         oriented = foldList (orientTraits vertical, one, \(el, t : Trait) => Elements::so (el, t.name, t.value))
@@ -18,7 +18,7 @@ module Slider
         v > hi => hi
         else => v
 
-    ratio (v, lo, hi) = if hi <= lo => 0.0 else (clamp (v, lo, hi) - lo) / (hi - lo)
+    ratio (v, lo, hi) = if hi <= lo => 0.0 else try ((clamp (v, lo, hi) - lo) / (hi - lo)) ?: 0.0
 
     minVal (xs : List<float>, cur) = match xs
         [] => cur
@@ -62,12 +62,44 @@ module Slider
         input = Elements::disabled (Elements::styled (raw(slots = []), "size-full -m-px overflow-hidden border-0"), off)
         decorate (Elements::styled (Elements::part (TagSpan, SlotSliderThumb, [], [input]), pos), vertical, off)
 
-    build (values, lo, hi, vertical, off) =
+    (** Builds the interactive slider control (track + thumbs) for live `values`.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slider::controlBox ([50.0], 0.0, 100.0, false, false)).slots
+    ```
+
+    ```output
+    [SlotSliderControl]
+    ```
+    *)
+    export controlBox (values, lo, hi, vertical, off) =
         track = decorate (Elements::part (TagDiv, SlotSliderTrack, [], [rangeBox (values, lo, hi, vertical, off)]), vertical, off)
         thumbs = mapList (values, \v => thumbAt (v, lo, hi, vertical, off))
         // Upstream writes the track before the thumbs, and the tree is read in that order.
-        control = decorate (Elements::part (TagDiv, SlotSliderControl, [], listConcat [track] thumbs), vertical, off)
-        decorate (Elements::named (Elements::part (TagDiv, SlotSlider, [], [control]), OtherRole, ""), vertical, off)
+        decorate (Elements::part (TagDiv, SlotSliderControl, [], listConcat [track] thumbs), vertical, off)
+
+    (** A controlled slider sharing an outer `Nearest(part = ComponentSlider)` state.
+
+    # Examples
+
+    ```osprey
+    print (shadcn_ui::Slider::controlled ([0.3, 0.7], 0.0, 1.0)).slots
+    ```
+
+    ```output
+    [SlotSlider]
+    ```
+    *)
+    export controlled (values, lo, hi) =
+        base = decorate (Elements::named (Elements::part (TagDiv, SlotSlider, [], [controlBox (values, lo, hi, false, false)]), OtherRole, ""), false, false)
+        base(content = Some(value = SliderContent(values = values, lo = lo, hi = hi, vertical = false, off = false)))
+
+    build (values, lo, hi, vertical, off) =
+        base = decorate (Elements::named (Elements::part (TagDiv, SlotSlider, [], [controlBox (values, lo, hi, vertical, off)]), OtherRole, ""), vertical, off)
+        stated = base(content = Some(value = SliderContent(values = values, lo = lo, hi = hi, vertical = vertical, off = off)))
+        Elements::keeping (stated, Nearest(part = ComponentSlider), mapList (values, \v => Amount(amount = v)))
 
     (** Horizontal `<Slider defaultValue min max>`.
 

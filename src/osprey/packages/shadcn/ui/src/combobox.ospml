@@ -98,6 +98,10 @@ module Combobox
     (** A trigger's `kids` and chevron, opening the list when pressed. *)
     opening (one, kids) = Elements::opening (one(kids = listConcat kids [chevron ()]), Press, keeper ())
 
+    echoedValue kids =
+        box = Elements::group kids
+        box(echoes = Some(value = choices ()))
+
     (** `<ComboboxTrigger render={one}>`: `one` as a combobox, opening the list when pressed, with a chevron after its words.
 
     # Examples
@@ -111,7 +115,7 @@ module Combobox
     [SlotButton, SlotComboboxTrigger]
     ```
     *)
-    export trigger (one, kids) = Elements::named (opening (Elements::also (one, SlotComboboxTrigger), kids), ComboRole, "")
+    export trigger (one, kids) = Elements::named (opening (Elements::also (one, SlotComboboxTrigger), [echoedValue kids]), ComboRole, "")
 
     (** `<ComboboxClear>`: a cross that empties the choice, shown only while one is held.
 

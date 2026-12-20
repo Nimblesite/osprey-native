@@ -419,11 +419,11 @@ module Living
         Some key => told (all, key, [])
         None => all
 
-    overKey (states, deed : Deed) = if deed.way != Over => [] else match nearest (states, deed.keeper)
+    overKey (states, one : Element, deed : Deed) = if deed.way != Over => [] else match nearest (states, deed.keeper)
         Some kept => [kept.key]
-        None => []
+        None => filterList (one.homes, \k => same (k.keeper, deed.keeper))
 
-    overKeys (states, one : Element) = foldList (one.deeds, [], \(all, deed) => listConcat all (overKey (states, deed)))
+    overKeys (states, one) = foldList (one.deeds, [], \(all, deed) => listConcat all (overKey (states, one, deed)))
 
     // The states that open while the pointer rests on something.
     beckoningIn (above, one) =
@@ -446,13 +446,11 @@ module Living
             None => []
         listConcat (listConcat inside own) aroundHere
 
-    overVal (states, key, deed : Deed) = if deed.way != Over => [] else match nearest (states, deed.keeper)
-        Some kept => if same (kept.key, key) => [deed.value] else []
-        None => []
+    overVal (states, one, key, deed) = if deed.way != Over => [] else if hasKey (overKey (states, one, deed), key) => [deed.value] else []
 
     hoveredValue (over, above, one, key) =
         states = around ([], one, above)
-        mine = if listContains over one.number => foldList (one.deeds, [], \(all, deed) => listConcat all (overVal (states, key, deed))) else []
+        mine = if listContains over one.number => foldList (one.deeds, [], \(all, deed) => listConcat all (overVal (states, one, key, deed))) else []
         if !isEmpty mine => mine else foldList (one.kids, [], \(found, kid) => if !isEmpty found => found else hoveredValue (over, states, kid, key))
 
     (** `memory` while the pointer rests on the elements `over` of `one`: what opens under it is open, and shuts once it leaves.

@@ -58,6 +58,9 @@ module GalleryDriver
         tile = canvasOf (d, label)
         Drive::pointer (aimed (d, tile), one.accessLeft + one.accessWidth / 2.0, one.accessTop + one.accessHeight / 2.0, false)
 
+    (** Moves pointer to `(x, y)` on canvas `tile` without pressing. *)
+    export moveTo (d, tile, x, y) = Drive::pointer (aimed (d, tile), x, y, false)
+
     (** Clicks at `(x, y)` on canvas `tile`. *)
     export clickAt (d, tile, x, y) =
         down = Drive::pointer (aimed (d, tile), x, y, true)
@@ -115,3 +118,12 @@ module GalleryDriver
 
     (** Named boolean assertion with descriptive failure tag. *)
     export expectBool (tag, got, want) = expect ("${tag}: ${got}", "${tag}: ${want}")
+
+    (** Asserts whether control `label` is currently offered in the accessibility tree. *)
+    export expectOffered (d, tag, label, want) = expectBool (tag, offered (d, label), want)
+
+    (** Asserts whether control `label` has `accessSelected == want`. *)
+    export expectSelected (d, tag, label, want) = expectBool (tag, (at (d, label)).accessSelected, want)
+
+    (** Asserts whether example `demo`'s rendered words contain `word`. *)
+    export expectWords (d, tag, demo, word, want) = expectBool (tag, contains (wordsOf (d, demo), word), want)

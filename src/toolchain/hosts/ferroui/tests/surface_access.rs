@@ -18,7 +18,6 @@ extern "C" {
     fn ferro_headless_key(window: FerroHandle, action: i32, key: i64, physical: i64, modifiers: i64, device: i64) -> FerroStatus;
     fn ferro_headless_pointer(window: FerroHandle, action: i32, x: f64, y: f64, button: i64, modifiers: i64) -> FerroStatus;
     fn ferro_headless_text(window: FerroHandle, text: *const std::ffi::c_char, length: i64) -> FerroStatus;
-    fn ferro_get_bool_or(object: FerroHandle, property: i64, fallback: bool) -> bool;
 }
 
 /// FerroUI's `Key` values.
@@ -98,10 +97,7 @@ fn click(window: FerroHandle, host: &std::rc::Rc<Host>, x: f64, y: f64) -> Vec<T
 }
 
 fn focused(handles: &[FerroHandle]) -> Option<String> {
-    let found = handles.iter().find(|handle| {
-        // SAFETY: a live control of this UI thread.
-        unsafe { ferro_get_bool_or(**handle, cabi::prop_id("IsFocused"), false) }
-    })?;
+    let found = handles.iter().find(|handle| cabi::get_bool(**handle, "IsFocused", false))?;
     Some(cabi::get_str(*found, "AutomationProperties.Name"))
 }
 
@@ -222,6 +218,35 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         assert_eq!(asked(automation::<2>, 2, peer::SELECT, 0.0), clicked(60.0, 50.0));
         let whole = described(5.5, true).access[1].along(10.0).expect("the slider has a range");
         assert_eq!(pressed(&asked(automation::<1>, 1, peer::SET_RANGE_VALUE, 10.0)), Some((whole.0, whole.1, true)));
+
+        // Inserting controls before a focused button keeps focus on that button (#109), and updating a field's
+        // value suffix keeps focus on that field (#97).
+        let toggle_scene = |expanded: bool, field_label: &str| {
+            let mut items = vec![control(Role::Button, field_label, 0.0, 0.0)];
+            if expanded {
+                items.push(control(Role::Button, "Radius X 2", 20.0, 0.0));
+                items.push(control(Role::Button, "Radius Y 2", 40.0, 0.0));
+            }
+            items.push(control(Role::Button, "Toggle corner radius settings", 60.0, 0.0));
+            Scene { access: items, ..described(5.5, true) }
+        };
+        adopt(&host, toggle_scene(false, "API Key"));
+        headless_layout_window(window, 808.0, 200.0).expect("lay toggle scene out");
+        let _ = click(window, &host, 120.0, 140.0);
+        let toggle_handles = collect_handles(window);
+        assert_eq!(focused(&toggle_handles).as_deref(), Some("Toggle corner radius settings"));
+        release_all(toggle_handles);
+        adopt(&host, toggle_scene(true, "API Key"));
+        headless_layout_window(window, 808.0, 200.0).expect("lay expanded scene out");
+        let expanded_handles = collect_handles(window);
+        assert_eq!(focused(&expanded_handles).as_deref(), Some("Toggle corner radius settings"), "focus survives sibling insertion");
+        assert_eq!(strike(window, &host, SPACE), clicked(60.0, 70.0), "Space still activates the focused toggle");
+        release_all(expanded_handles);
+        let _ = click(window, &host, 120.0, 20.0);
+        adopt(&host, toggle_scene(true, "API Key, Ada, É!"));
+        let typed_handles = collect_handles(window);
+        assert_eq!(focused(&typed_handles).as_deref(), Some("API Key, Ada, É!"), "focus survives value suffix update");
+        release_all(typed_handles);
 
         // A frame whose scenes name no control is one Tab stop per scene, which hears Tab and lets it go on.
         adopt(&host, Scene { access: vec![], ..described(5.5, true) });

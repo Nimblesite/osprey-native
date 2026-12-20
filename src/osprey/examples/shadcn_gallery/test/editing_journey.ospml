@@ -15,7 +15,10 @@ module EditingJourney
         expect (GalleryDriver::offered (d4, "API Key, Hi Ada,"), true)
         d5 = GalleryDriver::write (GalleryDriver::key (d4, "end"), "OK")
         expect (GalleryDriver::offered (d5, "API Key, Hi Ada, OK"), true)
-        d6 = GalleryDriver::write (GalleryDriver::tap (d5, "Email, disabled"), "no")
+        // Typing Space mid-string (which FerroUI also delivers as a synthetic button click) keeps caret in place.
+        dMid = GalleryDriver::write (GalleryDriver::tap (GalleryDriver::key (d5, "left"), "API Key, Hi Ada, OK"), " ")
+        expect (GalleryDriver::offered (dMid, "API Key, Hi Ada, O K"), true)
+        d6 = GalleryDriver::write (GalleryDriver::tap (dMid, "Email, disabled"), "no")
         expect (GalleryDriver::offered (d6, "Email, disabled, no"), false)
 
     checkTextarea () =
@@ -39,7 +42,10 @@ module EditingJourney
         d1 = GalleryDriver::write (GalleryDriver::tap (d0, "Select a framework"), "nex")
         expect (GalleryDriver::offered (d1, "Next.js"), true)
         expect (GalleryDriver::offered (d1, "Remix"), false)
-        d2 = GalleryDriver::tap (d1, "Next.js")
+        // A synthetic click on the already-focused open combobox input (from typing Space) keeps the popup open.
+        dStill = GalleryDriver::tap (d1, "Select a framework, nex")
+        expect (GalleryDriver::offered (dStill, "Next.js"), true)
+        d2 = GalleryDriver::tap (dStill, "Next.js")
         expect (GalleryDriver::offered (d2, "Next.js"), false)
 
     (** Runs Input, Textarea, Command and Combobox typing checks. *)

@@ -324,6 +324,54 @@ test("the page session runs each call in order, carries held slices once and rou
   const reported = t.mock.method(console, "error", () => {});
   report(new Error("lost"));
   assert.deepEqual(reported.mock.calls[0]!.arguments, ["Osprey Native application:", new Error("lost")]);
+
+  // Hosting::secondary (12) and Hosting::written (13) are bridged across createWorkspaceSession (Nimblesite/osprey#801).
+  const relayed: unknown[] = [];
+  const delegated: string[] = [];
+  let extDeps: Deps | undefined;
+  shared.createWorkspaceSession = (given) => {
+    extDeps = given as Deps;
+    return {
+      start: async () => { delegated.push("start"); },
+      appearance: (dark: boolean) => { delegated.push(`appearance:${dark}`); },
+      dispose: () => { delegated.push("dispose"); },
+      message: (raw: unknown) => { relayed.push(raw); },
+    };
+  };
+  const { browserSession } = await import("../src/session.ts");
+  const session = browserSession("module" as never, { send: () => {}, draw: () => "" });
+  await session.start({} as never);
+  session.appearance(true);
+  const secondary = { type: "event", kind: 12, ordinal: 0, words: "", detail: "", x: 40, y: 20, down: false, shift: false };
+  const written = { type: "event", kind: 13, ordinal: 1, words: "Ada, É!", detail: "ime", x: 0, y: 0, down: false, shift: false };
+  session.message(secondary);
+  session.message(written);
+  for (const ignored of [
+    null,
+    { type: "event", kind: 8, ordinal: 0, words: "", detail: "", x: 0, y: 0, down: false, shift: false },
+    { type: "event", kind: 12, ordinal: -1, words: "", detail: "", x: 0, y: 0, down: false, shift: false },
+    { type: "event", kind: 12, ordinal: 0, words: 7, detail: "", x: 0, y: 0, down: false, shift: false },
+    { type: "event", kind: 12, ordinal: 0, words: "", detail: "", x: Number.NaN, y: 0, down: false, shift: false },
+    { type: "event", kind: 13, ordinal: 0, words: "a", detail: "", x: 0, y: 0, down: "no", shift: false },
+  ]) {
+    session.message(ignored);
+  }
+  assert.equal(relayed.length, 8);
+  const bridgedSecondary = relayed[0] as Record<string, unknown>;
+  const bridgedWritten = relayed[1] as Record<string, unknown>;
+  assert.equal(bridgedSecondary.kind, 0);
+  assert.equal(bridgedWritten.kind, 0);
+  await extDeps!.runtime.event(bridgedSecondary);
+  await extDeps!.runtime.event(bridgedWritten);
+  await extDeps!.runtime.event({ kind: 0, ordinal: 0, words: "tap", detail: "plain", x: 0, y: 0, down: false, shift: false });
+  const lastThree = requests.slice(-3);
+  assert.deepEqual(lastThree.map(({ kind, ordinal, words, detail, x, y }) => ({ kind, ordinal, words, detail, x, y })), [
+    { kind: 12, ordinal: 0, words: "", detail: "", x: 40, y: 20 },
+    { kind: 13, ordinal: 1, words: "Ada, É!", detail: "ime", x: 0, y: 0 },
+    { kind: 0, ordinal: 0, words: "tap", detail: "plain", x: 0, y: 0 },
+  ]);
+  session.dispose();
+  assert.deepEqual(delegated, ["start", "appearance:true", "dispose"]);
 });
 
 test("the entry loads the bridge before the webview client", async () => {

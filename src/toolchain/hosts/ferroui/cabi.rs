@@ -123,6 +123,7 @@ extern "C" {
 
     fn ferro_get_cstr_or(object: FerroHandle, property: i64, fallback: *const c_char) -> *const c_char;
     fn ferro_get_i64_or(object: FerroHandle, property: i64, fallback: i64) -> i64;
+    fn ferro_get_bool_or(object: FerroHandle, property: i64, fallback: bool) -> bool;
     fn ferro_get_handle(object: FerroHandle, property: i64, result: *mut FerroHandle) -> FerroStatus;
 
     #[cfg(test)]
@@ -520,6 +521,11 @@ pub fn get_str(object: FerroHandle, prop: &str) -> String {
 pub fn get_i64(object: FerroHandle, prop: &str, fallback: i64) -> i64 {
     // SAFETY: reads an integer property with fallback on the UI thread.
     unsafe { ferro_get_i64_or(object, prop_id(prop), fallback) }
+}
+
+pub fn get_bool(object: FerroHandle, prop: &str, fallback: bool) -> bool {
+    // SAFETY: reads a boolean property with fallback on the UI thread.
+    unsafe { ferro_get_bool_or(object, prop_id(prop), fallback) }
 }
 
 /// `FerroValue`: the kind, a reserved word, then 32 bytes of data whose first word holds a colour.

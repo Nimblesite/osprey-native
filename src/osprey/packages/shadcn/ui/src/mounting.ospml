@@ -184,6 +184,10 @@ module Mounting
         Some it => if Editing::isEditable it => touch(focused = control, caret = length (Editing::current (memory, it))) else if it.role == SliderRole => touch(focused = control, caret = 0) else touch(focused = nobody, caret = 0)
         None => touch(focused = nobody, caret = 0)
 
+    stillEditing (one : Mounted, control) = control >= 0 && control == one.touch.focused && match Living::numberedAt (one.memory, one.root, control)
+        Some it => Editing::isEditable it
+        None => false
+
     pointerStep (one, window, x, y, wasDown, down, over) =
         rawHere = numberAt (one, x, y)
         here = if rawHere >= 0 => rawHere else Sliding::labelTarget (one, over)
@@ -191,9 +195,10 @@ module Mounting
         base = touch(over = over, held = if !down => nobody else if wasDown => touch.held else here, point = tracked (one, x, y))
         letGo = wasDown && !down
         control = if letGo && here == touch.held => here else nobody
-        pressed = if letGo => clearIfPicked (one, control, released (one, control, !covered (one, x, y))) else one.memory
+        keeping = letGo && stillEditing (one, control)
+        pressed = if !letGo => one.memory else if keeping && hasOpen (one, one.memory) => one.memory else clearIfPicked (one, control, released (one, control, !covered (one, x, y)))
         memory = if !down && !wasDown => Living::hovered (pressed, one.root, over) else pressed
-        next = if letGo => (if control < 0 && touch.focused >= 0 && touch.held == touch.focused => base else focusOn (one, memory, control, base)) else base
+        next = if !letGo => base else if keeping || (control < 0 && touch.focused >= 0 && touch.held == touch.focused) => base else focusOn (one, memory, control, base)
         aim = if hasOpen (one, memory) => one.aim else None
         told = one(touch = next, memory = memory, aim = aim)
         if structuralEquals (memory, one.memory) => told else settled (told, window)

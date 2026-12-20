@@ -767,6 +767,89 @@ test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected v
   }
 });
 
+test("FerroUI WASM handles right-click context menus, ?example= collapsible keyboard toggle, and Unicode text editing (#97, #109)", async ({ page }) => {
+  const site = gallerySite();
+  if (!site) return;
+  const gallery = galleryOf(page);
+
+  // #109: ?example=collapsible-settings opens and closes by pointer, Enter and Space without losing focus.
+  await page.goto(new URL("shadcn/components/?example=collapsible-settings", site).href);
+  const toggle = exactButton(gallery, "Toggle corner radius settings");
+  const rx2 = exactButton(gallery, "Radius X 2");
+  const ry2 = exactButton(gallery, "Radius Y 2");
+  await expect(toggle).toBeVisible();
+  await expect(rx2).toHaveCount(0);
+  await clickCenter(page, await toggle.boundingBox());
+  await expect(rx2).toBeVisible();
+  await expect(ry2).toBeVisible();
+  await clickCenter(page, await toggle.boundingBox());
+  await expect(rx2).toHaveCount(0);
+  const application = gallery.getByRole("application");
+  await application.focus();
+  const toggleId = await toggle.getAttribute("id");
+  for (let i = 0; i < 8; i += 1) {
+    if (await application.getAttribute("aria-activedescendant") === toggleId) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(application).toHaveAttribute("aria-activedescendant", toggleId);
+  await page.keyboard.press("Enter");
+  await expect(rx2).toBeVisible();
+  await expect(ry2).toBeVisible();
+  await expect(application).toHaveAttribute("aria-activedescendant", await toggle.getAttribute("id"));
+  await page.keyboard.press("Space");
+  await expect(rx2).toHaveCount(0);
+  await expect(ry2).toHaveCount(0);
+
+  // Context Menu: left click leaves closed; right click opens menu; Escape dismisses.
+  await page.goto(new URL("shadcn/components/?example=context-menu-demo", site).href);
+  const ctxTrigger = exactButton(gallery, "Right click here");
+  const backItem = gallery.getByLabel("Back⌘[", { exact: true });
+  await expect(ctxTrigger).toBeVisible();
+  const ctxBox = await ctxTrigger.boundingBox();
+  await clickCenter(page, ctxBox);
+  await expect(backItem).toHaveCount(0);
+  await page.mouse.click(ctxBox.x + ctxBox.width / 2, ctxBox.y + ctxBox.height / 2, { button: "right" });
+  await expect(backItem).toBeVisible();
+  await expect(gallery.getByLabel("Show Bookmarks", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(backItem).toHaveCount(0);
+
+  // #97: typing "Ada, É!" and deleting with Backspace works in Input, Textarea and Combobox.
+  const typeWithAccent = async (text) => {
+    for (const ch of text) {
+      if (ch.charCodeAt(0) < 128) {
+        await page.keyboard.type(ch);
+      } else {
+        await page.evaluate((key) => {
+          const target = document.activeElement ?? document.body;
+          target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+          target.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
+        }, ch);
+      }
+    }
+  };
+  for (const [slug, fieldLabel] of [["input", "API Key"], ["textarea", "Type your message here."]]) {
+    await page.goto(new URL(`shadcn/components/base/${slug}/`, site).href);
+    const field = gallery.getByRole("button", { name: fieldLabel, exact: true }).first();
+    await expect(field).toBeVisible();
+    await field.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await clickCenter(page, await field.boundingBox());
+    await typeWithAccent("Ada, É!");
+    await expect(gallery.getByRole("button", { name: `${fieldLabel}, Ada, É!`, exact: true }).first()).toBeVisible();
+    await page.keyboard.press("Backspace");
+    await expect(gallery.getByRole("button", { name: `${fieldLabel}, Ada, É`, exact: true }).first()).toBeVisible();
+  }
+  await page.goto(new URL("shadcn/components/base/combobox/", site).href);
+  const combo = exactButton(gallery, "Select a framework");
+  await expect(combo).toBeVisible();
+  await combo.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await clickCenter(page, await combo.boundingBox());
+  await page.keyboard.type("nex");
+  await expect(gallery.getByLabel("Next.js", { exact: true }).first()).toBeVisible();
+  await expect(gallery.getByLabel("Remix", { exact: true })).toHaveCount(0);
+  await assertNoDiagnostics(page);
+});
+
 test("Tab enters and leaves the FerroUI canvas in both directions [UI-MACHINE-A11Y]", async ({ page }, testInfo) => {
   if (!process.env.SHADCN_GALLERY_BUNDLE) return;
   await open(page, "/shadcn/components/base/accordion/");

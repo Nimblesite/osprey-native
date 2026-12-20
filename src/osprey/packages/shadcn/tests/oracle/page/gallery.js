@@ -72,21 +72,7 @@
   const views = (darks, narrow) => window.oracle.list().flatMap((s, scene) => (s.component !== component ? [] : (narrow && s.narrow ? [1024, 375] : [1024]).flatMap(width => darks.flatMap(dark => s.apps.flatMap(app => s.hosts.map(host => ({ scene, app, host, dark, width, props: s.props, states: [...host.split(","), ...app].filter(Boolean).join(",") })))))))
   const heard = new Map()
   addEventListener("message", e => heard.get(e.data.id)?.(e.data))
-  async function askAll(items, concurrency = 6) {
-    const out = new Array(items.length)
-    let next = 0
-    const worker = async () => {
-      while (next < items.length) {
-        const id = next++
-        const cell = frame({ ...items[id], id }, { x: 0, y: 0, width: 1, height: 1 })
-        out[id] = await new Promise(done => { heard.set(id, done); document.body.appendChild(cell) })
-        heard.delete(id)
-        cell.remove()
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker))
-    return out
-  }
+  const ask = (v, id) => new Promise(done => { heard.set(id, done); document.body.appendChild(frame({ ...v, id }, { x: 0, y: 0, width: 1, height: 1 })) })
 
   function laidOut(cells) {
     document.body.replaceChildren()
@@ -105,11 +91,10 @@
 
   // The list the driver reads: each view with where it draws, its requests, and how tall the page is.
   async function listed() {
-    const all = views([dark], false)
-    const answers = await askAll(all)
     const found = []
-    for (const [id, v] of all.entries()) {
-      const answer = answers[id]
+    for (const [id, v] of views([dark], false).entries()) {
+      const answer = await ask(v, id)
+      document.body.replaceChildren()
       if (!answer.skip) found.push({ ...v, title: title(v), clip: answer.clip, requests: answer.requests })
     }
     const boxes = laidOut(found.map(v => [v, v.clip]))
@@ -120,10 +105,11 @@
 
   // Each view of the listing drawn from Osprey and read back, with every field that differs from shadcn.
   async function audited() {
-    const answers = await askAll(window.data.views)
     const out = []
     for (const [id, v] of window.data.views.entries()) {
-      out.push(...answers[id].audit.map(line => `A\t${v.title}\t${line}`))
+      const answer = await ask(v, id)
+      document.body.replaceChildren()
+      out.push(...answer.audit.map(line => `A\t${v.title}\t${line}`))
     }
     document.body.replaceChildren(Object.assign(document.createElement("pre"), { id: "out", textContent: out.join("\n") }))
   }
@@ -155,8 +141,9 @@
   // One line per distinct style of a part and its props: every case that resolves to it, then the style.
   async function measuring() {
     const styles = new Map()
-    const answers = await askAll(views([false, true], true))
-    for (const answer of answers) {
+    for (const [id, v] of views([false, true], true).entries()) {
+      const answer = await ask(v, id)
+      document.body.replaceChildren()
       for (const [part, props, at, style] of answer.rows ?? []) {
         const key = [component, part, props, style].join("\t")
         styles.set(key, [...new Set([...(styles.get(key) ?? []), at])])

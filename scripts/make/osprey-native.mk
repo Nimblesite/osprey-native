@@ -15,7 +15,9 @@ osprey-lints:
 	  grep -qx 'unexampled-export = "deny"' $$m || { echo "$$m: a package must deny unexampled-export [DOC-EXPORT-EXAMPLE-REQUIRED]"; exit 1; }; done
 	jobs=$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4); \
 	shard="$${LINT_SHARD:-1/1}"; idx="$${shard%/*}"; total="$${shard#*/}"; \
-	git -C .split ls-files '*osprey.toml' | while IFS= read -r m; do d=$$(dirname "$$m"); printf '%d\t%s\n' "$$(du -sk "$$d" | cut -f1)" "$$d"; done \
+	git -C .split ls-files '*osprey.toml' | while IFS= read -r m; do d=$$(dirname "$$m"); \
+	  sz=$$(find "$$d" -maxdepth 3 \( -name '*.osp' -o -name '*.ospml' \) -exec cat {} + 2>/dev/null | wc -c | tr -d ' '); \
+	  printf '%d\t%s\n' "$${sz:-0}" "$$d"; done \
 	  | sort -rn | cut -f2- | awk -v i="$$idx" -v n="$$total" '(NR - 1) % n == (i - 1)' \
 	  | xargs -P "$$jobs" -I {} $(BIN) {} --check --analyse --warnings-as-errors
 
@@ -176,7 +178,7 @@ define swift-lcov
 endef
 
 # The suites that need another application linked than Tally: <name>:<app folder>:<the suites' class prefix>.
-SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayoutTests workbench-extra:src/osprey/packages/workbench/app:WorkbenchLayoutExtraTests painting:src/osprey/examples/gpui/painting:LinkedPainting
+SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
 
 ## swift-host-tally: The SwiftUI host in Swift 6 mode linked to Tally, with line coverage to
 ##                   $(NATIVE_COVERAGE_DIR)/swift.lcov, then its launcher's packaging test. macOS only.

@@ -69,7 +69,10 @@ jobs:
               [ -e "$d/$rel" ] && realpath --relative-to=. "$d/$rel" >> /tmp/all-manifest-dirs.txt || true
             done
             grep -qx '\[project\]' "$m" || continue
-            printf '%d\t%s\n' "$(du -sk "$d" | cut -f1)" "$d"
+            sz=$(find "$d" -maxdepth 3 \( -name '*.osp' -o -name '*.ospml' \) -exec cat {} + 2>/dev/null | wc -c | tr -d ' ')
+            # Weight projects that import shadcn/ui or shadcn_gallery so heavy test suites spread across shards.
+            grep -q 'shadcn' "$m" && sz=$((sz + 2000000))
+            printf '%d\t%s\n' "${sz:-0}" "$d"
           done | sort -rn | cut -f2- > /tmp/all-projects.txt
           awk -v i="$idx" -v n="$total" '{ kind = ((NR - 1) % n == (i - 1)) ? "K" : "D"; printf "%06d\t%s\t%s\n", length($0), kind, $0 }' /tmp/all-projects.txt \
             | sort > /tmp/plan-projects.txt
@@ -308,36 +311,29 @@ jobs:
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
 
   canary:
-    name: "Canary (${{ matrix.os }})"
+    name: Canary (ubuntu-latest)
     needs: [build, lint]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - *checkout
       - *workspace
       - *compiler
       - name: Canary (the @osprey/native suite), with line coverage
-        run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/canary-${{ matrix.os }}.json
+        run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/canary-ubuntu-latest.json
       # Flock's and Painting's suites [UI-MACHINE-TEST]: the GPUI part of the suites ospreylang's CI ran.
       - name: GPUI suites (Flock, Painting and its comparison script), with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk gpui-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk gpui-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-ubuntu-latest
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: runner.os == 'Linux'
         with:
           node-version: "24"
       - name: Web host suites, with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk web-host NATIVE_COVERAGE_DIR=target/coverage/canary-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk web-host NATIVE_COVERAGE_DIR=target/coverage/canary-ubuntu-latest
       - name: libshadcn C ABI library, 20,000-call flat memory check, identical cross-target headers and cleanroom C guide example
         run: make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-canary-${{ matrix.os }}
+          name: coverage-canary-ubuntu-latest
           path: target/coverage/
           if-no-files-found: error
 
@@ -407,9 +403,9 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
-  # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content and guide output.
+  # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content, guide output and Lean 4 design proofs.
   design-suites:
-    name: design and shadcn core suites
+    name: design, shadcn core & Lean proofs (ubuntu-latest)
     needs: [build, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -417,8 +413,20 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
+      - name: Cache Lean toolchains (elan)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: Linux-elan-${{ hashFiles('src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
+          restore-keys: Linux-elan-
       - name: gallery content, design doctests, design/shadcn/C ABI suites (gc + arc) and guide, with line coverage
         run: make -f scripts/make/osprey-native.mk design-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/design
+      - name: Lean 4 formal proofs for @osprey/design, gallery tiling and @osprey/shadcn UI
+        run: |
+          if [ ! -x "$HOME/.elan/bin/elan" ]; then
+            curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          fi
+          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-design
@@ -445,13 +453,9 @@ jobs:
         run: make -f scripts/make/osprey-native.mk shadcn-doctests OSPREY_PREBUILT=1
 
   gpui-unit:
-    name: "GPUI unit suites (${{ matrix.os }})"
+    name: GPUI unit suites & launcher (ubuntu-latest)
     needs: [build, lint]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - *checkout
@@ -479,11 +483,10 @@ jobs:
           key: ${{ runner.os }}-gpui-unit-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/kit/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: ${{ runner.os }}-gpui-unit-
       - name: GPUI host, strict clippy, then its suites with line coverage
-        run: make -f scripts/make/osprey-native.mk gpui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk gpui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-ubuntu-latest
       # The launcher a developer installs [NATIVE-KIT-CLI]: its journey fetches, builds and serves from kits packed in the test.
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
+        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-ubuntu-latest
       - name: Trim GPUI unit and launcher cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
         run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target src/toolchain/hosts/kit/target
@@ -497,7 +500,7 @@ jobs:
           key: ${{ steps.gpui-unit-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-gpui-unit-${{ matrix.os }}
+          name: coverage-gpui-unit-ubuntu-latest
           path: target/coverage/
           if-no-files-found: error
 
@@ -526,6 +529,19 @@ jobs:
       - name: ospreylang's @osprey/ferroui suite (633/633 C11 ABI, headless & golden)
         if: runner.os != 'Windows'
         run: make -f scripts/make/osprey-native.mk ferroui-raw-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+      - name: Cache Lean toolchains (elan)
+        if: runner.os == 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: macOS-elan-${{ hashFiles('src/toolchain/hosts/ferroui/tests/proofs/lean-toolchain', 'src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
+          restore-keys: macOS-elan-
+      - name: FerroUI Lean/Z3 tag proofs and real headless and windowed C ABI journeys
+        if: runner.os == 'macOS'
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 command -v z3 >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install z3
+          HOMEBREW_NO_AUTO_UPDATE=1 command -v elan >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install elan-init
+          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -555,40 +571,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-ferroui-${{ matrix.os }}
-          path: target/coverage/
-          if-no-files-found: error
-
-  # Lean 4 + Z3 tag proofs and C ABI journeys run in parallel with FerroUI host suites.
-  ferroui-capi-proofs:
-    name: FerroUI C ABI & Lean proofs (macos-latest)
-    needs: [build, lint, ferroui-capi-build]
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - *checkout
-      - *workspace
-      - *compiler
-      - name: Restore the verified FerroUI C library and header
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/osprey/ferroui-capi
-          key: *ferroui-capi-key
-          fail-on-cache-miss: true
-      - name: Cache Lean toolchains (elan)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.elan
-          key: macOS-elan-${{ hashFiles('src/toolchain/hosts/ferroui/tests/proofs/lean-toolchain', 'src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
-          restore-keys: macOS-elan-
-      - name: Lean and compiled tag proofs and real headless and windowed C ABI journeys
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 command -v z3 >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install z3
-          HOMEBREW_NO_AUTO_UPDATE=1 command -v elan >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install elan-init
-          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-capi
-          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-ferroui-capi
           path: target/coverage/
           if-no-files-found: error
 
@@ -653,21 +635,8 @@ jobs:
           if-no-files-found: ignore
 
   swift-host:
-    name: "SwiftUI host (${{ matrix.suite }})"
+    name: SwiftUI host (macos-latest)
     needs: [build, lint]
-    strategy:
-      fail-fast: false
-      matrix:
-        # Workbench's memory soak runs beside its extra tests, Tally and Painting [CI-SPEED-SWIFT-SOAK].
-        include:
-          - suite: tally
-            goals: swift-host-tally
-          - suite: painting
-            goals: swift-host-linked-painting
-          - suite: workbench
-            goals: swift-host-linked-workbench
-          - suite: workbench-extra
-            goals: swift-host-linked-workbench-extra
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -681,12 +650,13 @@ jobs:
           path: |
             src/toolchain/hosts/swift/.build
             src/toolchain/hosts/swift/.build-workbench
-            src/toolchain/hosts/swift/.build-workbench-extra
             src/toolchain/hosts/swift/.build-painting
-          key: macOS-swift-${{ matrix.suite }}-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
-          restore-keys: macOS-swift-${{ matrix.suite }}-
-      - name: SwiftUI host suites (${{ matrix.suite }}), with line coverage
-        run: make -f scripts/make/osprey-native.mk ${{ matrix.goals }} OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift-${{ matrix.suite }}
+          key: macOS-swift-all-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
+          restore-keys: |
+            macOS-swift-all-
+            macOS-swift-tally-
+      - name: SwiftUI host suites (tally, painting, workbench), with line coverage
+        run: make -f scripts/make/osprey-native.mk swift-host-tally swift-host-linked-painting swift-host-linked-workbench OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift
       - name: Save SwiftUI build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -694,12 +664,11 @@ jobs:
           path: |
             src/toolchain/hosts/swift/.build
             src/toolchain/hosts/swift/.build-workbench
-            src/toolchain/hosts/swift/.build-workbench-extra
             src/toolchain/hosts/swift/.build-painting
           key: ${{ steps.swift-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-swift-${{ matrix.suite }}
+          name: coverage-swift
           path: target/coverage/
           if-no-files-found: error
 
@@ -818,6 +787,12 @@ jobs:
         run: bash scripts/mobile/test-macos.sh
         env:
           OSPREY_BIN: ${{ github.workspace }}/target/release/osprey
+      - name: Canary, libshadcn C ABI and GPUI unit suites on macOS, with line coverage
+        if: runner.os == 'macOS'
+        run: |
+          make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-macos-latest/canary-macos-latest.json
+          make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
+          make -f scripts/make/osprey-native.mk gpui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/gpui-macos-latest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-gpui-${{ matrix.os }}
@@ -1115,7 +1090,7 @@ jobs:
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [canary, app-suites, website-test, shadcn-suites, design-suites, gpui-unit, ferroui-host, ferroui-capi-proofs, swift-host, android-host, gpui, winui-windows]
+    needs: [canary, app-suites, website-test, shadcn-suites, design-suites, gpui-unit, ferroui-host, swift-host, android-host, gpui, winui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1142,7 +1117,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-capi-proofs, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
+    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       # [CI-PHASES] budget: 15-20 minutes. Over 20 is a mandatory ci-speed investigation (release skill).
@@ -1173,7 +1148,6 @@ jobs:
           test "${{ needs.shadcn-doctests.result }}" = success && \
           test "${{ needs.gpui-unit.result }}" = success && \
           test "${{ needs.ferroui-host.result }}" = success && \
-          test "${{ needs.ferroui-capi-proofs.result }}" = success && \
           test "${{ needs.ferroui-windows.result }}" = success && \
           test "${{ needs.ferroui-studio.result }}" = success && \
           test "${{ needs.swift-host.result }}" = success && \

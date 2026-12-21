@@ -1,0 +1,131 @@
+// Thin typed adapter for Helios Microgrid Dispatch ([UI-MARKUP], [UI-STORE], [NATIVE-SHM-EVENT]).
+// Zero hardcoded UI layout or colours live here: every view tree and theme comes from `.screen` + DTCG JSON.
+namespace microgrid
+
+import ui::Keyed
+import ui::Lists
+import ui::Requests
+import ui::Runtime
+import ui::Messages
+import ui::Inputs
+
+(** The application every Osprey Native host runs. *)
+module App
+    (** Default startup store before launch context supplies CLI arguments. *)
+    export start () =
+        grid = Simulation::start ()
+        dir = Catalog::resolveDir ""
+        Store(grid = grid, markup = MarkupEngine::loadInitial (dir, "", "", grid), dark = false)
+
+    initial context =
+        grid = Simulation::start ()
+        dir = Catalog::resolveDir (Lists::after (context.arguments, "--dir", ""))
+        customScreen = Lists::after (context.arguments, "--screen", "")
+        customTokens = Lists::after (context.arguments, "--tokens", "")
+        ms = MarkupEngine::loadInitial (dir, customScreen, customTokens, grid)
+        Runtime::step (Store(grid = grid, markup = ms, dark = context.hostDark))
+
+    withGrid (store, nextGrid) =
+        nextPhase = Simulation::opsPhase nextGrid
+        nextMarkup = store.markup(opsPhase = nextPhase)
+        nextStore = store(grid = nextGrid, markup = nextMarkup)
+        Runtime::asking (nextStore, [Requests::ask ("clock", ui::Animate(animated = nextGrid.running))])
+
+    withMarkup (store, nextMarkup) = Runtime::step (store(markup = nextMarkup))
+
+    runCommand (store, name) =
+        m = store.markup
+        match name
+            "dispatchUp" => withGrid (store, Simulation::adjustSelected (store.grid, 25.0))
+            "dispatchDown" => withGrid (store, Simulation::adjustSelected (store.grid, 0.0 - 25.0))
+            "autoBalance" => withGrid (store, Simulation::autoBalance store.grid)
+            "stepQuarter" => withGrid (store, Simulation::stepMinutes (store.grid, 15))
+            "toggleRun" => withGrid (store, Simulation::toggleRunning store.grid)
+            "ackAlarm" => withGrid (store, Simulation::ackAlarm store.grid)
+            "applyMarkup" => withMarkup (store, MarkupEngine::swap (m, "custom", m.styleKey, m.draftScreen, m.tokenSource, store.grid))
+            "applyStyles" => withMarkup (store, MarkupEngine::swap (m, m.layoutKey, "custom", m.screenSource, m.draftTokens, store.grid))
+            "lensTight" => withMarkup (store, MarkupEngine::applyLens (m, "gap", "@space.s", store.grid))
+            "lensAiry" => withMarkup (store, MarkupEngine::applyLens (m, "gap", "@space.l", store.grid))
+            "lensSharp" => withMarkup (store, MarkupEngine::applyLens (m, "radius", "@radius.s", store.grid))
+            "lensSoft" => withMarkup (store, MarkupEngine::applyLens (m, "radius", "@radius.l", store.grid))
+            "reloadDisk" => withMarkup (store, MarkupEngine::swap (m, m.layoutKey, m.styleKey, Catalog::loadScreen (m.baseDir, m.layoutKey), Catalog::loadStyle (m.baseDir, m.styleKey), store.grid))
+            _ => Runtime::step store
+
+    tapped (store, act) = match act
+        Command name _ => runCommand (store, name)
+        _ => Runtime::step store
+
+    runPick (store, name, value) =
+        m = store.markup
+        match name
+            "selectLayout" => withMarkup (store, MarkupEngine::swap (m, value, m.styleKey, Catalog::loadScreen (m.baseDir, value), m.tokenSource, store.grid))
+            "selectStyle" => withMarkup (store, MarkupEngine::swap (m, m.layoutKey, value, m.screenSource, Catalog::loadStyle (m.baseDir, value), store.grid))
+            "selectScenario" => withGrid (store, Simulation::applyScenario (store.grid, Simulation::scenarioFromKey value))
+            "selectAsset" => withGrid (store, Simulation::selectAsset (store.grid, value))
+            _ => Runtime::step store
+
+    runEdit (store, name, text) =
+        m = store.markup
+        match name
+            "editScreen" => withMarkup (store, m(draftScreen = text))
+            "editTokens" => withMarkup (store, m(draftTokens = text))
+            _ => Runtime::step store
+
+    texted (store, act, value) = match act
+        Pick name => runPick (store, name, value)
+        Edit name => runEdit (store, name, value)
+        _ => Runtime::step store
+
+    switched (store, act, on) = match act
+        Switch name => match name
+            "toggleOnline" => withGrid (store, Simulation::setSelectedOnline (store.grid, on))
+            "toggleIsland" => withGrid (store, Simulation::setIslandMode (store.grid, on))
+            "toggleShed" => withGrid (store, Simulation::setShedNonCritical (store.grid, on))
+            "toggleInspector" => withMarkup (store, store.markup(inspectOpen = on))
+            _ => Runtime::step store
+        _ => Runtime::step store
+
+    touched (store, sceneId, x, y, down) = if
+        down && sceneId == "substation" => withGrid (store, Simulation::selectAsset (store.grid, GridScenes::hitAsset (store.grid, x, y)))
+        else => Runtime::step store
+
+    controlled (store, act, input) = match act
+        SceneTouch id => Inputs::route (input, \(_, _) => Runtime::step store, \(x, y, down, _) => touched (store, id, x, y, down), \(_, _) => Runtime::step store, \(_, _) => Runtime::step store)
+        _ => Runtime::step store
+
+    framed (store, dt) = if
+        dt >= 0.0 && store.grid.running => withGrid (store, Simulation::stepMinutes (store.grid, 5))
+        else => Runtime::step store
+
+    (** Routes every typed event from soft-coded `.screen` controls into the domain & markup engine. *)
+    export update (_, store, message) =
+        still = Messages::ignoring (message, Runtime::step store)
+        Messages::dispatch (message, still(
+            onTap = \act => tapped (store, act),
+            onText = \(act, words) => texted (store, act, words),
+            onToggle = \(act, on) => switched (store, act, on),
+            onControl = \(act, input) => controlled (store, act, input),
+            onFrame = \dt => framed (store, dt)
+        ))
+
+    storeNow () = perform Signal<Store>.read ()
+
+    rootView () = MarkupEngine::view (storeNow ())
+
+    storeFingerprint s =
+        g = s.grid
+        m = s.markup
+        JsonString "${m.layoutKey}|${m.styleKey}|${m.packBytes}|${m.inspectOpen}|${m.lastError}|${m.screenSource}|${m.tokenSource}|${g.minuteOfDay}|${Simulation::scenarioKey g.scenario}|${g.selectedAsset}|${Simulation::fixed (Simulation::totalGen g, 1)}|${Simulation::fixed (Simulation::totalDemand g, 1)}|${Simulation::fixed (g.batterySoc, 1)}|${g.islandMode}|${g.alarmAcked}|${g.running}"
+
+    (** Re-renders the soft-coded screen root whenever simulation state, markup, or DTCG style changes. *)
+    export regions (before, store, frames, _) =
+        handle static Signal<Store>
+            read => store
+        changed = signalChanges before store storeFingerprint (signalDependencies storeNow)
+        [Keyed::region (frames, "root", changed, rootView)]
+
+    (** Live application theme derived from the active DTCG `.tokens.json` style sheet. *)
+    export theme store = MarkupEngine::toNativeTheme store.markup.activeTokens
+
+    (** Helios Microgrid Dispatch program wired into every Osprey Native host. *)
+    export program () = ui::Program(programInit = initial, programUpdate = update, programRender = regions, programTheme = theme)

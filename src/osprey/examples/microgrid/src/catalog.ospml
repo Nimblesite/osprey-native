@@ -1,0 +1,91 @@
+// Disk-first loader for Helios Microgrid `.screen` layouts and W3C DTCG 2025.10 `.tokens.json` style sheets
+// ([UI-MARKUP], [UI-MARKUP-TOKENS]). Reads directly from disk whenever present so editing any `.screen` or
+// `.tokens.json` file swaps the live application UI without recompiling Osprey code.
+namespace microgrid
+
+import ui::Ui
+
+(** Soft-coded layout and style catalog backed by files on disk with a minimal offline fallback. *)
+module Catalog
+    candidateDirs () = [
+        "src/osprey/examples/microgrid",
+        ".",
+        "..",
+        "../../../osprey/examples/microgrid",
+        "../../../../src/osprey/examples/microgrid"
+    ]
+
+    probeDir (dirs, idx) = match listGet dirs idx
+        Error _ => "src/osprey/examples/microgrid"
+        Success dir => match readFile "${dir}/screens/control_room.screen"
+            Success _ => dir
+            Error _ => probeDir (dirs, satAdd idx 1)
+
+    (** Locate the directory holding `screens/` and `styles/`, honouring `--dir` when passed. *)
+    export resolveDir preferred = if
+        preferred != "" => preferred
+        else => probeDir (candidateDirs (), 0)
+
+    (** Picker choices for the bundled `.screen` UI markup layouts. *)
+    export layoutChoices () = [
+        Ui::choice ("control_room", "Control Room"),
+        Ui::choice ("compact_bar", "Compact Dispatch"),
+        Ui::choice ("executive_brief", "Executive Board")
+    ]
+
+    (** Picker choices for the bundled W3C DTCG 2025.10 style sheets. *)
+    export styleChoices () = [
+        Ui::choice ("daylight_editorial", "Daylight Editorial"),
+        Ui::choice ("obsidian_control", "Obsidian Control"),
+        Ui::choice ("warm_blueprint", "Warm Blueprint"),
+        Ui::choice ("high_contrast", "High Contrast AAA")
+    ]
+
+    (** Picker choices for the five operating stress scenarios. *)
+    export scenarioChoices () = [
+        Ui::choice ("morning", "Morning Ramp"),
+        Ui::choice ("cloud", "Cloud Front Drop"),
+        Ui::choice ("evening", "Evening Peak Surge"),
+        Ui::choice ("fault", "Intertie Trip (N-1)"),
+        Ui::choice ("night", "Calm Overnight")
+    ]
+
+    fallbackScreen () = join [
+        "screen Fallback {",
+        "  data { freqSummary: text\n netSummary: text\n inspectOpen: bool\n layoutKey: text\n styleKey: text\n layouts: list of Choice\n styles: list of Choice }",
+        "  commands { selectLayout(key: text)\n selectStyle(key: text)\n autoBalance\n toggleInspector(on: bool) }",
+        "  states ops { initial normal }",
+        "  stack #root (direction: column, width: fill, gap: @space.m) {",
+        "    text #title (style: @type.title, tone: @tone.primary) { \"Helios Microgrid\" }",
+        "    text #freq (style: @type.headline, tone: @tone.accent) { freqSummary }",
+        "    text #net (style: @type.body, tone: @tone.secondary) { netSummary }",
+        "    button #autoBtn (label: \"Auto-Balance\") { on press -> autoBalance }",
+        "  }",
+        "}"
+    ] "\n"
+
+    fallbackTokens () = "{\"color\":{\"$type\":\"color\",\"background\":{\"$value\":\"#F4F6FA\"},\"canvas\":{\"$value\":\"#F4F6FA\"},\"surface\":{\"$value\":\"#FFFFFF\"},\"surfaceAlt\":{\"$value\":\"#E9EEF6\"},\"text\":{\"$value\":\"#0F172A\"},\"primary\":{\"$value\":\"#0F172A\"},\"secondary\":{\"$value\":\"#475569\"},\"border\":{\"$value\":\"#CBD5E1\"},\"separator\":{\"$value\":\"#CBD5E1\"},\"accent\":{\"$value\":\"#1D4ED8\"},\"good\":{\"$value\":\"#156F36\"},\"caution\":{\"$value\":\"#9A4A06\"},\"danger\":{\"$value\":\"#B91C1C\"},\"button\":{\"$value\":\"#1E293B\"},\"buttonText\":{\"$value\":\"#FFFFFF\"}},\"tone\":{\"$type\":\"tone\",\"primary\":{\"$value\":\"{color.primary}\"},\"secondary\":{\"$value\":\"{color.secondary}\"},\"accent\":{\"$value\":\"{color.accent}\"},\"good\":{\"$value\":\"{color.good}\"},\"caution\":{\"$value\":\"{color.caution}\"},\"danger\":{\"$value\":\"{color.danger}\"}},\"space\":{\"$type\":\"dimension\",\"xs\":{\"$value\":\"4px\"},\"s\":{\"$value\":\"8px\"},\"m\":{\"$value\":\"14px\"},\"l\":{\"$value\":\"20px\"}},\"radius\":{\"$type\":\"dimension\",\"s\":{\"$value\":\"6px\"},\"m\":{\"$value\":\"10px\"},\"l\":{\"$value\":\"16px\"}},\"type\":{\"$type\":\"typography\",\"title\":{\"$value\":\"20px/600\"},\"headline\":{\"$value\":\"17px/600\"},\"body\":{\"$value\":\"14px/400\"}},\"motion\":{\"$type\":\"motion\",\"snappy\":{\"$value\":\"120ms ease\"},\"settle\":{\"$value\":\"240ms ease\"}}}"
+
+    screenFileFor key = match key
+        "compact_bar" => "screens/compact_bar.screen"
+        "executive_brief" => "screens/executive_brief.screen"
+        _ => "screens/control_room.screen"
+
+    styleFileFor key = match key
+        "obsidian_control" => "styles/obsidian_control.tokens.json"
+        "warm_blueprint" => "styles/warm_blueprint.tokens.json"
+        "high_contrast" => "styles/high_contrast.tokens.json"
+        _ => "styles/daylight_editorial.tokens.json"
+
+    (** Read a named `.screen` layout from `baseDir`, falling back cleanly only when disk files are absent. *)
+    export loadScreen (baseDir, layoutKey) = match readFile "${baseDir}/${screenFileFor layoutKey}"
+        Success src => src
+        Error _ => fallbackScreen ()
+
+    (** Read a named W3C DTCG `.tokens.json` style sheet from `baseDir`. *)
+    export loadStyle (baseDir, styleKey) = match readFile "${baseDir}/${styleFileFor styleKey}"
+        Success src => src
+        Error _ => fallbackTokens ()
+
+    (** Read an explicit external file path (e.g. from `--screen <path>` or `--tokens <path>`). *)
+    export loadExternal path = readFile path

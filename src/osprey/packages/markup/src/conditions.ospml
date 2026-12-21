@@ -1,0 +1,219 @@
+// Implements [UI-MARKUP-STATES], [UI-MACHINE-WHEN] and [UI-MACHINE-VIEW]: lowers `.screen`
+// `when`/`enabled` expressions into `ConditionNode` pools, evaluates them against live inputs
+// and statechart layers, and applies closed built-in formatters (`fit`, `clock`, `percent`,
+// `short`, `fixed`, `count`).
+namespace markup
+
+(** One live named input value supplied by an application to a compiled `ScreenPack`. *)
+type BoundValue =
+    bvName : string
+    bvValue : Value
+
+(** One active statechart layer state supplied to a compiled `ScreenPack`. *)
+type LayerState =
+    lsName : string
+    lsState : string
+
+(** Result of appending a lowered `ConditionNode` into a `ScreenPack` condition pool. *)
+type LoweredCond =
+    lcConds : List<ConditionNode>
+    lcIndex : int
+
+(** Condition compiler, evaluator and closed formatter engine for `ScreenPack` ([UI-MACHINE-WHEN], [UI-MACHINE-VIEW]). *)
+module Conditions
+    pushCond (conds, node) = LoweredCond(lcConds = listAppend conds node, lcIndex = length conds)
+
+    parseLiteral raw =
+        cleaned = Cst::unquote (trim raw)
+        if
+            cleaned == "true" => Flag(payload = FlagBox(valueFlag = true))
+            cleaned == "false" => Flag(payload = FlagBox(valueFlag = false))
+            else => match parseFloat cleaned
+                Success n => Amount(payload = AmountBox(valueAmount = n))
+                Error _ => Words(payload = WordsBox(valueWords = cleaned))
+
+    stripBrackets raw =
+        s = trim raw
+        noL = if startsWith s "[" => substring s 1 (length s) ?: s else s
+        if endsWith noL "]" => substring noL 0 (satSub (length noL) 1) ?: noL else noL
+
+    parseStateList raw = filterList (mapList (split (stripBrackets raw) "," ?: [], \p => Cst::unquote (trim p)), \p => p != "")
+
+    findWord (parts, word) = ListOps::indexWhere (parts, \p => p == word)
+
+    joinSlice (parts, from, to) = join (ListOps::slice (parts, from, to)) " "
+
+    lowerCompare (conds, name, op, rhs) = pushCond (conds, Compared(payload = ComparedBox(comparedInput = name, comparedBy = op, comparedWith = rhs)))
+
+    lowerAtom (expr, conds) =
+        parts = filterList (split (trim expr) " " ?: [], \p => p != "")
+        head = listGet parts 0 ?: ""
+        op = listGet parts 1 ?: ""
+        tail = joinSlice (parts, 2, length parts)
+        if
+            length parts == 0 => LoweredCond(lcConds = conds, lcIndex = 0)
+            head == "not" =>
+                sub = lower (joinSlice (parts, 1, length parts), conds)
+                pushCond (sub.lcConds, Negated(payload = CondNotBox(negatedIndex = sub.lcIndex)))
+            op == "in" => pushCond (conds, InState(payload = InStateBox(inLayer = head, inStates = parseStateList tail)))
+            op == "is" && tail == "some" => lowerCompare (conds, head, Unequal, Words(payload = WordsBox(valueWords = "")))
+            op == "is" && tail == "none" => lowerCompare (conds, head, Equal, Words(payload = WordsBox(valueWords = "")))
+            op == "eq" || op == "==" => lowerCompare (conds, head, Equal, parseLiteral tail)
+            op == "ne" || op == "!=" => lowerCompare (conds, head, Unequal, parseLiteral tail)
+            op == "lt" || op == "<" => lowerCompare (conds, head, Below, parseLiteral tail)
+            op == "gt" || op == ">" => lowerCompare (conds, head, Above, parseLiteral tail)
+            else => lowerCompare (conds, head, Equal, Flag(payload = FlagBox(valueFlag = true)))
+
+    lowerBinary (parts, idx, isAnd, conds) =
+        left = lower (joinSlice (parts, 0, idx), conds)
+        right = lower (joinSlice (parts, satAdd idx 1, length parts), left.lcConds)
+        box = CondChildrenBox(childIndices = [left.lcIndex, right.lcIndex])
+        node = if isAnd => AllOf(payload = box) else AnyOf(payload = box)
+        pushCond (right.lcConds, node)
+
+    (** Lower a `.screen` condition expression (`when` / `enabled`) into `conds`, returning the updated pool and root index ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    res = Conditions::lower ("playback in [ready, paused]", [Always])
+    print "${res.lcIndex} ${length res.lcConds}"
+    ```
+    ```output
+    1 2
+    ```
+    *)
+    export lower (expr, conds) =
+        cleaned = trim expr
+        parts = filterList (split cleaned " " ?: [], \p => p != "")
+        orPos = findWord (parts, "or")
+        andPos = findWord (parts, "and")
+        if
+            cleaned == "" => LoweredCond(lcConds = conds, lcIndex = 0)
+            orPos > 0 => lowerBinary (parts, orPos, false, conds)
+            andPos > 0 => lowerBinary (parts, andPos, true, conds)
+            else => lowerAtom (cleaned, conds)
+
+    lookupVal (values, name) = match ListOps::find (values, \v => v.bvName == name)
+        Success v => v.bvValue
+        Error _ => Unset
+
+    lookupLayer (layers, name) = match ListOps::find (layers, \l => l.lsName == name)
+        Success l => l.lsState
+        Error _ => ""
+
+    asNumber v = match v
+        Amount b => b.valueAmount
+        _ => 0.0
+
+    asBool v = match v
+        Flag b => b.valueFlag
+        _ => false
+
+    asText v = match v
+        Words b => b.valueWords
+        Amount b => toString b.valueAmount
+        Flag b => toString b.valueFlag
+        _ => ""
+
+    evalCompare (held, op, lit) = match op
+        Equal => structuralEquals (held, lit)
+        Unequal => structuralEquals (held, lit) == false
+        Below => asNumber held < asNumber lit
+        Above => asNumber held > asNumber lit
+
+    evalNode (conds, node, values, layers, depth) = match node
+        Always => true
+        AllOf b => ListOps::all (b.childIndices, \i => evalDepth (conds, i, values, layers, satSub depth 1))
+        AnyOf b => ListOps::any (b.childIndices, \i => evalDepth (conds, i, values, layers, satSub depth 1))
+        Negated b => evalDepth (conds, b.negatedIndex, values, layers, satSub depth 1) == false
+        Fired b => asBool (lookupVal (values, b.firedName))
+        InState b => ListOps::contains (b.inStates, lookupLayer (layers, b.inLayer))
+        Compared b => evalCompare (lookupVal (values, b.comparedInput), b.comparedBy, b.comparedWith)
+
+    evalDepth (conds, idx, values, layers, depth) = if
+        depth <= 0 => false
+        else => match listGet conds idx
+            Error _ => true
+            Success node => evalNode (conds, node, values, layers, depth)
+
+    (** Evaluate `ConditionNode` at `idx` in `conds` against live `values` and `layers` ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    res = Conditions::lower ("level gt 50 and ops in [normal]", [Always])
+    vals = [BoundValue(bvName = "level", bvValue = Amount(payload = AmountBox(valueAmount = 72.0)))]
+    lays = [LayerState(lsName = "ops", lsState = "normal")]
+    print "${Conditions::eval (res.lcConds, res.lcIndex, vals, lays)}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export eval (conds, idx, values, layers) = evalDepth (conds, idx, values, layers, 32)
+
+    pad2 n = padStart (toString n) 2 "0" ?: toString n
+
+    fmtClock secs =
+        total = floatToInt (floor secs) ?: 0
+        mins = (try (intDiv total 60)) ?: 0
+        "${pad2 mins}:${pad2 (satSub total (satMul mins 60))}"
+
+    fmtShort x =
+        whole = floatToInt x ?: 0
+        if toFloat whole == x => toString whole else toString x
+
+    fmtFixed (x, digits) =
+        scale = foldList (toList (range (0, digits)), 1, \(acc, _) => satMul acc 10)
+        units = floatToInt (round (x * toFloat scale)) ?: 0
+        whole = if units < 0 => satSub 0 units else units
+        sign = if units < 0 => "-" else ""
+        quot = (try (intDiv whole scale)) ?: 0
+        rem = satSub whole (satMul quot scale)
+        frac = padStart (toString rem) digits "0" ?: ""
+        if digits <= 0 => "${sign}${toString whole}" else "${sign}${toString quot}.${frac}"
+
+    fmtFit (text, maxLen) = if
+        maxLen <= 1 || length text <= maxLen => text
+        else => "${substring text 0 (satSub maxLen 1) ?: text}…"
+
+    applyFormatter (val, fmtParts) =
+        name = listGet fmtParts 0 ?: ""
+        arg = parseInt (listGet fmtParts 1 ?: "0") ?: 0
+        match name
+            "fit" => fmtFit (asText val, arg)
+            "clock" => fmtClock (asNumber val)
+            "percent" => "${floatToInt (round (asNumber val * 100.0)) ?: 0}%"
+            "short" => fmtShort (asNumber val)
+            "fixed" => fmtFixed (asNumber val, arg)
+            "count" => match val
+                Choices b => toString (length b.valueChoices)
+                _ => "0"
+            _ => asText val
+
+    resolveRef (refName, values, layers) =
+        layerVal = lookupLayer (layers, refName)
+        if
+            layerVal != "" => Words(payload = WordsBox(valueWords = layerVal))
+            else => lookupVal (values, refName)
+
+    (** Evaluate a `.screen` text body expression (literal, field/layer reference, or closed formatter pipe) against live `values` and `layers` ([UI-MACHINE-VIEW]).
+    # Examples
+    ```osprey
+    vals = [BoundValue(bvName = "freq", bvValue = Amount(payload = AmountBox(valueAmount = 49.95)))]
+    print "${Conditions::formatText ("freq | fixed 2", vals, [])}"
+    ```
+    ```output
+    49.95
+    ```
+    *)
+    export formatText (raw, values, layers) =
+        cleaned = trim raw
+        sides = split cleaned "|" ?: [cleaned]
+        lhs = trim (listGet sides 0 ?: "")
+        rhs = trim (listGet sides 1 ?: "")
+        resolved = resolveRef (lhs, values, layers)
+        if
+            cleaned == "" => ""
+            startsWith cleaned "\"" => Cst::unquote cleaned
+            rhs != "" => applyFormatter (resolved, filterList (split rhs " " ?: [], \p => p != ""))
+            else => match resolved
+                Unset => cleaned
+                other => asText other

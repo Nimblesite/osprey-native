@@ -1,0 +1,93 @@
+namespace microgrid
+
+// Generated from typeDiagram [CONV-OSPREY].
+type UnitKind =
+    Solar
+    Wind
+    Hydro
+    Battery
+    Peaker
+    Intertie
+
+type GridAsset =
+    assetId : string
+    assetName : string
+    assetKind : UnitKind
+    capacityMw : float
+    outputMw : float
+    targetMw : float
+    costPerMwh : float
+    carbonGPerKwh : float
+    assetOnline : bool
+    controllable : bool
+
+type Feeder =
+    feederId : string
+    feederName : string
+    loadMw : float
+    critical : bool
+    shed : bool
+
+type Scenario =
+    MorningRamp
+    CloudFront
+    EveningPeak
+    IntertieFault
+    CalmNight
+
+type SamplePoint =
+    sampleHour : int
+    sampleDemand : float
+    sampleRenewable : float
+    sampleFreq : float
+
+type GridState =
+    minuteOfDay : int
+    scenario : Scenario
+    assets : List<GridAsset>
+    feeders : List<Feeder>
+    selectedAsset : string
+    batterySoc : float
+    islandMode : bool
+    alarmAcked : bool
+    running : bool
+    history : List<SamplePoint>
+    tickCount : int
+
+type MarkupState =
+    layoutKey : string
+    styleKey : string
+    screenSource : string
+    tokenSource : string
+    draftScreen : string
+    draftTokens : string
+    inspectOpen : bool
+    baseDir : string
+    statusNote : string
+    lastError : string
+    packBytes : int
+    templateCount : int
+    certified : bool
+    opsPhase : string
+    activePack : markup::ScreenPack
+    activeTokens : markup::TokenSet
+
+type Store =
+    grid : GridState
+    markup : MarkupState
+    dark : bool
+
+type Act =
+    Command
+        cmdName : string
+        cmdArg : string
+    Pick
+        cmdName : string
+    Switch
+        cmdName : string
+    Edit
+        cmdName : string
+    SceneTouch
+        sceneId : string
+    AsideResize
+    NoAct

@@ -1,0 +1,320 @@
+// Helios Microgrid Dispatch end-to-end tests ([UI-MARKUP], [UI-MARKUP-LENS], [UI-MACHINE-A11Y]):
+// drives the real app behind the typed host boundary across all 3 swappable `.screen` layouts,
+// all 4 W3C DTCG 2025.10 style sheets (independently checking WCAG 2.2 AA/AAA contrast),
+// live markup/style editing, retentive lens tweaks, adversarial invalid markup refusal,
+// substation scene picking, scenario stress physics, and canonical tdbin round-trip.
+namespace microgridtests
+
+import uitest::Drive
+import uitest::Picking
+import uitest::Views
+import microgrid::App
+import microgrid::Catalog
+import microgrid::GridMath
+import microgrid::GridScenes
+import microgrid::MarkupEngine
+import microgrid::Simulation
+
+(** Keeps the driven surface between steps. *)
+effect Bench
+    drive : uitest::Driven<microgrid::Store, microgrid::Act> => Unit
+
+mut driven = Drive::idle (App::program (), App::start ())
+
+bench work =
+    handle Bench
+        drive next => driven := next
+    ui::Views::quiet (\() => work ())
+
+step move = bench (\() =>
+    next = move driven
+    perform Bench.drive next)
+
+startedWith args = step (\_ => Drive::launched (Drive::idle (App::program (), App::start ()), "macos", args))
+started () = startedWith []
+tap label = step (\d => Drive::press (d, label))
+choose (label, key) = step (\d => Drive::choose (d, label, key))
+toggle (label, on) = choose (label, toString on)
+enter (label, text) = choose (label, text)
+pointer (x, y, down) = step (\d => Drive::pointer (d, x, y, down))
+frame dt = step (\d => Drive::frame (d, dt))
+holding () = Drive::holding driven
+shown label = Views::shows (driven.drivenSeen, label)
+tree () = driven.drivenSeen.renderedAccess
+
+assetNames = ["Solar Array", "Coastal Wind", "Alpine Hydro", "Megapack BESS", "Gas Peaker", "Regional Intertie"]
+appTitle = "Helios Microgrid"
+customTitle = "Helios Custom Swapped"
+ackLabel = "Acknowledge Alarm"
+controlLayout = "control_room"
+closeBtn = "Close Inspector"
+
+// Independent WCAG 2.2 relative luminance formula so tests never ask the app to mark its own work.
+srgbChannel n =
+    c = toFloat n / 255.0
+    if c <= 0.04045 => c / 12.92 else pow ((c + 0.055) / 1.055) 2.4
+
+hexLuminance hex =
+    r = ui::Contrast::hexByte (hex, 1)
+    g = ui::Contrast::hexByte (hex, 3)
+    b = ui::Contrast::hexByte (hex, 5)
+    0.2126 * srgbChannel r + 0.7152 * srgbChannel g + 0.0722 * srgbChannel b
+
+contrastOf (a, b) =
+    la = hexLuminance a
+    lb = hexLuminance b
+    (max la lb + 0.05) / (min la lb + 0.05)
+
+tokenHex (theme, name) = match filterList (theme.tokens, \t => t.tokenName == name)
+    [t, ..._] => t.tokenLight
+    [] => ""
+
+checkLegible (styleKey, theme, fg, bg, floor) =
+    r = contrastOf (tokenHex (theme, fg), tokenHex (theme, bg))
+    check "${styleKey}: ${fg} on ${bg} >= ${toString floor}" "true" (toString (r >= floor))
+
+test ("swapping all three .screen markup layouts reshapes the UI while preserving live grid state", \() => ui::Runtime::checked (\() =>
+    started ()
+    expect ((holding ()).markup.certified, true)
+    expect ((holding ()).markup.packBytes > 500, true)
+    expect ((holding ()).markup.templateCount >= 20, true)
+    expect (shown appTitle, true)
+    expect (shown "Substation Bus & Power Flow", true)
+    expect (shown "24-Hour Load & Renewable Telemetry", true)
+    Picking::names (assetNames, tree ())
+    // Mutate grid state before swapping layout:
+    choose ("Scenario", "evening")
+    choose ("Unit", "peaker-1")
+    tap "+25 MW"
+    tap "+15m"
+    beforeMin = (holding ()).grid.minuteOfDay
+    beforeSoc = (holding ()).grid.batterySoc
+    beforeFreq = Simulation::frequency (holding ()).grid
+    // Swap to Compact Dispatch (.screen): sidebar and schematic disappear, compact strip appears, state intact:
+    choose ("Layout", "compact_bar")
+    expect ((holding ()).markup.layoutKey, "compact_bar")
+    expect ((holding ()).markup.certified, true)
+    expect (shown "Helios Compact Dispatch", true)
+    expect (shown "24-Hour Telemetry Strip", true)
+    expect (shown "Substation Bus & Power Flow", false)
+    expect ((holding ()).grid.minuteOfDay, beforeMin)
+    expect ((holding ()).grid.selectedAsset, "peaker-1")
+    expect (abs ((holding ()).grid.batterySoc - beforeSoc) < 0.001, true)
+    expect (abs (Simulation::frequency (holding ()).grid - beforeFreq) < 0.001, true)
+    // Operate directly from the Compact Dispatch layout:
+    tap "-25 MW"
+    tap "Auto-Balance"
+    expect (abs (Simulation::frequency (holding ()).grid - 50.0) < 0.05, true)
+    // Swap to Executive Board (.screen): 4-column KPI board + side-by-side visuals:
+    choose ("Layout", "executive_brief")
+    expect ((holding ()).markup.layoutKey, "executive_brief")
+    expect (shown "Helios Executive Board", true)
+    expect (shown "BUS FREQUENCY", true)
+    expect (shown "CLEAN MIX", true)
+    expect (shown "STORAGE & RESERVE", true)
+    expect (shown "CLEARING & ALERT", true)
+    expect (shown "Live Bus Schematic", true)
+    expect ((holding ()).grid.selectedAsset, "peaker-1")
+    // Swap back to Control Room:
+    choose ("Layout", controlLayout)
+    expect (shown appTitle, true)
+    expect (shown "Unit Dispatch", true)))
+
+test ("all four W3C DTCG 2025.10 style sheets swap cleanly and pass independent WCAG 2.2 AA/AAA contrast", \() => ui::Runtime::checked (\() =>
+    started ()
+    styles = [
+        { key = "daylight_editorial", floor = 4.5, snap = 120, settle = 240, accent = "#1D4ED8" },
+        { key = "obsidian_control", floor = 4.5, snap = 90, settle = 180, accent = "#38BDF8" },
+        { key = "warm_blueprint", floor = 4.5, snap = 150, settle = 280, accent = "#9A3412" },
+        { key = "high_contrast", floor = 7.0, snap = 0, settle = 0, accent = "#FFE600" }
+    ]
+    forEachList styles (\st =>
+        choose ("Style", st.key)
+        expect ((holding ()).markup.styleKey, st.key)
+        expect ((holding ()).markup.certified, true)
+        th = App::theme (holding ())
+        check "${st.key} accent" st.accent (tokenHex (th, "accent"))
+        check "${st.key} feedback ms" (toString st.snap) (toString th.feedback)
+        check "${st.key} settle ms" (toString st.settle) (toString th.settle)
+        check "${st.key} spacing scale" "5" (toString (length th.spacing))
+        forEachList ["text", "secondary", "accent", "good", "caution", "danger"] (\fg =>
+            checkLegible (st.key, th, fg, "background", st.floor)
+            checkLegible (st.key, th, fg, "surface", st.floor))
+        checkLegible (st.key, th, "buttonText", "button", st.floor))))
+
+test ("live markup editor, retentive lens tweaks and adversarial invalid markup/style refusal", \() => ui::Runtime::checked (\() =>
+    started ()
+    toggle ("Markup", true)
+    expect ((holding ()).markup.inspectOpen, true)
+    expect (shown "Live Markup & Style Swap Inspector", true)
+    // Retentive bidirectional lens tweaks preserve comments and bindings while updating spacing & radii:
+    tap "Lens: Tight Space"
+    expect (contains (holding ()).markup.screenSource "// Helios Microgrid Dispatch", true)
+    expect (contains (holding ()).markup.screenSource "on press -> autoBalance", true)
+    expect (contains (holding ()).markup.screenSource "gap: @space.s", true)
+    tap "Lens: Airy Space"
+    expect (contains (holding ()).markup.screenSource "gap: @space.l", true)
+    tap "Lens: Sharp Radius"
+    expect (contains (holding ()).markup.screenSource "radius: @radius.s", true)
+    tap "Lens: Soft Radius"
+    expect (contains (holding ()).markup.screenSource "radius: @radius.l", true)
+    // Live edit `.screen` source using extended vocabulary (display/body, caution/danger tones, label, field, divider, spacer, leading aside, prominent button):
+    customVocab = join [
+        "screen CustomDeck {",
+        "  data { freqSummary: text\n netSummary: text\n scenarioLabel: text\n inspectOpen: bool\n layoutKey: text\n styleKey: text\n layouts: list of Choice\n styles: list of Choice }",
+        "  commands { selectLayout(key: text)\n selectStyle(key: text)\n autoBalance\n toggleInspector(on: bool) }",
+        "  states ops { initial normal\n normal -> advisory on tripAdvisory ease @motion.snappy\n advisory -> emergency on tripEmergency ease @motion.snappy\n * -> islanded on tripIsland ease @motion.settle\n * -> normal on recoverNormal ease @motion.settle }",
+        "  stack #root (direction: column, width: fill, gap: @space.m) {",
+        "    aside #leadAside (side: leading, width: 280) {",
+        "      stack #mainPane (direction: column, gap: @space.s) {",
+        "        text #hero (style: @type.display, tone: @tone.caution) { \"Helios Custom Swapped\" }",
+        "        text #bodyLine (style: @type.body, tone: @tone.danger) { freqSummary }",
+        "        label #lbl (symbol: \"check\") { netSummary }",
+        "        divider #sep",
+        "        spacer #gap",
+        "        field #noteField (label: \"Operator note\", value: scenarioLabel, prompt: \"Note\")",
+        "      }",
+        "      stack #sidePane (direction: column, gap: @space.s) {",
+        "        picker #layoutPicker (items: layouts, selected: layoutKey, label: \"Layout\") { on pick -> selectLayout(key: value) }",
+        "        picker #stylePicker (items: styles, selected: styleKey, label: \"Style\") { on pick -> selectStyle(key: value) }",
+        "        button #promBtn (label: \"Auto-Balance\", variant: prominent) { on press -> autoBalance }",
+        "        toggle #inspectToggle (label: \"Markup\", value: inspectOpen) { on toggle -> toggleInspector(on: value) }",
+        "      }",
+        "    }",
+        "  }",
+        "}"
+    ] "\n"
+    enter ("Screen markup (.screen)", customVocab)
+    tap "Apply Markup"
+    expect ((holding ()).markup.lastError, "")
+    expect ((holding ()).markup.layoutKey, "custom")
+    tap closeBtn
+    expect (shown customTitle, true)
+    expect (shown "Operator note", true)
+    // Live edit DTCG style sheet and apply hot-swap:
+    toggle ("Markup", true)
+    customToks = replace (holding ()).markup.tokenSource "#1D4ED8" "#6D28D9" ?: ""
+    enter ("Style sheet (DTCG .tokens.json)", customToks)
+    tap "Apply Styles"
+    expect ((holding ()).markup.lastError, "")
+    expect (tokenHex (App::theme (holding ()), "accent"), "#6D28D9")
+    // Adversarial invalid `.screen` swaps are refused with exact diagnostics while keeping live UI intact:
+    badScreens = [
+        { src = "screen { broken", code = "E-SYNTAX" },
+        { src = "screen Bad { stack (gap: @space.m) {} }", code = "E-MISSING-ID" },
+        { src = "screen Bad { commands { go } stack #r { button #b1 (label: \"Go\") { on press -> go } button #b2 (label: \"Go\") { on press -> go } } }", code = "E-A11Y-DUP-LABEL" },
+        { src = "screen Bad { stack #r (gap: @space.missing) {} }", code = "E-TOKEN-MISSING" },
+        { src = "screen Bad { stack #r (gap: @color.accent) {} }", code = "E-TOKEN-TYPE" },
+        { src = "screen Bad { commands {} stack #r { button #b (label: \"Go\") { on press -> hackGrid } } }", code = "E-CONTRACT-CMD" },
+        { src = "screen Bad { states ops { initial a\n a -> b\n b -> a } stack #r {} }", code = "E-STATE-CYCLE" }
+    ]
+    forEachList badScreens (\c =>
+        enter ("Screen markup (.screen)", c.src)
+        tap "Apply Markup"
+        check "refused ${c.code}" "true" (toString (contains (holding ()).markup.lastError c.code)))
+    // Adversarial broken/cyclic DTCG style JSON refused cleanly while keeping custom #6D28D9 accent:
+    forEachList ["{not-json", "{\"a\":{\"$value\":\"{b}\"},\"b\":{\"$value\":\"{a}\"}}"] (\badTok =>
+        enter ("Style sheet (DTCG .tokens.json)", badTok)
+        tap "Apply Styles"
+        check "refused bad tokens" "true" (toString ((holding ()).markup.lastError != ""))
+        check "kept live accent" "#6D28D9" (tokenHex (App::theme (holding ()), "accent")))
+    tap closeBtn
+    expect (shown customTitle, true)
+    // Reload clean disk layout & style:
+    choose ("Layout", controlLayout)
+    choose ("Style", "daylight_editorial")
+    toggle ("Markup", true)
+    tap "Reload Disk"
+    tap closeBtn
+    expect ((holding ()).markup.lastError, "")
+    expect (shown appTitle, true)))
+
+test ("grid physics, scenarios, alarms, scene picking, playback and CLI file overrides", \() => ui::Runtime::checked (\() =>
+    started ()
+    // Click every generation/storage unit on the substation scene by accessible name:
+    forEachList assetNames (\name =>
+        Drive::tapAt (pointer, Picking::target (tree (), name), 0.5)
+        Picking::selected (tree (), name, (Simulation::selected (holding ()).grid).assetName))
+    // Clicking blank scene area leaves selection unchanged; release is a no-op:
+    pointer (360.0, 10.0, true)
+    pointer (360.0, 10.0, false)
+    expect ((holding ()).grid.selectedAsset, "tie-1")
+    // Trigger Intertie Trip (N-1) emergency -> islanded/emergency alarm appears -> acknowledge clears alarm:
+    choose ("Scenario", "fault")
+    expect ((holding ()).grid.islandMode, true)
+    expect (Simulation::alarmActive (holding ()).grid, true)
+    expect (shown ackLabel, true)
+    tap ackLabel
+    expect (Simulation::alarmActive (holding ()).grid, false)
+    expect (shown ackLabel, false)
+    // Trigger Cloud Front drop, toggle shed non-critical, island mode, online, and auto-balance:
+    choose ("Scenario", "cloud")
+    expect (Simulation::opsPhase (holding ()).grid != "normal", true)
+    toggle ("Shed non-critical", true)
+    expect (Simulation::nonCriticalShed (holding ()).grid, true)
+    toggle ("Shed non-critical", false)
+    expect (Simulation::nonCriticalShed (holding ()).grid, false)
+    toggle ("Island mode", true)
+    expect ((holding ()).grid.islandMode, true)
+    choose ("Unit", "hydro-1")
+    toggle ("Unit online", false)
+    expect ((Simulation::selected (holding ()).grid).assetOnline, false)
+    toggle ("Unit online", true)
+    expect ((Simulation::selected (holding ()).grid).assetOnline, true)
+    // Non-controllable Solar ignores dispatch step; controllable Hydro moves and clamps:
+    choose ("Unit", "solar-1")
+    solarBefore = (Simulation::selected (holding ()).grid).outputMw
+    expect ((Simulation::selected (holding ()).grid).controllable, false)
+    expect ((Simulation::adjustSelected ((holding ()).grid, 25.0)).selectedAsset, "solar-1")
+    expect ((Simulation::selected (Simulation::adjustSelected ((holding ()).grid, 25.0))).outputMw, solarBefore)
+    // Calm night, morning ramp return, advisory phase settle & continuous playback frames:
+    choose ("Scenario", "night")
+    choose ("Scenario", "morning")
+    expect ((holding ()).grid.minuteOfDay, 600)
+    // Trigger advisory band (49.75 Hz: ~45 MW deficit) and swap layout to exercise advisory & islanded statechart settling:
+    choose ("Unit", "hydro-1")
+    tap "-25 MW"
+    tap "-25 MW"
+    expect (Simulation::opsPhase (holding ()).grid, "advisory")
+    choose ("Layout", "compact_bar")
+    expect ((holding ()).markup.opsPhase, "advisory")
+    toggle ("Island mode", true)
+    choose ("Layout", controlLayout)
+    expect ((holding ()).markup.opsPhase, "islanded")
+    toggle ("Island mode", false)
+    tap "Auto-Balance"
+    tap "Play / Pause"
+    expect ((holding ()).grid.running, true)
+    minBefore = (holding ()).grid.minuteOfDay
+    frame 0.016
+    expect ((holding ()).grid.minuteOfDay, satAdd minBefore 5)
+    tap "Play / Pause"
+    expect ((holding ()).grid.running, false)
+    frame 0.016
+    expect ((holding ()).grid.minuteOfDay, satAdd minBefore 5)
+    // GridMath boundary edge cases (zero capacity, zero inertia, zero gen, extreme imbalance):
+    expect (GridMath::nextSoc (150.0, 20.0, 1.0, 0.0), 100.0)
+    expect (GridMath::gridFrequency (1000.0, 100.0, 0.0), 50.0)
+    expect (GridMath::gridFrequency (9000.0, 0.0, 10.0), 52.5)
+    expect (GridMath::gridFrequency (0.0, 9000.0, 10.0), 47.5)
+    expect (GridMath::renewableShare (50.0, 0.0), 0.0)
+    expect (GridMath::reserveMargin (100.0, 200.0), 0.0)
+    expect (GridMath::carbonIntensity (500.0, 0.0), 0.0)
+    // CLI --dir, --screen and --tokens overrides plus offline fallback and broken startup file fallback:
+    dir = Catalog::resolveDir ""
+    startedWith ["--dir", dir, "--screen", "${dir}/screens/executive_brief.screen", "--tokens", "${dir}/styles/obsidian_control.tokens.json"]
+    expect (shown "Helios Executive Board", true)
+    expect (tokenHex (App::theme (holding ()), "accent"), "#38BDF8")
+    // Offline fallback when disk directory does not exist still compiles and runs cleanly:
+    startedWith ["--dir", "/nonexistent/microgrid/dir"]
+    expect ((holding ()).markup.certified, true)
+    expect (shown appTitle, true)
+    // Broken external file on initial load falls back cleanly with certified = false:
+    badInit = MarkupEngine::loadInitial (dir, "${dir}/README.md", "", (holding ()).grid)
+    expect (badInit.certified, false)
+    // Lens errors (syntax error + developer-owned attr) & hitAsset out-of-bounds guards:
+    brokenLens = MarkupEngine::applyLens ((holding ()).markup(screenSource = "screen { broken"), "gap", "@space.s", (holding ()).grid)
+    expect (brokenLens.lastError != "", true)
+    devLens = MarkupEngine::applyLens ((holding ()).markup, "enabled", "true", (holding ()).grid)
+    expect (devLens.lastError != "", true)
+    expect (GridScenes::hitAsset ((holding ()).grid, 999.0, 999.0), (holding ()).grid.selectedAsset)))

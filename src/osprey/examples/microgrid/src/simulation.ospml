@@ -39,7 +39,7 @@ module Simulation
         freq = GridMath::gridFrequency (ren + 100.0, demand, inertia ())
         SamplePoint(sampleHour = h, sampleDemand = demand, sampleRenewable = ren, sampleFreq = freq)
 
-    initialHistory () = mapList (toList (range (0, 24)), sampleAt)
+    initialHistory () = mapList (toList (range (0, 24)), \h => if h == 10 => SamplePoint(sampleHour = 10, sampleDemand = 350.0, sampleRenewable = 298.0, sampleFreq = 50.0) else sampleAt h)
 
     (** Initial balanced daytime microgrid state (`10:00`, Morning Ramp, 50.00 Hz). *)
     export start () = GridState(minuteOfDay = 600, scenario = MorningRamp, assets = defaultAssets (), feeders = defaultFeeders (), selectedAsset = "batt-1", batterySoc = 68.0, islandMode = false, alarmAcked = false, running = false, history = initialHistory (), tickCount = 0)

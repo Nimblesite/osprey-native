@@ -81,9 +81,6 @@ screen ExecutiveBoard {
         picker #stylePicker (items: styles, selected: styleKey, label: "Style") {
           on pick -> selectStyle(key: value)
         }
-        picker #scenarioPicker (items: scenarios, selected: scenarioKey, label: "Scenario") {
-          on pick -> selectScenario(key: value)
-        }
         button #autoBtn (label: "Auto-Balance") {
           on press -> autoBalance
         }
@@ -128,9 +125,14 @@ screen ExecutiveBoard {
         text #curveTitle (style: @type.heading, tone: @tone.primary) { "24-Hour Forecast & Dispatch" }
         scene #loadCurve (width: 720, height: 220)
         stack #execControls (direction: row, align: center, gap: @space.s) {
+          picker #scenarioPicker (items: scenarios, selected: scenarioKey, label: "Scenario") {
+            on pick -> selectScenario(key: value)
+          }
           picker #assetPicker (items: assets, selected: selectedAsset, label: "Unit") {
             on pick -> selectAsset(key: value)
           }
+        }
+        stack #execBtns (direction: row, align: center, gap: @space.s) {
           button #downBtn (label: "-25 MW", enabled: selectedControllable) {
             on press -> dispatchDown
           }

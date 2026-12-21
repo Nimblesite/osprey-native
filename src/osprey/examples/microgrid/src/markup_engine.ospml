@@ -36,6 +36,10 @@ module MarkupEngine
         res = States::settle (layers, ["normal"], trig)
         listGet res.ssCurrents 0 ?: targetPhase
 
+    hydratePack (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase, tokSet, out) =
+        markup::Res::map (PackDecode::decode out.outPackBytes, \pack =>
+            MarkupState(layoutKey = layoutKey, styleKey = styleKey, screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "4/4 proof tiers · ${length out.outPackBytes} B tdbin · ${length pack.templates} nodes", lastError = "", packBytes = length out.outPackBytes, templateCount = length pack.templates, certified = true, opsPhase = settleOps (screenSrc, gridPhase), activePack = pack, activeTokens = tokSet))
+
     (** Compile, 4-tier certify, and canonical-`tdbin`-decode a `.screen` layout + DTCG `.tokens.json` sheet.
     Returns `Error` with the exact diagnostic when invalid so the live app refuses bad swaps safely. *)
     export compile (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase) =
@@ -46,13 +50,7 @@ module MarkupEngine
                 cert = Proofs::certify (screenSrc, tokSet, "")
                 if
                     cert.certAllProved == false => Error(message = diagSummary cert.certDiags)
-                    else => match Codegen::compile (screenSrc, tokSet, "")
-                        Error msg => Error(message = msg)
-                        Success out => match PackDecode::decode out.outPackBytes
-                            Error msg => Error(message = "tdbin decode fault: ${msg}")
-                            Success pack =>
-                                settled = settleOps (screenSrc, gridPhase)
-                                Success(value = MarkupState(layoutKey = layoutKey, styleKey = styleKey, screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "4/4 proof tiers · ${length out.outPackBytes} B tdbin · ${length pack.templates} nodes", lastError = "", packBytes = length out.outPackBytes, templateCount = length pack.templates, certified = true, opsPhase = settled, activePack = pack, activeTokens = tokSet))
+                    else => markup::Res::bind (Codegen::compile (screenSrc, tokSet, ""), \out => hydratePack (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase, tokSet, out))
 
     defaultLayout () = "control_room"
     defaultStyle () = "daylight_editorial"
@@ -84,11 +82,9 @@ module MarkupEngine
         mapList (ids, \id => markup::SetAttr(editId = id, editAttr = attr, editValue = val))
 
     (** Apply a retentive bidirectional lens tweak (`Lens::put`) to spacing or corner radii across active `.screen` nodes, preserving all comments and `on` bindings byte-for-byte. *)
-    export applyLens (cur, attr, tokenVal, grid) = match Lens::get cur.screenSource
+    export applyLens (cur, attr, tokenVal, grid) = match markup::Res::bind (Lens::get cur.screenSource, \tree => Lens::put (lensEditsFor (tree, attr, tokenVal), cur.screenSource))
         Error msg => cur(lastError = msg)
-        Success tree => match Lens::put (lensEditsFor (tree, attr, tokenVal), cur.screenSource)
-            Error msg => cur(lastError = msg)
-            Success updatedSrc => swap (cur, cur.layoutKey, cur.styleKey, updatedSrc, cur.tokenSource, grid)
+        Success updatedSrc => swap (cur, cur.layoutKey, cur.styleKey, updatedSrc, cur.tokenSource, grid)
 
     (** Build the live `@osprey/native` `ui::Theme` purely from the active DTCG `TokenSet`. *)
     export toNativeTheme tokSet =
@@ -122,7 +118,7 @@ module MarkupEngine
             bvNum ("renewablePct", ren),
             bvNum ("batterySoc", g.batterySoc),
             bvText ("carbonSummary", "Carbon ${Simulation::fixed (carb, 0)} gCO2/kWh"),
-            bvText ("priceSummary", "Clearing \$${Simulation::fixed (prc, 0)}/MWh"),
+            bvText ("priceSummary", "Clearing $" + "${Simulation::fixed (prc, 0)}/MWh"),
             bvText ("reserveSummary", "Spinning reserve ${Simulation::fixed (res, 0)} MW"),
             bvBool ("alarmVisible", Simulation::alarmActive g),
             bvText ("alarmText", alarmMsg)
@@ -132,7 +128,7 @@ module MarkupEngine
         sel = Simulation::selected g
         [
             bvText ("selectedTitle", sel.assetName),
-            bvText ("selectedMeta", "${Simulation::fixed (sel.outputMw, 0)} / ${Simulation::fixed (sel.capacityMw, 0)} MW · \$${Simulation::fixed (sel.costPerMwh, 0)}/MWh"),
+            bvText ("selectedMeta", "${Simulation::fixed (sel.outputMw, 0)} / ${Simulation::fixed (sel.capacityMw, 0)} MW · $" + "${Simulation::fixed (sel.costPerMwh, 0)}/MWh"),
             bvBool ("selectedOnline", sel.assetOnline),
             bvBool ("selectedControllable", sel.controllable),
             bvBool ("islandMode", g.islandMode),
@@ -153,10 +149,8 @@ module MarkupEngine
 
     mapTextRole r = match r
         markup::Display => ui::Display
-        markup::Large => ui::Large
         markup::Title => ui::Title
         markup::Heading => ui::Heading
-        markup::Lead => ui::Lead
         markup::Headline => ui::Headline
         markup::Callout => ui::Callout
         markup::Caption => ui::Caption
@@ -175,7 +169,6 @@ module MarkupEngine
     mapBtnRole r = match r
         markup::Prominent => ui::Prominent
         markup::Destructive => ui::Destructive
-        markup::Filled => ui::Filled
         _ => ui::Plain
 
     phaseTone phase = match phase
@@ -189,14 +182,13 @@ module MarkupEngine
         "advisory" | "emergency" => "warning"
         _ => "shield"
 
+    valueInt bv = match bv.bvValue
+        markup::Amount a => floatToInt (round a.valueAmount) ?: 0
+        _ => 0
+
     measureInt (m, vals) = match m
         markup::Fixed b => floatToInt (round b.fixedAt) ?: 0
-        markup::Templated b =>
-            match markup::ListOps::find (vals, \v => v.bvName == b.filledFrom)
-                Error _ => 0
-                Success bv => match bv.bvValue
-                    markup::Amount a => floatToInt (round a.valueAmount) ?: 0
-                    _ => 0
+        markup::Templated b => markup::Res::map (markup::ListOps::find (vals, \v => v.bvName == b.filledFrom), valueInt) ?: 0
 
     frameFor (tpl, vals) =
         pad = measureInt (tpl.tplLayout.tplPadding, vals)
@@ -222,27 +214,21 @@ module MarkupEngine
     commandOf lever = match lever
         markup::Fire b => { name = b.fireName, arg = "" }
         markup::Put b => { name = b.putFire, arg = wordsText b.putValue }
-        markup::Assign b => { name = b.assignFire, arg = b.assignName }
-        markup::NoLever => { name = "", arg = "" }
+        _ => { name = "", arg = "" }
 
     choicesFor (store, listName) = match listName
         "layouts" => Catalog::layoutChoices ()
         "styles" => Catalog::styleChoices ()
         "scenarios" => Catalog::scenarioChoices ()
-        "assets" => mapList (store.grid.assets, \a => Ui::choice (a.assetId, a.assetName))
-        _ => []
+        _ => mapList (store.grid.assets, \a => Ui::choice (a.assetId, a.assetName))
 
-    boolVal (vals, name) = match markup::ListOps::find (vals, \v => v.bvName == name)
-        Error _ => false
-        Success bv => match bv.bvValue
-            markup::Flag b => b.valueFlag
-            _ => false
+    flagOf bv = match bv.bvValue
+        markup::Flag b => b.valueFlag
+        _ => false
 
-    textVal (vals, name) = match markup::ListOps::find (vals, \v => v.bvName == name)
-        Error _ => ""
-        Success bv => match bv.bvValue
-            markup::Words w => w.valueWords
-            _ => ""
+    boolVal (vals, name) = markup::Res::map (markup::ListOps::find (vals, \v => v.bvName == name), flagOf) ?: false
+
+    textVal (vals, name) = markup::Res::map (markup::ListOps::find (vals, \v => v.bvName == name), \bv => wordsText bv.bvValue) ?: ""
 
     renderStack (tpl, vals, kids) =
         gap = measureInt (tpl.tplLayout.tplGap, vals)
@@ -279,15 +265,20 @@ module MarkupEngine
             markup::Badged =>
                 phase = Simulation::opsPhase store.grid
                 Ui::badge (txt, phaseSymbol phase, phaseTone phase)
-            markup::Metered => Ui::meter (txt, measureInt (tpl.tplBinding.tplAmount, vals), max 1 (measureInt (tpl.tplBinding.tplTotal, vals)), mapTone tpl.tplText.tplTone)
+            markup::Metered =>
+                amt = measureInt (tpl.tplBinding.tplAmount, vals)
+                tot = max 1 (measureInt (tpl.tplBinding.tplTotal, vals))
+                Ui::spaced (2, [
+                    Ui::styled ("${txt} · ${amt}%", ui::Caption, ui::Secondary),
+                    Ui::meter (txt, amt, tot, mapTone tpl.tplText.tplTone)
+                ])
             markup::Pressed => Ui::action (txt, tpl.tplText.tplSymbol, mapBtnRole tpl.tplText.tplButtonRole, en, Command(cmdName = cmd.name, cmdArg = cmd.arg))
             markup::Picked => Ui::picker (txt, choicesFor (store, tpl.tplBinding.tplChoices), textVal (vals, tpl.tplBinding.tplSelected), Pick(cmdName = cmd.name))
             markup::Toggled => Ui::toggle (txt, boolVal (vals, tpl.tplBinding.tplValue), Switch(cmdName = cmd.name))
             markup::Fielded => Ui::field (txt, textVal (vals, tpl.tplBinding.tplValue), tpl.tplText.tplDetail, Edit(cmdName = cmd.name))
             markup::Drawn => renderScene (store, tpl.tplId)
             markup::Divided => ui::Divider
-            markup::Spaced => ui::Spacer
-            _ => Ui::spaced (8, kids)
+            _ => ui::Spacer
 
     renderTemplate (store, idx, vals, lays, depth) = if
         depth <= 0 => []
@@ -309,7 +300,8 @@ module MarkupEngine
         Ui::framed (style, Ui::spaced (10, listConcat [
             Ui::spacedRow (10, [
                 Ui::styled ("Live Markup & Style Swap Inspector", ui::Heading, ui::Primary),
-                Ui::badge (m.statusNote, if m.certified => "check" else "warning", if m.certified => ui::Good else ui::Danger)
+                Ui::badge (m.statusNote, if m.certified => "check" else "warning", if m.certified => ui::Good else ui::Danger),
+                Ui::button ("Close Inspector", "dismiss", Command(cmdName = "closeInspector", cmdArg = ""))
             ]),
             Ui::spacedRow (8, [
                 Ui::button ("Apply Markup", "check", Command(cmdName = "applyMarkup", cmdArg = "")),
@@ -331,6 +323,5 @@ module MarkupEngine
     export view store =
         vals = boundValues store
         lays = boundLayers store
-        packNodes = renderTemplate (store, store.markup.activePack.rootTemplateIndex, vals, lays, 24)
-        extra = if store.markup.inspectOpen => [inspectorPanel store] else []
-        Ui::themed (toNativeTheme store.markup.activeTokens, Ui::spaced (12, listConcat packNodes extra))
+        body = if store.markup.inspectOpen => [inspectorPanel store] else renderTemplate (store, store.markup.activePack.rootTemplateIndex, vals, lays, 24)
+        Ui::themed (toNativeTheme store.markup.activeTokens, Ui::spaced (12, body))

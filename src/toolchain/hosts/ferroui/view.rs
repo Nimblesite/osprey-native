@@ -251,11 +251,18 @@ pub(crate) fn emit_muted(cx: &Cx<'_>, text: &str) -> Result<(), String> {
 }
 
 pub(crate) fn emit_symbol(cx: &mut Cx<'_>, name: &str) -> Result<(), String> {
+    emit_symbol_tinted(cx, name, None)
+}
+
+pub(crate) fn emit_symbol_tinted(cx: &mut Cx<'_>, name: &str, tone: Option<Color>) -> Result<(), String> {
     match crate::symbols::glyph(name) {
         Some(glyph) => {
             cabi::frame_open("TextBlock", 0)?;
             cabi::frame_str("Text", glyph)?;
             cabi::frame_str("VerticalAlignment", "Center")?;
+            if let Some(ink) = tone {
+                cabi::frame_str("Foreground", &ink.to_hex())?;
+            }
             cabi::frame_close()
         }
         None => refused(cx, format!("unknown symbol {name}")),

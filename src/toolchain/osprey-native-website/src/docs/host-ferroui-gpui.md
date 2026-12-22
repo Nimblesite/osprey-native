@@ -28,10 +28,11 @@ FerroUI draws the told regions of a frame with FerroUI controls and each scene w
 
 ### Build and run
 
-Compile the application, then run the crate. Three variables tell `build.rs` what to link:
+Compile the application, then run the crate. Four variables tell `build.rs` what to link:
 
 ```sh
 osprey <app> --compile --target=macos -o <dir>/libOspreyApp.a
+FERROUI_CAPI_PREFIX=$(bash <workspace>/scripts/fetch-ferroui-capi.sh) \
 OSPREY_NATIVE_APP_DIR=<dir> \
 OSPREY_RUNTIME_DIR=<workspace>/src/toolchain/compiler/lib \
 OSPREY_NATIVE_ABI=<workspace>/src/toolchain/compiler/runtime/native_abi.h \
@@ -40,6 +41,7 @@ cargo run --release --features desktop -- [arguments]
 
 | Variable | Holds |
 | --- | --- |
+| `FERROUI_CAPI_PREFIX` | FerroUI's C library in `lib/` and `ferroui.h` in `include/`, as `scripts/fetch-ferroui-capi.sh` builds them |
 | `OSPREY_NATIVE_APP_DIR` | `libOspreyApp.a`, the compiled application |
 | `OSPREY_RUNTIME_DIR` | The Mac ARC runtime, `libosprey_runtime_macos_arc.a` |
 | `OSPREY_NATIVE_ABI` | `native_abi.h`: its layout fingerprint is compiled into the host, and the runtime refuses any other |

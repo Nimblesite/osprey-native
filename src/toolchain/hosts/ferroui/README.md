@@ -10,6 +10,7 @@ It began as FerroUI's `ferroui-osprey-native` by Wiesław Šoltés ([PR #967](ht
 
 ```sh
 osprey <app> --compile --target=macos -o <dir>/libOspreyApp.a
+FERROUI_CAPI_PREFIX=$(bash <workspace>/scripts/fetch-ferroui-capi.sh) \
 OSPREY_NATIVE_APP_DIR=<dir> \
 OSPREY_RUNTIME_DIR=<workspace>/src/toolchain/compiler/lib \
 OSPREY_NATIVE_ABI=<workspace>/src/toolchain/compiler/runtime/native_abi.h \
@@ -18,6 +19,7 @@ cargo run --release --features desktop -- [arguments]
 
 | Variable | Holds |
 |---|---|
+| `FERROUI_CAPI_PREFIX` | FerroUI's C library in `lib/` and `ferroui.h` in `include/`, as `scripts/fetch-ferroui-capi.sh` builds them |
 | `OSPREY_NATIVE_APP_DIR` | `libOspreyApp.a`, the compiled app |
 | `OSPREY_RUNTIME_DIR` | The Mac ARC runtime, `libosprey_runtime_macos_arc.a` |
 | `OSPREY_NATIVE_ABI` | `native_abi.h`: its layout fingerprint is compiled in, and the runtime refuses any other ([NATIVE-SHM-LAYOUT]) |
@@ -48,6 +50,6 @@ The bridge is the GPUI host's, compiled in by path, so both hosts read a frame i
 
 ## Measured
 
-Perception Studio, the same compiled library on the same Mac, dragging one module each display frame: **24–25 fps on FerroUI against 18 fps on GPUI**, in the same layout. FerroUI's own share is about 1 ms a frame; the rest is the app's `event` export. Only macOS was measured; scene accessibility is not yet exposed to assistive technology.
+Perception Studio, the same compiled library on the same Mac, dragging one module each display frame: **24–25 fps on FerroUI against 18 fps on GPUI**, in the same layout. FerroUI's own share is about 1 ms a frame; the rest is the app's `event` export. Only macOS was measured.
 
 Perception Studio's own launcher and suites on this host live with it, in [Nimblesite/perception](https://github.com/Nimblesite/perception)'s `src/studio/ferroui`.

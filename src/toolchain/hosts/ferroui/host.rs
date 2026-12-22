@@ -182,6 +182,7 @@ impl Host {
 
     fn commit_root_frame(self: &Rc<Self>, root: FerroHandle, look: &Look) -> Result<(), String> {
         cabi::frame_begin()?;
+        crate::view::open_appearance(look)?;
         cabi::frame_open("Border", 0)?;
         if let Some(background) = look.colour("background") {
             cabi::frame_str("Background", &background.to_hex())?;
@@ -199,7 +200,7 @@ impl Host {
         }
         cabi::frame_close()?;
         cabi::frame_close()?;
-        crate::view_controls::outline_boxes(root, look)?;
+        cabi::frame_close()?;
         cabi::frame_commit(root)?;
         crate::view::sync_selections(root, &emitted.selections)?;
         *self.actions.borrow_mut() = emitted.actions;
@@ -224,10 +225,11 @@ impl Host {
         self.patching.set(true);
         let result = (|| {
             cabi::frame_begin()?;
+            crate::view::open_appearance(&self.look())?;
             cabi::frame_open("Border", 0)?;
             let emitted = crate::view::emit_region(self, self.look(), key)?;
             cabi::frame_close()?;
-            crate::view_controls::outline_boxes(window, &self.look())?;
+            cabi::frame_close()?;
             cabi::frame_commit(window)?;
             crate::view::sync_selections(window, &emitted.selections)
         })();

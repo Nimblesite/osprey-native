@@ -370,12 +370,14 @@ pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let dark = cx.look.dark;
     let outer = std::mem::replace(&mut cx.look, Look { theme: Some(Rc::new(theme)), dark, ..Look::default() });
     let pad = cx.look.gap() * 3.0;
+    view::open_appearance(&cx.look)?;
     cabi::frame_open("Border", 0)?;
     cabi::frame_str("Padding", &format!("{pad}"))?;
     view::emit_colour(cx, "Background", "background")?;
     let res = child(cx, node, "body");
     cx.look = outer;
     res?;
+    cabi::frame_close()?;
     cabi::frame_close()
 }
 

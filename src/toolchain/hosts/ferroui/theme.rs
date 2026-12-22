@@ -74,11 +74,10 @@ impl Look {
         hex(if self.dark { &token.dark } else { &token.light })
     }
 
-    /// The ink for what FerroUI outlines in its own appearance's black or white, where the theme's background would
-    /// hide that: a dark background in the light appearance, or a light one in the dark. None where FerroUI's shows.
-    pub fn outline(&self) -> Option<Color> {
-        let hidden = self.token("background")?.is_dark() != self.dark;
-        self.token("text").filter(|_| hidden)
+    /// Whether FerroUI's own controls are drawn dark: as the theme's background is, or, where it names none, as the
+    /// window is. A dark theme in a light window would otherwise put its light words on FerroUI's white.
+    pub fn dark_controls(&self) -> bool {
+        self.token("background").map_or(self.dark, |background| background.is_dark())
     }
 
     /// The spacing step `index` in points, if the theme's scale has it.

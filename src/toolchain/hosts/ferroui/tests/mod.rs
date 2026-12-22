@@ -11,7 +11,7 @@ mod surface_render;
 mod surface_sprite;
 mod view_gallery;
 mod view_scroll;
-mod view_toggle;
+mod view_contrast;
 
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};

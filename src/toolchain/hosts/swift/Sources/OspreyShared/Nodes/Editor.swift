@@ -173,13 +173,13 @@ struct CodeText: NSViewRepresentable {
 
         /// Shows the authored caret as soon as layout gives the editor a size. A scroll queued for later
         /// races that layout, and an editor sized after it would open away from its caret.
-        func revealCaret(of text: NSTextView, onceSized clip: NSClipView) {
+        @MainActor func revealCaret(of text: NSTextView, onceSized clip: NSClipView) {
             opening = text
             clip.postsFrameChangedNotifications = true
             NotificationCenter.default.addObserver(self, selector: #selector(sized), name: NSView.frameDidChangeNotification, object: clip)
         }
 
-        @objc private func sized(_ notification: Notification) {
+        @MainActor @objc private func sized(_ notification: Notification) {
             guard let clip = notification.object as? NSClipView, let text = opening, !clip.frame.isEmpty else { return }
             if let manager = text.layoutManager, let container = text.textContainer { manager.ensureLayout(for: container) }
             text.scrollRangeToVisible(text.selectedRange())

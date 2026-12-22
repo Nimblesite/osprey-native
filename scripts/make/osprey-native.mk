@@ -26,9 +26,12 @@ osprey-lints:
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
 ##         this repository laid over it.
 NATIVE_COVERAGE ?=
+# `osprey test`, failing a suite that ends before its plan (`1..N`) even when it exits 0.
+OSPREY_TEST = bash scripts/suite.sh $(BIN)
 canary:
+	bash scripts/test-suite.sh $(BIN)
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
-	$(BIN) test src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
+	$(OSPREY_TEST) src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
 	$(BIN) src/osprey/packages/native --doctests
 	mkdir -p target/canary
 	for memory in gc arc; do \
@@ -124,7 +127,7 @@ ferroui-capi-test:
 	  python3 "$$tests/prove_tags.py"; \
 	  for memory in gc arc; do \
 	    for suite in capi kinds probe; do \
-	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
+	      bash scripts/suite.sh "$$OSPREY_BIN" "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
 	    done; \
 	    python3 "$$tests/window/run.py" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
@@ -252,9 +255,9 @@ web-host:
 ##             then ui-suites.
 app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(BIN) test src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
-	$(BIN) src/osprey/examples/mobile/inbox/test --run
-	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
+	$(OSPREY_TEST) src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
+	$(OSPREY_TEST) src/osprey/examples/mobile/inbox/test
+	$(OSPREY_TEST) src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
 ## shadcn-suites: @osprey/shadcn's UI and letters suites and the shadcn gallery's recording, examples and journeys, one
@@ -273,8 +276,8 @@ shadcn-suites:
 shadcn-suite:
 	test -n "$(SHADCN_SUITE_$(SUITE))" || { echo "SUITE must be one of: $(SHADCN_SUITES)"; exit 1; }
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(if $(filter gallery-previews,$(SUITE)),$(BIN) test src/osprey/examples/shadcn_gallery/examples/recording/data/tests)
-	$(BIN) test $(SHADCN_SUITE_$(SUITE)) --coverage-json $(COVERAGE_OUT)/shadcn-$(SUITE).json
+	$(if $(filter gallery-previews,$(SUITE)),$(OSPREY_TEST) src/osprey/examples/shadcn_gallery/examples/recording/data/tests)
+	$(OSPREY_TEST) $(SHADCN_SUITE_$(SUITE)) --coverage-json $(COVERAGE_OUT)/shadcn-$(SUITE).json
 
 # The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.
 GOLDENS_LAUNCHER = $(CURDIR)/target/launcher/release/osprey-native
@@ -285,7 +288,7 @@ goldens-launcher:
 ##                difference and fails above it.
 goldens-suite: goldens-launcher
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(BIN) test src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
+	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(OSPREY_TEST) src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
 
 ## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
@@ -294,10 +297,10 @@ goldens-suite: goldens-launcher
 ui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	for package in uitest signal_flow graphics vscode markup; do \
-	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
 	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
-	$(BIN) test src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
+	$(OSPREY_TEST) src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \
 	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
 	  grep -q define target/workbench-$$target.ll || exit 1; \
@@ -314,10 +317,10 @@ design-suites: shadcn-gallery-content
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) src/osprey/packages/design --doctests
 	for memory in gc arc; do \
-	  $(BIN) test src/osprey/packages/design/tests/kit --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-kit-$$memory.json || exit 1; \
-	  $(BIN) test src/osprey/packages/design/tests/material --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-material-$$memory.json || exit 1; \
-	  $(BIN) test src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
-	  $(BIN) test src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/design/tests/kit --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-kit-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/design/tests/material --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-material-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
 	done
 	mkdir -p target && $(BIN) src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out
 
@@ -331,7 +334,7 @@ shadcn-doctests:
 shadcn-gallery-content:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	for memory in gc arc; do \
-	  UPDATE=$(UPDATE) $(BIN) test src/osprey/examples/shadcn_gallery/content/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json || exit 1; \
+	  UPDATE=$(UPDATE) $(OSPREY_TEST) src/osprey/examples/shadcn_gallery/content/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json || exit 1; \
 	done
 
 ## design-models: Every model.ospml in @osprey/design, @osprey/shadcn, the shadcn oracle, its gallery and @osprey/uitest is what typeDiagram
@@ -511,12 +514,12 @@ gpui-app-self-test: $(if $(MAC),_runtime_macos)
 ##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery,theme-studio}.json for scripts/coverage.mjs.
 gpui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(BIN) test src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
-	$(BIN) test src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
-	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
-	$(BIN) test src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
-	$(BIN) test src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
-	$(BIN) test src/osprey/examples/microgrid/test --coverage-json $(COVERAGE_OUT)/microgrid.json
+	$(OSPREY_TEST) src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
+	$(OSPREY_TEST) src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
+	$(OSPREY_TEST) src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
+	$(OSPREY_TEST) src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
+	$(OSPREY_TEST) src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
+	$(OSPREY_TEST) src/osprey/examples/microgrid/test --coverage-json $(COVERAGE_OUT)/microgrid.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works

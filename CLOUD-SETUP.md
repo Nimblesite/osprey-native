@@ -25,5 +25,5 @@ https://claude.ai/code?repositories=Nimblesite/osprey-native&environment=osprey-
 run this in the session before `make _android-host`. It accepts the licence for that session:
 
 ```bash
-sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37" "build-tools;37.0.0"
+uvx sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37.0" "build-tools;37.0.0"
 ```

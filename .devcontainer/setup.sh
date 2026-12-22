@@ -91,7 +91,7 @@ workspace() {
 # A cloud machine's edited configuration files stay as they are: a package that would ask about one stops the setup.
 printf 'force-confdef\nforce-confold\n' | as_root tee /etc/dpkg/dpkg.cfg.d/keep-configuration >/dev/null
 
-apt_packages sudo sdkmanager clang llvm libssl-dev libsqlite3-dev pkg-config git-lfs zstd lld wabt binaryen xvfb libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+apt_packages sudo clang llvm libssl-dev libsqlite3-dev pkg-config git-lfs zstd lld wabt binaryen xvfb libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
   libvulkan-dev libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
 command -v elan >/dev/null || apt_packages elan
 node_24

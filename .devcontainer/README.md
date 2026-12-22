@@ -18,7 +18,7 @@ make _design-suites
 
 Set `GH_TOKEN` on the host before opening the container (or run `gh auth login` inside it) so `scripts/workspace.sh` fetches the pinned Osprey tag without anonymous rate limits.
 
-For Android host checks (`make _android-host`), accept the Android SDK license inside the container with `sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37" "build-tools;37.0.0"` (the Android SDK's license keeps it out of the published image).
+For Android host checks (`make _android-host`), accept the Android SDK license inside the container with `sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37.0" "build-tools;37.0.0"` (the Android SDK's license keeps it out of the published image).
 
 ## Change a tool
 

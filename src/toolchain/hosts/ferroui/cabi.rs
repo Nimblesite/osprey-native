@@ -8,6 +8,8 @@ use std::cell::RefCell;
 
 #[path = "cabi_access.rs"]
 pub mod access;
+#[path = "cabi_image.rs"]
+pub mod image;
 #[path = "cabi_path.rs"]
 pub mod path;
 #[cfg(target_os = "emscripten")]

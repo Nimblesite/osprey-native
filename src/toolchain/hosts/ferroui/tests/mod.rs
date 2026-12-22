@@ -8,6 +8,7 @@ mod host_smoke;
 mod surface_access;
 mod surface_path;
 mod surface_render;
+mod surface_sprite;
 mod view_gallery;
 mod view_scroll;
 mod view_toggle;

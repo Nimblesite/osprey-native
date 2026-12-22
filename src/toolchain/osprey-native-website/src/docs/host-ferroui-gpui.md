@@ -73,7 +73,7 @@ FerroUI draws 35 of the 39 Osprey Native node kinds with FerroUI elements: layou
 | `app.rs` | The application's entry points and the bridge on this platform: linked on macOS and Linux, loaded on Windows |
 | `host.rs` | The last checked frame and the FerroUI tree that shows it |
 | `view.rs` | Supported node kinds as FerroUI elements |
-| `scene.rs`, `surface.rs` | Scene rows drawn on the GPU |
+| `scene.rs`, `surface.rs`, `surface_sprite.rs` | Scene rows and the pictures they name, drawn on the GPU |
 | `theme.rs`, `symbols.rs` | The application's colour roles and spacing, and its symbols as glyphs |
 | `adapters.rs` | Process, file, picker and platform capabilities, compiled in from the GPUI host |
 | `desktop.rs`, `bench.rs` | The window (feature `desktop`) and bounded frame timings |

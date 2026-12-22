@@ -55,6 +55,7 @@ mod surface_access;
 pub mod surface_draw;
 pub mod surface_path;
 pub mod surface_scene;
+mod surface_sprite;
 #[cfg(test)]
 #[path = "../gpui/src/symbol_names.rs"]
 mod symbol_names;

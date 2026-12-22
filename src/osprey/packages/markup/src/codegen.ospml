@@ -88,9 +88,14 @@ module Codegen
 
     lowerPhase ph = StateSpec(phaseName = ph.ppName, phaseEnter = mapList (ph.ppEnter, \c => Entry(entryRequest = c, entryWith = [])), phaseExit = mapList (ph.ppExit, \c => Entry(entryRequest = c, entryWith = [])))
 
-    lowerMove m = Transition(moveFrom = m.pmFrom, moveTo = m.pmTo, moveWhen = 0, moveEase = m.pmEase)
+    lowerMove (st, m) =
+        cond = Conditions::lowerMove (m.pmTrigger, m.pmGuard, st.conds)
+        { conds = cond.lcConds, moves = listAppend st.moves (Transition(moveFrom = m.pmFrom, moveTo = m.pmTo, moveWhen = cond.lcIndex, moveEase = m.pmEase)) }
 
-    lowerLayer l = MachineLayer(layerName = l.plName, layerInitial = l.plInitial, layerPhases = mapList (l.plPhases, lowerPhase), layerMoves = mapList (l.plMoves, lowerMove), layerBlends = l.plBlends)
+    lowerLayer (st, l) =
+        done = foldList (l.plMoves, { conds = st.conds, moves = [] }, lowerMove)
+        layer = MachineLayer(layerName = l.plName, layerInitial = l.plInitial, layerPhases = mapList (l.plPhases, lowerPhase), layerMoves = done.moves, layerBlends = l.plBlends)
+        { conds = done.conds, layers = listAppend st.layers layer }
 
     lowerSort kind = match kind
         "stack" => Stacked
@@ -135,11 +140,12 @@ module Codegen
         endsWith style "mono" => Mono
         else => Body
 
+    // A button is prominent unless its `variant` says otherwise ([UI-MACHINE-VIEW]).
     lowerButtonRole variant = match trim (Cst::unquote variant)
-        "prominent" => Prominent
+        "plain" => Plain
         "destructive" => Destructive
         "filled" => Filled
-        _ => Plain
+        _ => Prominent
 
     lowerTone tone = if
         endsWith tone "accent" => Accent
@@ -237,7 +243,8 @@ module Codegen
         skins = match Cst::findKind (green, GkScreen)
             Error _ => [Skin(skinName = "default", skinTheme = theme, skinBoard = Unboarded)]
             Success sc => listConcat [Skin(skinName = "default", skinTheme = theme, skinBoard = Unboarded)] (mapList (Cst::kidsOfKind (sc, GkSkinBlock), \s => lowerSkin (s, theme)))
-        ScreenPack(header = hdr, knobs = mapList (contract.scData, lowerKnob), commands = mapList (contract.scCommands, lowerCommand), conditions = lowered.conds, layers = mapList (layers, lowerLayer), templates = tpls, rootTemplateIndex = rootIdx, skins = skins)
+        machine = foldList (layers, { conds = lowered.conds, layers = [] }, lowerLayer)
+        ScreenPack(header = hdr, knobs = mapList (contract.scData, lowerKnob), commands = mapList (contract.scCommands, lowerCommand), conditions = machine.conds, layers = machine.layers, templates = tpls, rootTemplateIndex = rootIdx, skins = skins)
 
     (** Verify `source` across all 4 proof tiers and compile it into a typed Osprey module plus a canonical `tdbin` screen pack ([UI-MARKUP-CODEGEN], [UI-MARKUP-WIRE]).
     # Examples

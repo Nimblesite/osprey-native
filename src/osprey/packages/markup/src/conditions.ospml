@@ -23,9 +23,11 @@ type LoweredCond =
 module Conditions
     pushCond (conds, node) = LoweredCond(lcConds = listAppend conds node, lcIndex = length conds)
 
+    // A quoted literal is text whatever it spells: `code eq "5"` compares text, never a number.
     parseLiteral raw =
-        cleaned = Cst::unquote (trim raw)
+        cleaned = trim raw
         if
+            startsWith cleaned "\"" => Words(payload = WordsBox(valueWords = Cst::unquote cleaned))
             cleaned == "true" => Flag(payload = FlagBox(valueFlag = true))
             cleaned == "false" => Flag(payload = FlagBox(valueFlag = false))
             else => match parseFloat cleaned
@@ -37,7 +39,16 @@ module Conditions
         noL = if startsWith s "[" => substring s 1 (length s) ?: s else s
         if endsWith noL "]" => substring noL 0 (satSub (length noL) 1) ?: noL else noL
 
-    parseStateList raw = filterList (mapList (split (stripBrackets raw) "," ?: [], \p => Cst::unquote (trim p)), \p => p != "")
+    (** The state names in a bracketed list such as `[ready, paused]` ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    print "${Conditions::parseStateList "[ready, paused]"}"
+    ```
+    ```output
+    ["ready", "paused"]
+    ```
+    *)
+    export parseStateList raw = filterList (mapList (split (stripBrackets raw) "," ?: [], \p => Cst::unquote (trim p)), \p => p != "")
 
     bareWords text = filterList (split text " " ?: [], \p => p != "")
 
@@ -72,14 +83,61 @@ module Conditions
             op == "ne" || op == "!=" => lowerCompare (conds, head, Unequal, parseLiteral tail)
             op == "lt" || op == "<" => lowerCompare (conds, head, Below, parseLiteral tail)
             op == "gt" || op == ">" => lowerCompare (conds, head, Above, parseLiteral tail)
-            else => lowerCompare (conds, head, Equal, Flag(payload = FlagBox(valueFlag = true)))
+            length parts == 1 => lowerCompare (conds, head, Equal, Flag(payload = FlagBox(valueFlag = true)))
+            else => pushCond (conds, AnyOf(payload = CondChildrenBox(childIndices = []))) // `fault` names it; it never holds.
 
     stepSide (word, sides, part) = if
         part == word => listAppend sides []
         else => listAppend (ListOps::slice (sides, 0, satSub (length sides) 1)) (listAppend (listGet sides (satSub (length sides) 1) ?: []) part)
 
     // The word lists between each `word`, so `a or b or c` is one node of three children however long it grows.
-    sidesOf (parts, word) = filterList (foldList (parts, [[]], \(sides, part) => stepSide (word, sides, part)), \side => length side > 0)
+    allSides (parts, word) = foldList (parts, [[]], \(sides, part) => stepSide (word, sides, part))
+
+    sidesOf (parts, word) = filterList (allSides (parts, word), \side => length side > 0)
+
+    (** The single tests `expr` joins with `and` / `or`, each as its words; quoted text stays one word ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    print "${Conditions::tests "armed and band eq \"rock and roll\" or level gt 5"}"
+    ```
+    ```output
+    [["armed"], ["band", "eq", "\"rock and roll\""], ["level", "gt", "5"]]
+    ```
+    *)
+    export tests expr = ListOps::flatten (mapList (allSides (wordsOf expr, "or"), \side => allSides (side, "and")))
+
+    comparisons () = ["eq", "==", "ne", "!=", "lt", "<", "gt", ">"]
+
+    isStateList raw = startsWith raw "[" && endsWith raw "]" && length (parseStateList raw) > 0
+
+    unless (holds, words) = if holds => "" else words
+
+    testFault parts =
+        head = listGet parts 0 ?: ""
+        op = listGet parts 1 ?: ""
+        tail = joinSlice (parts, 2, length parts)
+        if
+            length parts == 0 => "a condition is missing"
+            head == "not" => testFault (ListOps::slice (parts, 1, length parts))
+            head == "on" => unless (length parts == 2, "`on` takes one trigger name")
+            length parts == 1 => ""
+            op == "in" => unless (isStateList tail, "`in` takes a list of states, such as `[ready, paused]`")
+            op == "is" => unless (tail == "some" || tail == "none", "`is` takes `some` or `none`")
+            ListOps::contains (comparisons (), op) => unless (length parts == 3, "`${op}` compares with one value, and text goes in quotes")
+            else => "unknown operator `${op}`; use `eq`, `ne`, `lt`, `gt`, `in`, `is some` or `is none`"
+
+    (** What is wrong with the condition `expr`, or `""` when every test in it is one the language has ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    print "[${Conditions::fault "level gt 5 and armed"}] ${Conditions::fault "level gtt 5"}"
+    ```
+    ```output
+    [] unknown operator `gtt`; use `eq`, `ne`, `lt`, `gt`, `in`, `is some` or `is none`
+    ```
+    *)
+    export fault expr = if
+        trim expr == "" => ""
+        else => foldList (mapList (tests expr, testFault), "", \(found, next) => if found == "" => next else found)
 
     lowerSides (sides, conds, lowerSide, join_) =
         done = foldList (sides, { pool = conds, idxs = [] }, \(acc, side) =>
@@ -106,6 +164,24 @@ module Conditions
         if
             length parts == 0 => LoweredCond(lcConds = conds, lcIndex = 0)
             else => lowerSides (sidesOf (parts, "or"), conds, lowerAll, \box => AnyOf(payload = box))
+
+    (** Lower a state change's `trigger` and `guard` into `conds`: it needs both, and holds always when it names neither ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    res = Conditions::lowerMove ("play", "level gt 5 or armed", [Always])
+    print "${res.lcIndex} ${Conditions::eval (res.lcConds, res.lcIndex, [], [])}"
+    ```
+    ```output
+    5 false
+    ```
+    *)
+    export lowerMove (trigger, guard, conds) =
+        held = lower (guard, conds)
+        fired = pushCond (held.lcConds, Fired(payload = FiredBox(firedName = trigger)))
+        if
+            trigger == "" => held
+            trim guard == "" => fired
+            else => pushCond (fired.lcConds, AllOf(payload = CondChildrenBox(childIndices = [fired.lcIndex, held.lcIndex])))
 
     lookupVal (values, name) = match ListOps::find (values, \v => v.bvName == name)
         Success v => v.bvValue

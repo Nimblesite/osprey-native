@@ -27,3 +27,7 @@ run this in the session before `make _android-host`. It accepts the licence for 
 ```bash
 uvx sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37.0" "build-tools;37.0.0"
 ```
+
+## Google Antigravity Cloud (Remote Agents)
+
+No manual setup script is needed. [`.agents/environment.json`](.agents/environment.json) runs `bash .devcontainer/setup.sh` automatically on every new Remote Agents session from [antigravity.google.com](https://antigravity.google.com), the Antigravity App (**Remote**), Antigravity Mobile (Android/iOS), or `agy --remote-agent`. Connect `Nimblesite/osprey-native` under **Remote > GitHub Repositories** (requires a personal Google Account) and start working.

@@ -79,6 +79,10 @@ class CoverageMatrixTests(unittest.TestCase):
             self.assertIn(f"target=/workspace/{target},type=volume", mounts)
         self.assertEqual(cfg.get("containerEnv", {}).get("CLAUDE_CONFIG_DIR"), "/home/vscode/.claude")
         self.assertIn("target=/home/vscode/.claude,type=volume", mounts)
+        root = Path(__file__).resolve().parent.parent
+        ag_env = json.loads((root / ".agents" / "environment.json").read_text(encoding="utf-8"))
+        self.assertEqual(ag_env.get("install"), "bash .devcontainer/setup.sh")
+        self.assertIn("/etc/profile.d/osprey-env.sh", (root / ".devcontainer" / "setup.sh").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

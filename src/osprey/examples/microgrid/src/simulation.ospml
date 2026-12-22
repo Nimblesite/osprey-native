@@ -3,6 +3,8 @@
 // is computed through Lean-verified `GridMath` definitions.
 namespace microgrid
 
+import markup::Conditions
+
 (** Pure simulation engine and telemetry calculations for Helios Microgrid. *)
 module Simulation
     inertia () = 180.0
@@ -143,15 +145,7 @@ module Simulation
         "${pad2 hr}:${pad2 mn} UTC"
 
     (** Format a float with `digits` decimal places (pure, total). *)
-    export fixed (x, digits) =
-        scale = foldList (toList (range (0, digits)), 1, \(acc, _) => satMul acc 10)
-        units = floatToInt (round (x * toFloat scale)) ?: 0
-        whole = if units < 0 => satSub 0 units else units
-        sign = if units < 0 => "-" else ""
-        quot = (try (intDiv whole scale)) ?: 0
-        rem = satSub whole (satMul quot scale)
-        frac = padStart (toString rem) digits "0" ?: ""
-        if digits <= 0 => "${sign}${toString whole}" else "${sign}${toString quot}.${frac}"
+    export fixed (x, digits) = Conditions::fixed (x, digits)
 
     (** Select a generation/storage asset by ID. *)
     export selectAsset (grid, id) =

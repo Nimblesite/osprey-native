@@ -627,3 +627,40 @@ test ("Conditions lowering/evaluation, DTCG theme/dimension/motion resolution an
         Error msg => msg
     check "condChecks" "true" (toString condChecks)
     check "richOk" "Success" richStatus)
+
+wordy v = markup::Words(payload = markup::WordsBox(valueWords = v))
+
+ticks () = join (mapList (toList (range (0, 40)), \_ => "tick")) " and "
+
+// Every condition form [UI-MACHINE-WHEN] lists, against present, absent and quoted values.
+test ("Conditions hold for absent optionals, quoted connectives, triggers and long chains", \() =>
+    vals = [
+        markup::BoundValue(bvName = "chosen", bvValue = markup::Unset),
+        markup::BoundValue(bvName = "band", bvValue = wordy "rock and roll"),
+        markup::BoundValue(bvName = "mode", bvValue = wordy "read or write"),
+        markup::BoundValue(bvName = "blank", bvValue = wordy ""),
+        markup::BoundValue(bvName = "tick", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))),
+        markup::BoundValue(bvName = "still", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
+        markup::BoundValue(bvName = "vast", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 1000000000000000000.0)))
+    ]
+    cases = [
+        { expr = "chosen is some", want = false },
+        { expr = "chosen is none", want = true },
+        { expr = "undeclared is some", want = false },
+        { expr = "undeclared is none", want = true },
+        { expr = "blank is none", want = true },
+        { expr = "band is some", want = true },
+        { expr = "band eq \"rock and roll\"", want = true },
+        { expr = "band ne \"rock and roll\"", want = false },
+        { expr = "mode eq \"read or write\" and tick", want = true },
+        { expr = "mode eq \"read or write\" and still", want = false },
+        { expr = "not still and tick", want = true },
+        { expr = "still and still or tick", want = true },
+        { expr = "on tick", want = true },
+        { expr = "on still", want = false },
+        { expr = "not on still", want = true },
+        { expr = ticks (), want = true },
+        { expr = "${ticks ()} and still", want = false }
+    ]
+    forEachList cases (\c => check c.expr (toString c.want) (toString (evalCond (c.expr, vals, []))))
+    check "fmt vast" (toString 1000000000000000000.0) (Conditions::formatText ("vast | fixed 2", vals, [])))

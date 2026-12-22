@@ -7,6 +7,32 @@ import XCTest
 // played against the real SwiftUI window, hidden, by the application this suite is linked to:
 // `swift-host` links Painting and runs the `Linked` class named for it.
 
+/// When a window counts as still, told in pictures and times of our own.
+final class SelfTestRestTests: XCTestCase {
+    /// A 10 by 10 picture whose first `moved` pixels are black and the rest white.
+    private func picture(moved: Int) throws -> Data {
+        let image = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 10, pixelsHigh: 10, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                   isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        for at in 0..<100 { image.setColor(at < moved ? .black : .white, atX: at % 10, y: at / 10) }
+        return try XCTUnwrap(image.representation(using: .png, properties: [:]))
+    }
+
+    func testAWindowIsAtRestOnlyAfterStayingTheSameLongEnough() throws {
+        let still = try picture(moved: 0)
+        var rest = SelfTestRest()
+        for time in [0.0, 0.03, 0.06, 0.14] { XCTAssertFalse(rest.reached(still, at: time), "\(time) s is too soon") }
+        XCTAssertTrue(rest.reached(still, at: 0.15))
+    }
+
+    func testAMovingWindowIsNeverAtRestAndStartsTheWaitAgain() throws {
+        var rest = SelfTestRest()
+        for step in 0..<20 { XCTAssertFalse(rest.reached(try picture(moved: step * 5), at: Double(step) * 0.2), "step \(step) moved") }
+        let last = try picture(moved: 95)
+        XCTAssertFalse(rest.reached(last, at: 3.9))
+        XCTAssertTrue(rest.reached(last, at: 3.96))
+    }
+}
+
 @MainActor
 class AppSelfTest: XCTestCase {
     private var folders: [URL] = []

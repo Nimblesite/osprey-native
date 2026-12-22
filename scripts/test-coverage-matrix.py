@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,6 +63,22 @@ class CoverageMatrixTests(unittest.TestCase):
                 self.assertEqual(cm.main(["--check"]), 0)
         finally:
             cm.OUTPUT = original
+
+    def test_devcontainer_uses_shared_osprey_image(self) -> None:
+        raw = (Path(__file__).resolve().parent.parent / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
+        cfg = json.loads(re.sub(r"^\s*//.*$", "", raw, flags=re.MULTILINE))
+        self.assertEqual(cfg["image"], "ghcr.io/nimblesite/osprey-devcontainer:amd64")
+        self.assertIn("--platform=linux/amd64", cfg.get("runArgs", []))
+        for hook in ("onCreateCommand", "updateContentCommand", "postCreateCommand", "postStartCommand", "postAttachCommand"):
+            self.assertNotIn(hook, cfg)
+        self.assertEqual(list(cfg.get("features", {}).keys()), ["ghcr.io/anthropics/devcontainer-features/claude-code:1.0"])
+        lock = json.loads((Path(__file__).resolve().parent.parent / ".devcontainer" / "devcontainer-lock.json").read_text(encoding="utf-8"))
+        self.assertTrue(lock["features"]["ghcr.io/anthropics/devcontainer-features/claude-code:1.0"]["integrity"].startswith("sha256:"))
+        mounts = "\n".join(cfg.get("mounts", []))
+        for target in ("target", "src/toolchain/hosts/gpui/target", "src/toolchain/hosts/ferroui/target", "src/toolchain/hosts/kit/target"):
+            self.assertIn(f"target=/workspace/{target},type=volume", mounts)
+        self.assertEqual(cfg.get("containerEnv", {}).get("CLAUDE_CONFIG_DIR"), "/home/vscode/.claude")
+        self.assertIn("target=/home/vscode/.claude,type=volume", mounts)
 
 
 if __name__ == "__main__":

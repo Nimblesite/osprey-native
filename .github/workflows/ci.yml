@@ -424,7 +424,13 @@ jobs:
       - name: Lean 4 formal proofs for @osprey/design, gallery tiling and @osprey/shadcn UI
         run: |
           if [ ! -x "$HOME/.elan/bin/elan" ]; then
-            curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+            # The release and hash .devcontainer/setup.sh installs: nothing unpinned runs here.
+            cd "$RUNNER_TEMP"
+            curl -fsSL --retry 3 -o elan.tar.gz https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+            echo "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tar.gz" | sha256sum --check --quiet
+            tar -xzf elan.tar.gz
+            ./elan-init -y --no-modify-path --default-toolchain none
+            cd "$GITHUB_WORKSPACE"
           fi
           PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

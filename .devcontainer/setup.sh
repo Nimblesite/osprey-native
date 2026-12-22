@@ -77,7 +77,8 @@ rust() {
   if ! command -v rustup >/dev/null && [ ! -x "${CARGO_HOME:-$HOME/.cargo}/bin/rustup" ]; then
     # The installer reads its own file name.
     init=$(mktemp -d)/rustup-init
-    fetch -o "$init" https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
+    fetch -o "$init" https://static.rust-lang.org/rustup/archive/1.29.0/x86_64-unknown-linux-gnu/rustup-init
+    echo "4acc9acc76d5079515b46346a485974457b5a79893cfb01112423c89aeb5aa10  $init" | sha256sum --check --quiet
     chmod +x "$init"
     "$init" -y --no-modify-path --profile minimal --default-toolchain none
     rm -rf "$(dirname "$init")"

@@ -181,9 +181,13 @@ module Nodes
 
     boolText on = Pick::either (on, "True", "False")
 
+    // FerroUI draws its own controls light or dark as `theme`'s background is, whatever the window around them: a dark
+    // theme would otherwise put its light words on FerroUI's white. A theme with no background is drawn light, as this host is.
+    suited theme = [setting ("RequestedThemeVariant", Pick::either (ui::Contrast::luminance (colour (theme, "background", "#FFFFFF")) < 0.179, "Dark", "Light"))]
+
     themed (writing, theme, content) =
         inner = look theme
-        bordered (writing, inner, listConcat (bgOf theme) [setting ("Padding", "${satMul inner.lookGap 3}")], content)
+        control (writing, "ThemeVariantScope", \() => applied (suited theme), \w => bordered (w, inner, listConcat (bgOf theme) [setting ("Padding", "${satMul inner.lookGap 3}")], content))
 
     words (worn, content, role, tone) =
         _ = Ferro::text ("Text", content)
@@ -358,7 +362,7 @@ module Nodes
         _ = Ferro::text ("Title", title)
         _ = Ferro::number ("Width", 1200.0)
         _ = Ferro::number ("Height", 800.0)
-        _ = applied (bgOf theme)
+        _ = applied (listConcat (bgOf theme) (suited theme))
         written = slotted (Writing(writingIssued = earlier, writingRegions = regions, writingLook = look theme), Surfaces::rootKey)
         _ = Ferro::close ()
         match Ferro::commit ()

@@ -60,6 +60,11 @@ module Reading
 
     extent (element, name) = ferroui::ferro_get_f64_or (element, Ferro::property name, 0.0)
 
+    (** The light or dark appearance FerroUI draws the controls of every theme under `element` in, in drawing order; copied, as FerroUI lends a name only until the next. *)
+    export variants element = walk (element, \e => Pick::either (isScope e, ["${ferroui::ferro_theme_variant e}"], []))
+
+    isScope element = Ferro::kind "ThemeVariantScope" == toInt (ferroui::ferro_type_of element)
+
     isBorder element = Ferro::kind "Border" == toInt (ferroui::ferro_type_of element)
 
     readControl (root, label, reader) =
@@ -94,12 +99,12 @@ module Reading
         child = nth (panel, index)
         released (child, text (child, name))
 
-    (** The elements a panel holds, in order, or the one a border holds. *)
-    children element = listConcat (range (0, ferroui::ferro_panel_child_count element) |> map (\i => ferroui::ferro_panel_child (element, i)) |> toList) (Pick::either (isBorder element, only (held element), []))
+    (** The elements a panel holds, in order, or the one a border or a theme's scope holds. *)
+    children element = listConcat (range (0, ferroui::ferro_panel_child_count element) |> map (\i => ferroui::ferro_panel_child (element, i)) |> toList) (Pick::either (isBorder element || isScope element, only (held element), []))
 
     only found = Pick::either (found == 0, [], [found])
 
-    // The handle of the element a border holds, with one reference counted, or 0.
+    // The handle of the element a border or a scope holds, with one reference counted, or 0.
     held element =
         cell = ferroui::osprey_ffi_cell ()
         status = toInt (ferroui::ferro_get_handle (element, Ferro::property "Child", cell))

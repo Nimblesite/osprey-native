@@ -1,0 +1,167 @@
+// Helios Microgrid Dispatch — Control Room Workstation (.screen) [UI-MARKUP]
+// Split operator desk: live substation schematic + 24h telemetry curve beside dispatch inspector.
+screen ControlRoom {
+  data {
+    clockText: text
+    scenarioLabel: text
+    freqHz: number
+    freqSummary: text
+    netSummary: text
+    renewablePct: number
+    batterySoc: number
+    carbonSummary: text
+    priceSummary: text
+    reserveSummary: text
+    selectedTitle: text
+    selectedMeta: text
+    selectedOnline: bool
+    selectedControllable: bool
+    islandMode: bool
+    nonCriticalShed: bool
+    running: bool
+    runButtonLabel: text
+    alarmVisible: bool
+    alarmText: text
+    inspectOpen: bool
+    layoutKey: text
+    styleKey: text
+    scenarioKey: text
+    selectedAsset: text
+    layouts: list of Choice
+    styles: list of Choice
+    scenarios: list of Choice
+    assets: list of Choice
+    freqDev: number
+  }
+
+  commands {
+    selectLayout(key: text)
+    selectStyle(key: text)
+    selectScenario(key: text)
+    selectAsset(key: text)
+    dispatchUp
+    dispatchDown
+    autoBalance
+    toggleOnline(on: bool)
+    toggleIsland(on: bool)
+    toggleShed(on: bool)
+    toggleRun
+    stepQuarter
+    ackAlarm
+    toggleInspector(on: bool)
+    tripAdvisory
+    tripEmergency
+    tripIsland
+    recoverNormal
+  }
+
+  states ops {
+    initial normal
+    state normal {}
+    state advisory {}
+    state emergency {}
+    state islanded {}
+
+    normal -> advisory on tripAdvisory ease @motion.snappy
+    advisory -> emergency on tripEmergency ease @motion.snappy
+    normal -> emergency on tripEmergency ease @motion.snappy
+    * -> islanded on tripIsland ease @motion.settle
+    * -> normal on recoverNormal ease @motion.settle
+
+    blend freqGlow by freqDev {
+      0.0: alpha = 0.2
+      1.0: alpha = 1.0
+    }
+  }
+
+  stack #root (direction: column, width: fill, gap: @space.m) {
+    framed #topbar (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.s, gap: @space.s) {
+      stack #barRow (direction: row, align: center, gap: @space.s) {
+        text #appTitle (style: @type.title, tone: @tone.primary) { "Helios Microgrid" }
+        badge #opsBadge (tone: @tone.accent, symbol: "shield") { ops }
+        text #clockLabel (style: @type.mono, tone: @tone.secondary) { clockText }
+        picker #layoutPicker (items: layouts, selected: layoutKey, label: "Layout") {
+          on pick -> selectLayout(key: value)
+        }
+        picker #stylePicker (items: styles, selected: styleKey, label: "Style") {
+          on pick -> selectStyle(key: value)
+        }
+        button #stepBtn (label: "+15m") {
+          on press -> stepQuarter
+        }
+        button #autoBtn (label: "Auto-Balance") {
+          on press -> autoBalance
+        }
+        toggle #inspectToggle (label: "Markup", value: inspectOpen) {
+          on toggle -> toggleInspector(on: value)
+        }
+      }
+    }
+
+    aside #workspace (side: trailing, width: 340) {
+      stack #stageCol (direction: column, width: fill, gap: @space.m) {
+        framed #substationCard (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.s, gap: @space.xs) {
+          stack #subHead (direction: row, align: center, gap: @space.s) {
+            text #subTitle (style: @type.heading, tone: @tone.primary) { "Substation Bus & Power Flow" }
+            text #subMeta (style: @type.caption, tone: @tone.secondary) { netSummary }
+          }
+          scene #substation (width: 720, height: 340)
+        }
+        framed #curveCard (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.s, gap: @space.xs) {
+          stack #curveHead (direction: row, align: center, gap: @space.s) {
+            text #curveTitle (style: @type.heading, tone: @tone.primary) { "24-Hour Load & Renewable Telemetry" }
+            text #curveMeta (style: @type.caption, tone: @tone.secondary) { scenarioLabel }
+          }
+          scene #loadCurve (width: 720, height: 195)
+        }
+      }
+
+      stack #inspectorCol (direction: column, gap: @space.s) {
+        framed #statusCard (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.m, gap: @space.s) {
+          text #statusHeading (style: @type.heading, tone: @tone.primary) { "Grid Telemetry" }
+          text #freqReadout (style: @type.headline, tone: @tone.accent) { freqSummary }
+          text #carbonReadout (style: @type.caption, tone: @tone.secondary) { carbonSummary }
+          text #priceReadout (style: @type.caption, tone: @tone.secondary) { priceSummary }
+          text #reserveReadout (style: @type.caption, tone: @tone.secondary) { reserveSummary }
+          meter #renewableMeter (value: renewablePct, of: 100, label: "Renewable share", tone: @tone.good)
+          meter #batteryMeter (value: batterySoc, of: 100, label: "Battery SOC", tone: @tone.accent)
+          button #ackBtn (label: "Acknowledge Alarm", variant: destructive, when: alarmVisible) {
+            on press -> ackAlarm
+          }
+        }
+
+        framed #dispatchCard (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.m, gap: @space.s) {
+          text #dispatchHeading (style: @type.heading, tone: @tone.primary) { "Unit Dispatch" }
+          picker #scenarioPicker (items: scenarios, selected: scenarioKey, label: "Scenario") {
+            on pick -> selectScenario(key: value)
+          }
+          picker #assetPicker (items: assets, selected: selectedAsset, label: "Unit") {
+            on pick -> selectAsset(key: value)
+          }
+          text #unitTitle (style: @type.callout, tone: @tone.primary) { selectedTitle }
+          text #unitMeta (style: @type.caption, tone: @tone.secondary) { selectedMeta }
+          stack #dispatchBtns (direction: row, gap: @space.s) {
+            button #downBtn (label: "-25 MW", enabled: selectedControllable) {
+              on press -> dispatchDown
+            }
+            button #upBtn (label: "+25 MW", enabled: selectedControllable) {
+              on press -> dispatchUp
+            }
+            button #runBtn (label: "Play / Pause") {
+              on press -> toggleRun
+            }
+          }
+          toggle #onlineToggle (label: "Unit online", value: selectedOnline) {
+            on toggle -> toggleOnline(on: value)
+          }
+          toggle #islandToggle (label: "Island mode", value: islandMode) {
+            on toggle -> toggleIsland(on: value)
+          }
+          toggle #shedToggle (label: "Shed non-critical", value: nonCriticalShed) {
+            on toggle -> toggleShed(on: value)
+          }
+        }
+      }
+    }
+  }
+}

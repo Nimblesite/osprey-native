@@ -11,6 +11,7 @@ import markup::Parser
 import markup::Formatter
 import markup::Lens
 import markup::Tokens
+import markup::Conditions
 import markup::Contract
 import markup::States
 import markup::Verify
@@ -40,11 +41,13 @@ contractField () = "E-CONTRACT-FIELD"
 
 contractType () = "E-CONTRACT-TYPE"
 
+accentTok () = "@color.accent"
+
 sampleStamp () =
     z = fx 0.0
     geom = markup::StampGeom(markX = fx 12.5, markY = markup::Templated(payload = markup::TemplatedBox(filledFrom = "{{dy}}")), markW = fx 120.0, markH = fx 48.0, markRadius = fx 8.0, markAngle = z)
     metrics = markup::StampMetrics(markSize = fx 14.0, markAnchor = z, markWeight = fx 600.0, markIndex = z, markTurn = z, markDepth = fx 2.0)
-    paint = markup::StampPaint(markAlpha = fx 1.0, markStroke = fx 2.0, markDash = z, markStroked = true, markColour = "@color.accent", markText = "Play ♪")
+    paint = markup::StampPaint(markAlpha = fx 1.0, markStroke = fx 2.0, markDash = z, markStroked = true, markColour = accentTok (), markText = "Play ♪")
     markup::Stamp(stampId = "backdrop", markFigure = markup::RoundedFigure, markGeom = geom, markMetrics = metrics, markPaint = paint, markPoints = [z, fx 10.0], markWhen = 0, markEach = markup::Once)
 
 sampleArea () =
@@ -514,3 +517,150 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     badCase ("screen S { data { x: list of Item } stack #r { progress #p (value: x, label: \"P\") {} } }", contractType ())
     ], contractOf)
     expectAll [extraOk, allAttrsOk, blendEdges, badProof, redOk, listOverflow, envMismatch, minOk, tokHelperOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])
+
+evalCond (expr, vals, lays) =
+    c = Conditions::lower (expr, [markup::Always])
+    Conditions::eval (c.lcConds, c.lcIndex, vals, lays)
+
+test ("Conditions lowering/evaluation, DTCG theme/dimension/motion resolution and rich ScreenPack lowering round-trip", \() =>
+    lightJson = "{\"color\":{\"$type\":\"color\",\"canvas\":{\"$value\":\"#F8FAFC\"},\"surface\":{\"$value\":\"#FFFFFF\"},\"accent\":{\"$value\":\"#1D4ED8\"},\"border\":{\"$value\":\"#CBD5E1\"},\"text\":{\"$value\":\"#0F172A\"}},\"space\":{\"$type\":\"dimension\",\"xs\":{\"$value\":\"4px\"},\"s\":{\"$value\":\"8px\"},\"m\":{\"$value\":\"16px\"},\"l\":{\"$value\":\"24px\"}},\"radius\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"10px\"}},\"type\":{\"$type\":\"typography\",\"display\":{\"$value\":\"34px\"},\"large\":{\"$value\":\"28px\"},\"heading\":{\"$value\":\"18px\"},\"lead\":{\"$value\":\"16px\"},\"callout\":{\"$value\":\"15px\"},\"eyebrow\":{\"$value\":\"12px\"}},\"motion\":{\"$type\":\"motion\",\"snappy\":{\"$value\":\"90ms ease\"},\"settle\":{\"$value\":\"0.2s ease\"}}}"
+    darkJson = "{\"color\":{\"$type\":\"color\",\"canvas\":{\"$value\":\"#0B1018\"},\"accent\":{\"$value\":\"#38BDF8\"}}}"
+    lightTs = Tokens::load (lightJson, [])
+    darkTs = Tokens::load (darkJson, [])
+    th = Tokens::toTheme (lightTs, darkTs)
+    check "parseDim px" "16.0" (toString (Tokens::parseDimension "16px"))
+    check "parseDim pt" "12.0" (toString (Tokens::parseDimension "12pt"))
+    check "parseDim rem" "24.0" (toString (Tokens::parseDimension "1.5rem"))
+    check "parseDim bare" "8.0" (toString (Tokens::parseDimension "8"))
+    check "dimOf" "16.0" (toString (Tokens::dimensionOf (lightTs, "@space.m")))
+    check "dur snappy" "90" (toString (Tokens::durationMs (lightTs, "@motion.snappy", 120)))
+    check "dur settle" "200" (toString (Tokens::durationMs (lightTs, "@motion.settle", 240)))
+    check "dur missing" "120" (toString (Tokens::durationMs (lightTs, "@motion.missing", 120)))
+    check "dur badms" "88" (toString (Tokens::durationMs (lightTs, "badms", 88)))
+    check "dur bogus" "77" (toString (Tokens::durationMs (lightTs, "bogus", 77)))
+    minMaxOk = length (Tokens::checkScreen (lightTs, parsedGreen "screen MM { stack #r (minWidth: @space.s, maxWidth: @space.l) {} }")) == 0
+    check "minMax dims" "true" (toString minMaxOk)
+    check "tokName color" "surface" (Tokens::colorTokenName "@color.surface")
+    check "tokName tone" "accent" (Tokens::colorTokenName "@tone.accent")
+    check "tokName bare" "canvas" (Tokens::colorTokenName "color.canvas")
+    check "resolve hex" "#123456" (Tokens::resolveColor (lightTs, "#123456"))
+    check "resolve at" "#1D4ED8" (Tokens::resolveColor (lightTs, accentTok ()))
+    check "resolve short" "#1D4ED8" (Tokens::resolveColor (lightTs, "accent"))
+    check "resolve full" "#1D4ED8" (Tokens::resolveColor (lightTs, "color.accent"))
+    check "theme counts" "5 4 90 200" "${length th.tokens} ${length th.spacing} ${th.feedback} ${th.settle}"
+    check "theme fallback" "6" (toString (length (Tokens::toTheme (Tokens::load ("{}", []), Tokens::load ("{}", []))).spacing))
+    // Conditions lower + eval + formatters:
+    vals = [
+        markup::BoundValue(bvName = "freq", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 49.95))),
+        markup::BoundValue(bvName = "secs", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 125.0))),
+        markup::BoundValue(bvName = "share", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.72))),
+        markup::BoundValue(bvName = "whole", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 50.0))),
+        markup::BoundValue(bvName = "neg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 12.5))),
+        markup::BoundValue(bvName = "title", bvValue = markup::Words(payload = markup::WordsBox(valueWords = "Helios Substation Alpha"))),
+        markup::BoundValue(bvName = "empty", bvValue = markup::Words(payload = markup::WordsBox(valueWords = ""))),
+        markup::BoundValue(bvName = "armed", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))),
+        markup::BoundValue(bvName = "fired", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
+        markup::BoundValue(bvName = "items", bvValue = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "a", choiceLabel = "A"), markup::Choice(choiceKey = "b", choiceLabel = "B")])))
+    ]
+    lays = [markup::LayerState(lsName = "ops", lsState = "advisory")]
+    condChecks = ListOps::all ([
+        evalCond ("", vals, lays),
+        evalCond ("armed", vals, lays),
+        evalCond ("not fired", vals, lays),
+        evalCond ("ops in [advisory, emergency]", vals, lays),
+        evalCond ("ops in [normal]", vals, lays) == false,
+        evalCond ("title is some", vals, lays),
+        evalCond ("empty is none", vals, lays),
+        evalCond ("freq lt 50.0 and freq gt 49.0", vals, lays),
+        evalCond ("armed eq true or fired eq true", vals, lays),
+        evalCond ("title ne \"other\"", vals, lays),
+        evalCond ("title lt 5.0", vals, lays),
+        evalCond ("title", vals, lays) == false,
+        Conditions::eval ([markup::Always, markup::Fired(payload = markup::FiredBox(firedName = "title"))], 1, vals, lays) == false,
+        Conditions::eval ([markup::Always, markup::Fired(payload = markup::FiredBox(firedName = "armed"))], 1, vals, lays),
+        Conditions::eval ([markup::Always], 99, vals, lays)
+    ], \b => b)
+    check "fmt empty" "" (Conditions::formatText ("", vals, lays))
+    check "fmt lit" "Literal" (Conditions::formatText ("\"Literal\"", vals, lays))
+    check "fmt layer" "advisory" (Conditions::formatText ("ops", vals, lays))
+    check "fmt fit" "Helios Su…" (Conditions::formatText ("title | fit 10", vals, lays))
+    check "fmt clock" "02:05" (Conditions::formatText ("secs | clock", vals, lays))
+    check "fmt pct" "72%" (Conditions::formatText ("share | percent", vals, lays))
+    check "fmt short int" "50" (Conditions::formatText ("whole | short", vals, lays))
+    check "fmt short dec" "49.95" (Conditions::formatText ("freq | short", vals, lays))
+    check "fmt fixed2" "49.95" (Conditions::formatText ("freq | fixed 2", vals, lays))
+    check "fmt fixed0" "-12" (Conditions::formatText ("neg | fixed 0", vals, lays))
+    check "fmt count" "2" (Conditions::formatText ("items | count", vals, lays))
+    check "fmt count nonlist" "0" (Conditions::formatText ("title | count", vals, lays))
+    check "fmt list raw" "" (Conditions::formatText ("items", vals, lays))
+    check "fmt unk" "Helios Substation Alpha" (Conditions::formatText ("title | unknown", vals, lays))
+    check "fmt bool" "true" (Conditions::formatText ("armed", vals, lays))
+    check "fmt unlisted" "unlisted" (Conditions::formatText ("unlisted", vals, lays))
+    // Lower rich layout/style/condition/handler attributes and round-trip through tdbin:
+    richSrc = join [
+        "screen Rich {",
+        "  data { title: text\n level: number\n armed: bool }",
+        "  commands { go\n adjust(delta: text) }",
+        "  states ops { initial normal\n normal -> alert on trip }",
+        "  stack #root (direction: column, width: fill, gap: @space.m, padding: @space.l, fill: @color.canvas, line: @color.border, ink: @color.text, radius: @radius.m, shadow: \"floating\") {",
+        "    grid #cols (columns: [fill, 280], gap: @space.s) {",
+        "      text #d1 (style: @type.display) { \"D\" }",
+        "      text #d2 (style: @type.large) { \"L\" }",
+        "      text #d3 (style: @type.heading) { \"H\" }",
+        "      text #d4 (style: @type.lead) { \"Ld\" }",
+        "      text #d5 (style: @type.callout) { \"C\" }",
+        "      text #d6 (style: @type.eyebrow) { \"E\" }",
+        "    }",
+        "    aside #side (side: trailing, width: 320px, when: armed) {",
+        "      button #b1 (label: \"Boost\", variant: prominent, enabled: ops in [normal]) { on press -> adjust(delta: \"25\") }",
+        "      button #b2 (label: \"Cut\", variant: destructive) { on press -> go }",
+        "      button #b3 (label: \"Fill\", variant: filled) { on press -> go }",
+        "      meter #m1 (value: level, of: 100, label: \"Load\")",
+        "    }",
+        "  }",
+        "}"
+    ] "\n"
+    richRes = Codegen::compile (richSrc, lightTs, "")
+    richOk = holds (richRes, \out => holds (PackDecode::decode out.outPackBytes, \p => length p.conditions >= 3 && length p.templates >= 12))
+    richStatus = match richRes
+        Success _ => if richOk => "Success" else "BadPack"
+        Error msg => msg
+    check "condChecks" "true" (toString condChecks)
+    check "richOk" "Success" richStatus)
+
+wordy v = markup::Words(payload = markup::WordsBox(valueWords = v))
+
+ticks () = join (mapList (toList (range (0, 40)), \_ => "tick")) " and "
+
+// Every condition form [UI-MACHINE-WHEN] lists, against present, absent and quoted values.
+test ("Conditions hold for absent optionals, quoted connectives, triggers and long chains", \() =>
+    vals = [
+        markup::BoundValue(bvName = "chosen", bvValue = markup::Unset),
+        markup::BoundValue(bvName = "band", bvValue = wordy "rock and roll"),
+        markup::BoundValue(bvName = "mode", bvValue = wordy "read or write"),
+        markup::BoundValue(bvName = "blank", bvValue = wordy ""),
+        markup::BoundValue(bvName = "tick", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))),
+        markup::BoundValue(bvName = "still", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
+        markup::BoundValue(bvName = "vast", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 1000000000000000000.0)))
+    ]
+    cases = [
+        { expr = "chosen is some", want = false },
+        { expr = "chosen is none", want = true },
+        { expr = "undeclared is some", want = false },
+        { expr = "undeclared is none", want = true },
+        { expr = "blank is none", want = true },
+        { expr = "band is some", want = true },
+        { expr = "band eq \"rock and roll\"", want = true },
+        { expr = "band ne \"rock and roll\"", want = false },
+        { expr = "mode eq \"read or write\" and tick", want = true },
+        { expr = "mode eq \"read or write\" and still", want = false },
+        { expr = "not still and tick", want = true },
+        { expr = "still and still or tick", want = true },
+        { expr = "on tick", want = true },
+        { expr = "on still", want = false },
+        { expr = "not on still", want = true },
+        { expr = ticks (), want = true },
+        { expr = "${ticks ()} and still", want = false }
+    ]
+    forEachList cases (\c => check c.expr (toString c.want) (toString (evalCond (c.expr, vals, []))))
+    check "fmt vast" (toString 1000000000000000000.0) (Conditions::formatText ("vast | fixed 2", vals, [])))

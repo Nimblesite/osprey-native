@@ -1,0 +1,143 @@
+// Helios Microgrid Dispatch — Compact Focus Layout (.screen) [UI-MARKUP]
+// Streamlined single-column dispatch deck: zero sidebar, instant KPI strip, direct controls.
+screen CompactDispatch {
+  data {
+    clockText: text
+    scenarioLabel: text
+    freqHz: number
+    freqSummary: text
+    netSummary: text
+    renewablePct: number
+    batterySoc: number
+    carbonSummary: text
+    priceSummary: text
+    reserveSummary: text
+    selectedTitle: text
+    selectedMeta: text
+    selectedOnline: bool
+    selectedControllable: bool
+    islandMode: bool
+    nonCriticalShed: bool
+    running: bool
+    runButtonLabel: text
+    alarmVisible: bool
+    alarmText: text
+    inspectOpen: bool
+    layoutKey: text
+    styleKey: text
+    scenarioKey: text
+    selectedAsset: text
+    layouts: list of Choice
+    styles: list of Choice
+    scenarios: list of Choice
+    assets: list of Choice
+    freqDev: number
+  }
+
+  commands {
+    selectLayout(key: text)
+    selectStyle(key: text)
+    selectScenario(key: text)
+    selectAsset(key: text)
+    dispatchUp
+    dispatchDown
+    autoBalance
+    toggleOnline(on: bool)
+    toggleIsland(on: bool)
+    toggleShed(on: bool)
+    toggleRun
+    stepQuarter
+    ackAlarm
+    toggleInspector(on: bool)
+    tripAdvisory
+    tripEmergency
+    tripIsland
+    recoverNormal
+  }
+
+  states ops {
+    initial normal
+    state normal {}
+    state advisory {}
+    state emergency {}
+    state islanded {}
+
+    normal -> advisory on tripAdvisory ease @motion.snappy
+    advisory -> emergency on tripEmergency ease @motion.snappy
+    normal -> emergency on tripEmergency ease @motion.snappy
+    * -> islanded on tripIsland ease @motion.settle
+    * -> normal on recoverNormal ease @motion.settle
+  }
+
+  stack #root (direction: column, width: fill, gap: @space.m) {
+    framed #compactHead (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.m, gap: @space.s) {
+      stack #headLine (direction: row, align: center, gap: @space.s) {
+        text #appTitle (style: @type.title, tone: @tone.primary) { "Helios Compact Dispatch" }
+        badge #opsBadge (tone: @tone.accent, symbol: "shield") { ops }
+        text #clockLabel (style: @type.mono, tone: @tone.secondary) { clockText }
+        picker #layoutPicker (items: layouts, selected: layoutKey, label: "Layout") {
+          on pick -> selectLayout(key: value)
+        }
+        picker #stylePicker (items: styles, selected: styleKey, label: "Style") {
+          on pick -> selectStyle(key: value)
+        }
+        toggle #inspectToggle (label: "Markup", value: inspectOpen) {
+          on toggle -> toggleInspector(on: value)
+        }
+      }
+      stack #kpiStrip (direction: row, gap: @space.l) {
+        text #freqKpi (style: @type.headline, tone: @tone.accent) { freqSummary }
+        text #netKpi (style: @type.callout, tone: @tone.primary) { netSummary }
+        text #carbonKpi (style: @type.caption, tone: @tone.secondary) { carbonSummary }
+        text #priceKpi (style: @type.caption, tone: @tone.secondary) { priceSummary }
+      }
+    }
+
+    framed #quickControls (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.m, gap: @space.s) {
+      stack #selectRow (direction: row, align: center, gap: @space.m) {
+        picker #scenarioPicker (items: scenarios, selected: scenarioKey, label: "Scenario") {
+          on pick -> selectScenario(key: value)
+        }
+        picker #assetPicker (items: assets, selected: selectedAsset, label: "Unit") {
+          on pick -> selectAsset(key: value)
+        }
+        text #unitReadout (style: @type.callout, tone: @tone.primary) { selectedMeta }
+      }
+      stack #actionRow (direction: row, align: center, gap: @space.s) {
+        button #downBtn (label: "-25 MW", enabled: selectedControllable) {
+          on press -> dispatchDown
+        }
+        button #upBtn (label: "+25 MW", enabled: selectedControllable) {
+          on press -> dispatchUp
+        }
+        button #autoBtn (label: "Auto-Balance") {
+          on press -> autoBalance
+        }
+        button #stepBtn (label: "+15m") {
+          on press -> stepQuarter
+        }
+        button #ackBtn (label: "Acknowledge Alarm", variant: destructive, when: alarmVisible) {
+          on press -> ackAlarm
+        }
+        toggle #onlineToggle (label: "Unit online", value: selectedOnline) {
+          on toggle -> toggleOnline(on: value)
+        }
+        toggle #islandToggle (label: "Island mode", value: islandMode) {
+          on toggle -> toggleIsland(on: value)
+        }
+        toggle #shedToggle (label: "Shed non-critical", value: nonCriticalShed) {
+          on toggle -> toggleShed(on: value)
+        }
+      }
+      stack #meterRow (direction: row, gap: @space.l) {
+        meter #renewableMeter (value: renewablePct, of: 100, label: "Renewable share", tone: @tone.good)
+        meter #batteryMeter (value: batterySoc, of: 100, label: "Battery SOC", tone: @tone.accent)
+      }
+    }
+
+    framed #curveCard (fill: @color.surface, line: @color.border, radius: @radius.m, padding: @space.m, gap: @space.xs) {
+      text #curveTitle (style: @type.heading, tone: @tone.primary) { "24-Hour Telemetry Strip" }
+      scene #loadCurve (width: 720, height: 220)
+    }
+  }
+}

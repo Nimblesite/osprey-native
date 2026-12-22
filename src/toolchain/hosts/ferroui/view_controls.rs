@@ -97,7 +97,7 @@ pub(crate) fn badge(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_row(4.0)?;
     let sym = tree::string(node, "symbol");
     if !sym.is_empty() {
-        emit_symbol(cx, sym)?;
+        view::emit_symbol_tinted(cx, sym, tone)?;
     }
     cabi::frame_open("TextBlock", 0)?;
     cabi::frame_str("Text", tree::string(node, "label"))?;
@@ -295,6 +295,7 @@ fn open_flag(cx: &mut Cx<'_>, node: &Tree, what: &str, control: &str, flag: &str
     let tag = cx.issue(Action::Flag { event, current: on });
     cabi::frame_open(control, 0)?;
     cabi::frame_str(label.1, tree::string(node, label.0))?;
+    view::emit_colour(cx, "Foreground", "text")?;
     cabi::frame_bool(state_prop, on)?;
     Ok(Some(tag))
 }

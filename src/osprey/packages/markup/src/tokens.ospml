@@ -134,6 +134,8 @@ module Tokens
         "radius" => "dimension"
         "width" => "dimension"
         "height" => "dimension"
+        "minWidth" => "dimension"
+        "maxWidth" => "dimension"
         "stroke" => "dimension"
         "dash" => "dimension"
         "fill" => "color"
@@ -193,3 +195,123 @@ module Tokens
     ```
     *)
     export checkScreen (ts, green) = listConcat ts.tokenDiags (walkTree (ts, green))
+
+    stripUnit (raw, unit) = if endsWith raw unit => substring raw 0 (satSub (length raw) (length unit)) ?: raw else raw
+
+    (** Parse a CSS/DTCG dimension string (`"16px"`, `"12pt"`, `"1.5rem"`, `"8"`) into points ([UI-MARKUP-TOKENS]).
+    # Examples
+    ```osprey
+    print "${Tokens::parseDimension "16px"} ${Tokens::parseDimension "1.5rem"}"
+    ```
+    ```output
+    16.0 24.0
+    ```
+    *)
+    export parseDimension raw =
+        s = trim (Cst::unquote raw)
+        if
+            endsWith s "rem" => (parseFloat (stripUnit (s, "rem")) ?: 0.0) * 16.0
+            endsWith s "px" => parseFloat (stripUnit (s, "px")) ?: 0.0
+            endsWith s "pt" => parseFloat (stripUnit (s, "pt")) ?: 0.0
+            else => parseFloat s ?: 0.0
+
+    (** Resolve a numeric literal or `@token` dimension expression against `ts` into points ([UI-MARKUP-TOKENS]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"16px\"}}}", [])
+    print "${Tokens::dimensionOf (ts, "@space.m")} ${Tokens::dimensionOf (ts, "12")}"
+    ```
+    ```output
+    16.0 12.0
+    ```
+    *)
+    export dimensionOf (ts, expr) =
+        s = trim expr
+        raw = if startsWith s "@" => valueOf (ts, s) else s
+        parseDimension raw
+
+    (** Resolve a DTCG motion token or duration string (`"120ms cubic-bezier(...)"`, `"0ms"`) to milliseconds, or `fallback` when absent ([UI-MARKUP-TOKENS]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"motion\":{\"$type\":\"motion\",\"snappy\":{\"$value\":\"90ms ease\"}}}", [])
+    print "${Tokens::durationMs (ts, "@motion.snappy", 120)} ${Tokens::durationMs (ts, "@motion.none", 120)}"
+    ```
+    ```output
+    90 120
+    ```
+    *)
+    export durationMs (ts, expr, fallback) =
+        raw = trim (if startsWith expr "@" => valueOf (ts, expr) else expr)
+        head = listGet (filterList (split raw " " ?: [], \p => p != "")) 0 ?: ""
+        if
+            head == "" => fallback
+            endsWith head "ms" => match parseFloat (stripUnit (head, "ms"))
+                Success v => floatToInt (round v) ?: fallback
+                Error _ => fallback
+            endsWith head "s" => match parseFloat (stripUnit (head, "s"))
+                Success v => floatToInt (round (v * 1000.0)) ?: fallback
+                Error _ => fallback
+            else => fallback
+
+    (** Semantic colour token name for a `.screen` colour attribute (`"@color.surface"` -> `"surface"`, `"@tone.accent"` -> `"accent"`).
+    # Examples
+    ```osprey
+    print "${Tokens::colorTokenName "@color.surface"} ${Tokens::colorTokenName "@tone.good"}"
+    ```
+    ```output
+    surface good
+    ```
+    *)
+    export colorTokenName expr =
+        s = trim (Cst::unquote expr)
+        if
+            startsWith s "@color." => substring s 7 (length s) ?: s
+            startsWith s "@tone." => substring s 6 (length s) ?: s
+            startsWith s "color." => substring s 6 (length s) ?: s
+            else => s
+
+    (** Resolve a colour hex string (`"#RRGGBB"`) from a literal, `@color.*` token, or semantic name in `ts` ([UI-MARKUP-TOKENS]).
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"color\":{\"$type\":\"color\",\"accent\":{\"$value\":\"#1D4ED8\"}}}", [])
+    print "${Tokens::resolveColor (ts, "@color.accent")} ${Tokens::resolveColor (ts, "accent")}"
+    ```
+    ```output
+    #1D4ED8 #1D4ED8
+    ```
+    *)
+    export resolveColor (ts, expr) =
+        s = trim (Cst::unquote expr)
+        if
+            startsWith s "#" => s
+            startsWith s "@" => valueOf (ts, s)
+            else =>
+                direct = valueOf (ts, s)
+                if direct != "" => direct else valueOf (ts, "color.${s}")
+
+    spaceStep (ts, path) = floatToInt (round (dimensionOf (ts, path))) ?: 0
+
+    spacingScale ts =
+        found = filterList (mapList (["@space.xs", "@space.s", "@space.m", "@space.l", "@space.xl"], \p => spaceStep (ts, p)), \n => n > 0)
+        if length found > 0 => found else [4, 8, 12, 16, 24, 32]
+
+    tokenPair (darkTs, tok) =
+        short = colorTokenName tok.dtcgPath
+        darkHex = valueOf (darkTs, tok.dtcgPath)
+        Token(tokenName = short, tokenLight = tok.dtcgValue, tokenDark = if darkHex != "" => darkHex else tok.dtcgValue)
+
+    (** Build a typed `Theme` from light and dark DTCG `TokenSet`s: semantic colours, spacing scale and motion durations ([UI-MARKUP-TOKENS]).
+    # Examples
+    ```osprey
+    light = Tokens::load ("{\"color\":{\"$type\":\"color\",\"accent\":{\"$value\":\"#1D4ED8\"}},\"space\":{\"$type\":\"dimension\",\"s\":{\"$value\":\"8px\"}}}", [])
+    dark = Tokens::load ("{\"color\":{\"$type\":\"color\",\"accent\":{\"$value\":\"#38BDF8\"}}}", [])
+    th = Tokens::toTheme (light, dark)
+    print "${length th.tokens} ${th.spacing}"
+    ```
+    ```output
+    1 [8]
+    ```
+    *)
+    export toTheme (lightTs, darkTs) =
+        colors = filterList (lightTs.tokenEntries, \t => t.dtcgType == "color")
+        Theme(tokens = mapList (colors, \t => tokenPair (darkTs, t)), spacing = spacingScale lightTs, feedback = durationMs (lightTs, "@motion.snappy", 120), settle = durationMs (lightTs, "@motion.settle", 240))

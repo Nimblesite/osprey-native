@@ -1,0 +1,184 @@
+// DTCG-token-styled live engineering scenes for Helios Microgrid ([UI-SCENE], [UI-MACHINE-A11Y]):
+// `#substation` (interactive busbar schematic with 6 generation/storage assets and 4 distribution
+// feeders) and `#loadCurve` (24-hour demand/renewable/frequency chart). Zero hardcoded theme colours:
+// every fill, stroke, ink and status hue resolves live from the active W3C DTCG `TokenSet`.
+namespace microgrid
+
+import ui::Ui
+import ui::Scenes
+import ui::Contrast
+import markup::Tokens
+
+(** Live vector schematic and telemetry chart styled purely from W3C DTCG tokens. *)
+module GridScenes
+    subWide () = 772.0
+    subTall () = 326.0
+    curveWide () = 772.0
+    curveTall () = 195.0
+
+    hexRgba (hex, alpha) =
+        clean = if startsWith hex "#" && length hex == 7 => hex else "#808080"
+        Scenes::rgba (Contrast::hexByte (clean, 1), Contrast::hexByte (clean, 3), Contrast::hexByte (clean, 5), alpha)
+
+    tokColor (ts, name, alpha) = hexRgba (Tokens::resolveColor (ts, name), alpha)
+
+    borderRect (cx, cy, w, h, fill, edge, depth) = [
+        Scenes::rect (cx, cy, w, h, 0.0, fill, depth),
+        Scenes::strip ([cx - w * 0.5, cy - h * 0.5, cx + w * 0.5, cy - h * 0.5, cx + w * 0.5, cy + h * 0.5, cx - w * 0.5, cy + h * 0.5, cx - w * 0.5, cy - h * 0.5], edge, 1.4, satAdd depth 1)
+    ]
+
+    assetY idx = 36.0 + toFloat idx * 48.0
+
+    assetColor (ts, asset) = if
+        asset.assetOnline == false => tokColor (ts, "secondary", 255)
+        else => match asset.assetKind
+            Solar | Wind | Hydro => tokColor (ts, "good", 255)
+            Battery => tokColor (ts, "accent", 255)
+            Peaker => tokColor (ts, "caution", 255)
+            Intertie => tokColor (ts, "accent", 220)
+
+    drawAssetBox (ts, grid, asset, idx) =
+        y = assetY idx
+        selected = asset.assetId == grid.selectedAsset
+        fill = if selected => tokColor (ts, "surfaceAlt", 255) else tokColor (ts, "surface", 255)
+        edge = if selected => tokColor (ts, "accent", 255) else tokColor (ts, "border", 255)
+        barHue = assetColor (ts, asset)
+        ink = tokColor (ts, "text", 255)
+        muted = tokColor (ts, "secondary", 255)
+        ratio = GridMath::clamp (abs asset.outputMw / (if asset.capacityMw > 0.0 => asset.capacityMw else 1.0), 0.0, 1.0)
+        barW = max 4.0 (ratio * 184.0)
+        tag = if selected => "● ${asset.assetName}" else asset.assetName
+        status = if asset.assetOnline => "${Simulation::fixed (asset.outputMw, 0)} / ${Simulation::fixed (asset.capacityMw, 0)} MW" else "OFFLINE"
+        flowStroke = if asset.assetOnline => 1.5 + ratio * 2.5 else 1.0
+        flowHue = if asset.assetOnline => barHue else tokColor (ts, "border", 140)
+        listConcat (borderRect (124.0, y, 224.0, 40.0, fill, edge, 2)) [
+            Scenes::rect (24.0 + barW * 0.5, y + 12.0, barW, 5.0, 0.0, barHue, 4),
+            Scenes::lettering (tag, 24.0, y - 13.0, 12.0, ink, 0, if selected => 700.0 else 500.0, 5),
+            Scenes::lettering (status, 226.0, y - 13.0, 11.0, muted, 2, 500.0, 5),
+            Scenes::strip ([236.0, y, 302.0, y, 344.0, 152.0], flowHue, flowStroke, 1),
+            Scenes::disc (236.0, y, 3.5, flowHue, 5)
+        ]
+
+    feederY idx = 52.0 + toFloat idx * 66.0
+
+    drawFeederBox (ts, feeder, idx) =
+        y = feederY idx
+        fill = if feeder.shed => tokColor (ts, "surfaceAlt", 180) else tokColor (ts, "surface", 255)
+        edge = if feeder.shed => tokColor (ts, "danger", 255) else tokColor (ts, "border", 255)
+        flowHue = if feeder.shed => tokColor (ts, "danger", 160) else tokColor (ts, "accent", 220)
+        ink = tokColor (ts, "text", 255)
+        muted = tokColor (ts, "secondary", 255)
+        badge = if
+            feeder.shed => "SHED"
+            feeder.critical => "CRITICAL · ${Simulation::fixed (feeder.loadMw, 0)} MW"
+            else => "${Simulation::fixed (feeder.loadMw, 0)} MW"
+        listConcat (borderRect (648.0, y, 220.0, 48.0, fill, edge, 2)) [
+            Scenes::lettering (feeder.feederName, 548.0, y - 14.0, 12.0, ink, 0, 600.0, 5),
+            Scenes::lettering (badge, 548.0, y + 2.0, 11.0, if feeder.shed => tokColor (ts, "danger", 255) else muted, 0, 500.0, 5),
+            Scenes::strip ([428.0, 152.0, 480.0, y, 538.0, y], flowHue, if feeder.shed => 1.0 else 2.4, 1),
+            Scenes::disc (538.0, y, 3.5, flowHue, 5)
+        ]
+
+    freqToneName grid =
+        rank = GridMath::severityRank (Simulation::frequency grid)
+        if
+            rank >= 2.0 => "danger"
+            rank >= 1.0 => "caution"
+            else => "good"
+
+    drawBusbar (ts, grid) =
+        toneHue = tokColor (ts, freqToneName grid, 255)
+        ink = tokColor (ts, "text", 255)
+        muted = tokColor (ts, "secondary", 255)
+        hz = Simulation::frequency grid
+        net = Simulation::netBalance grid
+        netSign = if net >= 0.0 => "+" else ""
+        socRatio = GridMath::clamp (grid.batterySoc / 100.0, 0.0, 1.0)
+        listConcat (borderRect (386.0, 152.0, 132.0, 156.0, tokColor (ts, "surface", 255), toneHue, 3)) [
+            Scenes::rect (386.0, 82.0, 114.0, 4.0, 0.0, toneHue, 5),
+            Scenes::lettering ("50 HZ BUS", 386.0, 92.0, 11.0, muted, 1, 600.0, 6),
+            Scenes::lettering ("${Simulation::fixed (hz, 2)} Hz", 386.0, 112.0, 20.0, toneHue, 1, 700.0, 6),
+            Scenes::lettering ("Net ${netSign}${Simulation::fixed (net, 0)} MW", 386.0, 144.0, 12.0, ink, 1, 600.0, 6),
+            Scenes::lettering (if grid.islandMode => "ISLANDED" else "GRID-TIED", 386.0, 166.0, 11.0, muted, 1, 600.0, 6),
+            Scenes::lettering ("BESS ${Simulation::fixed (grid.batterySoc, 0)}%", 386.0, 192.0, 11.0, muted, 1, 500.0, 6),
+            Scenes::rect (386.0, 212.0, 100.0, 8.0, 0.0, tokColor (ts, "surfaceAlt", 255), 5),
+            Scenes::rect (336.0 + socRatio * 50.0, 212.0, max 4.0 (socRatio * 100.0), 8.0, 0.0, tokColor (ts, "accent", 255), 6)
+        ]
+
+    assetAccess (grid, asset, idx) =
+        y = assetY idx
+        ui::Accessible(accessRole = ui::Pressable, accessLabel = asset.assetName, accessLeft = 12.0, accessTop = y - 20.0, accessWidth = 224.0, accessHeight = 40.0, accessValue = asset.outputMw, accessMin = 0.0, accessMax = asset.capacityMw, accessMovable = false, accessSelected = asset.assetId == grid.selectedAsset)
+
+    applyAt (items, i, fn) = match listGet items i
+        Success item => fn (item, i)
+        Error _ => []
+
+    indexedMap (items, fn) = mapList (toList (range (0, length items)), \i => applyAt (items, i, fn))
+
+    flattenLists xs = foldList (xs, [], \(acc, x) => listConcat acc x)
+
+    accessAt (grid, i) = match listGet grid.assets i
+        Success a => assetAccess (grid, a, i)
+        Error _ => ui::Accessible(accessRole = ui::Pressable, accessLabel = "Unit", accessLeft = 0.0, accessTop = 0.0, accessWidth = 24.0, accessHeight = 24.0, accessValue = 0.0, accessMin = 0.0, accessMax = 1.0, accessMovable = false, accessSelected = false)
+
+    (** Interactive live substation busbar schematic styled 100% by the active DTCG `TokenSet`. *)
+    export substation (grid, ts) =
+        bg = [
+            Scenes::rect (subWide () * 0.5, subTall () * 0.5, subWide (), subTall (), 0.0, tokColor (ts, "canvas", 255), 0),
+            Scenes::lettering ("GENERATION & STORAGE", 12.0, 6.0, 10.0, tokColor (ts, "secondary", 255), 0, 700.0, 5),
+            Scenes::lettering ("DISTRIBUTION FEEDERS", 538.0, 6.0, 10.0, tokColor (ts, "secondary", 255), 0, 700.0, 5)
+        ]
+        assetShapes = flattenLists (indexedMap (grid.assets, \(a, i) => drawAssetBox (ts, grid, a, i)))
+        feederShapes = flattenLists (indexedMap (grid.feeders, \(f, i) => drawFeederBox (ts, f, i)))
+        shapes = listConcat (listConcat bg assetShapes) (listConcat (drawBusbar (ts, grid)) feederShapes)
+        access = mapList (toList (range (0, length grid.assets)), \i => accessAt (grid, i))
+        Ui::described (Ui::scene (subWide (), subTall (), [], shapes, SceneTouch(sceneId = "substation")), access)
+
+    (** Hit-test pointer coordinates `(x, y)` on `#substation`, returning the touched asset ID or `current`. *)
+    export hitAsset (grid, x, y) =
+        hit = filterList (toList (range (0, length grid.assets)), \i =>
+            cy = assetY i
+            x >= 12.0 && x <= 236.0 && y >= cy - 20.0 && y <= cy + 20.0)
+        match listGet hit 0
+            Error _ => grid.selectedAsset
+            Success idx => match listGet grid.assets idx
+                Success a => a.assetId
+                Error _ => grid.selectedAsset
+
+    chartX hr = 52.0 + (toFloat hr / 23.0) * 692.0
+    chartY mw = 158.0 - GridMath::clamp (mw / 500.0, 0.0, 1.0) * 124.0
+
+    demandPoints hist = foldList (hist, [], \(acc, pt) => listConcat acc [chartX pt.sampleHour, chartY pt.sampleDemand])
+    renPoints hist = foldList (hist, [], \(acc, pt) => listConcat acc [chartX pt.sampleHour, chartY pt.sampleRenewable])
+
+    gridLines ts =
+        lineHue = tokColor (ts, "border", 160)
+        muted = tokColor (ts, "secondary", 255)
+        flattenLists (mapList ([0, 125, 250, 375, 500], \mw =>
+            y = chartY (toFloat mw)
+            [
+                Scenes::strip ([52.0, y, 744.0, y], lineHue, 1.0, 1),
+                Scenes::lettering ("${mw}", 44.0, y - 6.0, 10.0, muted, 2, 500.0, 4)
+            ]))
+
+    hourTicks ts =
+        muted = tokColor (ts, "secondary", 255)
+        mapList ([0, 6, 12, 18, 23], \h => Scenes::lettering ("${h}:00", chartX h, 168.0, 10.0, muted, 1, 500.0, 4))
+
+    (** 24-hour demand & renewable telemetry chart styled 100% by the active DTCG `TokenSet`. *)
+    export loadCurve (grid, ts) =
+        nowHr = (try (intDiv grid.minuteOfDay 60)) ?: 10
+        nowX = chartX nowHr
+        base = [
+            Scenes::rect (curveWide () * 0.5, curveTall () * 0.5, curveWide (), curveTall (), 0.0, tokColor (ts, "canvas", 255), 0),
+            Scenes::lettering ("Demand (MW)", 56.0, 8.0, 11.0, tokColor (ts, "caution", 255), 0, 700.0, 5),
+            Scenes::lettering ("Renewables (MW)", 168.0, 8.0, 11.0, tokColor (ts, "good", 255), 0, 700.0, 5),
+            Scenes::lettering ("Now ${Simulation::clockText grid}", 744.0, 8.0, 11.0, tokColor (ts, "accent", 255), 2, 700.0, 5),
+            Scenes::strip ([nowX, 32.0, nowX, 160.0], tokColor (ts, "accent", 180), 1.5, 2),
+            Scenes::strip (demandPoints grid.history, tokColor (ts, "caution", 255), 2.4, 3),
+            Scenes::strip (renPoints grid.history, tokColor (ts, "good", 255), 2.4, 4),
+            Scenes::disc (nowX, chartY (Simulation::totalDemand grid), 4.5, tokColor (ts, "caution", 255), 6),
+            Scenes::disc (nowX, chartY (Simulation::renewableGen grid), 4.5, tokColor (ts, "good", 255), 6)
+        ]
+        shapes = listConcat (listConcat base (gridLines ts)) (hourTicks ts)
+        Ui::scene (curveWide (), curveTall (), [], shapes, SceneTouch(sceneId = "loadCurve"))

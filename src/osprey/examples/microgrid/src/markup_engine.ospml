@@ -1,0 +1,327 @@
+// Soft-coded UI & style runtime for Helios Microgrid ([UI-MARKUP], [UI-MARKUP-LENS], [UI-MARKUP-WIRE]):
+// compiles `.screen` + W3C DTCG 2025.10 `.tokens.json` through `@osprey/markup`'s 4-tier proof kernel,
+// round-trips through canonical `tdbin` bytes (`PackEncode`/`PackDecode`), evaluates `ConditionNode`s,
+// applies retentive lens (`Lens::put`) tweaks, and renders the decoded `ScreenPack` into native controls.
+namespace microgrid
+
+import ui::Ui
+import ui::Frames
+import ui::Editors
+import markup::Tokens
+import markup::Proofs
+import markup::Codegen
+import markup::PackDecode
+import markup::Parser
+import markup::States
+import markup::Conditions
+import markup::Lens
+
+(** Soft-coded `.screen` compiler, verifier, retentive lens controller and native renderer. *)
+module MarkupEngine
+    emptyPack () =
+        hdr = markup::ScreenPackHeader(schemaMajor = 1, schemaMinor = 0, fingerprint = "", screenName = "None")
+        markup::ScreenPack(header = hdr, knobs = [], commands = [], conditions = [markup::Always], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
+
+    diagSummary diags = match listGet diags 0
+        Error _ => "markup verification failed"
+        Success d => "${d.diagCode}: ${d.diagMessage}"
+
+    settleOps (screenSrc, targetPhase) =
+        layers = States::extractLayers (Parser::parse screenSrc).parsedGreen
+        trig = match targetPhase
+            "emergency" => ["tripEmergency"]
+            "advisory" => ["tripAdvisory"]
+            "islanded" => ["tripIsland"]
+            _ => ["recoverNormal"]
+        res = States::settle (layers, ["normal"], trig)
+        listGet res.ssCurrents 0 ?: targetPhase
+
+    hydratePack (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase, tokSet, out) =
+        markup::Res::map (PackDecode::decode out.outPackBytes, \pack =>
+            MarkupState(layoutKey = layoutKey, styleKey = styleKey, screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "4/4 proof tiers · ${length out.outPackBytes} B tdbin · ${length pack.templates} nodes", lastError = "", packBytes = length out.outPackBytes, templateCount = length pack.templates, certified = true, opsPhase = settleOps (screenSrc, gridPhase), activePack = pack, activeTokens = tokSet))
+
+    (** Compile, 4-tier certify, and canonical-`tdbin`-decode a `.screen` layout + DTCG `.tokens.json` sheet.
+    Returns `Error` with the exact diagnostic when invalid so the live app refuses bad swaps safely. *)
+    export compile (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase) =
+        tokSet = Tokens::load (tokenSrc, [])
+        if
+            length tokSet.tokenDiags > 0 => Error(message = diagSummary tokSet.tokenDiags)
+            else =>
+                cert = Proofs::certify (screenSrc, tokSet, "")
+                if
+                    cert.certAllProved == false => Error(message = diagSummary cert.certDiags)
+                    else => markup::Res::bind (Codegen::compile (screenSrc, tokSet, ""), \out => hydratePack (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase, tokSet, out))
+
+    defaultLayout () = "control_room"
+    defaultStyle () = "daylight_editorial"
+
+    (** Load initial soft-coded markup state from `baseDir` (honouring optional `--screen` and `--tokens` paths). *)
+    export loadInitial (baseDir, customScreen, customTokens, grid) =
+        screenSrc = if
+            customScreen != "" => Catalog::loadExternal customScreen ?: Catalog::loadScreen (baseDir, defaultLayout ())
+            else => Catalog::loadScreen (baseDir, defaultLayout ())
+        tokenSrc = if
+            customTokens != "" => Catalog::loadExternal customTokens ?: Catalog::loadStyle (baseDir, defaultStyle ())
+            else => Catalog::loadStyle (baseDir, defaultStyle ())
+        phase = Simulation::opsPhase grid
+        match compile (baseDir, defaultLayout (), defaultStyle (), screenSrc, tokenSrc, phase)
+            Success ms => ms
+            Error msg => MarkupState(layoutKey = defaultLayout (), styleKey = defaultStyle (), screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "Fallback", lastError = msg, packBytes = 0, templateCount = 0, certified = false, opsPhase = phase, activePack = emptyPack (), activeTokens = Tokens::load ("{}", []))
+
+    (** Swap either the `.screen` layout or `.tokens.json` style sheet live while preserving inspector state and falling back cleanly on error. *)
+    export swap (cur, nextLayout, nextStyle, screenSrc, tokenSrc, grid) = match compile (cur.baseDir, nextLayout, nextStyle, screenSrc, tokenSrc, Simulation::opsPhase grid)
+        Success next => next(inspectOpen = cur.inspectOpen)
+        Error msg => cur(draftScreen = screenSrc, draftTokens = tokenSrc, lastError = msg)
+
+    hasNode (tree, id) = match Lens::findNode (tree, id)
+        Success _ => true
+        Error _ => false
+
+    lensEditsFor (tree, attr, val) =
+        ids = filterList (["root", "topbar", "compactHead", "execTop", "substationCard", "curveCard", "statusCard", "dispatchCard", "quickControls", "kpiFreq", "kpiClean", "kpiBatt", "kpiMarket"], \id => hasNode (tree, id))
+        mapList (ids, \id => markup::SetAttr(editId = id, editAttr = attr, editValue = val))
+
+    (** Apply a retentive bidirectional lens tweak (`Lens::put`) to spacing or corner radii across active `.screen` nodes, preserving all comments and `on` bindings byte-for-byte. *)
+    export applyLens (cur, attr, tokenVal, grid) = match markup::Res::bind (Lens::get cur.screenSource, \tree => Lens::put (lensEditsFor (tree, attr, tokenVal), cur.screenSource))
+        Error msg => cur(lastError = msg)
+        Success updatedSrc => swap (cur, cur.layoutKey, cur.styleKey, updatedSrc, cur.tokenSource, grid)
+
+    (** Build the live `@osprey/native` `ui::Theme` purely from the active DTCG `TokenSet`. *)
+    export toNativeTheme tokSet =
+        mTheme = Tokens::toTheme (tokSet, tokSet)
+        ui::Theme(tokens = mapList (mTheme.tokens, \t => ui::Token(tokenName = t.tokenName, tokenLight = t.tokenLight, tokenDark = t.tokenDark)), spacing = mTheme.spacing, feedback = mTheme.feedback, settle = mTheme.settle)
+
+    bvText (k, v) = markup::BoundValue(bvName = k, bvValue = markup::Words(payload = markup::WordsBox(valueWords = v)))
+    bvNum (k, v) = markup::BoundValue(bvName = k, bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = v)))
+    bvBool (k, v) = markup::BoundValue(bvName = k, bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = v)))
+
+    telemetryValues g =
+        hz = Simulation::frequency g
+        net = Simulation::netBalance g
+        gen = Simulation::totalGen g
+        dem = Simulation::totalDemand g
+        ren = Simulation::renewablePct g
+        carb = Simulation::carbonIntensity g
+        prc = Simulation::clearingPrice g
+        res = Simulation::reserveMw g
+        clk = Simulation::clockText g
+        dev = Simulation::freqDeviation g
+        netSign = if net >= 0.0 => "+" else ""
+        alarmMsg = if Simulation::alarmActive g => "Frequency out of 49.8-50.2 Hz band" else "All bus limits nominal"
+        [
+            bvText ("clockText", clk),
+            bvText ("scenarioLabel", Simulation::scenarioName g.scenario),
+            bvNum ("freqHz", hz),
+            bvNum ("freqDev", dev),
+            bvText ("freqSummary", "${Simulation::fixed (hz, 2)} Hz · ${Simulation::fixed (gen, 0)} / ${Simulation::fixed (dem, 0)} MW"),
+            bvText ("netSummary", "Net ${netSign}${Simulation::fixed (net, 0)} MW · ${Simulation::fixed (ren, 0)}% clean"),
+            bvNum ("renewablePct", ren),
+            bvNum ("batterySoc", g.batterySoc),
+            bvText ("carbonSummary", "Carbon ${Simulation::fixed (carb, 0)} gCO2/kWh"),
+            bvText ("priceSummary", "Clearing $" + "${Simulation::fixed (prc, 0)}/MWh"),
+            bvText ("reserveSummary", "Spinning reserve ${Simulation::fixed (res, 0)} MW"),
+            bvBool ("alarmVisible", Simulation::alarmActive g),
+            bvText ("alarmText", alarmMsg)
+        ]
+
+    controlValues (g, m) =
+        sel = Simulation::selected g
+        [
+            bvText ("selectedTitle", sel.assetName),
+            bvText ("selectedMeta", "${Simulation::fixed (sel.outputMw, 0)} / ${Simulation::fixed (sel.capacityMw, 0)} MW · $" + "${Simulation::fixed (sel.costPerMwh, 0)}/MWh"),
+            bvBool ("selectedOnline", sel.assetOnline),
+            bvBool ("selectedControllable", sel.controllable),
+            bvBool ("islandMode", g.islandMode),
+            bvBool ("nonCriticalShed", Simulation::nonCriticalShed g),
+            bvBool ("running", g.running),
+            bvText ("runButtonLabel", if g.running => "Pause" else "Play"),
+            bvBool ("inspectOpen", m.inspectOpen),
+            bvText ("layoutKey", m.layoutKey),
+            bvText ("styleKey", m.styleKey),
+            bvText ("scenarioKey", Simulation::scenarioKey g.scenario),
+            bvText ("selectedAsset", g.selectedAsset)
+        ]
+
+    (** Project live `Store` facts into typed `BoundValue` entries for `.screen` condition & formatter evaluation. *)
+    export boundValues store = listConcat (telemetryValues store.grid) (controlValues (store.grid, store.markup))
+
+    boundLayers store = [markup::LayerState(lsName = "ops", lsState = Simulation::opsPhase store.grid)]
+
+    mapTextRole r = match r
+        markup::Display => ui::Display
+        markup::Title => ui::Title
+        markup::Heading => ui::Heading
+        markup::Headline => ui::Headline
+        markup::Callout => ui::Callout
+        markup::Caption => ui::Caption
+        markup::Eyebrow => ui::Eyebrow
+        markup::Mono => ui::Mono
+        _ => ui::Body
+
+    mapTone t = match t
+        markup::Secondary => ui::Secondary
+        markup::Accent => ui::Accent
+        markup::Good => ui::Good
+        markup::Caution => ui::Caution
+        markup::Danger => ui::Danger
+        _ => ui::Primary
+
+    mapBtnRole r = match r
+        markup::Prominent => ui::Prominent
+        markup::Destructive => ui::Destructive
+        _ => ui::Plain
+
+    phaseTone phase = match phase
+        "normal" => ui::Good
+        "advisory" => ui::Caution
+        "emergency" => ui::Danger
+        _ => ui::Accent
+
+    phaseSymbol phase = match phase
+        "normal" => "check"
+        "advisory" | "emergency" => "warning"
+        _ => "shield"
+
+    valueInt bv = match bv.bvValue
+        markup::Amount a => floatToInt (round a.valueAmount) ?: 0
+        _ => 0
+
+    measureInt (m, vals) = match m
+        markup::Fixed b => floatToInt (round b.fixedAt) ?: 0
+        markup::Templated b => markup::Res::map (markup::ListOps::find (vals, \v => v.bvName == b.filledFrom), valueInt) ?: 0
+
+    frameFor (tpl, vals) =
+        pad = measureInt (tpl.tplLayout.tplPadding, vals)
+        base = Frames::inset (pad, pad, pad, pad)
+        base(
+            frameWidth = measureInt (tpl.tplLayout.tplWidth, vals),
+            frameHeight = measureInt (tpl.tplLayout.tplHeight, vals),
+            frameRadius = measureInt (tpl.tplLayout.tplRadius, vals),
+            frameGap = measureInt (tpl.tplLayout.tplGap, vals),
+            frameFill = tpl.tplAlign.tplFill,
+            frameInk = tpl.tplAlign.tplInk,
+            frameLine = tpl.tplAlign.tplLine,
+            frameGrow = tpl.tplAlign.tplGrow,
+            frameAlign = if tpl.tplAlign.tplAlign != "" => tpl.tplAlign.tplAlign else "start",
+            frameCross = if tpl.tplAlign.tplCross != "" => tpl.tplAlign.tplCross else "stretch",
+            frameShadow = tpl.tplAlign.tplShadow
+        )
+
+    wordsText v = match v
+        markup::Words w => w.valueWords
+        _ => ""
+
+    commandOf lever = match lever
+        markup::Fire b => { name = b.fireName, arg = "" }
+        markup::Put b => { name = b.putFire, arg = wordsText b.putValue }
+        _ => { name = "", arg = "" }
+
+    choicesFor (store, listName) = match listName
+        "layouts" => Catalog::layoutChoices ()
+        "styles" => Catalog::styleChoices ()
+        "scenarios" => Catalog::scenarioChoices ()
+        _ => mapList (store.grid.assets, \a => Ui::choice (a.assetId, a.assetName))
+
+    flagOf bv = match bv.bvValue
+        markup::Flag b => b.valueFlag
+        _ => false
+
+    boolVal (vals, name) = markup::Res::map (markup::ListOps::find (vals, \v => v.bvName == name), flagOf) ?: false
+
+    textVal (vals, name) = markup::Res::map (markup::ListOps::find (vals, \v => v.bvName == name), \bv => wordsText bv.bvValue) ?: ""
+
+    renderStack (tpl, vals, kids) =
+        gap = measureInt (tpl.tplLayout.tplGap, vals)
+        g = if gap > 0 => gap else 8
+        match tpl.tplLayout.tplAxis
+            markup::Horizontal => Ui::spacedRow (g, kids)
+            markup::Vertical => Ui::spaced (g, kids)
+
+    renderAside (tpl, vals, kids) =
+        pane = listGet kids 0 ?: Ui::column []
+        side = listGet kids 1 ?: Ui::column []
+        w = measureInt (tpl.tplLayout.tplWidth, vals)
+        sidePos = match tpl.tplLayout.tplSide
+            markup::Trailing => ui::Trailing
+            markup::Leading => ui::Leading
+        Ui::aside (pane, sidePos, side, if w > 0 => w else 340, AsideResize)
+
+    renderScene (store, id) = match id
+        "substation" => GridScenes::substation (store.grid, store.markup.activeTokens)
+        _ => GridScenes::loadCurve (store.grid, store.markup.activeTokens)
+
+    renderNode (store, tpl, vals, lays, kids) =
+        cmd = commandOf tpl.tplBinding.tplLever
+        en = Conditions::eval (store.markup.activePack.conditions, tpl.tplBinding.tplEnabled, vals, lays)
+        txt = Conditions::formatText (tpl.tplText.tplText, vals, lays)
+        match tpl.tplSort
+            markup::Stacked => renderStack (tpl, vals, kids)
+            markup::Gridded => Ui::spacedRow (max 8 (measureInt (tpl.tplLayout.tplGap, vals)), mapList (kids, Ui::share))
+            markup::SplitView => Ui::split kids
+            markup::AsideView => renderAside (tpl, vals, kids)
+            markup::Framing => Ui::framed (frameFor (tpl, vals), Ui::spaced (max 4 (measureInt (tpl.tplLayout.tplGap, vals)), kids))
+            markup::Worded => Ui::styled (txt, mapTextRole tpl.tplText.tplTextRole, mapTone tpl.tplText.tplTone)
+            markup::Labelled => Ui::label (txt, tpl.tplText.tplSymbol)
+            markup::Badged =>
+                phase = Simulation::opsPhase store.grid
+                Ui::badge (txt, phaseSymbol phase, phaseTone phase)
+            markup::Metered =>
+                amt = measureInt (tpl.tplBinding.tplAmount, vals)
+                tot = max 1 (measureInt (tpl.tplBinding.tplTotal, vals))
+                Ui::spaced (2, [
+                    Ui::styled ("${txt} · ${amt}%", ui::Caption, ui::Secondary),
+                    Ui::meter (txt, amt, tot, mapTone tpl.tplText.tplTone)
+                ])
+            markup::Pressed => Ui::action (txt, tpl.tplText.tplSymbol, mapBtnRole tpl.tplText.tplButtonRole, en, Command(cmdName = cmd.name, cmdArg = cmd.arg))
+            markup::Picked => Ui::picker (txt, choicesFor (store, tpl.tplBinding.tplChoices), textVal (vals, tpl.tplBinding.tplSelected), Pick(cmdName = cmd.name))
+            markup::Toggled => Ui::toggle (txt, boolVal (vals, tpl.tplBinding.tplValue), Switch(cmdName = cmd.name))
+            markup::Fielded => Ui::field (txt, textVal (vals, tpl.tplBinding.tplValue), tpl.tplText.tplDetail, Edit(cmdName = cmd.name))
+            markup::Drawn => renderScene (store, tpl.tplId)
+            markup::Divided => ui::Divider
+            _ => ui::Spacer
+
+    renderTemplate (store, idx, vals, lays, depth) = if
+        depth <= 0 => []
+        else => match listGet store.markup.activePack.templates idx
+            Error _ => []
+            Success tpl => if
+                Conditions::eval (store.markup.activePack.conditions, tpl.tplWhen, vals, lays) == false => []
+                else =>
+                    kids = foldList (tpl.tplChildren, [], \(acc, ci) => listConcat acc (renderTemplate (store, ci, vals, lays, satSub depth 1)))
+                    [renderNode (store, tpl, vals, lays, kids)]
+
+    inspectorPanel store =
+        m = store.markup
+        pad = floatToInt (round (Tokens::dimensionOf (m.activeTokens, "@space.m"))) ?: 14
+        rad = floatToInt (round (Tokens::dimensionOf (m.activeTokens, "@radius.m"))) ?: 10
+        base = Frames::inset (pad, pad, pad, pad)
+        style = base(frameFill = "surface", frameLine = "border", frameRadius = rad, frameGap = 10)
+        errNodes = if m.lastError != "" => [Ui::badge ("Refused: ${m.lastError}", "warning", ui::Danger)] else []
+        Ui::framed (style, Ui::spaced (10, listConcat [
+            Ui::spacedRow (10, [
+                Ui::styled ("Live Markup & Style Swap Inspector", ui::Heading, ui::Primary),
+                Ui::badge (m.statusNote, if m.certified => "check" else "warning", if m.certified => ui::Good else ui::Danger),
+                Ui::button ("Close Inspector", "dismiss", Command(cmdName = "closeInspector", cmdArg = ""))
+            ]),
+            Ui::spacedRow (8, [
+                Ui::button ("Apply Markup", "check", Command(cmdName = "applyMarkup", cmdArg = "")),
+                Ui::button ("Apply Styles", "sparkle", Command(cmdName = "applyStyles", cmdArg = "")),
+                Ui::button ("Lens: Tight Space", "", Command(cmdName = "lensTight", cmdArg = "")),
+                Ui::button ("Lens: Airy Space", "", Command(cmdName = "lensAiry", cmdArg = "")),
+                Ui::button ("Lens: Sharp Radius", "", Command(cmdName = "lensSharp", cmdArg = "")),
+                Ui::button ("Lens: Soft Radius", "", Command(cmdName = "lensSoft", cmdArg = "")),
+                Ui::button ("Reload Disk", "refresh", Command(cmdName = "reloadDisk", cmdArg = ""))
+            ])
+        ] (listConcat errNodes [
+            Ui::spacedRow (12, [
+                Ui::share (Editors::editor ("Screen markup (.screen)", m.draftScreen, 0, [], Edit(cmdName = "editScreen"), NoAct)),
+                Ui::share (Editors::editor ("Style sheet (DTCG .tokens.json)", m.draftTokens, 0, [], Edit(cmdName = "editTokens"), NoAct))
+            ])
+        ])))
+
+    (** Render the complete running application strictly from the decoded `ScreenPack` + active DTCG theme. *)
+    export view store =
+        vals = boundValues store
+        lays = boundLayers store
+        body = if store.markup.inspectOpen => [inspectorPanel store] else renderTemplate (store, store.markup.activePack.rootTemplateIndex, vals, lays, 24)
+        Ui::themed (toNativeTheme store.markup.activeTokens, Ui::spaced (12, body))

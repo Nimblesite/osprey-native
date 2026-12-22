@@ -102,10 +102,13 @@ wasi_sysroot() {
   rm -f "$scratch"
 }
 
+# Ubuntu's own elan looks a release up on a github.com page Claude's cloud refuses; the current one asks Lean's server.
 lean() {
-  local pin
+  local pin home=${ELAN_HOME:-$HOME/.elan}
   pin=$(cat src/osprey/packages/design/proofs/lean-toolchain)
-  grep -qF "${pin#*:}" <<< "$(elan toolchain list)" || elan toolchain install "$pin"
+  [ -x "$home/bin/elan" ] ||
+    fetch https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain none
+  grep -qF "${pin#*:}" <<< "$("$home/bin/elan" toolchain list)" || "$home/bin/elan" toolchain install "$pin"
 }
 web_host() { [ src/toolchain/hosts/web/node_modules/.package-lock.json -nt src/toolchain/hosts/web/package-lock.json ] || npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund; }
 # The Osprey workspace every goal runs in, with the released compiler where its recipes look. The cloud's
@@ -122,7 +125,6 @@ printf 'force-confdef\nforce-confold\n' | as_root tee /etc/dpkg/dpkg.cfg.d/keep-
 
 apt_packages sudo clang llvm libssl-dev libsqlite3-dev pkg-config git-lfs zstd lld wabt binaryen xvfb libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
   libvulkan-dev libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
-command -v elan >/dev/null || apt_packages elan
 node_24
 rust
 # The Android SDK itself needs its licence accepted by a person: CLOUD-SETUP.md has the command.

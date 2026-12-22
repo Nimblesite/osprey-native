@@ -41,30 +41,8 @@ runs:
         fi
         echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
         echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig" >> "$GITHUB_ENV"
-    # The release's archive holds the binary and its runtime archives side by side: all of it goes to
-    # target/release (BIN), where the compiler finds them, and the archives to compiler/lib, which the hosts
-    # read (OSPREY_RUNTIME_DIR). Nothing goes to compiler/bin: there the compiler expects objects built from source.
     - name: The released compiler at scripts/osprey-version
       shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
       run: |
-        set -euo pipefail
-        version=$(tr -d 'v[:space:]' < .split/scripts/osprey-version)
-        case "$RUNNER_OS-$RUNNER_ARCH" in
-          macOS-ARM64) platform=darwin-arm64 exe= ;;
-          Linux-X64) platform=linux-x64 exe= ;;
-          Windows-X64) platform=win32-x64 exe=.exe ;;
-          *) echo "osprey $version has no release for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
-        esac
-        archive="osprey-$version-$platform"
-        # Windows names the folder D:\...; tar reads D: as a remote host, so it gets the POSIX name.
-        temp=$RUNNER_TEMP
-        if [ "$RUNNER_OS" = Windows ]; then temp=$(cygpath -u "$RUNNER_TEMP"); fi
-        gh release download "v$version" --repo Nimblesite/osprey --pattern "$archive.tar.gz" --dir "$temp"
-        tar -xzf "$temp/$archive.tar.gz" -C "$temp"
-        mkdir -p target/release src/toolchain/compiler/lib
-        cp -R "$temp/$archive"/. target/release/
-        find "$temp/$archive" -maxdepth 1 -name '*.a' -exec cp {} src/toolchain/compiler/lib/ \;
+        bash .split/scripts/released-osprey.sh
         echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
-        "target/release/osprey$exe" --version | grep -F "osprey $version"

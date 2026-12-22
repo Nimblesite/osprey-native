@@ -60,6 +60,8 @@ Files keep their ospreylang paths. Every target first runs `scripts/workspace.sh
 | `make _gpui-suites` | Flock's and Painting's suites and Painting's comparison script, with line coverage |
 | `make help` | Every target |
 
+Work on it from any device: [the dev container](.devcontainer/README.md) is the Linux machine CI runs on, and [CLOUD-SETUP.md](CLOUD-SETUP.md) sets the repository up in Claude's cloud.
+
 ## Coverage
 
 CI runs three phases: build (every program compiles, the website builds), tests with line coverage (Linux and macOS, the WinUI core on Windows), then `scripts/coverage.mjs` gates each project in [`scripts/coverage-thresholds.json`](scripts/coverage-thresholds.json) on its own lines. Every threshold is at least 95%; every `paths` entry is a project or exempt with its reason (Flock and Painting are example apps whose suites reach 85.5% and 95.7% of their lines, so they are exempt); a project with no report fails. Thresholds **only ratchet up**: CI fails any threshold below `main`'s.

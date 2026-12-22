@@ -13,7 +13,11 @@ final class SelfTestRestTests: XCTestCase {
     private func picture(moved: Int) throws -> Data {
         let image = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 10, pixelsHigh: 10, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                                    isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        for at in 0..<100 { image.setColor(at < moved ? .black : .white, atX: at % 10, y: at / 10) }
+        // Colours of the picture's own space: AppKit cannot write a grey one, such as `NSColor.black`, into it.
+        for at in 0..<100 {
+            let level: CGFloat = at < moved ? 0 : 1
+            image.setColor(NSColor(deviceRed: level, green: level, blue: level, alpha: 1), atX: at % 10, y: at / 10)
+        }
         return try XCTUnwrap(image.representation(using: .png, properties: [:]))
     }
 

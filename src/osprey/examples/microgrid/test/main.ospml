@@ -47,6 +47,7 @@ appTitle = "Helios Microgrid"
 customTitle = "Helios Custom Swapped"
 ackLabel = "Acknowledge Alarm"
 controlLayout = "control_room"
+executiveLayout = "executive_brief"
 closeBtn = "Close Inspector"
 
 // Independent WCAG 2.2 relative luminance formula so tests never ask the app to mark its own work.
@@ -106,8 +107,8 @@ test ("swapping all three .screen markup layouts reshapes the UI while preservin
     tap "Auto-Balance"
     expect (abs (Simulation::frequency (holding ()).grid - 50.0) < 0.05, true)
     // Swap to Executive Board (.screen): 4-column KPI board + side-by-side visuals:
-    choose ("Layout", "executive_brief")
-    expect ((holding ()).markup.layoutKey, "executive_brief")
+    choose ("Layout", executiveLayout)
+    expect ((holding ()).markup.layoutKey, executiveLayout)
     expect (shown "Helios Executive Board", true)
     expect (shown "BUS FREQUENCY", true)
     expect (shown "CLEAN MIX", true)
@@ -236,7 +237,7 @@ unitTops () = mapList (filterList (tree (), \a => a.accessLabel == "Solar Array"
 test ("the schematic's heading clears its first unit, and every layout says in words what the 24-hour chart draws", \() => ui::Runtime::checked (\() =>
     started ()
     morning = "At 10:00 UTC, demand is"
-    forEachList [controlLayout, "compact_bar", "executive_brief"] (\layout =>
+    forEachList [controlLayout, "compact_bar", executiveLayout] (\layout =>
         choose ("Layout", layout)
         choose ("Scenario", "morning")
         check "${layout} names the time" "true" (toString (contains (Views::texts driven.drivenSeen) morning))

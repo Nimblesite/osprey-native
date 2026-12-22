@@ -277,7 +277,24 @@ module Conditions
         maxLen <= 1 || length text <= maxLen => text
         else => "${substring text 0 (satSub maxLen 1) ?: text}…"
 
-    applyFormatter (val, fmtParts) =
+    // Word `i` of a formatter as a number, or `absent` when it is left out.
+    argumentOr (parts, i, absent) = match listGet parts i
+        Success word => parseFloat word ?: absent
+        Error _ => absent
+
+    // x × the factor at word `i` + the offset after it.
+    scaled (x, parts, i) = x * argumentOr (parts, i, 1.0) + argumentOr (parts, satAdd i 1, 0.0)
+
+    // x ÷ y, and zero when `y` is no measure to divide by.
+    quotient (x, y) = if y > 0.0 => (try (x / y)) ?: 0.0 else 0.0
+
+    // low × (high ÷ low)^x, as `ui::Templates` sweeps it.
+    swept (x, low, high) = low * pow (quotient (high, low), x)
+
+    // x ÷ total × span + offset, and the offset alone when there is no total to divide by.
+    ratioOf (x, total, parts) = scaled (quotient (x, total), parts, 2)
+
+    applyFormatter (val, fmtParts, values, layers) =
         name = listGet fmtParts 0 ?: ""
         arg = parseInt (listGet fmtParts 1 ?: "0") ?: 0
         match name
@@ -285,10 +302,13 @@ module Conditions
             "clock" => fmtClock (asNumber val)
             "percent" => "${floatToInt (round (asNumber val * 100.0)) ?: 0}%"
             "short" => fmtShort (asNumber val)
-            "fixed" => fixed (asNumber val, arg)
+            "fixed" => fixed (scaled (asNumber val, fmtParts, 2), arg)
+            "expo" => fixed (swept (asNumber val, argumentOr (fmtParts, 2, 0.0), argumentOr (fmtParts, 3, 0.0)), arg)
+            "scale" => toString (scaled (asNumber val, fmtParts, 1))
+            "over" => toString (ratioOf (asNumber val, asNumber (resolveRef (listGet fmtParts 1 ?: "", values, layers)), fmtParts))
             "count" => match val
-                Choices b => toString (length b.valueChoices)
-                _ => "0"
+                Choices b => fmtShort (scaled (toFloat (length b.valueChoices), fmtParts, 1))
+                _ => fmtShort (argumentOr (fmtParts, 2, 0.0))
             _ => asText val
 
     resolveRef (refName, values, layers) =
@@ -316,7 +336,7 @@ module Conditions
         if
             cleaned == "" => ""
             startsWith cleaned "\"" => Cst::unquote cleaned
-            rhs != "" => applyFormatter (resolved, filterList (split rhs " " ?: [], \p => p != ""))
+            rhs != "" => applyFormatter (resolved, filterList (split rhs " " ?: [], \p => p != ""), values, layers)
             else => match resolved
                 Unset => cleaned
                 other => asText other

@@ -727,3 +727,28 @@ test ("the default button role and spacing scale hold for a screen that names ne
             buttons = filterList (out.outPack.templates, \t => t.tplId != "r")
             check "roles" "[Prominent, Plain, Destructive, Filled]" "${mapList (buttons, \t => t.tplText.tplButtonRole)}"
             check "spacing" "[[4, 8, 16, 24]]" "${mapList (out.outPack.skins, \s => s.skinTheme.spacing)}")
+
+// [UI-MARKUP-LAYOUT]: every formatter the contract accepts does what the spec says, with the native package's arithmetic.
+test ("the scaling formatters measure a number instead of passing it through", \() =>
+    amount = \(name, x) => markup::BoundValue(bvName = name, bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = x)))
+    choices = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "a", choiceLabel = "A"), markup::Choice(choiceKey = "b", choiceLabel = "B"), markup::Choice(choiceKey = "c", choiceLabel = "C")]))
+    vals = [amount ("half", 0.5), amount ("none", 0.0), amount ("full", 1.0), amount ("spot", 30.0), amount ("span", 120.0), amount ("neg", 0.0 - 2.0), markup::BoundValue(bvName = "rows", bvValue = choices)]
+    cases = [
+        { text = "half | fixed 1 10 2", want = "7.0" },
+        { text = "half | fixed 0 100", want = "50" },
+        { text = "neg | fixed 2 0.5 0.25", want = "-0.75" },
+        { text = "half | fixed 2", want = "0.50" },
+        { text = "none | expo 0 20 20000", want = "20" },
+        { text = "half | expo 0 20 20000", want = "632" },
+        { text = "full | expo 1 20 20000", want = "20000.0" },
+        { text = "half | scale 300 98.5", want = toString 248.5 },
+        { text = "neg | scale 1.25", want = toString (0.0 - 2.5) },
+        { text = "spot | over span 610 129", want = toString 281.5 },
+        { text = "spot | over none 610 129.5", want = toString 129.5 },
+        { text = "spot | over missing 610 129.5", want = toString 129.5 },
+        { text = "rows | count", want = "3" },
+        { text = "rows | count 24 8", want = "80" },
+        { text = "rows | count 2.5", want = "7.5" },
+        { text = "half | count 24 8", want = "8" }
+    ]
+    forEachList cases (\c => check c.text c.want (Conditions::formatText (c.text, vals, []))))

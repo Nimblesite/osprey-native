@@ -497,6 +497,11 @@ jobs:
         run: |
           make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-unit-macos-latest/canary-macos-latest.json
           make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
+      - name: Mac archive and host string ownership
+        if: runner.os == 'macOS'
+        run: bash scripts/mobile/test-macos.sh
+        env:
+          OSPREY_BIN: ${{ github.workspace }}/target/release/osprey
       - name: Trim GPUI unit and launcher cache before saving (#38)
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
         run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target src/toolchain/hosts/kit/target
@@ -745,7 +750,7 @@ jobs:
 
   # The GPUI host runs every desktop application [GPUI-HOST-VERIFICATION]: each archive is compiled once (gpui-apps)
   # and the host built; then Linux starts every app without a window (its smoke, then its scripted self-test) and
-  # macOS runs every self-test in a real window and checks the Mac archive and the host's string ownership. Every app is this repository's.
+  # macOS runs every self-test in a real window. Every app is this repository's.
   gpui:
     name: "GPUI host (${{ matrix.os }})"
     needs: [build, lint]
@@ -757,6 +762,8 @@ jobs:
     timeout-minutes: 15
     env:
       OSPREY_GPUI_COVERAGE_DIR: ${{ github.workspace }}/target/coverage/gpui-${{ matrix.os }}
+      # Coverage needs no debug info, and leaving it out keeps a build without a cache inside the job's limit.
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
     steps:
       - *checkout
       - *workspace
@@ -769,7 +776,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: src/toolchain/hosts/gpui/target
-          key: ${{ runner.os }}-gpui-host-${{ env.RUSTC_ID }}-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
+          key: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
           restore-keys: ${{ runner.os }}-gpui-host-
       - name: Every desktop app's archive, then the host
         run: |
@@ -792,11 +799,6 @@ jobs:
       - name: Every desktop app's self-test in a real window
         if: runner.os == 'macOS'
         run: make -f scripts/make/osprey-native.mk -o gpui-apps gpui-self-test OSPREY_PREBUILT=1 GPUI_WINDOW=
-      - name: Mac archive and host string ownership
-        if: runner.os == 'macOS'
-        run: bash scripts/mobile/test-macos.sh
-        env:
-          OSPREY_BIN: ${{ github.workspace }}/target/release/osprey
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-gpui-${{ matrix.os }}

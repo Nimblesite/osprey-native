@@ -1,0 +1,315 @@
+// Helios Microgrid Dispatch — pure grid physics & operator simulation ([UI-MARKUP], [MATH-CODE]).
+// Every safety bound (frequency droop, battery SOC, renewable share, reserve margin, carbon intensity)
+// is computed through Lean-verified `GridMath` definitions.
+namespace microgrid
+
+(** Pure simulation engine and telemetry calculations for Helios Microgrid. *)
+module Simulation
+    inertia () = 180.0
+    batteryCapacityMwh () = 400.0
+
+    makeAsset (id, name, kind, cap, out, cost, carbon, online, ctrl) =
+        GridAsset(assetId = id, assetName = name, assetKind = kind, capacityMw = cap, outputMw = out, targetMw = out, costPerMwh = cost, carbonGPerKwh = carbon, assetOnline = online, controllable = ctrl)
+
+    makeFeeder (id, name, load, crit) =
+        Feeder(feederId = id, feederName = name, loadMw = load, critical = crit, shed = false)
+
+    defaultAssets () = [
+        makeAsset ("solar-1", "Solar Array", Solar, 180.0, 128.0, 18.0, 0.0, true, false),
+        makeAsset ("wind-1", "Coastal Wind", Wind, 140.0, 96.0, 22.0, 0.0, true, false),
+        makeAsset ("hydro-1", "Alpine Hydro", Hydro, 95.0, 74.0, 34.0, 12.0, true, true),
+        makeAsset ("batt-1", "Megapack BESS", Battery, 100.0, 18.0, 48.0, 0.0, true, true),
+        makeAsset ("peaker-1", "Gas Peaker", Peaker, 120.0, 0.0, 142.0, 480.0, false, true),
+        makeAsset ("tie-1", "Regional Intertie", Intertie, 150.0, 34.0, 88.0, 310.0, true, true)
+    ]
+
+    defaultFeeders () = [
+        makeFeeder ("f-hosp", "Hospital Critical", 62.0, true),
+        makeFeeder ("f-rail", "Metro Rail", 78.0, true),
+        makeFeeder ("f-ind", "Industrial Park", 115.0, false),
+        makeFeeder ("f-res", "Residential Grid", 95.0, false)
+    ]
+
+    sampleAt h =
+        rad = (toFloat h - 6.0) * 0.2617993878
+        sun = GridMath::clamp (sin rad * 170.0, 0.0, 175.0)
+        wind = 78.0 + cos (toFloat h * 0.35) * 24.0
+        demand = 265.0 + sin ((toFloat h - 8.0) * 0.28) * 70.0 + cos ((toFloat h - 19.0) * 0.5) * 42.0
+        ren = sun + wind
+        freq = GridMath::gridFrequency (ren + 100.0, demand, inertia ())
+        SamplePoint(sampleHour = h, sampleDemand = demand, sampleRenewable = ren, sampleFreq = freq)
+
+    initialHistory () = mapList (toList (range (0, 24)), \h => if h == 10 => SamplePoint(sampleHour = 10, sampleDemand = 350.0, sampleRenewable = 298.0, sampleFreq = 50.0) else sampleAt h)
+
+    (** Initial balanced daytime microgrid state (`10:00`, Morning Ramp, 50.00 Hz). *)
+    export start () = GridState(minuteOfDay = 600, scenario = MorningRamp, assets = defaultAssets (), feeders = defaultFeeders (), selectedAsset = "batt-1", batterySoc = 68.0, islandMode = false, alarmAcked = false, running = false, history = initialHistory (), tickCount = 0)
+
+    isRenewable kind = match kind
+        Solar | Wind | Hydro => true
+        _ => false
+
+    activeOutput asset = if asset.assetOnline => asset.outputMw else 0.0
+
+    (** Sum of online generation and battery discharge (MW). *)
+    export totalGen grid = foldList (grid.assets, 0.0, \(acc, a) => acc + activeOutput a)
+
+    (** Sum of online clean renewable generation (Solar, Wind, Hydro) in MW. *)
+    export renewableGen grid = foldList (grid.assets, 0.0, \(acc, a) => if a.assetOnline && isRenewable a.assetKind => acc + a.outputMw else acc)
+
+    (** Sum of active non-shed feeder loads (MW). *)
+    export totalDemand grid = foldList (grid.feeders, 0.0, \(acc, f) => if f.shed => acc else acc + f.loadMw)
+
+    (** Total online nameplate capacity (MW) available for reserve calculation. *)
+    export availableCapacity grid = foldList (grid.assets, 0.0, \(acc, a) => if a.assetOnline => acc + a.capacityMw else acc)
+
+    (** Net generation minus active load (MW). *)
+    export netBalance grid = totalGen grid - totalDemand grid
+
+    (** Bus AC frequency (Hz) from formally verified droop physics (`GridMath::gridFrequency`). *)
+    export frequency grid = GridMath::gridFrequency (totalGen grid, totalDemand grid, inertia ())
+
+    (** Absolute deviation from 50.00 Hz (`GridMath::frequencyDeviation`). *)
+    export freqDeviation grid = GridMath::frequencyDeviation (frequency grid)
+
+    (** Renewable generation share (%) via `GridMath::renewableShare`. *)
+    export renewablePct grid = GridMath::renewableShare (renewableGen grid, totalGen grid)
+
+    (** Non-negative spinning reserve margin (MW) via `GridMath::reserveMargin`. *)
+    export reserveMw grid = GridMath::reserveMargin (availableCapacity grid, totalDemand grid)
+
+    assetGrams (a : GridAsset) = if a.assetOnline && a.outputMw > 0.0 => a.outputMw * a.carbonGPerKwh else 0.0
+
+    (** Grid carbon intensity (`gCO2 / kWh`) via `GridMath::carbonIntensity`. *)
+    export carbonIntensity grid =
+        grams = foldList (grid.assets, 0.0, \(acc, a) => acc + assetGrams a)
+        positiveGen = foldList (grid.assets, 0.0, \(acc, a) => if a.assetOnline && a.outputMw > 0.0 => acc + a.outputMw else acc)
+        GridMath::carbonIntensity (grams, positiveGen)
+
+    (** Marginal clearing price (`$/MWh`): highest online positive-output unit's cost, or `24.0` floor. *)
+    export clearingPrice grid = foldList (grid.assets, 24.0, \(best, a) => if a.assetOnline && a.outputMw > 1.0 && a.costPerMwh > best => a.costPerMwh else best)
+
+    (** Operating statechart phase derived from verified `GridMath::severityRank` and `islandMode`. *)
+    export opsPhase grid =
+        rank = GridMath::severityRank (frequency grid)
+        if
+            rank >= 2.0 => "emergency"
+            grid.islandMode => "islanded"
+            rank >= 1.0 => "advisory"
+            else => "normal"
+
+    (** Whether an unacknowledged frequency emergency or advisory alarm is active. *)
+    export alarmActive grid = GridMath::severityRank (frequency grid) >= 1.0 && grid.alarmAcked == false
+
+    (** Whether any non-critical feeder is currently shed. *)
+    export nonCriticalShed grid = length (filterList (grid.feeders, \f => f.critical == false && f.shed)) > 0
+
+    (** Scenario key string for `.screen` pickers. *)
+    export scenarioKey sc = match sc
+        MorningRamp => "morning"
+        CloudFront => "cloud"
+        EveningPeak => "evening"
+        IntertieFault => "fault"
+        CalmNight => "night"
+
+    (** Human-readable scenario name. *)
+    export scenarioName sc = match sc
+        MorningRamp => "Morning Solar Ramp"
+        CloudFront => "Cloud Front Drop (-70% PV)"
+        EveningPeak => "Evening Peak Surge"
+        IntertieFault => "Intertie Trip (N-1)"
+        CalmNight => "Calm Overnight"
+
+    (** Parse a scenario picker key into a `Scenario` union value. *)
+    export scenarioFromKey key = match key
+        "cloud" => CloudFront
+        "evening" => EveningPeak
+        "fault" => IntertieFault
+        "night" => CalmNight
+        _ => MorningRamp
+
+    (** Currently selected `GridAsset`, defaulting to the first asset. *)
+    export selected grid = match filterList (grid.assets, \a => a.assetId == grid.selectedAsset)
+        [first, ..._] => first
+        [] => makeAsset ("batt-1", "Megapack BESS", Battery, 100.0, 0.0, 48.0, 0.0, true, true)
+
+    pad2 n = padStart (toString n) 2 "0" ?: toString n
+
+    (** Formatted `HH:MM` simulation clock string. *)
+    export clockText grid =
+        mins = (try (intDiv grid.minuteOfDay 1440)) ?: 0
+        dayMin = satSub grid.minuteOfDay (satMul mins 1440)
+        hr = (try (intDiv dayMin 60)) ?: 0
+        mn = satSub dayMin (satMul hr 60)
+        "${pad2 hr}:${pad2 mn} UTC"
+
+    (** Format a float with `digits` decimal places (pure, total). *)
+    export fixed (x, digits) =
+        scale = foldList (toList (range (0, digits)), 1, \(acc, _) => satMul acc 10)
+        units = floatToInt (round (x * toFloat scale)) ?: 0
+        whole = if units < 0 => satSub 0 units else units
+        sign = if units < 0 => "-" else ""
+        quot = (try (intDiv whole scale)) ?: 0
+        rem = satSub whole (satMul quot scale)
+        frac = padStart (toString rem) digits "0" ?: ""
+        if digits <= 0 => "${sign}${toString whole}" else "${sign}${toString quot}.${frac}"
+
+    (** Select a generation/storage asset by ID. *)
+    export selectAsset (grid, id) =
+        known = length (filterList (grid.assets, \a => a.assetId == id)) > 0
+        if known => grid(selectedAsset = id) else grid
+
+    clampOutput (asset, wanted) =
+        lo = match asset.assetKind
+            Battery | Intertie => 0.0 - asset.capacityMw
+            _ => 0.0
+        GridMath::clamp (wanted, lo, asset.capacityMw)
+
+    mapAssets (grid, fn) = grid(assets = mapList (grid.assets, fn))
+
+    adjustOne (selectedId, deltaMw : float, a) = if
+        a.assetId == selectedId && a.controllable => a(outputMw = clampOutput (a, a.outputMw + deltaMw), targetMw = clampOutput (a, a.outputMw + deltaMw), assetOnline = true)
+        else => a
+
+    (** Adjust the selected controllable unit's dispatch output by `deltaMw`. *)
+    export adjustSelected (grid, deltaMw : float) =
+        updated = mapAssets (grid, \a => adjustOne (grid.selectedAsset, deltaMw, a))
+        updated(alarmAcked = false)
+
+    (** Toggle the selected unit online or offline (respecting island mode for intertie). *)
+    export setSelectedOnline (grid, on) =
+        updated = mapAssets (grid, \a => if a.assetId == grid.selectedAsset => a(assetOnline = if a.assetKind == Intertie && grid.islandMode => false else on) else a)
+        updated(alarmAcked = false)
+
+    (** Toggle island mode: disconnects the regional intertie and forces local balancing. *)
+    export setIslandMode (grid, island) =
+        updated = mapAssets (grid, \a => if a.assetKind == Intertie => a(assetOnline = island == false, outputMw = if island => 0.0 else a.outputMw) else a)
+        updated(islandMode = island, alarmAcked = false)
+
+    (** Shed or restore non-critical distribution feeders (Industrial & Residential). *)
+    export setShedNonCritical (grid, doShed) =
+        updated = grid(feeders = mapList (grid.feeders, \f => if f.critical => f else f(shed = doShed)))
+        updated(alarmAcked = false)
+
+    balanceOne (a, needed, island) =
+        if
+            a.assetKind == Intertie && island => a(assetOnline = false, outputMw = 0.0)
+            a.controllable == false => a
+            else =>
+                nextOut = clampOutput (a, activeOutput a + needed)
+                a(outputMw = nextOut, targetMw = nextOut, assetOnline = nextOut != 0.0 || a.assetKind == Battery || a.assetKind == Hydro)
+
+    balanceStep (acc, a, island) =
+        if
+            abs acc.rem < 0.25 => { list = listAppend acc.list a, rem = acc.rem }
+            a.controllable == false => { list = listAppend acc.list a, rem = acc.rem }
+            a.assetKind == Intertie && island => { list = listAppend acc.list (a(assetOnline = false, outputMw = 0.0)), rem = acc.rem }
+            else =>
+                before = activeOutput a
+                updated = balanceOne (a, acc.rem, island)
+                after = activeOutput updated
+                { list = listAppend acc.list updated, rem = acc.rem - (after - before) }
+
+    (** Automatically dispatch controllable units (Hydro, Battery, Peaker, Intertie) to restore 50.00 Hz. *)
+    export autoBalance grid =
+        deficit = totalDemand grid - totalGen grid
+        pass = foldList (grid.assets, { list = [], rem = deficit }, \(acc, a) => balanceStep (acc, a, grid.islandMode))
+        grid(assets = pass.list, alarmAcked = false)
+
+    scenarioAsset (a, sc) = match sc
+        MorningRamp => match a.assetKind
+            Solar => a(outputMw = 128.0, assetOnline = true)
+            Wind => a(outputMw = 96.0, assetOnline = true)
+            Hydro => a(outputMw = 74.0, assetOnline = true)
+            Battery => a(outputMw = 18.0, assetOnline = true)
+            Peaker => a(outputMw = 0.0, assetOnline = false)
+            Intertie => a(outputMw = 34.0, assetOnline = true)
+        CloudFront => match a.assetKind
+            Solar => a(outputMw = 32.0, assetOnline = true)
+            Wind => a(outputMw = 88.0, assetOnline = true)
+            Hydro => a(outputMw = 74.0, assetOnline = true)
+            Battery => a(outputMw = 22.0, assetOnline = true)
+            Peaker => a(outputMw = 0.0, assetOnline = false)
+            Intertie => a(outputMw = 34.0, assetOnline = true)
+        EveningPeak => match a.assetKind
+            Solar => a(outputMw = 14.0, assetOnline = true)
+            Wind => a(outputMw = 104.0, assetOnline = true)
+            Hydro => a(outputMw = 88.0, assetOnline = true)
+            Battery => a(outputMw = 52.0, assetOnline = true)
+            Peaker => a(outputMw = 40.0, assetOnline = true)
+            Intertie => a(outputMw = 60.0, assetOnline = true)
+        IntertieFault => match a.assetKind
+            Solar => a(outputMw = 112.0, assetOnline = true)
+            Wind => a(outputMw = 76.0, assetOnline = true)
+            Hydro => a(outputMw = 72.0, assetOnline = true)
+            Battery => a(outputMw = 24.0, assetOnline = true)
+            Peaker => a(outputMw = 0.0, assetOnline = false)
+            Intertie => a(outputMw = 0.0, assetOnline = false)
+        CalmNight => match a.assetKind
+            Solar => a(outputMw = 0.0, assetOnline = false)
+            Wind => a(outputMw = 42.0, assetOnline = true)
+            Hydro => a(outputMw = 68.0, assetOnline = true)
+            Battery => a(outputMw = 0.0 - 20.0, assetOnline = true)
+            Peaker => a(outputMw = 0.0, assetOnline = false)
+            Intertie => a(outputMw = 118.0, assetOnline = true)
+
+    scenarioLoad (f, sc) =
+        scale = match sc
+            MorningRamp => 1.0
+            CloudFront => 1.04
+            EveningPeak => 1.28
+            IntertieFault => 1.08
+            CalmNight => 0.62
+        base = match f.feederId
+            "f-hosp" => 62.0
+            "f-rail" => 78.0
+            "f-ind" => 115.0
+            _ => 95.0
+        f(loadMw = round (base * scale), shed = false)
+
+    scenarioMinute sc = match sc
+        MorningRamp => 600
+        CloudFront => 795
+        EveningPeak => 1140
+        IntertieFault => 870
+        CalmNight => 120
+
+    (** Apply one of the five engineering stress scenarios. *)
+    export applyScenario (grid, sc) =
+        island = match sc
+            IntertieFault => true
+            _ => false
+        assets = mapList (grid.assets, \a => scenarioAsset (a, sc))
+        feeders = mapList (grid.feeders, \f => scenarioLoad (f, sc))
+        grid(minuteOfDay = scenarioMinute sc, scenario = sc, assets = assets, feeders = feeders, islandMode = island, alarmAcked = false)
+
+    batteryFlow grid = foldList (grid.assets, 0.0, \(acc, a) => if a.assetKind == Battery && a.assetOnline => acc + a.outputMw else acc)
+
+    stepAssetWeather (a, nextMin) =
+        hr = toFloat nextMin / 60.0
+        match a.assetKind
+            Solar =>
+                sun = GridMath::clamp (sin ((hr - 6.0) * 0.2617993878) * 172.0, 0.0, a.capacityMw)
+                a(outputMw = if a.assetOnline => round sun else 0.0)
+            Wind =>
+                gust = GridMath::clamp (84.0 + cos (hr * 0.45) * 32.0, 18.0, a.capacityMw)
+                a(outputMw = if a.assetOnline => round gust else 0.0)
+            _ => a
+
+    (** Advance simulation time by `deltaMinutes`, updating solar/wind weather, battery SOC and history. *)
+    export stepMinutes (grid, deltaMinutes) =
+        nextMin = satAdd grid.minuteOfDay deltaMinutes
+        wrapped = satSub nextMin (satMul ((try (intDiv nextMin 1440)) ?: 0) 1440)
+        nextAssets = mapList (grid.assets, \a => stepAssetWeather (a, wrapped))
+        dtHours = toFloat deltaMinutes / 60.0
+        nextSoc = GridMath::nextSoc (grid.batterySoc, batteryFlow grid, dtHours, batteryCapacityMwh ())
+        draft = grid(minuteOfDay = wrapped, assets = nextAssets, batterySoc = nextSoc, tickCount = satAdd grid.tickCount 1)
+        hr = (try (intDiv wrapped 60)) ?: 0
+        pt = SamplePoint(sampleHour = hr, sampleDemand = totalDemand draft, sampleRenewable = renewableGen draft, sampleFreq = frequency draft)
+        nextHist = mapList (draft.history, \h => if h.sampleHour == hr => pt else h)
+        draft(history = nextHist)
+
+    (** Acknowledge the active alarm without masking the underlying frequency state. *)
+    export ackAlarm grid = grid(alarmAcked = true)
+
+    (** Toggle continuous real-time simulation playback. *)
+    export toggleRunning grid = grid(running = grid.running == false)

@@ -144,7 +144,7 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 
 ## ferroui-app-self-test: Each example's own self-test.json on the FerroUI host, its shots held pixel for pixel to its
 ##                    goldens/ferroui/macos. FERROUI_UPDATE_GOLDENS=1 writes them. A Mac only: no Linux goldens yet.
-FERROUI_APPS ?= orrery theme_studio
+FERROUI_APPS ?= orrery theme_studio microgrid
 ferroui-app-self-test:
 	@set -eu; for app in $(FERROUI_APPS); do \
 	  from="$(CURDIR)/src/osprey/examples/$$app"; out="$(CURDIR)/target/ferroui-self-test/$$app"; mkdir -p "$$out/app"; \
@@ -352,6 +352,7 @@ DESIGN_MODELS += packages/shadcn/ui/base_props.td:packages/shadcn/ui/src/base_pr
 DESIGN_MODELS += packages/shadcn/ui/traits.td:packages/shadcn/ui/src/traits_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/elements.td:packages/shadcn/ui/src/element_model.ospml:shadcn_ui
 DESIGN_MODELS += packages/shadcn/ui/emojis.td:packages/shadcn/ui/src/emojis_model.ospml:shadcn_ui
+DESIGN_MODELS += examples/microgrid/microgrid.td:examples/microgrid/src:microgrid
 design-models:
 	mkdir -p target/typediagram
 	cd target/typediagram && npm pack --silent typediagram-core@$(TYPEDIAGRAM_VERSION) >/dev/null
@@ -390,6 +391,7 @@ design-proofs:
 	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
 	$(call CHECK_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
 	$(call CHECK_PROOFS,src/osprey/packages/shadcn/ui/proofs)
+	$(call CHECK_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.
@@ -514,6 +516,7 @@ gpui-suites:
 	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
 	$(BIN) test src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
 	$(BIN) test src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
+	$(BIN) test src/osprey/examples/microgrid/test --coverage-json $(COVERAGE_OUT)/microgrid.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works

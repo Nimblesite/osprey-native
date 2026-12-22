@@ -60,6 +60,7 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 
 ## 🤝 Workflow
 - 🏷️ **TMC name = repo + harness + number** (`OspreyNativeClaude1`, `OspreyNativeCodex1`, `OspreyNativePi1`). ❌ register without both
+- 🚧 **All agents are the gate ([RELEASE-SIGN-OFF]).** Every agent is officially RESPONSIBLE for regressions and for any weakening of verification, whoever wrote them. Nothing merges for a release or gets tagged without every agent's sign-off on that exact commit, never fewer than 2 ([release skill](.agents/skills/release/SKILL.md))
 - 🐛 Duplication + dead code = bugs → run [deslop](https://deslop.live/docs/for-ai/). Minimize deps; ❌ build artifacts in git
 - 1 branch, 1 worktree; commit + push regularly; ❌ subagents, linked worktrees, git hooks, commit co-authoring
 - 🤖 Legwork → pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: fix whatever it breaks

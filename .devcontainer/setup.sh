@@ -114,7 +114,8 @@ lean() {
     "$scratch/elan-init" -y --no-modify-path --default-toolchain none
     rm -rf "$scratch"
   fi
-  grep -qF "${pin#*:}" <<< "$("$home/bin/elan" toolchain list)" || "$home/bin/elan" toolchain install "$pin"
+  "$home/bin/elan" default "$pin"
+  "$home/bin/lean" "+$pin" --version
 }
 web_host() { [ src/toolchain/hosts/web/node_modules/.package-lock.json -nt src/toolchain/hosts/web/package-lock.json ] || npm ci --prefix src/toolchain/hosts/web --no-audit --no-fund; }
 # The Osprey workspace every goal runs in, with the released compiler where its recipes look. The cloud's

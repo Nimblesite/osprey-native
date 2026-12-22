@@ -271,8 +271,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey-native/ferroui-page/crate/target
-          key: &ferroui-page-cargo-key ferroui-page-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version', 'src/toolchain/hosts/ferroui/browser/page/Cargo.lock') }}
-          restore-keys: ferroui-page-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-
+          key: &ferroui-page-cargo-key ferroui-page-cargo-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version', 'src/toolchain/hosts/ferroui/browser/page/Cargo.lock') }}
+          restore-keys: ferroui-page-cargo-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-
       - name: Cache npm downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -406,7 +406,7 @@ jobs:
   # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content, guide output and Lean 4 design proofs.
   design-suites:
     name: design, shadcn core & Lean proofs (ubuntu-latest)
-    needs: [build, lint]
+    needs: [build, lint, ferroui-capi-build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -417,7 +417,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
-          key: Linux-elan-${{ hashFiles('src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
+          key: Linux-elan-${{ hashFiles('src/toolchain/hosts/ferroui/tests/proofs/lean-toolchain', 'src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
           restore-keys: Linux-elan-
       - name: gallery content, design doctests, design/shadcn/C ABI suites (gc + arc) and guide, with line coverage
         run: make -f scripts/make/osprey-native.mk design-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/design
@@ -433,6 +433,17 @@ jobs:
             cd "$GITHUB_WORKSPACE"
           fi
           PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
+      - name: Restore the verified FerroUI C library and header
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/osprey/ferroui-capi
+          key: *ferroui-capi-key
+          fail-on-cache-miss: true
+      - name: FerroUI C ABI host's Lean and Z3 proofs, and every extern against ferroui.h
+        run: |
+          bash scripts/ci/apt-update.sh
+          sudo apt-get install -y --no-install-recommends z3
+          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-proofs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-design
@@ -501,8 +512,7 @@ jobs:
       - name: Canary and libshadcn C ABI on macOS, with line coverage
         if: runner.os == 'macOS'
         run: |
-          make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-unit-macos-latest/canary-macos-latest.json
-          make -f scripts/make/osprey-native.mk shadcn-capi-test OSPREY_PREBUILT=1
+          make -j2 -f scripts/make/osprey-native.mk canary shadcn-capi-test OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-unit-macos-latest/canary-macos-latest.json
       - name: Mac archive and host string ownership
         if: runner.os == 'macOS'
         run: bash scripts/mobile/test-macos.sh
@@ -550,19 +560,10 @@ jobs:
       - name: ospreylang's @osprey/ferroui suite (633/633 C11 ABI, headless & golden)
         if: runner.os != 'Windows'
         run: make -f scripts/make/osprey-native.mk ferroui-raw-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
-      - name: Cache Lean toolchains (elan)
+      # Its Lean and Z3 proofs need no Mac: design-suites checks them.
+      - name: Real headless and windowed C ABI journeys, under gc and arc
         if: runner.os == 'macOS'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.elan
-          key: macOS-elan-${{ hashFiles('src/toolchain/hosts/ferroui/tests/proofs/lean-toolchain', 'src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/packages/shadcn/ui/proofs/lean-toolchain') }}
-          restore-keys: macOS-elan-
-      - name: FerroUI Lean/Z3 tag proofs and real headless and windowed C ABI journeys
-        if: runner.os == 'macOS'
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 command -v z3 >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install z3
-          HOMEBREW_NO_AUTO_UPDATE=1 command -v elan >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install elan-init
-          PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

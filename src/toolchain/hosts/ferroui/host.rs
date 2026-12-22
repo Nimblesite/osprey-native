@@ -199,6 +199,7 @@ impl Host {
         }
         cabi::frame_close()?;
         cabi::frame_close()?;
+        crate::view_controls::outline_boxes(root, look)?;
         cabi::frame_commit(root)?;
         crate::view::sync_selections(root, &emitted.selections)?;
         *self.actions.borrow_mut() = emitted.actions;
@@ -226,6 +227,7 @@ impl Host {
             cabi::frame_open("Border", 0)?;
             let emitted = crate::view::emit_region(self, self.look(), key)?;
             cabi::frame_close()?;
+            crate::view_controls::outline_boxes(window, &self.look())?;
             cabi::frame_commit(window)?;
             crate::view::sync_selections(window, &emitted.selections)
         })();

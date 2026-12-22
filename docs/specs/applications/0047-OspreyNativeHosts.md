@@ -62,7 +62,7 @@ Each host declares its column in code:
 
 | Host | Column | Test |
 | --- | --- | --- |
-| FerroUI | shared bridge coverage with GPUI plus `nodes.ospml` in [`@osprey/ferroui-native`](https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/ferroui_native) | `ferroui-host-test` (headless pixel goldens + macOS menu bar) and `ferroui-capi-test` (GC/ARC, Z3, Lean, windowed) |
+| FerroUI | shared bridge coverage with GPUI plus `nodes.ospml` in [`@osprey/ferroui-native`](https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/ferroui_native) | `ferroui-host-test` (headless pixel goldens + macOS menu bar) and `ferroui-capi-test` (GC/ARC, windowed) with `ferroui-capi-proofs` (Z3, Lean) |
 | GPUI | `DRAWN`, `REFUSED`, `ANSWERED`, `UNANSWERED` and `MOBILE_ONLY` in [`coverage.rs`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/gpui/src/coverage.rs), checked against the host's match arms | `cargo test coverage`, which also verifies that mobile-only capabilities are restricted to iOS and Android |
 | Webview | `RENDERERS` in [`render.ts`](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/vscode-extension/client/src/osprey-ui/render.ts), `ANSWERED_CAPABILITIES` in [`capabilities.ts`](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/vscode-extension/client/src/osprey-ui/capabilities.ts) | the renderer and capability suites in `src/toolchain/vscode-extension/test/suite` |
 | WinUI | [`Coverage.cs`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs) | `CoverageTests`, with the tests reading the framework's sources so a kind added to `@osprey/native` fails them until this host declares it |

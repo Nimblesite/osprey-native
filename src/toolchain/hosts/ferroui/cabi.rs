@@ -18,6 +18,7 @@ pub type FerroStatus = i32;
 pub type FerroHandle = u64;
 
 pub const FERRO_OK: FerroStatus = 0;
+const FERRO_NOT_FOUND: FerroStatus = -5;
 pub const FERRO_BASE_CONTROL: i32 = 1;
 pub const FERRO_POINTER_PRESSED: i32 = 1;
 pub const FERRO_POINTER_RELEASED: i32 = 2;
@@ -117,6 +118,9 @@ extern "C" {
     #[cfg(feature = "desktop")]
     fn ferro_set_f64(object: FerroHandle, property: i64, value: f64) -> FerroStatus;
     fn ferro_set_i64(object: FerroHandle, property: i64, value: i64) -> FerroStatus;
+    fn ferro_resource_set_color(target: FerroHandle, key: *const c_char, length: i64, argb: i64) -> FerroStatus;
+    fn ferro_resource_find_color(element: FerroHandle, key: *const c_char, length: i64, argb: *mut i64) -> FerroStatus;
+    fn ferro_resource_remove(target: FerroHandle, key: *const c_char, length: i64) -> FerroStatus;
     fn ferro_set_bool(object: FerroHandle, property: i64, value: bool) -> FerroStatus;
     #[cfg(feature = "desktop")]
     fn ferro_set_handle(object: FerroHandle, property: i64, value: FerroHandle) -> FerroStatus;
@@ -482,6 +486,35 @@ pub fn remove_child(parent: FerroHandle, child: FerroHandle) -> Result<(), Strin
 pub fn set_str(object: FerroHandle, prop: &str, text: &str) -> Result<(), String> {
     // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call.
     with_text(text, |ptr, len| unsafe { ferro_set_str(object, prop_id(prop), ptr, len) })
+}
+
+/// Sets the resource `key` of `target`, which every element under it that wears the resource then follows.
+pub fn set_resource(target: FerroHandle, key: &str, colour: u32) -> Result<(), String> {
+    // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call, and `target` is a live styled element.
+    with_text(key, |ptr, len| unsafe { ferro_resource_set_color(target, ptr, len, i64::from(colour)) })
+}
+
+/// The colour `element` finds under the resource `key`, its own or the nearest around it.
+pub fn resource(element: FerroHandle, key: &str) -> Option<u32> {
+    let mut argb = 0_i64;
+    // SAFETY: `ptr` is valid UTF-8 of `len` bytes and `argb` is writable for the call.
+    with_text(key, |ptr, len| unsafe { ferro_resource_find_color(element, ptr, len, &raw mut argb) }).ok()?;
+    u32::try_from(argb).ok()
+}
+
+/// Takes the resource `key` out of `target`, if it has it, so what is under it wears the platform's own.
+pub fn remove_resource(target: FerroHandle, key: &str) -> Result<(), String> {
+    with_text(key, |ptr, len| {
+        // SAFETY: `ptr` is valid UTF-8 of `len` bytes for the call, and `target` is a live styled element.
+        match unsafe { ferro_resource_remove(target, ptr, len) } {
+            FERRO_NOT_FOUND => {
+                // SAFETY: forgets this thread's last error, which a frame would otherwise report as its own.
+                unsafe { ferro_clear_error() };
+                FERRO_OK
+            }
+            status => status,
+        }
+    })
 }
 
 fn set_prop<T>(

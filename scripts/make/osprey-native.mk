@@ -116,20 +116,36 @@ define CHECK_PROOFS
 	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/src/osprey/packages/uitest/tests/proofs/Axioms.lean" $$modules --shipped $$shipped
 endef
 
-## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
+# The environment every program over FerroUI's C library is compiled and run in.
+FERROUI_CAPI_ENV = set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
+	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
+	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib";
+
+## ferroui-capi-proofs: Check the C ABI host's Lean proofs, then prove its compiled dispatch arithmetic with Z3 and hold
+##                      every extern to ferroui.h. Needs lean and z3. No Mac needed: CI proves it on Linux.
+ferroui-capi-proofs:
+	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
+	@$(FERROUI_CAPI_ENV) python3 src/toolchain/hosts/ferroui/tests/prove_tags.py
+
+# The C ABI host's suites that open no window, each under each memory backend: independent, so they run side by side.
+# Each one's words go to a file until it ends, so no suite prints into another.
+FERROUI_CAPI_RUNS := $(foreach suite,capi kinds probe,_ferroui-capi-$(suite)-gc _ferroui-capi-$(suite)-arc)
+.PHONY: ferroui-capi-proofs ferroui-capi-headless $(FERROUI_CAPI_RUNS)
+$(FERROUI_CAPI_RUNS): _ferroui-capi-%:
+	@mkdir -p $(COVERAGE_OUT) target/ferroui-capi
+	@$(FERROUI_CAPI_ENV) status=0; \
+	  bash scripts/suite.sh "$$OSPREY_BIN" src/toolchain/hosts/ferroui/tests/$(firstword $(subst -, ,$*)) \
+	    --memory=$(lastword $(subst -, ,$*)) --coverage-json "$(COVERAGE_OUT)/$*.json" > target/ferroui-capi/$*.log 2>&1 || status=$$?; \
+	  echo "== $*"; cat target/ferroui-capi/$*.log; exit $$status
+
+ferroui-capi-headless: $(FERROUI_CAPI_RUNS)
+
+## ferroui-capi-test: Exercise real headless frames under gc and arc, side by side, then real desktop frames in turn.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
-	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
-	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
-	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
-	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
-	  tests=src/toolchain/hosts/ferroui/tests; \
-	  python3 "$$tests/prove_tags.py"; \
-	  for memory in gc arc; do \
-	    for suite in capi kinds probe; do \
-	      bash scripts/suite.sh "$$OSPREY_BIN" "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
-	    done; \
-	    python3 "$$tests/window/run.py" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
+	$(MAKE) -j3 -f scripts/make/osprey-native.mk ferroui-capi-headless
+	@$(FERROUI_CAPI_ENV) for memory in gc arc; do \
+	    python3 src/toolchain/hosts/ferroui/tests/window/run.py --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
 
 ## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
@@ -449,7 +465,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
+native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

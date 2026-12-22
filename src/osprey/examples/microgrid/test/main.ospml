@@ -229,6 +229,31 @@ test ("live markup editor, retentive lens tweaks and adversarial invalid markup/
     expect ((holding ()).markup.lastError, "")
     expect (shown appTitle, true)))
 
+// The words "GENERATION & STORAGE" are lettered from 6 to 18 scene units down, at 10 points.
+headingBottom = 18.0
+unitTops () = mapList (filterList (tree (), \a => a.accessLabel == "Solar Array"), \a => a.accessTop)
+
+test ("the schematic's heading clears its first unit, and every layout says in words what the 24-hour chart draws", \() => ui::Runtime::checked (\() =>
+    started ()
+    morning = "At 10:00 UTC, demand is"
+    forEachList [controlLayout, "compact_bar", "executive_brief"] (\layout =>
+        choose ("Layout", layout)
+        choose ("Scenario", "morning")
+        check "${layout} names the time" "true" (toString (contains (Views::texts driven.drivenSeen) morning))
+        grid = (holding ()).grid
+        said = GridScenes::curveWords grid
+        check "${layout} shows the summary" "true" (toString (shown said))
+        check "${layout} demand" "true" (toString (contains said "demand is ${Simulation::fixed (Simulation::totalDemand grid, 0)} MW"))
+        check "${layout} renewables" "true" (toString (contains said "renewables ${Simulation::fixed (Simulation::renewableGen grid, 0)} MW"))
+        check "${layout} peak" "true" (toString (contains said "demand peaks at 350 MW at 10:00"))
+        // The words follow the grid: an evening peak says another time.
+        choose ("Scenario", "evening")
+        check "${layout} follows the grid" "false" (toString (shown said))
+        check "${layout} shows the new summary" "true" (toString (shown (GridScenes::curveWords (holding ()).grid))))
+    choose ("Layout", controlLayout)
+    expect (length (unitTops ()), 1)
+    expect (length (filterList (unitTops (), \top => top < headingBottom + 4.0)), 0)))
+
 test ("grid physics, scenarios, alarms, scene picking, playback and CLI file overrides", \() => ui::Runtime::checked (\() =>
     started ()
     // Click every generation/storage unit on the substation scene by accessible name:

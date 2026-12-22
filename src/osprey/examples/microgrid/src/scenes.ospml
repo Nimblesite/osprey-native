@@ -27,7 +27,8 @@ module GridScenes
         Scenes::strip ([cx - w * 0.5, cy - h * 0.5, cx + w * 0.5, cy - h * 0.5, cx + w * 0.5, cy + h * 0.5, cx - w * 0.5, cy + h * 0.5, cx - w * 0.5, cy - h * 0.5], edge, 1.4, satAdd depth 1)
     ]
 
-    assetY idx = 36.0 + toFloat idx * 48.0
+    // The first box starts at 28, clear of the heading lettered from 6 to 18.
+    assetY idx = 48.0 + toFloat idx * 48.0
 
     assetColor (ts, asset) = if
         asset.assetOnline == false => tokColor (ts, "secondary", 255)
@@ -165,7 +166,21 @@ module GridScenes
         muted = tokColor (ts, "secondary", 255)
         mapList ([0, 6, 12, 18, 23], \h => Scenes::lettering ("${h}:00", chartX h, 168.0, 10.0, muted, 1, 500.0, 4))
 
-    (** 24-hour demand & renewable telemetry chart styled 100% by the active DTCG `TokenSet`. *)
+    megawatts mw = "${Simulation::fixed (mw, 0)} MW"
+
+    // The highest of `history` as `read` tells it, as "350 MW at 10:00".
+    peakWords (history, read) =
+        top = foldList (history, 0.0, \(most, pt) => max most (read pt))
+        match filterList (history, \pt => read pt == top)
+            [pt, ..._] => "${megawatts top} at ${pt.sampleHour}:00"
+            [] => megawatts top
+
+    (** What the 24-hour chart draws, in words, for whoever cannot see its lines (WCAG 2.2 SC 1.1.1). *)
+    export curveWords grid =
+        now = "At ${Simulation::clockText grid}, demand is ${megawatts (Simulation::totalDemand grid)} and renewables ${megawatts (Simulation::renewableGen grid)}."
+        "${now} On the 24-hour lines, demand peaks at ${peakWords (grid.history, \pt => pt.sampleDemand)}, renewables at ${peakWords (grid.history, \pt => pt.sampleRenewable)}."
+
+    (** 24-hour demand & renewable telemetry chart styled 100% by the active DTCG `TokenSet`, with its figures in words above it. *)
     export loadCurve (grid, ts) =
         nowHr = (try (intDiv grid.minuteOfDay 60)) ?: 10
         nowX = chartX nowHr
@@ -181,4 +196,5 @@ module GridScenes
             Scenes::disc (nowX, chartY (Simulation::renewableGen grid), 4.5, tokColor (ts, "good", 255), 6)
         ]
         shapes = listConcat (listConcat base (gridLines ts)) (hourTicks ts)
-        Ui::scene (curveWide (), curveTall (), [], shapes, SceneTouch(sceneId = "loadCurve"))
+        chart = Ui::scene (curveWide (), curveTall (), [], shapes, SceneTouch(sceneId = "loadCurve"))
+        Ui::column [Ui::caption (curveWords grid), chart]

@@ -10,6 +10,7 @@ mod surface_path;
 mod surface_render;
 mod view_gallery;
 mod view_scroll;
+mod view_toggle;
 
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};

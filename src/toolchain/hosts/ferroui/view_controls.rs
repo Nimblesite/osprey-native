@@ -1,8 +1,8 @@
 //! C ABI frame writers for leaf, display, and interactive controls ([FERROUI-CAPI-HOST]).
 
-use crate::cabi;
+use crate::cabi::{self, FerroHandle};
 use crate::host::Action;
-use crate::theme;
+use crate::theme::{self, Look};
 use crate::tree::{self, Tree};
 use crate::view::{
     self, bound, emit_muted, emit_roled_text, emit_symbol, emit_tile, refused, tone_or_accent,
@@ -298,6 +298,24 @@ fn open_flag(cx: &mut Cx<'_>, node: &Tree, what: &str, control: &str, flag: &str
     view::emit_colour(cx, "Foreground", "text")?;
     cabi::frame_bool(state_prop, on)?;
     Ok(Some(tag))
+}
+
+/// The outlines of an unchecked box in FerroUI's Fluent theme, at rest, under the pointer and pressed.
+const BOX_OUTLINES: [&str; 3] = [
+    "CheckBoxCheckBackgroundStrokeUnchecked",
+    "CheckBoxCheckBackgroundStrokeUncheckedPointerOver",
+    "CheckBoxCheckBackgroundStrokeUncheckedPressed",
+];
+
+/// Outlines every unchecked box under `root` in the theme's ink where FerroUI's own outline would be lost on the
+/// theme's background, and leaves FerroUI's own everywhere else (WCAG 2.2 SC 1.4.11).
+pub(crate) fn outline_boxes(root: FerroHandle, look: &Look) -> Result<(), String> {
+    let ink = look.outline();
+    BOX_OUTLINES.iter().try_for_each(|key| match ink {
+        Some(ink) if cabi::resource(root, key) == Some(ink.0) => Ok(()),
+        Some(ink) => cabi::set_resource(root, key, ink.0),
+        None => cabi::remove_resource(root, key),
+    })
 }
 
 pub(crate) fn toggle(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {

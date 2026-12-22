@@ -20,3 +20,10 @@ Do this once. Afterwards `osprey-native` is in the environment list on your phon
 
 **Start working:** pick the `osprey-native` repo and the `osprey-native` environment, or open
 https://claude.ai/code?repositories=Nimblesite/osprey-native&environment=osprey-native
+
+**Android host checks:** everything else works straight away. The Android SDK has a licence that you accept yourself, so
+run this in the session before `make _android-host`. It accepts the licence for that session:
+
+```bash
+sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37" "build-tools;37.0.0"
+```

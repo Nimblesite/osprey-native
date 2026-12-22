@@ -58,7 +58,8 @@ rust() {
   command -v rustup >/dev/null || session_path "${CARGO_HOME:-$HOME/.cargo}/bin"
   grep -q "^$version-" <<< "$(rustup toolchain list)" ||
     rustup toolchain install "$version" --profile minimal --component rustfmt,clippy,llvm-tools-preview --no-self-update
-  cargo --version >/dev/null 2>&1 || rustup default "$version"
+  # Goals run outside this folder too, where cargo reads no toolchain file.
+  rustup default "$version"
 }
 
 wasi_sysroot() {
@@ -84,13 +85,19 @@ workspace() {
   local workspace
   workspace=$(env -u GH_TOKEN scripts/workspace.sh)
   (cd "$workspace" && bash "$OLDPWD/scripts/released-osprey.sh")
+  bash "$workspace/scripts/ci/install-cargo-llvm-cov.sh"
 }
 
-apt_packages clang llvm libssl-dev libsqlite3-dev pkg-config git-lfs zstd lld wabt binaryen xvfb libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+# A cloud machine's edited configuration files stay as they are: a package that would ask about one stops the setup.
+printf 'force-confdef\nforce-confold\n' | as_root tee /etc/dpkg/dpkg.cfg.d/keep-configuration >/dev/null
+
+apt_packages sudo sdkmanager clang llvm libssl-dev libsqlite3-dev pkg-config git-lfs zstd lld wabt binaryen xvfb libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
   libvulkan-dev libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
 command -v elan >/dev/null || apt_packages elan
 node_24
 rust
+# The Android SDK itself needs its licence accepted by a person: CLOUD-SETUP.md has the command.
+session_env ANDROID_HOME "$HOME/android-sdk"
 session_env OSPREY_WASI_SYSROOT /opt/wasi-sdk/share/wasi-sysroot
 
 # The rest is independent: run it side by side, and fail when any part fails.

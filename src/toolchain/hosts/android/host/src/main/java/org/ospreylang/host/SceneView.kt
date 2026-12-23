@@ -359,7 +359,7 @@ private class SceneView(context: Context) : View(context) {
 }
 
 /** The colour of a sprite with no picture: its tint, or, for a tint of opaque white, one that tells atlas indexes apart. */
-private fun plainQuad(shape: Shape.Sprite): Long =
+internal fun plainQuad(shape: Shape.Sprite): Long =
     if (shape.tint != 0xFFFF_FFFFL) shape.tint else PLAIN_QUADS[shape.atlas % PLAIN_QUADS.size]
 
 private val PLAIN_QUADS = listOf(0x87CE_EBFFL, 0xFFA5_00FFL, 0x55AA_55FFL)

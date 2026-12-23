@@ -45,6 +45,7 @@ The bridge is the GPUI host's, compiled in by path, so both hosts read a frame i
 | [`view.rs`](view.rs) | Every Osprey Native node kind as a FerroUI element |
 | [`scene.rs`](scene.rs), [`surface.rs`](surface.rs) | Scene rows, drawn on the GPU: rects, discs, strips, glyphs, lettering, paths with gradients and dashes |
 | [`surface_sprite.rs`](surface_sprite.rs) | Sprites: the picture files a scene's atlas names, decoded once, turned and drawn at their tint's opacity |
+| [`surface_menu.rs`](surface_menu.rs) | The keyboard in a menu or list a scene opens: the focus moves in, the arrows, Home and End walk it, and closing it gives the focus back |
 | [`theme.rs`](theme.rs), [`symbols.rs`](symbols.rs) | The app's colour roles and spacing, which also decide whether FerroUI draws its own controls light or dark, and its symbols as glyphs |
 | [`adapters.rs`](adapters.rs) | Process, file, picker and platform capabilities |
 | [`desktop.rs`](desktop.rs), [`bench.rs`](bench.rs) | The window (feature `desktop`) and bounded frame timings |

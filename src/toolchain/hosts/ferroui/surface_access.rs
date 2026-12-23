@@ -12,6 +12,7 @@ use crate::cabi::{self, FerroHandle, FerroStatus};
 use crate::events::Touch;
 use crate::host::Host;
 use crate::scene::{Access, Role};
+use crate::surface_menu;
 
 /// One FerroUI class: its name, the property that says which control of the frame it is, and how it is announced.
 struct Class {
@@ -37,11 +38,11 @@ const CLASSES: [Class; 4] = [
 
 /// A control of the current frame and the scene it belongs to.
 #[derive(Clone)]
-struct Placed {
+pub(crate) struct Placed {
     host: Weak<Host>,
-    ordinal: i64,
-    key: String,
-    access: Access,
+    pub(crate) ordinal: i64,
+    pub(crate) key: String,
+    pub(crate) access: Access,
 }
 
 thread_local! {
@@ -89,14 +90,26 @@ fn focused_key() -> Option<(i64, String)> {
     })
 }
 
+/// The controls of the current frame that take focus, in the order they were drawn.
+fn drawn() -> Vec<(FerroHandle, Placed)> {
+    let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, (kind, _))| (*object, *kind)).collect());
+    let place = |(object, kind): &(FerroHandle, usize)| cabi::get_i64(*object, CLASSES[*kind].place, -1);
+    let mut placed: Vec<_> = live
+        .into_iter()
+        .filter_map(|one| placed_at(one.0, one.1).map(|found| (place(&one), one.0, found)))
+        .collect();
+    placed.sort_by_key(|(place, ..)| *place);
+    placed.into_iter().map(|(_, object, found)| (object, found)).collect()
+}
+
 /// Restores keyboard focus when a frame commit detached and re-inserted the previously focused keyed control.
-fn restore_focus(live: &[(FerroHandle, (usize, Option<f64>))]) {
-    let Some((ordinal, key)) = RESTORE_FOCUS.with(|slot| slot.borrow_mut().take()) else { return };
+fn restore_focus(live: &[(FerroHandle, (usize, Option<f64>))], before: Option<&(i64, String)>) {
+    let Some((ordinal, key)) = before else { return };
     if live.iter().any(|(object, _)| cabi::get_bool(*object, "IsFocused", false)) {
         return;
     }
     if let Some((object, _)) = live.iter().find(|(object, (kind, _))| {
-        placed_at(*object, *kind).is_some_and(|found| found.ordinal == ordinal && found.key == key)
+        placed_at(*object, *kind).is_some_and(|found| found.ordinal == *ordinal && found.key == *key)
     }) {
         cabi::focus(*object);
     }
@@ -112,7 +125,9 @@ pub fn begin_frame() {
 /// Restores focus across reordered siblings and tells assistive technology which values and selections changed.
 pub fn end_frame() {
     let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, state)| (*object, *state)).collect());
-    restore_focus(&live);
+    let before = RESTORE_FOCUS.with(|slot| slot.borrow_mut().take());
+    restore_focus(&live, before.as_ref());
+    surface_menu::follow(&drawn(), before.as_ref());
     for (object, (kind, told)) in live {
         if !announces(kind) { continue }
         let Some(now) = placed_at(object, kind).map(|found| value_of(&found.access)) else { continue };
@@ -204,6 +219,7 @@ fn announces(kind: usize) -> bool {
 
 /// Focuses the control of the scene numbered `ordinal` at `at`, the last drawn of those there; false when there is none.
 pub fn focus_at(ordinal: i64, at: (f64, f64)) -> bool {
+    surface_menu::pointed();
     let live: Vec<_> = TOLD.with(|told| told.borrow().iter().map(|(object, (kind, _))| (*object, *kind)).collect());
     let there = live.into_iter().filter(|(object, kind)| {
         placed_at(*object, *kind).is_some_and(|found| found.ordinal == ordinal && found.access.holds(at))
@@ -262,7 +278,8 @@ pub fn written(kind: i32, host: &Weak<Host>, ordinal: i64) -> FerroStatus {
     })
 }
 
-/// Enter and Space press the control, the arrows step a slider, Tab moves on, and the scene hears every other key.
+/// Enter and Space press the control, the arrows step a slider or walk a menu, Tab moves on, and the scene hears every
+/// other key.
 extern "C" fn key<const KIND: usize>(_data: *mut c_void, object: FerroHandle, kind: i32, _code: i64, _modifiers: i64) -> FerroStatus {
     let (Some(found), Some(name)) = (placed_at(object, KIND), crate::keys::named(&cabi::event_key())) else {
         return cabi::FERRO_OK;
@@ -271,8 +288,15 @@ extern "C" fn key<const KIND: usize>(_data: *mut c_void, object: FerroHandle, ki
         return cabi::FERRO_OK;
     }
     let down = kind == cabi::FERRO_KEY_DOWN;
+    if let Some(next) = surface_menu::beside(&drawn(), object, &name) {
+        if down { cabi::focus(next) }
+        return 1;
+    }
     match meant(&found.access, &name) {
-        Some(at) if down => handled(press(&found, at), &name),
+        Some(at) if down => {
+            surface_menu::pressed(&found);
+            handled(press(&found, at), &name)
+        }
         Some(_) => 1,
         None => found.host.upgrade().map_or(cabi::FERRO_OK, |host| {
             host.send(Touch::key(found.ordinal, &name, down));

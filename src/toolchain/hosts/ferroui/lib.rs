@@ -52,6 +52,7 @@ mod self_test;
 pub mod store;
 pub mod surface;
 mod surface_access;
+mod surface_menu;
 pub mod surface_draw;
 pub mod surface_path;
 pub mod surface_scene;

@@ -59,6 +59,17 @@ impl Sprites {
     /// window to drop from GPUI's atlas. A copy still drawn is never one, however many there are.
     pub fn released(&mut self, row: usize) -> Vec<Arc<RenderImage>> {
         let _before = self.drawn.insert(row, std::mem::take(&mut self.asked));
+        self.release()
+    }
+
+    /// Forgets every canvas whose row `lives` refuses, and ends the copies that only it drew.
+    pub fn forget(&mut self, lives: impl Fn(usize) -> bool) -> Vec<Arc<RenderImage>> {
+        self.drawn.retain(|row, _| lives(*row));
+        self.release()
+    }
+
+    /// Takes out the oldest copies no canvas draws now, down to [`KEPT`].
+    fn release(&mut self) -> Vec<Arc<RenderImage>> {
         let mut over = self.turned.len().saturating_sub(KEPT);
         let mut gone = Vec::new();
         self.turned.retain(|(key, image)| {
@@ -253,6 +264,26 @@ mod tests {
             gone.iter().zip(&first).all(|(a, b)| Arc::ptr_eq(a, b)),
             "the oldest go first"
         );
+        Ok(())
+    }
+    /// A canvas that has gone holds no copies: they are released without another canvas drawing.
+    #[test]
+    fn a_canvas_that_has_gone_releases_its_copies() -> Result<(), String> {
+        let mut sprites = blue();
+        let mut first = Vec::new();
+        for opacity in 0..12 {
+            first.push(sprites.image("blue", 0., opacity)?);
+        }
+        assert!(sprites.released(1).is_empty(), "canvas 1 draws them all");
+        let kept = sprites.image("blue", 1., 255)?;
+        assert!(sprites.released(2).is_empty(), "canvas 2 draws one more");
+        assert!(sprites.forget(|_| true).is_empty(), "both still live");
+
+        let gone = sprites.forget(|row| row == 2);
+        assert_eq!(gone.len(), 13 - KEPT, "all but the kept go");
+        assert!(gone.iter().zip(&first).all(|(a, b)| Arc::ptr_eq(a, b)));
+        assert!(Arc::ptr_eq(&kept, &sprites.image("blue", 1., 255)?));
+        assert_eq!(sprites.drawn.len(), 1, "canvas 1 is forgotten");
         Ok(())
     }
 }

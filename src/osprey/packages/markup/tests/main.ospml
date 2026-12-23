@@ -11,6 +11,7 @@ import markup::Parser
 import markup::Formatter
 import markup::Lens
 import markup::Tokens
+import markup::ConditionCheck
 import markup::Conditions
 import markup::Contract
 import markup::States
@@ -548,7 +549,7 @@ test ("Conditions lowering/evaluation, DTCG theme/dimension/motion resolution an
     check "resolve short" "#1D4ED8" (Tokens::resolveColor (lightTs, "accent"))
     check "resolve full" "#1D4ED8" (Tokens::resolveColor (lightTs, "color.accent"))
     check "theme counts" "5 4 90 200" "${length th.tokens} ${length th.spacing} ${th.feedback} ${th.settle}"
-    check "theme fallback" "6" (toString (length (Tokens::toTheme (Tokens::load ("{}", []), Tokens::load ("{}", []))).spacing))
+    check "theme fallback" "[4, 8, 16, 24]" "${(Tokens::toTheme (Tokens::load ("{}", []), Tokens::load ("{}", []))).spacing}"
     // Conditions lower + eval + formatters:
     vals = [
         markup::BoundValue(bvName = "freq", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 49.95))),
@@ -639,6 +640,8 @@ test ("Conditions hold for absent optionals, quoted connectives, triggers and lo
         markup::BoundValue(bvName = "band", bvValue = wordy "rock and roll"),
         markup::BoundValue(bvName = "mode", bvValue = wordy "read or write"),
         markup::BoundValue(bvName = "blank", bvValue = wordy ""),
+        markup::BoundValue(bvName = "code", bvValue = wordy "5"),
+        markup::BoundValue(bvName = "word", bvValue = wordy "true"),
         markup::BoundValue(bvName = "tick", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))),
         markup::BoundValue(bvName = "still", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
         markup::BoundValue(bvName = "vast", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 1000000000000000000.0)))
@@ -659,8 +662,108 @@ test ("Conditions hold for absent optionals, quoted connectives, triggers and lo
         { expr = "on tick", want = true },
         { expr = "on still", want = false },
         { expr = "not on still", want = true },
+        { expr = "code eq \"5\"", want = true },
+        { expr = "code ne \"5\"", want = false },
+        { expr = "code eq 5", want = false },
+        { expr = "word eq \"true\"", want = true },
+        { expr = "word eq true", want = false },
+        { expr = "tick eq true", want = true },
+        { expr = "tick eq \"true\"", want = false },
         { expr = ticks (), want = true },
         { expr = "${ticks ()} and still", want = false }
     ]
     forEachList cases (\c => check c.expr (toString c.want) (toString (evalCond (c.expr, vals, []))))
     check "fmt vast" (toString 1000000000000000000.0) (Conditions::formatText ("vast | fixed 2", vals, [])))
+
+// A screen with a button whose `enabled`, a text whose `when` and a state change whose guard are each `expr`.
+conditioned expr = [
+    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } commands { go } states ops { initial idle\n idle -> busy on go } stack #r { button #b (label: \"Go\", enabled: ${expr}) { on press -> go } } }",
+    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go } stack #r { text #t (when: ${expr}) { code } } }",
+    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go when ${expr} } stack #r {} }"
+]
+
+noTokens () = Tokens::load ("{}", [])
+
+compiles source = match Codegen::compile (source, noTokens (), "")
+    Success _ => true
+    Error _ => false
+
+// The codes of a screen's condition faults, in order.
+faultCodes source = "${mapList (ConditionCheck::check (parsedGreen source), \d => d.diagCode)}"
+
+// [UI-MACHINE-WHEN]: a condition the language lacks never compiles, wherever it stands.
+test ("a mistyped operator, name or value in a condition is a compile error in when, enabled and guards", \() =>
+    good = ["level gt 5", "level lt 5 and armed", "code eq \"5\"", "code ne \"a and b\"", "chosen is some", "chosen is none or not armed", "chosen eq \"x\"", "armed eq false", "ops in [idle, busy]", "on go", "level gt -2.5"]
+    bad = [
+        { code = "E-WHEN", exprs = ["level gtt 5", "level ge 5", "level >= 5", "armed and level le 5", "armed and", "or armed", "not", "chosen is set", "ops in idle", "level gt", "level eq 5 6", "on"] },
+        { code = "E-CONTRACT-FIELD", exprs = ["levle gt 5", "ops in [idle, bussy]", "modes in [idle]", "on goo", "not on level"] },
+        { code = "E-CONTRACT-TYPE", exprs = ["level is some", "armed is none", "code is some", "level eq \"5\"", "code eq 5", "code eq five", "code lt 5", "level"] }
+    ]
+    forEachList good (\expr => forEachList (conditioned expr) (\source => check "${expr} compiles" "true []" "${compiles source} ${faultCodes source}"))
+    forEachList bad (\row => forEachList row.exprs (\expr => forEachList (conditioned expr) (\source => check "${expr} is refused" "false ${[row.code]}" "${compiles source} ${faultCodes source}"))))
+
+// [UI-MACHINE-WHEN]: `on` takes a trigger the screen names: a `trigger` field, a command or a state change's own.
+test ("a condition may wait for a trigger field, a command or the trigger of a state change", \() =>
+    screen = \word => "screen T { data { strike: trigger } commands { play } states s { initial a\n a -> b on started } stack #r { text #t (when: on ${word}) { \"Now\" } } }"
+    forEachList ["strike", "play", "started"] (\word => check word "true []" "${compiles (screen word)} ${faultCodes (screen word)}")
+    forEachList ["strik", "s", "a"] (\word => check word "false [\"E-CONTRACT-FIELD\"]" "${compiles (screen word)} ${faultCodes (screen word)}"))
+
+// [UI-MACHINE-VIEW]: a mistyped look never compiles into the default one.
+test ("a mistyped button variant, tone or text style is a compile error", \() =>
+    screen = \(name, word) => "screen V { commands { go } stack #r { button #b (label: \"Go\", ${name}: ${word}) { on press -> go } } }"
+    good = [{ name = "variant", words = ["plain", "destructive", "filled", "prominent", "\"plain\""] }, { name = "tone", words = ["accent", "good", "caution", "danger", "secondary", "primary"] }, { name = "style", words = ["body", "headline", "mono"] }]
+    bad = [{ name = "variant", words = ["plian", "Plain", "\"\"", "primary"] }, { name = "tone", words = ["acent", "warning"] }, { name = "style", words = ["headlin"] }]
+    codes = \source => "${mapList (Contract::check (parsedGreen source, ""), \d => d.diagCode)}"
+    forEachList good (\row => forEachList row.words (\word => check "${row.name} ${word}" "true []" "${compiles (screen (row.name, word))} ${codes (screen (row.name, word))}"))
+    forEachList bad (\row => forEachList row.words (\word => check "${row.name} ${word}" "false [\"E-ATTR-WORD\"]" "${compiles (screen (row.name, word))} ${codes (screen (row.name, word))}")))
+
+// [UI-MARKUP-STATES]: a pack's state change needs its trigger and its guard; it used to hold always.
+test ("a compiled state change waits for its trigger and its guard", \() =>
+    source = "screen M { data { chosen: optional text } states play { initial ready\n ready -> busy on go when chosen is some\n busy -> ready on stop\n * -> lost when chosen eq \"gone\" } stack #r {} }"
+    text = \words => [markup::BoundValue(bvName = "chosen", bvValue = wordy words)]
+    fired = \(name, vals) => listAppend vals (markup::BoundValue(bvName = name, bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))))
+    match Codegen::compile (source, noTokens (), "")
+        Error why => check "compiles" "" why
+        Success out =>
+            pack = PackDecode::decode out.outPackBytes ?: out.outPack
+            moves = ListOps::flatten (mapList (pack.layers, \l => l.layerMoves))
+            moving = \vals => "${mapList (moves, \m => Conditions::eval (pack.conditions, m.moveWhen, vals, []))}"
+            forEachList ([[], text "tv", fired ("go", [])]) (\vals => check "nothing, a guard alone or a trigger alone" "[false, false, false]" (moving vals))
+            check "both" "[true, false, false]" (moving (fired ("go", text "tv")))
+            check "stop" "[false, true, false]" (moving (fired ("stop", [])))
+            check "guard without a trigger" "[false, false, true]" (moving (text "gone")))
+
+// A button is prominent and the spacing scale has four steps unless the screen or its tokens say otherwise.
+test ("the default button role and spacing scale hold for a screen that names neither", \() =>
+    source = "screen D { commands { go } stack #r { button #a (label: \"A\") { on press -> go } button #b (label: \"B\", variant: plain) { on press -> go } button #c (label: \"C\", variant: destructive) { on press -> go } button #d (label: \"D\", variant: filled) { on press -> go } } }"
+    match Codegen::compile (source, noTokens (), "")
+        Error why => check "compiles" "" why
+        Success out =>
+            buttons = filterList (out.outPack.templates, \t => t.tplId != "r")
+            check "roles" "[Prominent, Plain, Destructive, Filled]" "${mapList (buttons, \t => t.tplText.tplButtonRole)}"
+            check "spacing" "[[4, 8, 16, 24]]" "${mapList (out.outPack.skins, \s => s.skinTheme.spacing)}")
+
+// [UI-MARKUP-LAYOUT]: every formatter the contract accepts does what the spec says, with the native package's arithmetic.
+test ("the scaling formatters measure a number instead of passing it through", \() =>
+    amount = \(name, x) => markup::BoundValue(bvName = name, bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = x)))
+    choices = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "a", choiceLabel = "A"), markup::Choice(choiceKey = "b", choiceLabel = "B"), markup::Choice(choiceKey = "c", choiceLabel = "C")]))
+    vals = [amount ("half", 0.5), amount ("none", 0.0), amount ("full", 1.0), amount ("spot", 30.0), amount ("span", 120.0), amount ("neg", 0.0 - 2.0), markup::BoundValue(bvName = "rows", bvValue = choices)]
+    cases = [
+        { text = "half | fixed 1 10 2", want = "7.0" },
+        { text = "half | fixed 0 100", want = "50" },
+        { text = "neg | fixed 2 0.5 0.25", want = "-0.75" },
+        { text = "half | fixed 2", want = "0.50" },
+        { text = "none | expo 0 20 20000", want = "20" },
+        { text = "half | expo 0 20 20000", want = "632" },
+        { text = "full | expo 1 20 20000", want = "20000.0" },
+        { text = "half | scale 300 98.5", want = toString 248.5 },
+        { text = "neg | scale 1.25", want = toString (0.0 - 2.5) },
+        { text = "spot | over span 610 129", want = toString 281.5 },
+        { text = "spot | over none 610 129.5", want = toString 129.5 },
+        { text = "spot | over missing 610 129.5", want = toString 129.5 },
+        { text = "rows | count", want = "3" },
+        { text = "rows | count 24 8", want = "80" },
+        { text = "rows | count 2.5", want = "7.5" },
+        { text = "half | count 24 8", want = "8" }
+    ]
+    forEachList cases (\c => check c.text c.want (Conditions::formatText (c.text, vals, []))))

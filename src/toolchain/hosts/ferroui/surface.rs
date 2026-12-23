@@ -223,7 +223,7 @@ extern "C" fn on_measure(
 extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> FerroStatus {
     let started = std::time::Instant::now();
     attached(object);
-    if let Some((scene, ordinal, _)) = entry_for(object) {
+    if let Some((scene, ordinal, host)) = entry_for(object) {
         let (bw, bh) = cabi::layout_bounds(object);
         let placement = Placement::of(&scene, bw, bh);
         SIZES.with(|sizes| sizes.borrow_mut().insert(ordinal, (bw, bh)));
@@ -231,7 +231,10 @@ extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> Fe
         cabi::draw_push_transform(ctx, placement.scale, 0.0, 0.0, placement.scale, 0.0, 0.0);
         let pixels = cabi::path::screen_pixels(object).map(|scaling| scaling * placement.scale);
         for shape in &scene.shapes {
-            draw_shape(ctx, shape, pixels);
+            let drawn = draw_shape(ctx, shape, pixels, &scene.atlas);
+            if let (Err(problem), Some(host)) = (drawn, host.upgrade()) {
+                host.diagnose(problem);
+            }
         }
         cabi::draw_pop(ctx);
     }

@@ -292,6 +292,13 @@ pub(crate) fn bound(cx: &mut Cx<'_>, node: &Tree, control: &str) -> Result<Optio
     tree::ordinal(node).map_or_else(|| unbound(cx, control).map(|()| None), |event| Ok(Some(event)))
 }
 
+/// Opens the scope of a theme: what it holds, and every list and menu that opens from it, is drawn by FerroUI for the
+/// theme's background, whatever the window's own appearance (WCAG 2.2 SC 1.4.3 and 1.4.11).
+pub(crate) fn open_appearance(look: &Look) -> Result<(), String> {
+    cabi::frame_open("ThemeVariantScope", 0)?;
+    cabi::frame_str("RequestedThemeVariant", if look.dark_controls() { "Dark" } else { "Light" })
+}
+
 pub(crate) fn emit_colour(cx: &Cx<'_>, prop: &str, role: &str) -> Result<(), String> {
     match cx.look.colour(role) {
         Some(colour) => cabi::frame_str(prop, &colour.to_hex()),

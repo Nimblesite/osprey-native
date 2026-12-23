@@ -16,9 +16,21 @@ impl Color {
         Self(((a as u32) << 24) | ((r as u32) << 16) | ((g as u32) << 8) | (b as u32))
     }
 
+    /// Whether white shows on this colour better than black: its relative luminance is under WCAG 2.2's midpoint, 0.179.
+    pub fn is_dark(self) -> bool {
+        let [_, red, green, blue] = self.0.to_be_bytes();
+        0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue) < 0.179
+    }
+
     pub fn to_hex(self) -> String {
         format!("#{:08X}", self.0)
     }
+}
+
+/// The linear light of an sRGB channel (WCAG 2.2, relative luminance).
+fn linear(channel: u8) -> f64 {
+    let level = f64::from(channel) / 255.0;
+    if level <= 0.04045 { level / 12.92 } else { ((level + 0.055) / 1.055).powf(2.4) }
 }
 
 /// A `#RRGGBB` colour.
@@ -60,6 +72,12 @@ impl Look {
             .iter()
             .find(|token| token.name == name)?;
         hex(if self.dark { &token.dark } else { &token.light })
+    }
+
+    /// Whether FerroUI's own controls are drawn dark: as the theme's background is, or, where it names none, as the
+    /// window is. A dark theme in a light window would otherwise put its light words on FerroUI's white.
+    pub fn dark_controls(&self) -> bool {
+        self.token("background").map_or(self.dark, |background| background.is_dark())
     }
 
     /// The spacing step `index` in points, if the theme's scale has it.

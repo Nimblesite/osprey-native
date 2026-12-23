@@ -3,6 +3,7 @@
 // label and routed to the bindings the frame issued, frames reconciled in place, all with no window.
 namespace kinds
 
+import ferro::Ferro
 import ferro::Nodes
 import ui::Ui
 
@@ -14,6 +15,18 @@ listened (tag, _sender, _value) =
     handle reading::Heard
         hear note => heard := listConcat heard [note]
     Reading::record tag
+
+mut kept = [""]
+
+effect Kept
+    keep : string => Unit
+
+// Keeps each event's text exactly as `Ferro::eventText` returned it: interpolating it here would copy it.
+keeping (_tag, _sender, _value) =
+    handle Kept
+        keep words => kept := listConcat kept [words]
+    perform Kept.keep (Ferro::eventText ())
+    0
 
 expectSizes (root, pairs) = forEachList (pairs, \pair => expect (Reading::number (root, pair.label, "FontSize"), pair.size))
 
@@ -65,6 +78,16 @@ test ("FerroUI's own events reach exactly the binding issued for the control tha
     forEachList (["Tool", "Add", "▾ More", "OK", "Add"], \label => Reading::raised (root, label, "Click"))
     expect (heard, ["", "1:", "2:", "6:", "7:", "2:"])
     expect (Nodes::message (issued, 6, ""), Success(value = ui::Chose(chooser = 6, chosen = "false")))))
+
+// FerroUI owns an event's text only until its next event, so a borrowed string would change under its holder (#107).
+test ("an event's text outlives the events after it", \() => Reading::withPanel (\root =>
+    Reading::ok (ferroui::ferro_frame_dispatcher keeping)
+    issued = Reading::drawn (root, ui::Field(label = "Note", value = "start", prompt = "Type", secure = false, multiline = false, commit = ui::OnEdit, bind = 3))
+    Reading::settled ()
+    typing = [{was = "start", now = "alpha"}, {was = "alpha", now = "βγδ🐦"}, {was = "βγδ🐦", now = "omega"}]
+    forEachList (typing, \step => Reading::typed (root, step.was, step.now))
+    expect (kept, ["", "alpha", "βγδ🐦", "omega"])
+    expect (length issued, 1)))
 
 test ("a frame reconciles in place: changed words update the same controls, removed ones go", \() => Reading::withPanel (\root =>
     first = Reading::drawn (root, countView 0)
@@ -133,3 +156,14 @@ test ("a frame writes its fill, line, corners, insets, size and shadow, and its 
     expect (Reading::labels root, ["Before", "Inside", "Press", "After"])
     expect (Reading::borders root, ["90.0x40.0", "nanxnan", "nanxnan"])
     Reading::routed (issued, [Reading::act (1, 1), Reading::act (2, 2)])))
+
+// [UI-MARKUP-A11Y]: FerroUI draws its own controls for the theme's background, or a dark theme puts light words on white.
+test ("every theme asks FerroUI for controls that suit its own background", \() => Reading::withPanel (\root =>
+    theme = \background => ui::Theme(tokens = [ui::Token(tokenName = "background", tokenLight = background, tokenDark = "#FFFFFF")], spacing = [4, 8], feedback = 0, settle = 0)
+    inside = \(background, content) => Ui::themed (theme background, content)
+    _ = Reading::drawn (root, Ui::column [inside ("#0B1220", Ui::text "Night"), inside ("#FDF6E3", Ui::text "Day"), inside ("#000000", inside ("#FFFFFF", Ui::text "Page"))])
+    expect (Reading::variants root, ["Dark", "Light", "Dark", "Light"])
+    expect (Reading::labels root, ["Night", "Day", "Page"])
+    _ = Reading::drawn (root, Ui::column [inside ("#FFFFFF", Ui::text "Night"), Ui::themed (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0), Ui::text "Bare")])
+    expect (Reading::variants root, ["Light", "Light"])
+    expect (Reading::labels root, ["Night", "Bare"])))

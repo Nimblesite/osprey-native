@@ -41,7 +41,8 @@ while IFS=$' \t\r' read -r repo commit paths; do
             [ "$try" -lt 3 ] || exit 1
             sleep 2
         done
-        git -C "$clone" -c advice.detachedHead=false checkout --quiet --force FETCH_HEAD
+        # No path laid from here is in Git LFS, and its anonymous downloads get the same 401.
+        GIT_LFS_SKIP_SMUDGE=1 git -C "$clone" -c advice.detachedHead=false checkout --quiet --force FETCH_HEAD
     fi
     for path in $paths; do
         rm -rf "${workspace:?}/${path:?}"

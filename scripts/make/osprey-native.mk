@@ -26,9 +26,12 @@ osprey-lints:
 ##         coverage there for scripts/coverage.mjs. Every app and host suite runs in ospreylang's CI with
 ##         this repository laid over it.
 NATIVE_COVERAGE ?=
+# `osprey test`, failing a suite that ends before its plan (`1..N`) even when it exits 0.
+OSPREY_TEST = bash scripts/suite.sh $(BIN)
 canary:
+	bash scripts/test-suite.sh $(BIN)
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
-	$(BIN) test src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
+	$(OSPREY_TEST) src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
 	$(BIN) src/osprey/packages/native --doctests
 	mkdir -p target/canary
 	for memory in gc arc; do \
@@ -113,20 +116,36 @@ define CHECK_PROOFS
 	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/src/osprey/packages/uitest/tests/proofs/Axioms.lean" $$modules --shipped $$shipped
 endef
 
-## ferroui-capi-test: Check the Lean proofs, prove the compiled dispatch arithmetic and exercise real headless and desktop frames.
+# The environment every program over FerroUI's C library is compiled and run in.
+FERROUI_CAPI_ENV = set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
+	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
+	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib";
+
+## ferroui-capi-proofs: Check the C ABI host's Lean proofs, then prove its compiled dispatch arithmetic with Z3 and hold
+##                      every extern to ferroui.h. Needs lean and z3. No Mac needed: CI proves it on Linux.
+ferroui-capi-proofs:
+	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
+	@$(FERROUI_CAPI_ENV) python3 src/toolchain/hosts/ferroui/tests/prove_tags.py
+
+# The C ABI host's suites that open no window, each under each memory backend: independent, so they run side by side.
+# Each one's words go to a file until it ends, so no suite prints into another.
+FERROUI_CAPI_RUNS := $(foreach suite,capi kinds probe,_ferroui-capi-$(suite)-gc _ferroui-capi-$(suite)-arc)
+.PHONY: ferroui-capi-proofs ferroui-capi-headless $(FERROUI_CAPI_RUNS)
+$(FERROUI_CAPI_RUNS): _ferroui-capi-%:
+	@mkdir -p $(COVERAGE_OUT) target/ferroui-capi
+	@$(FERROUI_CAPI_ENV) status=0; \
+	  bash scripts/suite.sh "$$OSPREY_BIN" src/toolchain/hosts/ferroui/tests/$(firstword $(subst -, ,$*)) \
+	    --memory=$(lastword $(subst -, ,$*)) --coverage-json "$(COVERAGE_OUT)/$*.json" > target/ferroui-capi/$*.log 2>&1 || status=$$?; \
+	  echo "== $*"; cat target/ferroui-capi/$*.log; exit $$status
+
+ferroui-capi-headless: $(FERROUI_CAPI_RUNS)
+
+## ferroui-capi-test: Exercise real headless frames under gc and arc, side by side, then real desktop frames in turn.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
-	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
-	@set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetch-ferroui-capi.sh)}"; \
-	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
-	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib"; \
-	  tests=src/toolchain/hosts/ferroui/tests; \
-	  python3 "$$tests/prove_tags.py"; \
-	  for memory in gc arc; do \
-	    for suite in capi kinds probe; do \
-	      "$$OSPREY_BIN" test "$$tests/$$suite" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/$$suite-$$memory.json"; \
-	    done; \
-	    python3 "$$tests/window/run.py" --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
+	$(MAKE) -j3 -f scripts/make/osprey-native.mk ferroui-capi-headless
+	@$(FERROUI_CAPI_ENV) for memory in gc arc; do \
+	    python3 src/toolchain/hosts/ferroui/tests/window/run.py --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
 
 ## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
@@ -252,9 +271,9 @@ web-host:
 ##             then ui-suites.
 app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(BIN) test src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
-	$(BIN) src/osprey/examples/mobile/inbox/test --run
-	$(BIN) test src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
+	$(OSPREY_TEST) src/osprey/examples/storage/test --coverage-json $(COVERAGE_OUT)/storage.json
+	$(OSPREY_TEST) src/osprey/examples/mobile/inbox/test
+	$(OSPREY_TEST) src/osprey/examples/talon/app/test --coverage-json $(COVERAGE_OUT)/talon.json
 	$(MAKE) -f scripts/make/osprey-native.mk ui-suites
 
 ## shadcn-suites: @osprey/shadcn's UI and letters suites and the shadcn gallery's recording, examples and journeys, one
@@ -273,8 +292,8 @@ shadcn-suites:
 shadcn-suite:
 	test -n "$(SHADCN_SUITE_$(SUITE))" || { echo "SUITE must be one of: $(SHADCN_SUITES)"; exit 1; }
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(if $(filter gallery-previews,$(SUITE)),$(BIN) test src/osprey/examples/shadcn_gallery/examples/recording/data/tests)
-	$(BIN) test $(SHADCN_SUITE_$(SUITE)) --coverage-json $(COVERAGE_OUT)/shadcn-$(SUITE).json
+	$(if $(filter gallery-previews,$(SUITE)),$(OSPREY_TEST) src/osprey/examples/shadcn_gallery/examples/recording/data/tests)
+	$(OSPREY_TEST) $(SHADCN_SUITE_$(SUITE)) --coverage-json $(COVERAGE_OUT)/shadcn-$(SUITE).json
 
 # The launcher every golden test compares with [NATIVE-GOLDENS], built from this tree.
 GOLDENS_LAUNCHER = $(CURDIR)/target/launcher/release/osprey-native
@@ -285,19 +304,20 @@ goldens-launcher:
 ##                difference and fails above it.
 goldens-suite: goldens-launcher
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(BIN) test src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
+	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(OSPREY_TEST) src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
 
-## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
+## ui-suites: The UI-machine suites [UI-MACHINE-TEST], uitest's doctests and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
 ##            its committed proof exports byte-checked against the pinned corpus and its package [[assets]] against its files.
 ui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	for package in uitest signal_flow graphics vscode markup; do \
-	  $(BIN) test src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
+	$(BIN) src/osprey/packages/uitest --doctests
 	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
-	$(BIN) test src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
+	$(OSPREY_TEST) src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \
 	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
 	  grep -q define target/workbench-$$target.ll || exit 1; \
@@ -314,10 +334,10 @@ design-suites: shadcn-gallery-content
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	$(BIN) src/osprey/packages/design --doctests
 	for memory in gc arc; do \
-	  $(BIN) test src/osprey/packages/design/tests/kit --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-kit-$$memory.json || exit 1; \
-	  $(BIN) test src/osprey/packages/design/tests/material --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-material-$$memory.json || exit 1; \
-	  $(BIN) test src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
-	  $(BIN) test src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/design/tests/kit --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-kit-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/design/tests/material --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-material-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
+	  $(OSPREY_TEST) src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
 	done
 	mkdir -p target && $(BIN) src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out
 
@@ -331,7 +351,7 @@ shadcn-doctests:
 shadcn-gallery-content:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	for memory in gc arc; do \
-	  UPDATE=$(UPDATE) $(BIN) test src/osprey/examples/shadcn_gallery/content/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json || exit 1; \
+	  UPDATE=$(UPDATE) $(OSPREY_TEST) src/osprey/examples/shadcn_gallery/content/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json || exit 1; \
 	done
 
 ## design-models: Every model.ospml in @osprey/design, @osprey/shadcn, the shadcn oracle, its gallery and @osprey/uitest is what typeDiagram
@@ -446,7 +466,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
+native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:
@@ -511,12 +531,12 @@ gpui-app-self-test: $(if $(MAC),_runtime_macos)
 ##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery,theme-studio}.json for scripts/coverage.mjs.
 gpui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(BIN) test src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
-	$(BIN) test src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
-	$(BIN) test src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
-	$(BIN) test src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
-	$(BIN) test src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
-	$(BIN) test src/osprey/examples/microgrid/test --coverage-json $(COVERAGE_OUT)/microgrid.json
+	$(OSPREY_TEST) src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
+	$(OSPREY_TEST) src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
+	$(OSPREY_TEST) src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
+	$(OSPREY_TEST) src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
+	$(OSPREY_TEST) src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
+	$(OSPREY_TEST) src/osprey/examples/microgrid/test --coverage-json $(COVERAGE_OUT)/microgrid.json
 	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works

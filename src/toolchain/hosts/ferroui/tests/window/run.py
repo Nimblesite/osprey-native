@@ -36,7 +36,7 @@ def main():
             if source.name != "host.ospml":
                 (stage / source.name).symlink_to(source)
         (stage / "osprey.toml").write_text(manifest)
-        command = [env.get("OSPREY_BIN", "osprey"), "test", temp, f"--memory={args.memory}"]
+        command = ["bash", str(suite.parents[5] / "scripts/suite.sh"), env.get("OSPREY_BIN", "osprey"), temp, f"--memory={args.memory}"]
         report = stage / "window.json"
         if args.coverage_json:
             command.extend(["--coverage-json", str(report)])

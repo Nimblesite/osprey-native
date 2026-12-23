@@ -66,7 +66,7 @@ module Proofs
     export certify (source, tokenSet, tdSource) =
         parsed = Parser::parse source
         t1Tok = Tokens::checkScreen (tokenSet, parsed.parsedGreen)
-        t1Con = Contract::check (parsed.parsedGreen, tdSource)
+        t1Con = listConcat (Contract::check (parsed.parsedGreen, tdSource)) (ConditionCheck::check parsed.parsedGreen)
         t2 = Verify::check parsed.parsedGreen
         t3 = States::verify parsed.parsedGreen
         allDiags = listConcat (listConcat parsed.parsedDiags (listConcat t1Tok t1Con)) (listConcat t2 t3)

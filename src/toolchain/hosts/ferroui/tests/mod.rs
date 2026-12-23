@@ -8,8 +8,10 @@ mod host_smoke;
 mod surface_access;
 mod surface_path;
 mod surface_render;
+mod surface_sprite;
 mod view_gallery;
 mod view_scroll;
+mod view_contrast;
 
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};

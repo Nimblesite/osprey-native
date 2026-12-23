@@ -112,7 +112,17 @@ module States
 
     addUnique (xs, s) = ListOps::pick (s == "" || s == "*" || ListOps::contains (xs, s), xs, listAppend xs s)
 
-    allStatesOf layer =
+    (** Every state `layer` names: its initial state, its declared states and the ends of its state changes ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { states door { initial shut\n shut -> open on knock } stack #r {} }"
+    print "${mapList (States::extractLayers p.parsedGreen, States::allStatesOf)}"
+    ```
+    ```output
+    [["shut", "open"]]
+    ```
+    *)
+    export allStatesOf layer =
         s0 = addUnique ([], layer.plInitial)
         s1 = foldList (layer.plPhases, s0, \(acc, p) => addUnique (acc, p.ppName))
         foldList (layer.plMoves, s1, \(acc, m) => addUnique (addUnique (acc, m.pmFrom), m.pmTo))

@@ -1,0 +1,107 @@
+// Implements [UI-MACHINE-WHEN] and [UI-MARKUP-CONTRACT]: every `when`, `enabled` and state-change guard is
+// checked before it is lowered, so a mistyped operator, name or literal is a compile error and never a
+// condition that quietly gives the wrong answer.
+namespace markup
+
+(** Static checker of `.screen` conditions against the screen's data and state layers ([UI-MACHINE-WHEN]). *)
+module ConditionCheck
+    typeCode () = "E-CONTRACT-TYPE"
+
+    wrongType words = Cst::diag (typeCode (), words)
+
+    unknownName words = Cst::diag ("E-CONTRACT-FIELD", words)
+
+    kindOfType ty = match ty
+        "number" => "number"
+        "seconds" => "number"
+        "text" => "text"
+        "bool" => "bool"
+        "trigger" => "bool"
+        _ => ty
+
+    kindOfField f = kindOfType (if f.dfType == "optional" => f.dfElement else f.dfType)
+
+    kindOfLiteral raw = if
+        startsWith raw "\"" => "text"
+        raw == "true" || raw == "false" => "bool"
+        Res::isOk (parseFloat raw) => "number"
+        else => "bare"
+
+    unless (holds, code, words) = if holds => [] else [Cst::diag (code, words)]
+
+    literalFaults (field, op, raw) =
+        held = kindOfField field
+        given = kindOfLiteral raw
+        ordered = ListOps::contains (["lt", "<", "gt", ">"], op)
+        if
+            given == "bare" => [wrongType ("`${raw}` is no value; text goes in quotes")]
+            ordered && held != "number" => [wrongType ("`${op}` compares numbers, and `${field.dfName}` is `${held}`")]
+            else => unless (held == given, typeCode (), "`${field.dfName}` is `${held}` and ${raw} is `${given}`")
+
+    layerFaults (layers, name, raw) = match ListOps::find (layers, \l => l.plName == name)
+        Error _ => [unknownName ("unknown state layer `${name}`")]
+        Success layer =>
+            known = States::allStatesOf layer
+            unknown = filterList (Conditions::parseStateList raw, \s => ListOps::contains (known, s) == false)
+            mapList (unknown, \s => unknownName ("state layer `${name}` has no state `${s}`"))
+
+    fieldFaults (field, parts) =
+        op = listGet parts 1 ?: ""
+        if
+            length parts == 1 => unless (kindOfField field == "bool", typeCode (), "`${field.dfName}` alone is a condition only for a `bool`, and it is `${kindOfField field}`")
+            op == "is" => unless (field.dfType == "optional", typeCode (), "`${field.dfName}` always has a value; `is` asks about an `optional` field")
+            else => literalFaults (field, op, listGet parts 2 ?: "")
+
+    // Every trigger a screen names: its `trigger` fields, its commands and the triggers its state changes wait for.
+    triggers (contract, layers) =
+        fields = mapList (filterList (contract.scData, \f => f.dfType == "trigger"), \f => f.dfName)
+        moves = ListOps::flatten (mapList (layers, \l => mapList (l.plMoves, \m => m.pmTrigger)))
+        listConcat (listConcat fields (mapList (contract.scCommands, \c => c.cdName))) moves
+
+    triggerFaults (contract, layers, name) = unless (ListOps::contains (triggers (contract, layers), name), "E-CONTRACT-FIELD", "nothing on this screen names the trigger `${name}`; declare `${name}: trigger` in `data`")
+
+    // The faults in one test's names and types.
+    testFaults (contract, layers, parts) =
+        head = listGet parts 0 ?: ""
+        if
+            head == "not" => testFaults (contract, layers, ListOps::slice (parts, 1, length parts))
+            head == "on" => triggerFaults (contract, layers, listGet parts 1 ?: "")
+            (listGet parts 1 ?: "") == "in" => layerFaults (layers, head, join (ListOps::slice (parts, 2, length parts)) " ")
+            else => match ListOps::find (contract.scData, \f => f.dfName == head)
+                Error _ => [unknownName ("unknown data field `${head}` in a condition")]
+                Success field => fieldFaults (field, parts)
+
+    exprFaults (contract, layers, expr) = match Conditions::fault expr
+        "" => if
+            trim expr == "" => []
+            else => ListOps::flatten (mapList (Conditions::tests expr, \parts => testFaults (contract, layers, parts)))
+        words => [Cst::diag ("E-WHEN", "`${expr}`: ${words} ([UI-MACHINE-WHEN])")]
+
+    // Inside `each`, names belong to the row, so only the shape of a condition can be checked.
+    shapeFaults expr = unless (Conditions::fault expr == "", "E-WHEN", "`${expr}`: ${Conditions::fault expr} ([UI-MACHINE-WHEN])")
+
+    nodeFaults (contract, layers, node, inEach) = ListOps::flatten (mapList (["when", "enabled"], \name =>
+        expr = Cst::attrValue (node, name)
+        if inEach => shapeFaults expr else exprFaults (contract, layers, expr)))
+
+    walk (contract, layers, node, inEach) =
+        own = if node.greenKind == GkNode => nodeFaults (contract, layers, node, inEach) else []
+        within = inEach || node.greenKind == GkEachBlock
+        listConcat own (ListOps::flatten (mapList (Cst::childNodes node, \c => walk (contract, layers, c, within))))
+
+    (** Every fault in the conditions of a `.screen` CST: an unknown operator, name or state, or a value of the wrong type ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { data { level: number } stack #r { text #t (when: level gtt 5) { level } } }"
+    print "${mapList (ConditionCheck::check p.parsedGreen, \d => d.diagCode)}"
+    ```
+    ```output
+    ["E-WHEN"]
+    ```
+    *)
+    export check green =
+        contract = Contract::extract green
+        layers = States::extractLayers green
+        guards = ListOps::flatten (mapList (layers, \l => mapList (l.plMoves, \m => m.pmGuard)))
+        guardFaults = ListOps::flatten (mapList (guards, \g => exprFaults (contract, layers, g)))
+        listConcat guardFaults (walk (contract, layers, green, false))

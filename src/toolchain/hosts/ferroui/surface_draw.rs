@@ -6,6 +6,7 @@ use crate::cabi::path::{draw_geometry, geometry};
 use crate::cabi::{self, FerroGradientStop};
 use crate::scene::{Outline, Paint, Shape, Step, Tint};
 use crate::surface_path::{figures, outlined, points, rounded_box, Moved, RoundedBox, UNMOVED};
+use crate::surface_sprite::{self, Turned};
 
 /// Converts packed `0xRRGGBBAA` scene colour to `0xAARRGGBB` for `ferro_draw_brush`/`ferro_draw_pen`.
 pub fn packed_argb(value: u32) -> u32 {
@@ -74,8 +75,9 @@ pub fn aligned_shift(measured_width: f64, anchor: u8) -> f64 {
     }
 }
 
-/// Draws one scene shape into a FerroUI C ABI drawing `ctx`, on a screen of `pixels` a scene unit.
-pub fn draw_shape(ctx: i64, shape: &Shape, pixels: Option<f64>) {
+/// Draws one scene shape into a FerroUI C ABI drawing `ctx`, on a screen of `pixels` a scene unit, with its picture
+/// from `atlas`. A picture that does not load is an error.
+pub fn draw_shape(ctx: i64, shape: &Shape, pixels: Option<f64>, atlas: &[String]) -> Result<(), String> {
     match shape {
         Shape::Rect { x, y, w, h, angle, colour, .. } => draw_box(ctx, (*x, *y, *w, *h, *angle), *colour),
         Shape::Disc { x, y, radius, colour, .. } => {
@@ -84,8 +86,8 @@ pub fn draw_shape(ctx: i64, shape: &Shape, pixels: Option<f64>) {
             cabi::draw_ellipse(ctx, (f64::from(*x) - r, f64::from(*y) - r, r * 2.0, r * 2.0), brush, 0);
         }
         Shape::Strip { points, colour, stroke, .. } => draw_strip(ctx, points, *colour, *stroke),
-        Shape::Sprite { atlas, x, y, w, h, angle, tint, .. } => {
-            draw_box(ctx, (*x, *y, *w, *h, *angle), sprite_colour(*tint, *atlas));
+        Shape::Sprite { atlas: index, x, y, w, h, angle, tint, .. } => {
+            return surface_sprite::draw(ctx, atlas, *index, (*x, *y, *w, *h, *angle), *tint);
         }
         Shape::Glyphs { text, x, y, size, colour, .. } => {
             let brush = cabi::draw_brush(packed_argb(*colour));
@@ -98,6 +100,7 @@ pub fn draw_shape(ctx: i64, shape: &Shape, pixels: Option<f64>) {
             draw_path(ctx, steps, outline, paint, (transform.unwrap_or(UNMOVED), pixels));
         }
     }
+    Ok(())
 }
 
 fn draw_lettering(ctx: i64, text: &str, at: (f32, f32), size: f32, colour: u32, anchor: u8, weight: f32) {
@@ -113,24 +116,14 @@ fn draw_lettering(ctx: i64, text: &str, at: (f32, f32), size: f32, colour: u32, 
     cabi::release(layout);
 }
 
-fn sprite_colour(tint: u32, index: usize) -> u32 {
-    match (tint, index) {
-        (0xFFFF_FFFF, 0) => 0x87CE_EBFF,
-        (0xFFFF_FFFF, 1) => 0xFFA5_00FF,
-        (0xFFFF_FFFF, 2) => 0x55AA_55FF,
-        (0xFFFF_FFFF, _) => 0x8888_88FF,
-        (tint, _) => tint,
-    }
-}
-
-fn draw_box(ctx: i64, (x, y, w, h, angle): (f32, f32, f32, f32, f32), colour: u32) {
+pub(crate) fn draw_box(ctx: i64, (x, y, w, h, angle): Turned, colour: u32) {
     draw_turned(ctx, (x, y, angle), |ctx| {
         let brush = cabi::draw_brush(packed_argb(colour));
         cabi::draw_rect(ctx, (f64::from(-w / 2.0), f64::from(-h / 2.0), f64::from(w), f64::from(h)), (0.0, 0.0), brush, 0);
     });
 }
 
-fn draw_turned(ctx: i64, (x, y, angle): (f32, f32, f32), paint: impl FnOnce(i64)) {
+pub(crate) fn draw_turned(ctx: i64, (x, y, angle): (f32, f32, f32), paint: impl FnOnce(i64)) {
     let (sin, cos) = f64::from(angle).sin_cos();
     cabi::draw_push_transform(ctx, cos, sin, -sin, cos, f64::from(x), f64::from(y));
     paint(ctx);

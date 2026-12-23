@@ -71,3 +71,16 @@ Measurements come from runs 48503009932 (CI) and 48503009804 (Host kits) at `5f9
       turn an unrelated PR red, and fix the release-save cost upstream (perception#23)
 - [ ] [CI-SPEED-BUDGET] After these land, record each job's wall time on main here, and fail CI when the
       critical path exceeds 10 minutes
+
+## The 25.5-minute run (PR 133) [CI-SPEED-MAC-QUEUE]
+
+GitHub runs five Mac jobs at once and phase 2 has six, so the FerroUI host's Mac waited 6m49s for a runner, then took
+12m36s. The browser renderer took 12m50s, though its Cargo cache was restored: a fresh checkout is newer than any cached
+build, so Cargo compiled all of FerroUI again.
+
+- [x] The C ABI host's Lean and Z3 proofs run on Linux, beside the other Lean proofs [CI-SPEED-CAPI-PROOFS]
+- [x] Its headless suites run side by side under gc and arc; the windowed ones still take turns
+- [x] The Mac canary and libshadcn's C ABI suite run side by side
+- [x] The pinned FerroUI checkout wears one old date, so the restored build stands [CI-SPEED-PAGE-CACHE]
+- [ ] Record the wall time of the first run with a warm browser cache
+- [ ] Phase 1 ends with `@osprey/shadcn`'s analysis, 3m50s in one compiler run: report it to Osprey

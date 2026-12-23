@@ -28,7 +28,7 @@ pub(super) fn canvas(
                     super::input::viewed(row, &binding, transform.viewed, window, cx);
                 }
                 let images = sprites(view, &decoded);
-                for old in view.sprites.released() {
+                for old in view.sprites.released(row) {
                     // A turned copy no longer drawn leaves GPUI's atlas; failing to is harmless.
                     let _released = window.drop_image(old);
                 }
@@ -99,10 +99,12 @@ fn sprites(view: &mut HostView, decoded: &Decoded) -> Vec<Option<Arc<RenderImage
         .shapes
         .iter()
         .map(|shape| match shape {
-            Shape::Sprite { atlas, angle, .. } => {
+            Shape::Sprite {
+                atlas, angle, tint, ..
+            } => {
                 let path = decoded.atlas.get(*atlas)?;
                 view.sprites
-                    .image(path, *angle)
+                    .image(path, *angle, tint.to_be_bytes()[3])
                     .map_err(|problem| problems.push(problem))
                     .ok()
             }

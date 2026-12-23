@@ -232,7 +232,9 @@ sealed partial class SceneView
     UIElement Draw(SceneShape shape) => shape switch
     {
         RectShape rect => Quad(rects.Next(), rect.X, rect.Y, rect.W, rect.H, rect.Angle, Brush(rect.Colour)),
-        SpriteShape sprite => Quad(rects.Next(), sprite.X, sprite.Y, sprite.W, sprite.H, sprite.Angle, (Brush?)Image(sprite) ?? Brush(Sprite(sprite))),
+        SpriteShape sprite => Image(sprite) is { } picture
+            ? Quad(rects.Next(), sprite.X, sprite.Y, sprite.W, sprite.H, sprite.Angle, picture, sprite.Opacity)
+            : Quad(rects.Next(), sprite.X, sprite.Y, sprite.W, sprite.H, sprite.Angle, Brush(Sprite(sprite))),
         DiscShape disc => Disc(discs.Next(), disc),
         StripShape strip => Strip(strips.Next(), strip),
         GlyphsShape text => Glyphs(glyphs.Next(), text),
@@ -241,11 +243,12 @@ sealed partial class SceneView
         _ => throw new HostException($"This host cannot draw a {shape.GetType().Name}"),
     };
 
-    static Rectangle Quad(Rectangle quad, double x, double y, double w, double h, double angle, Brush fill)
+    static Rectangle Quad(Rectangle quad, double x, double y, double w, double h, double angle, Brush fill, double opacity = 1)
     {
         quad.Width = Math.Max(0, w);
         quad.Height = Math.Max(0, h);
         quad.Fill = fill;
+        quad.Opacity = opacity;
         quad.RenderTransform = angle == 0 ? null : new RotateTransform { Angle = angle * 180 / Math.PI, CenterX = w / 2, CenterY = h / 2 };
         Canvas.SetLeft(quad, x - (w / 2));
         Canvas.SetTop(quad, y - (h / 2));
@@ -253,7 +256,7 @@ sealed partial class SceneView
     }
 
     /// <summary>
-    /// The sprite's atlas image filling its quad, as the GPUI host draws it [UI-SCENE], decoded once
+    /// The sprite's atlas image, which fills its quad at its tint's opacity [UI-SCENE], decoded once
     /// per path from a stream, which the sandbox allows for a file in its own package. A scene with
     /// no atlas draws the tinted quad; a path that cannot be read is reported and drawn tinted.
     /// </summary>

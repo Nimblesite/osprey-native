@@ -733,6 +733,35 @@ test ("a compiled state change waits for its trigger and its guard", \() =>
             check "stop" "[false, true, false]" (moving (fired ("stop", [])))
             check "guard without a trigger" "[false, false, true]" (moving (text "gone")))
 
+// [UI-MARKUP-STATES]: settling reads the screen's values and its other layers, and agrees with the compiled pack (#138).
+test ("a guarded state change is taken when its guard holds, and only then", \() =>
+    source = "screen G { data { chosen: optional text\n error: optional text\n level: number } commands { play\n chime } states play { initial ready\n state busy { enter chime }\n ready -> busy on play when chosen is some\n busy -> ready on stop when level gt 5 and on stop\n * -> lost when error is some } states lamp { initial off\n off -> lit when play in [busy]\n lit -> off when not play in [busy, lost] } stack #r {} }"
+    layers = States::extractLayers (parsedGreen source)
+    text = \(name, words) => markup::BoundValue(bvName = name, bvValue = wordy words)
+    level = \x => markup::BoundValue(bvName = "level", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = x)))
+    told = \(currents, fired, vals) =>
+        done = States::settleWith (layers, currents, fired, vals)
+        "${done.ssCurrents} ${done.ssCommands} ${done.ssFault}"
+    resting = ["ready", "off"]
+    running = ["busy", "lit"]
+    atRest = "${resting} [] "
+    cases = [
+        { name = "nothing chosen", at = resting, fired = ["play"], vals = [], want = atRest },
+        { name = "an empty choice", at = resting, fired = ["play"], vals = [text ("chosen", "")], want = atRest },
+        { name = "chosen, not fired", at = resting, fired = [], vals = [text ("chosen", "tv")], want = atRest },
+        { name = "chosen and fired", at = resting, fired = ["play"], vals = [text ("chosen", "tv")], want = "[\"busy\", \"lit\"] [\"chime\"] " },
+        { name = "another trigger", at = resting, fired = ["stop"], vals = [text ("chosen", "tv"), level 9.0], want = atRest },
+        { name = "too low to stop", at = running, fired = ["stop"], vals = [level 5.0], want = "[\"busy\", \"lit\"] [] " },
+        { name = "stopped", at = running, fired = ["stop"], vals = [level 5.5], want = atRest },
+        { name = "a guard alone, from any state", at = running, fired = [], vals = [text ("error", "gone")], want = "[\"lost\", \"lit\"] [] " },
+        { name = "an unguarded screen's settle", at = ["ready", "lit"], fired = [], vals = [], want = atRest }
+    ]
+    forEachList cases (\c => check c.name c.want (told (c.at, c.fired, c.vals)))
+    // A guard that swings a layer for ever is a fault, never a hang.
+    swinging = States::extractLayers (parsedGreen "screen W { data { level: number } states s { initial a\n a -> b when level gt 1\n b -> a when level gt 1 } stack #r {} }")
+    check "a cycle" "machine exceeded 32 settle rounds" (States::settleWith (swinging, ["a"], [], [level 2.0])).ssFault
+    check "and at rest" "[\"a\"]" "${(States::settleWith (swinging, ["a"], [], [level 1.0])).ssCurrents}")
+
 // A button is prominent and the spacing scale has four steps unless the screen or its tokens say otherwise.
 test ("the default button role and spacing scale hold for a screen that names neither", \() =>
     source = "screen D { commands { go } stack #r { button #a (label: \"A\") { on press -> go } button #b (label: \"B\", variant: plain) { on press -> go } button #c (label: \"C\", variant: destructive) { on press -> go } button #d (label: \"D\", variant: filled) { on press -> go } } }"

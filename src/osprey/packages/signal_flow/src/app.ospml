@@ -141,7 +141,9 @@ module App
         handle static Signal<Screen>
             read => store.screen
         App::root ()
-    print (rooted ())
+    match try (rooted ())
+        Success seen => print seen
+        Error _ => print "arithmetic failed"
     ```
     ```output
     Themed { localTheme: { tokens: [], spacing: [4, 8, 12, 16, 24, 32], feedback: 120, settle: 180 }, themedContent: Stack { axis: Vertical, children: [Empty { symbol: "warning", title: "This interface could not load", detail: "no document" }] } }
@@ -156,8 +158,10 @@ module App
     drawn () =
         handle static Signal<Screen>
             read => store.screen
-        App::regions (store, store, [], [])
-    print (drawn ())
+        "${App::regions (store, store, [], [])}"
+    match try (drawn ())
+        Success seen => print seen
+        Error _ => print "arithmetic failed"
     ```
     ```output
     [{ snapshotKey: "root", snapshotDependencies: ["Signal<signalflow::Screen>.read"], snapshotRevision: 1, snapshotValue: Themed { localTheme: { tokens: [], spacing: [4, 8, 12, 16, 24, 32], feedback: 120, settle: 180 }, themedContent: Stack { axis: Vertical, children: [Empty { symbol: "warning", title: "This interface could not load", detail: "no document" }] } } }]

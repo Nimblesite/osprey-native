@@ -49,15 +49,23 @@ module ConditionCheck
         op = listGet parts 1 ?: ""
         if
             length parts == 1 => unless (kindOfField field == "bool", typeCode (), "`${field.dfName}` alone is a condition only for a `bool`, and it is `${kindOfField field}`")
-            op == "is" => []
+            op == "is" => unless (field.dfType == "optional", typeCode (), "`${field.dfName}` always has a value; `is` asks about an `optional` field")
             else => literalFaults (field, op, listGet parts 2 ?: "")
 
-    // The faults in one test's names and types. A trigger is fired by name and declared nowhere, so `on` is free.
+    // Every trigger a screen names: its `trigger` fields, its commands and the triggers its state changes wait for.
+    triggers (contract, layers) =
+        fields = mapList (filterList (contract.scData, \f => f.dfType == "trigger"), \f => f.dfName)
+        moves = ListOps::flatten (mapList (layers, \l => mapList (l.plMoves, \m => m.pmTrigger)))
+        listConcat (listConcat fields (mapList (contract.scCommands, \c => c.cdName))) moves
+
+    triggerFaults (contract, layers, name) = unless (ListOps::contains (triggers (contract, layers), name), "E-CONTRACT-FIELD", "nothing on this screen names the trigger `${name}`; declare `${name}: trigger` in `data`")
+
+    // The faults in one test's names and types.
     testFaults (contract, layers, parts) =
         head = listGet parts 0 ?: ""
         if
             head == "not" => testFaults (contract, layers, ListOps::slice (parts, 1, length parts))
-            head == "on" => []
+            head == "on" => triggerFaults (contract, layers, listGet parts 1 ?: "")
             (listGet parts 1 ?: "") == "in" => layerFaults (layers, head, join (ListOps::slice (parts, 2, length parts)) " ")
             else => match ListOps::find (contract.scData, \f => f.dfName == head)
                 Error _ => [unknownName ("unknown data field `${head}` in a condition")]

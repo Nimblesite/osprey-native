@@ -1,7 +1,7 @@
 //! A scene's pictures: the files its atlas names, decoded once, drawn turned and at their tint's opacity ([UI-SCENE]).
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 
 use crate::cabi::{self, image, FerroHandle};
@@ -12,12 +12,30 @@ pub type Turned = (f32, f32, f32, f32, f32);
 
 /// The largest picture file read, in bytes: the application names the file, so its size is not to be trusted.
 const LARGEST: u64 = 64 << 20;
-/// How many files' pictures are held; past it they are all let go and read again as they are drawn.
+/// How many files' pictures are held before those the scene does not name are let go.
 const KEPT: usize = 512;
 
+/// Each file's picture by path, or why it has none, so a missing file is not read again every frame.
+struct Pictures {
+    held: HashMap<String, Result<FerroHandle, String>>,
+    /// When to let go next: a scene naming more than [`KEPT`] files keeps them all.
+    limit: usize,
+}
+
+impl Pictures {
+    /// Lets go of every picture `atlas` does not name.
+    fn keep(&mut self, atlas: &[String]) {
+        let named: HashSet<&str> = atlas.iter().map(String::as_str).collect();
+        let (kept, gone): (HashMap<_, _>, HashMap<_, _>) =
+            self.held.drain().partition(|(path, _)| named.contains(path.as_str()));
+        self.held = kept;
+        self.limit = KEPT.max(self.held.len().saturating_mul(2));
+        gone.into_values().filter_map(Result::ok).for_each(cabi::release);
+    }
+}
+
 thread_local! {
-    /// Each file's picture by path, or why it has none, so a missing file is not read again every frame.
-    static PICTURES: RefCell<HashMap<String, Result<FerroHandle, String>>> = RefCell::new(HashMap::new());
+    static PICTURES: RefCell<Pictures> = RefCell::new(Pictures { held: HashMap::new(), limit: KEPT });
 }
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
@@ -37,19 +55,19 @@ fn load(path: &str) -> Result<FerroHandle, String> {
         .map_err(|problem| format!("sprite {path} could not be loaded: {problem}"))
 }
 
-fn picture(path: &str) -> Result<FerroHandle, String> {
-    PICTURES.with(|held| {
-        let mut held = held.borrow_mut();
-        if held.len() >= KEPT && !held.contains_key(path) {
-            held.drain().filter_map(|(_, picture)| picture.ok()).for_each(cabi::release);
+fn picture(path: &str, atlas: &[String]) -> Result<FerroHandle, String> {
+    PICTURES.with(|pictures| {
+        let mut pictures = pictures.borrow_mut();
+        if pictures.held.len() >= pictures.limit && !pictures.held.contains_key(path) {
+            pictures.keep(atlas);
         }
-        held.entry(path.to_owned()).or_insert_with(|| load(path)).clone()
+        pictures.held.entry(path.to_owned()).or_insert_with(|| load(path)).clone()
     })
 }
 
 /// Draws picture `index` of `atlas`. A sprite with no picture is a plain quad, and a file that does not load is an error.
 pub fn draw(ctx: i64, atlas: &[String], index: usize, at: Turned, tint: u32) -> Result<(), String> {
-    let found = atlas.get(index).map(|path| picture(path)).transpose();
+    let found = atlas.get(index).map(|path| picture(path, atlas)).transpose();
     if let Ok(Some(bitmap)) = found {
         draw_picture(ctx, bitmap, at, tint);
         return Ok(());

@@ -24,7 +24,7 @@ fn linear_paint(angle: f32, from: Tint, to: Tint) -> Paint {
     Paint::Linear { angle, from: (from, 0.0), to: (to, 1.0), oklab: false }
 }
 
-fn attach_headless_window() -> (cabi::FerroHandle, std::rc::Rc<Host>) {
+pub(super) fn attach_headless_window() -> (cabi::FerroHandle, std::rc::Rc<Host>) {
     let win = cabi::create("Window").expect("headless window");
     let host = Host::new();
     host.attach(win).expect("attach window");
@@ -501,7 +501,7 @@ fn queued_scene_size_drops_when_removed_and_resolves_new_ordinal_when_moved() {
 }
 
 /// Milliseconds the surfaces spent painting while `window` draws once more.
-fn painting(window: cabi::FerroHandle) -> f64 {
+pub(super) fn painting(window: cabi::FerroHandle) -> f64 {
     surface::PAINT_MS.set(0.0);
     super::headless_layout_window(window, 200.0, 100.0).expect("render headless window");
     surface::PAINT_MS.get()

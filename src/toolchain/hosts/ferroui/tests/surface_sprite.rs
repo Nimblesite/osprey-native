@@ -7,7 +7,7 @@ use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::Shape;
 
-use super::surface_render::adopt_single_scene;
+use super::surface_render::{adopt_single_scene, attach_headless_window, painting};
 use super::{headless_render_window, on_ui_thread};
 
 /// A 16 by 16 PNG: red, green, blue and white quarters, from the top left.
@@ -121,7 +121,7 @@ fn a_sprite_without_its_picture_is_a_quad_and_is_told_once() {
 }
 
 #[test]
-fn pictures_are_let_go_and_read_again_and_a_huge_file_is_refused() {
+fn a_scene_of_six_hundred_pictures_is_drawn_and_a_huge_file_is_refused() {
     let _serial = crate::ffi::test_support::serial();
     let (pixels, told) = on_ui_thread(|| {
         let mut names = atlas();
@@ -136,9 +136,66 @@ fn pictures_are_let_go_and_read_again_and_a_huge_file_is_refused() {
         std::fs::remove_file(huge).expect("the sparse file removed");
         drawn
     });
-    quarters(&pixels, 30, [RED, GREEN, BLUE, WHITE], "drawn before it was let go");
-    quarters(&pixels, 180, [RED, GREEN, BLUE, WHITE], "read again");
+    quarters(&pixels, 30, [RED, GREEN, BLUE, WHITE], "drawn first");
+    quarters(&pixels, 180, [RED, GREEN, BLUE, WHITE], "drawn last");
     near(&pixels, (80, 40), [0x88, 0x88, 0x88], "a huge file");
     assert!(told.iter().any(|message| message.contains("huge.png") && message.contains("larger than")));
     assert_eq!(told.len(), 601, "every file that did not load");
+}
+
+/// Quarters, then `count` files that are not there, then quarters again, so a full cache would have let them go.
+fn crowded(first: &str, count: usize) -> Vec<String> {
+    std::iter::once(first.to_owned()).chain((0..count).map(|number| format!("/nowhere/{count}/{number}.png"))).collect()
+}
+
+fn crowd(atlas: Vec<String>) -> Vec<[u8; 4]> {
+    let mut shapes: Vec<Shape> = (0..atlas.len()).map(|index| sprite(index, 130.0, 0.0, 0xFFFF_FFFF)).collect();
+    shapes.push(sprite(0, 180.0, 0.0, 0xFFFF_FFFF));
+    drawn(atlas, shapes).0
+}
+
+#[test]
+fn a_picture_is_read_once_while_its_scene_draws_it_and_let_go_after() {
+    let _serial = crate::ffi::test_support::serial();
+    let [first, again, after, back] = on_ui_thread(|| {
+        let path = atlas()[0].replace("quarters.png", "once.png");
+        std::fs::write(&path, QUARTERS).expect("a written picture");
+        let first = crowd(crowded(&path, 600));
+        std::fs::remove_file(&path).expect("the picture removed");
+        let again = crowd(crowded(&path, 600));
+        let _others = crowd(crowded("/nowhere/other.png", 3000));
+        let after = crowd(crowded(&path, 3));
+        std::fs::write(&path, QUARTERS).expect("the picture written back");
+        let _others = crowd(crowded("/nowhere/other.png", 4000));
+        [first, again, after, crowd(crowded(&path, 3))]
+    });
+    quarters(&first, 180, [RED, GREEN, BLUE, WHITE], "a scene of more pictures than are held");
+    quarters(&again, 180, [RED, GREEN, BLUE, WHITE], "drawn again without its file");
+    near(&after, (180, 40), [0x87, 0xCE, 0xEB], "let go for another scene's pictures");
+    quarters(&back, 180, [RED, GREEN, BLUE, WHITE], "read again");
+}
+
+#[test]
+fn telling_of_a_missing_picture_settles() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        let (window, host) = attach_headless_window();
+        let _told = host.listen();
+        let shapes = vec![sprite(1, 30.0, 0.0, 0xFFFF_FFFF)];
+        let scene = Scene { width: 200.0, height: 100.0, zoom: 1.0, atlas: atlas(), shapes, ..Scene::default() };
+        let paint = || {
+            adopt_single_scene(&host, scene.clone(), 1);
+            painting(window)
+        };
+        assert!(paint() > 0.0, "a new scene is painted");
+        assert_eq!(host.diagnostics().len(), 1, "{:?}", host.diagnostics());
+        // The message now stands below the scene, which may make it smaller once.
+        let _resized = paint();
+        for _ in 0..5 {
+            assert_eq!(paint(), 0.0, "nothing is left to paint");
+            assert_eq!(host.diagnostics().len(), 1, "the message is told once");
+        }
+        cabi::frame_clear(window);
+        cabi::release(window);
+    });
 }

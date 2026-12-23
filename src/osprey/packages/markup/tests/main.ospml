@@ -696,11 +696,26 @@ test ("a mistyped operator, name or value in a condition is a compile error in w
     good = ["level gt 5", "level lt 5 and armed", "code eq \"5\"", "code ne \"a and b\"", "chosen is some", "chosen is none or not armed", "chosen eq \"x\"", "armed eq false", "ops in [idle, busy]", "on go", "level gt -2.5"]
     bad = [
         { code = "E-WHEN", exprs = ["level gtt 5", "level ge 5", "level >= 5", "armed and level le 5", "armed and", "or armed", "not", "chosen is set", "ops in idle", "level gt", "level eq 5 6", "on"] },
-        { code = "E-CONTRACT-FIELD", exprs = ["levle gt 5", "ops in [idle, bussy]", "modes in [idle]"] },
-        { code = "E-CONTRACT-TYPE", exprs = ["level eq \"5\"", "code eq 5", "code eq five", "code lt 5", "level"] }
+        { code = "E-CONTRACT-FIELD", exprs = ["levle gt 5", "ops in [idle, bussy]", "modes in [idle]", "on goo", "not on level"] },
+        { code = "E-CONTRACT-TYPE", exprs = ["level is some", "armed is none", "code is some", "level eq \"5\"", "code eq 5", "code eq five", "code lt 5", "level"] }
     ]
     forEachList good (\expr => forEachList (conditioned expr) (\source => check "${expr} compiles" "true []" "${compiles source} ${faultCodes source}"))
     forEachList bad (\row => forEachList row.exprs (\expr => forEachList (conditioned expr) (\source => check "${expr} is refused" "false ${[row.code]}" "${compiles source} ${faultCodes source}"))))
+
+// [UI-MACHINE-WHEN]: `on` takes a trigger the screen names: a `trigger` field, a command or a state change's own.
+test ("a condition may wait for a trigger field, a command or the trigger of a state change", \() =>
+    screen = \word => "screen T { data { strike: trigger } commands { play } states s { initial a\n a -> b on started } stack #r { text #t (when: on ${word}) { \"Now\" } } }"
+    forEachList ["strike", "play", "started"] (\word => check word "true []" "${compiles (screen word)} ${faultCodes (screen word)}")
+    forEachList ["strik", "s", "a"] (\word => check word "false [\"E-CONTRACT-FIELD\"]" "${compiles (screen word)} ${faultCodes (screen word)}"))
+
+// [UI-MACHINE-VIEW]: a mistyped look never compiles into the default one.
+test ("a mistyped button variant, tone or text style is a compile error", \() =>
+    screen = \(name, word) => "screen V { commands { go } stack #r { button #b (label: \"Go\", ${name}: ${word}) { on press -> go } } }"
+    good = [{ name = "variant", words = ["plain", "destructive", "filled", "prominent", "\"plain\""] }, { name = "tone", words = ["accent", "good", "caution", "danger", "secondary", "primary"] }, { name = "style", words = ["body", "headline", "mono"] }]
+    bad = [{ name = "variant", words = ["plian", "Plain", "\"\"", "primary"] }, { name = "tone", words = ["acent", "warning"] }, { name = "style", words = ["headlin"] }]
+    codes = \source => "${mapList (Contract::check (parsedGreen source, ""), \d => d.diagCode)}"
+    forEachList good (\row => forEachList row.words (\word => check "${row.name} ${word}" "true []" "${compiles (screen (row.name, word))} ${codes (screen (row.name, word))}"))
+    forEachList bad (\row => forEachList row.words (\word => check "${row.name} ${word}" "false [\"E-ATTR-WORD\"]" "${compiles (screen (row.name, word))} ${codes (screen (row.name, word))}")))
 
 // [UI-MARKUP-STATES]: a pack's state change needs its trigger and its guard; it used to hold always.
 test ("a compiled state change waits for its trigger and its guard", \() =>

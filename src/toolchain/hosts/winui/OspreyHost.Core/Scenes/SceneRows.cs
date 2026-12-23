@@ -12,8 +12,12 @@ public sealed record DiscShape(double X, double Y, double Radius, uint Colour, d
 /// <summary>An open line through its points, <paramref name="Stroke"/> units wide.</summary>
 public sealed record StripShape(IReadOnlyList<(double X, double Y)> Points, uint Colour, double Stroke, double Depth) : Shape(Depth);
 
-/// <summary>Atlas image <paramref name="Atlas"/>, centred on its point and tinted.</summary>
-public sealed record SpriteShape(int Atlas, double X, double Y, double W, double H, double Angle, uint Tint, double Depth) : Shape(Depth);
+/// <summary>Atlas image <paramref name="Atlas"/>, centred on its point and drawn at its tint's opacity.</summary>
+public sealed record SpriteShape(int Atlas, double X, double Y, double W, double H, double Angle, uint Tint, double Depth) : Shape(Depth)
+{
+    /// <summary>The tint's opacity, from 0 to 1.</summary>
+    public double Opacity => (Tint & 0xFF) / 255.0;
+}
 
 /// <summary>One line of text whose top-left corner is its point.</summary>
 public sealed record GlyphsShape(string Text, double X, double Y, double Size, uint Colour, double Depth) : Shape(Depth);

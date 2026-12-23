@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.LinearLayout
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -96,39 +95,81 @@ class PaintingSceneGalleryTest {
         store.close()
     }
 
-    @Test
-    fun aSpriteDrawsItsAtlasPictureOnceDecodedAndAMissingPictureDrawsNothing() {
-        val picture = File(context.filesDir, "atlas-${System.nanoTime()}.png")
-        Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }
-            .compress(Bitmap.CompressFormat.PNG, 100, picture.outputStream())
-        val (store, page) = painting()
-        val sprites = scene(picture.path) { wire ->
-            wire.shape(3, index = 0, values = listOf(200.0, 100.0, 40.0, 40.0, 0.0))
-            wire.shape(3, index = 5, values = listOf(20.0, 20.0, 40.0, 40.0, 0.0))
-        }
-        store.adopt(sprites)
+    /** A turned 80 by 10 bar about (150, 100): upright after a quarter turn, so it covers x 145 to 155 and y 60 to 140. */
+    private fun assertUpright(what: String, bitmap: Bitmap, colour: Triple<Int, Int, Int>) {
+        for (y in listOf(63, 100, 137)) assertEquals("$what stands upright about its centre at y $y", colour, ink(bitmap.getPixel(150, y)))
+        for ((x, y) in listOf(120 to 100, 180 to 100, 150 to 55, 150 to 145))
+            assertEquals("$what leaves ($x, $y) alone", 0, Color.alpha(bitmap.getPixel(x, y)))
+    }
+
+    private fun picture(colour: Int): String {
+        val file = File(context.filesDir, "atlas-${System.nanoTime()}.png")
+        Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(colour) }.compress(Bitmap.CompressFormat.PNG, 100, file.outputStream())
+        return file.path
+    }
+
+    /** Draws until the picture read off the main thread has landed and `done` holds, or ten seconds pass. */
+    private fun landed(page: View, done: (Bitmap) -> Boolean): Bitmap {
         val deadline = System.currentTimeMillis() + 10_000
         var bitmap = drawn(page)
-        while (Color.alpha(bitmap.getPixel(220, 120)) == 0 && System.currentTimeMillis() < deadline) {
+        while (!done(bitmap) && System.currentTimeMillis() < deadline) {
             Thread.sleep(20)
             ShadowLooper.idleMainLooper()
             bitmap = drawn(page)
         }
-        assertEquals("The sprite draws its atlas picture, stretched to its box", Triple(255, 0, 255), ink(bitmap.getPixel(220, 120)))
-        assertEquals("The sprite stops at its box", 0, Color.alpha(bitmap.getPixel(245, 120)))
-        assertEquals("A sprite naming no atlas picture draws nothing", 0, inked(bitmap, 20, 20, 60, 60))
+        return bitmap
+    }
 
-        store.adopt(scene(File(context.filesDir, "no-such.png").path) { wire ->
-            wire.shape(3, index = 0, values = listOf(200.0, 100.0, 40.0, 40.0, 0.0))
+    @Test
+    fun aRectangleSitsOnItsCentreAndTurnsByRadians() {
+        val (store, page) = painting()
+        store.adopt(scene(null) { wire ->
+            wire.shape(0, values = listOf(150.0, 100.0, 80.0, 10.0, 0.0), colour = red)
         })
-        val missing = System.currentTimeMillis() + 10_000
-        while (store.diagnostics.none { it.startsWith("no picture") } && System.currentTimeMillis() < missing) {
-            Thread.sleep(20)
-            ShadowLooper.idleMainLooper()
-            drawn(page)
-        }
-        assertTrue("A picture that cannot be read is diagnosed: ${store.diagnostics}", store.diagnostics.any { it.startsWith("no picture at ") && it.endsWith("no-such.png") })
-        assertNotEquals("A missing picture draws nothing", Triple(255, 0, 255), ink(drawn(page).getPixel(220, 120)))
+        val flat = drawn(page)
+        for (x in listOf(113, 150, 187)) assertEquals("Unturned, it spans its width about its centre at x $x", Triple(0xE0, 0x20, 0x20), ink(flat.getPixel(x, 100)))
+        for ((x, y) in listOf(105 to 100, 195 to 100, 150 to 90, 150 to 110))
+            assertEquals("Unturned, it stops at its edges: ($x, $y)", 0, Color.alpha(flat.getPixel(x, y)))
+
+        store.adopt(scene(null) { wire ->
+            wire.shape(0, values = listOf(150.0, 100.0, 80.0, 10.0, Math.PI / 2), colour = red)
+        })
+        assertUpright("The rectangle", drawn(page), Triple(0xE0, 0x20, 0x20))
+        store.close()
+    }
+
+    @Test
+    fun aSpriteDrawsItsPictureAboutItsCentreAtItsTintsOpacityWhateverWasDrawnBefore() {
+        val (store, page) = painting()
+        val magenta = Triple(255, 0, 255)
+        store.adopt(scene(picture(Color.MAGENTA)) { wire ->
+            wire.shape(1, values = listOf(20.0, 20.0, 5.0, 0.0, 0.0), colour = 0x20_20_E0_10L)
+            wire.shape(3, index = 0, values = listOf(150.0, 100.0, 80.0, 10.0, Math.PI / 2), colour = 0xFF_FF_FF_FFL)
+            wire.shape(3, index = 0, values = listOf(250.0, 100.0, 40.0, 40.0, 0.0), colour = 0xFF_FF_FF_80L)
+        })
+        val bitmap = landed(page) { Color.alpha(it.getPixel(150, 100)) > 0 }
+        assertUpright("The picture", bitmap, magenta)
+        assertEquals("A faint shape before it leaves it opaque", 255, Color.alpha(bitmap.getPixel(150, 100)))
+        assertEquals("The tint's opacity is the picture's", 0x80, Color.alpha(bitmap.getPixel(250, 100)))
+        assertEquals("The picture is stretched to its box", 0x80, Color.alpha(bitmap.getPixel(232, 82)))
+        assertEquals("The picture stops at its box", 0, Color.alpha(bitmap.getPixel(275, 100)))
+        store.close()
+    }
+
+    @Test
+    fun aSpriteWithNoPictureIsAPlainQuadAndAFileThatCannotBeReadIsNamed() {
+        val (store, page) = painting()
+        store.adopt(scene(File(context.filesDir, "no-such.png").path) { wire ->
+            wire.shape(3, index = 0, values = listOf(50.0, 100.0, 40.0, 40.0, 0.0), colour = green)
+            wire.shape(3, index = 5, values = listOf(150.0, 100.0, 80.0, 10.0, Math.PI / 2), colour = red)
+            wire.shape(3, index = 4, values = listOf(250.0, 100.0, 40.0, 40.0, 0.0), colour = 0xFF_FF_FF_FFL)
+        })
+        val bitmap = landed(page) { Color.alpha(it.getPixel(50, 100)) > 0 }
+        assertEquals("A picture that cannot be read is its tint's quad", Triple(0x20, 0xC0, 0x20), ink(bitmap.getPixel(50, 100)))
+        assertUpright("A sprite past the atlas", bitmap, Triple(0xE0, 0x20, 0x20))
+        assertEquals("An opaque white tint takes its index's colour", Triple(0xFF, 0xA5, 0x00), ink(bitmap.getPixel(250, 100)))
+        assertEquals("Only the file is diagnosed, by its name and once", 1, store.diagnostics.count { it.startsWith("no picture") })
+        assertTrue("The file is named: ${store.diagnostics}", store.diagnostics.any { it.startsWith("no picture at ") && it.endsWith("no-such.png") })
         store.close()
     }
 }

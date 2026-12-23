@@ -4,8 +4,9 @@ name: Registry release
 # way a package ships ([NATIVE-DISTRIBUTION]) [NATIVE-REGISTRY-RELEASE]. The registry's own action proves
 # the run with GitHub Actions OIDC and a Sigstore-signed intent; the package's settings grant this
 # workflow, the `registry-release` environment (deployable from main only) and `refs/heads/main`. The
-# registry allocates the version, scans the commit and waits for reviewer approval, and an @osprey release
-# also for a second publisher's passkey: the run summary links both.
+# registry allocates the version and scans the commit; an @osprey release needs no approval. A green run means the
+# registry accepted it: check that packages.ospreylang.dev serves the new version before calling it released.
+# Release a dependency first: graphics, native, then uitest, signal_flow, vscode and workbench.
 # @osprey/graphics is the exception: its grant names release.yml, which releases it (gh workflow run release.yml --ref main).
 #   gh workflow run registry-release.yml -f package=native
 on:
@@ -37,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Nimblesite/osprey-packages/.github/actions/release@9ea6749f762f03af299ccbf129f44398ce4fc9c7 # v0.12.3
+      - uses: Nimblesite/osprey-packages/.github/actions/release@e5b7328108063035e5d7caa8ea55fb4e964f48e1 # v0.12.8
         with:
-          osprey-pkg-version: v0.12.3
+          osprey-pkg-version: v0.12.8
           project: ${{ inputs.package == 'workbench' && 'src/osprey/packages/workbench' || format('src/osprey/packages/{0}', inputs.package) }}

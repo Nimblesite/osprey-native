@@ -30,6 +30,7 @@ NATIVE_COVERAGE ?=
 OSPREY_TEST = bash scripts/suite.sh $(BIN)
 canary:
 	bash scripts/test-suite.sh $(BIN)
+	bash .split/scripts/test-workspace.sh
 	$(if $(NATIVE_COVERAGE),mkdir -p $(dir $(NATIVE_COVERAGE)))
 	$(OSPREY_TEST) src/osprey/packages/native/tests$(if $(NATIVE_COVERAGE), --coverage-json $(NATIVE_COVERAGE))
 	$(BIN) src/osprey/packages/native --doctests
@@ -306,7 +307,7 @@ goldens-suite: goldens-launcher
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(OSPREY_TEST) src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
 
-## ui-suites: The UI-machine suites [UI-MACHINE-TEST], uitest's doctests and the proof workbench, moved from ospreylang
+## ui-suites: The UI-machine suites [UI-MACHINE-TEST], each package's doctests and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
 ##            its committed proof exports byte-checked against the pinned corpus and its package [[assets]] against its files.
@@ -315,7 +316,9 @@ ui-suites:
 	for package in uitest signal_flow graphics vscode markup; do \
 	  $(OSPREY_TEST) src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
-	$(BIN) src/osprey/packages/uitest --doctests
+	for package in uitest signal_flow graphics vscode markup; do \
+	  $(BIN) src/osprey/packages/$$package --doctests || exit 1; \
+	done
 	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
 	$(OSPREY_TEST) src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
 	for target in wasm32 macos ios-sim; do \

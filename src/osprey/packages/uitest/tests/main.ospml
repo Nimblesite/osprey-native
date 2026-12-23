@@ -430,6 +430,15 @@ test ("the accessibility tree reads clearly to an agent: roles, values and range
     forEachList ([{ named = "Volume", lands = 125.0 }, { named = "Play", lands = 50.0 }, { named = "Nope", lands = 0.0 }], \spot => expect ((Semantics::spot (clear, spot.named, 0.25)).pointX, spot.lands))
     expect ((Semantics::spot (clear, "Volume", 0.25)).pointY, 20.0)))
 
+acting label = ui::Ui::button (label, "plus", 1)
+sounding label = ui::Ui::toggle (label, true, 1)
+typed label = ui::Field(label = label, value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)
+unclearIn views = Seen::unclear (Read::seen (ui::Tellings::alone (ui::Ui::column views), []))
+
+// [UI-MACHINE-A11Y]: only what a person operates is judged, wherever it sits; the words around it may repeat its label.
+test ("a view says which of its controls a voice, a screen reader or an agent could not tell apart", \() => ui::Runtime::checked (\() =>
+    forEachList ([{ views = [], said = "" }, { views = [ui::Ui::text "Add", ui::Ui::text "Add", ui::Ui::text "", acting "Add", sounding "Sound", typed "Note"], said = "" }, { views = [acting "", typed "Note"], said = "unnamed: \"\"" }, { views = [sounding "", typed ""], said = "unnamed: \"\"|unnamed: \"\"" }, { views = [typed "Name: "], said = "unnamed: \"Name: \"" }, { views = [acting "Add", ui::Ui::column [sounding "Add"], typed "Note"], said = "twice: \"Add\"|twice: \"Add\"" }], \row => expect (unclearIn row.views, row.said))))
+
 // [UI-MACHINE-TEST] [NATIVE-SHM-EVENT]: a scene with glyphs and every shape of path, driven by key and by a press
 // that asks the host for work. Only a path that moves then curves reads as a curve; glyphs and lettering both read
 // as lettering; the quiet host takes the ask the press sends and the test reads it from the surface.

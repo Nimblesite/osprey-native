@@ -1,12 +1,15 @@
 package org.ospreylang.host
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -70,11 +73,8 @@ private class SceneView(context: Context) : View(context) {
     private fun draw(canvas: Canvas, shape: Shape, scene: Scene) {
         when (shape) {
             is Shape.Rect -> {
-                canvas.save()
-                canvas.rotate(shape.angle.toFloat(), (shape.x + shape.w / 2).toFloat(), (shape.y + shape.h / 2).toFloat())
                 fill.color = argb(shape.colour)
-                canvas.drawRect(shape.x.toFloat(), shape.y.toFloat(), (shape.x + shape.w).toFloat(), (shape.y + shape.h).toFloat(), fill)
-                canvas.restore()
+                placed(canvas, shape.x, shape.y, shape.w, shape.h, shape.angle) { canvas.drawRect(it, fill) }
             }
             is Shape.Disc -> {
                 fill.color = argb(shape.colour)
@@ -109,14 +109,24 @@ private class SceneView(context: Context) : View(context) {
         canvas.drawText(text, at, y.toFloat(), fill)
     }
 
+    /** Draws in a box given as the scene gives it: by its centre, turned about it by `angle` radians. */
+    private fun placed(canvas: Canvas, x: Double, y: Double, w: Double, h: Double, angle: Double, draw: (RectF) -> Unit) {
+        canvas.save()
+        canvas.translate(x.toFloat(), y.toFloat())
+        canvas.rotate(Math.toDegrees(angle).toFloat())
+        draw(RectF((-w / 2).toFloat(), (-h / 2).toFloat(), (w / 2).toFloat(), (h / 2).toFloat()))
+        canvas.restore()
+    }
+
+    /** A picture at its tint's opacity. One that is not there is a plain quad; one still being read is drawn when it lands. */
     private fun sprite(canvas: Canvas, shape: Shape.Sprite, scene: Scene) {
-        val source = scene.atlas.getOrNull(shape.atlas) ?: return
-        Sprites.bitmap(source, { postInvalidate() }, { store.diagnoseOnce(it) })?.let { held ->
-            canvas.save()
-            canvas.rotate(shape.angle.toFloat(), (shape.x + shape.w / 2).toFloat(), (shape.y + shape.h / 2).toFloat())
-            canvas.drawBitmap(held, null, android.graphics.RectF(shape.x.toFloat(), shape.y.toFloat(),
-                (shape.x + shape.w).toFloat(), (shape.y + shape.h).toFloat()), fill)
-            canvas.restore()
+        val source = scene.atlas.getOrNull(shape.atlas)
+        val read = source?.let { Sprites.read(it) { postInvalidate() } ?: return }
+        val picture = read?.bitmap
+        if (read != null && picture == null) store.diagnoseOnce("no picture at $source")
+        fill.color = argb(if (picture == null) plainQuad(shape) else shape.tint)
+        placed(canvas, shape.x, shape.y, shape.w, shape.h, shape.angle) {
+            if (picture == null) canvas.drawRect(it, fill) else canvas.drawBitmap(picture, null, it, fill)
         }
     }
 
@@ -348,27 +358,32 @@ private class SceneView(context: Context) : View(context) {
     private fun keyCodeName(code: Int) = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").lowercase()
 }
 
-/** Atlas images by source, decoded once off the main thread: the canvas that asked draws again when the
- * picture lands, and a picture that cannot be read is diagnosed by name rather than drawn as nothing. */
-object Sprites {
-    private class Decoded(val bitmap: android.graphics.Bitmap?)
-    private val pending = Decoded(null)
-    private val bitmaps = java.util.concurrent.ConcurrentHashMap<String, Decoded>()
+/** The colour of a sprite with no picture: its tint, or, for a tint of opaque white, one that tells atlas indexes apart. */
+internal fun plainQuad(shape: Shape.Sprite): Long =
+    if (shape.tint != 0xFFFF_FFFFL) shape.tint else PLAIN_QUADS[shape.atlas % PLAIN_QUADS.size]
 
-    fun bitmap(source: String, landed: () -> Unit, refused: (String) -> Unit): android.graphics.Bitmap? {
-        val held = bitmaps.putIfAbsent(source, pending) ?: run {
-            Thread {
-                val read = try {
-                    java.io.File(source).inputStream().use { android.graphics.BitmapFactory.decodeStream(it) }
-                } catch (error: java.io.IOException) {
-                    null
-                }
-                bitmaps[source] = Decoded(read)
-                landed()
-            }.start()
-            pending
-        }
-        if (held !== pending && held.bitmap == null) refused("no picture at $source")
-        return held.bitmap
+private val PLAIN_QUADS = listOf(0x87CE_EBFFL, 0xFFA5_00FFL, 0x55AA_55FFL)
+
+/** Atlas images by source, decoded once off the main thread: the canvas that asked draws again when the picture lands. */
+private object Sprites {
+    /** A file that has been read; `bitmap` is null when it holds no picture. */
+    class Read(val bitmap: Bitmap?)
+    private val pending = Read(null)
+    private val reads = java.util.concurrent.ConcurrentHashMap<String, Read>()
+
+    /** What `source` holds, or null while it is being read. */
+    fun read(source: String, landed: () -> Unit): Read? {
+        val held = reads.putIfAbsent(source, pending)
+        if (held == null) Thread {
+            reads[source] = Read(decoded(source))
+            landed()
+        }.start()
+        return held?.takeIf { it !== pending }
+    }
+
+    private fun decoded(source: String): Bitmap? = try {
+        java.io.File(source).inputStream().use { BitmapFactory.decodeStream(it) }
+    } catch (_: java.io.IOException) {
+        null
     }
 }

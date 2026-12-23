@@ -27,6 +27,10 @@ const ESCAPE: i64 = 13;
 const SPACE: i64 = 18;
 const LEFT: i64 = 23;
 const RIGHT: i64 = 25;
+const UP: i64 = 24;
+const DOWN: i64 = 26;
+const END: i64 = 21;
+const HOME: i64 = 22;
 const KEY_A: i64 = 44;
 const SCENE: i64 = 7;
 
@@ -256,6 +260,95 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
             assert_eq!(typed(window, &host, "Ñ"), [Touch::written(ordinal, "Ñ")]);
         }
         release_all(handles);
+        cabi::frame_clear(window);
+        headless_close_window(window);
+        cabi::release(window);
+    });
+}
+
+/// A Select over two scene columns: its trigger, then, when `open`, its options with `chosen` selected and an item of
+/// another menu beside them.
+fn select(trigger: &str, open: bool, chosen: Option<&str>) -> Scene {
+    let mut access = vec![control(Role::Button, trigger, 0.0, 0.0)];
+    if open {
+        for (label, y) in [("Apple", 20.0), ("Banana", 40.0), ("Cherry", 60.0)] {
+            access.push(Access { selected: chosen == Some(label), ..control(Role::MenuItem, label, y, 0.0) });
+        }
+        access.push(Access { x: 120.0, w: 40.0, ..control(Role::MenuItem, "Elsewhere", 80.0, 0.0) });
+    }
+    Scene { access, ..described(5.5, false) }
+}
+
+#[test]
+fn a_list_opened_from_the_keyboard_is_walked_by_the_arrows_and_gives_the_focus_back() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        let window = cabi::create("Window").expect("headless window");
+        let host = Host::new();
+        host.attach(window).expect("attach headless window");
+        let _ = host.listen();
+        let show = |scene: Scene| {
+            adopt(&host, scene);
+            headless_layout_window(window, 808.0, 200.0).expect("lay the select out");
+        };
+        let focus = || {
+            let handles = collect_handles(window);
+            let found = focused(&handles);
+            release_all(handles);
+            found.unwrap_or_default()
+        };
+        let walk = |keys: &[(i64, &str)]| {
+            for (key, lands) in keys {
+                assert_eq!(strike(window, &host, *key), [], "the list keeps the key that lands on {lands}");
+                assert_eq!(focus(), *lands);
+            }
+        };
+
+        // The second frame knows the size the first was drawn at.
+        show(select("Select a fruit", false, None));
+        show(select("Select a fruit", false, None));
+        let _ = strike(window, &host, TAB);
+        assert_eq!(focus(), "Select a fruit");
+        assert_eq!(strike(window, &host, ENTER), clicked(60.0, 10.0));
+        show(select("Select a fruit", false, None));
+        assert_eq!(focus(), "Select a fruit", "a frame before the list opens moves nothing");
+        show(select("Select a fruit", true, None));
+        assert_eq!(focus(), "Apple", "the first option takes the focus");
+        walk(&[(DOWN, "Banana"), (DOWN, "Cherry"), (UP, "Banana"), (HOME, "Apple"), (UP, "Apple"), (END, "Cherry"), (DOWN, "Cherry")]);
+        show(select("Select a fruit", true, None));
+        assert_eq!(focus(), "Cherry", "a frame with the same options moves nothing");
+        assert_eq!(strike(window, &host, ENTER), clicked(60.0, 70.0));
+        show(select("Cherry pie", false, None));
+        assert_eq!(focus(), "Cherry pie", "a choice that renames the trigger still returns to it");
+
+        let _ = strike(window, &host, SPACE);
+        show(select("Cherry pie", true, Some("Banana")));
+        assert_eq!(focus(), "Banana", "the chosen option takes the focus");
+        assert_eq!(strike(window, &host, ESCAPE), [true, false].map(|down| Touch::key(SCENE, "escape", down)));
+        show(select("Cherry pie", false, None));
+        assert_eq!(focus(), "Cherry pie", "Escape returns to the trigger");
+
+        // A list that narrows as a person types loses the item with the focus, and the field hears what is typed next.
+        let _ = strike(window, &host, ENTER);
+        show(select("Cherry pie", true, Some("Banana")));
+        let mut narrowed = select("Cherry pie", true, None);
+        narrowed.access.retain(|one| one.label != "Banana");
+        show(narrowed);
+        assert_eq!(focus(), "Cherry pie", "the opener takes the focus back from an item that went");
+        assert_eq!(typed(window, &host, "a"), [Touch::written(SCENE, "a")]);
+        show(select("Cherry pie", false, None));
+
+        // A list that opens after another key was pressed is not the pressed control's.
+        let _ = strike(window, &host, ENTER);
+        let _ = strike(window, &host, KEY_A);
+        show(select("Cherry pie", true, None));
+        assert_eq!(focus(), "Cherry pie", "typing opens a list without losing the field");
+        show(select("Cherry pie", false, None));
+
+        let _ = click(window, &host, 120.0, 20.0);
+        show(select("Cherry pie", true, Some("Banana")));
+        assert_eq!(focus(), "Cherry pie", "a list the pointer opened leaves the focus alone");
+        show(select("Cherry pie", false, None));
         cabi::frame_clear(window);
         headless_close_window(window);
         cabi::release(window);

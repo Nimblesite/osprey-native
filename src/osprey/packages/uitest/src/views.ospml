@@ -144,3 +144,25 @@ module Views
     ```
     *)
     export letters (seen, text) = Lists::any (seen.renderedLetters, \t => t == text)
+
+    (** Why a person using a screen reader, a voice or an agent could not tell what they can press, type in or choose apart: each empty label and each label given twice. Empty when the view is clear.
+    # Examples
+    ```osprey
+    seen view = Read::seen (ui::Tellings::alone view, [])
+    shown () =
+        clear = seen (ui::Ui::column [ui::Ui::text "Add", ui::Ui::button ("Add", "plus", 1), ui::Ui::toggle ("Sound", true, 2)])
+        vague = seen (ui::Ui::column [ui::Ui::button ("", "trash", 1), ui::Ui::button ("Add", "", 2), ui::Ui::button ("Add", "", 3)])
+        "[${Views::unclear clear}] [${Views::unclear vague}]"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
+    ```
+    ```output
+    [] [unnamed: ""|twice: "Add"|twice: "Add"]
+    ```
+    *)
+    export unclear seen = Semantics::confusing (mapList (filterList (seen.renderedControls, \c => Lists::any (operated, \k => k == c.controlKind)), \c => c.controlText))
+
+    // The kinds of control a person operates by its label.
+    operated = ["button", "link", "field", "toggle", "picker", "disclosure"]

@@ -158,10 +158,11 @@ pub(crate) fn starting(journey: &Journey) {
         std::fs::read_to_string(project.join("native.toml")).unwrap(),
         "# The hosts this application ships to; the first is the one `osprey-native run` opens.\n[native]\nhosts = [\"tool\"]\n"
     );
-    for package in ["native", "graphics", "json"] {
+    // The oldest registry release of each that the released compiler still builds.
+    for (package, oldest) in [("native", 12), ("graphics", 4), ("json", 1)] {
         assert!(
             toml.contains(&format!(
-                "\"@osprey/{package}\" = {{ epoch = 1, min_release = 1 }}"
+                "\"@osprey/{package}\" = {{ epoch = 1, min_release = {oldest} }}"
             )),
             "{toml}"
         );

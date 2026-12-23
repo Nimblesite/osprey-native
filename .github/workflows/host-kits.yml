@@ -71,7 +71,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,6 +133,7 @@ jobs:
           make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web"
       # The FerroUI and GPUI hosts open a window, so the journey runs on a virtual display.
       - name: A developer's journey against these kits
+        timeout-minutes: 12 # It takes 5: an app that never ends costs minutes, not the job's whole limit.
         run: xvfb-run -a make -f scripts/make/host-kits.mk kit-e2e OSPREY_PREBUILT=1 KIT_E2E="gpui ferroui ferroui-capi web"
 
   # The required status check on main (#32): always runs so non-kit PRs never stall, and fails if

@@ -8,6 +8,9 @@ use std::sync::Arc;
 use gpui_kit::*;
 use image::{Frame, RgbaImage};
 
+use super::{Decoded, Shape};
+use crate::host::HostView;
+
 /// How finely a sprite's angle is quantized: 240 steps a turn, 1.5 degrees each.
 const STEPS: f32 = 240.;
 
@@ -67,6 +70,45 @@ impl Sprites {
             kept
         });
         gone
+    }
+}
+
+/// Each sprite's turned image from the scene's atlas, aligned with the shapes; a sprite whose
+/// image is missing draws its placeholder quad and reports the problem once.
+pub(super) fn sprites(view: &mut HostView, decoded: &Decoded) -> Vec<Option<Arc<RenderImage>>> {
+    let mut problems = Vec::new();
+    let images = decoded
+        .shapes
+        .iter()
+        .map(|shape| match shape {
+            Shape::Sprite {
+                atlas, angle, tint, ..
+            } => {
+                let path = decoded.atlas.get(*atlas)?;
+                view.sprites
+                    .image(path, *angle, tint.to_be_bytes()[3])
+                    .map_err(|problem| problems.push(problem))
+                    .ok()
+            }
+            _ => None,
+        })
+        .collect();
+    for problem in problems {
+        view.diagnose_once(problem);
+    }
+    images
+}
+
+/// Makes untextured opaque-white sprites distinguishable by their atlas index.
+pub(super) fn sprite_colour(atlas: usize, tint: u32) -> Rgba {
+    if tint != 0xffff_ffff {
+        return rgba(tint);
+    }
+    match atlas {
+        0 => rgb(0x87ceeb),
+        1 => rgb(0xffa500),
+        2 => rgb(0x55aa55),
+        _ => rgb(0x888888),
     }
 }
 
@@ -189,16 +231,28 @@ mod tests {
         }
         assert!(sprites.released(1).is_empty(), "canvas 1 draws them all");
         let _other = sprites.image("blue", 1., 255)?;
-        assert!(sprites.released(2).is_empty(), "canvas 2 releases none of canvas 1's");
+        assert!(
+            sprites.released(2).is_empty(),
+            "canvas 2 releases none of canvas 1's"
+        );
         for (opacity, before) in (0..many).zip(&first) {
             let again = sprites.image("blue", 0., opacity)?;
-            assert!(Arc::ptr_eq(before, &again), "copy {opacity} is not made twice");
+            assert!(
+                Arc::ptr_eq(before, &again),
+                "copy {opacity} is not made twice"
+            );
         }
-        assert!(sprites.released(1).is_empty(), "a second frame releases none");
+        assert!(
+            sprites.released(1).is_empty(),
+            "a second frame releases none"
+        );
 
         let gone = sprites.released(1);
         assert_eq!(gone.len(), 5, "13 copies, 8 kept");
-        assert!(gone.iter().zip(&first).all(|(a, b)| Arc::ptr_eq(a, b)), "the oldest go first");
+        assert!(
+            gone.iter().zip(&first).all(|(a, b)| Arc::ptr_eq(a, b)),
+            "the oldest go first"
+        );
         Ok(())
     }
 }

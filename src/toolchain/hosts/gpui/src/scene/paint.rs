@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use gpui_kit::*;
 
+use super::atlas::{sprite_colour, sprites};
 use super::{Decoded, Outline, Paint, Shape, Step, Tint, Transform};
 use crate::host::HostView;
 use crate::render::Binding;
@@ -91,32 +92,6 @@ fn paint(
     Ok(())
 }
 
-/// Each sprite's turned image from the scene's atlas, aligned with the shapes; a sprite whose
-/// image is missing draws its placeholder quad and reports the problem once.
-fn sprites(view: &mut HostView, decoded: &Decoded) -> Vec<Option<Arc<RenderImage>>> {
-    let mut problems = Vec::new();
-    let images = decoded
-        .shapes
-        .iter()
-        .map(|shape| match shape {
-            Shape::Sprite {
-                atlas, angle, tint, ..
-            } => {
-                let path = decoded.atlas.get(*atlas)?;
-                view.sprites
-                    .image(path, *angle, tint.to_be_bytes()[3])
-                    .map_err(|problem| problems.push(problem))
-                    .ok()
-            }
-            _ => None,
-        })
-        .collect();
-    for problem in problems {
-        view.diagnose_once(problem);
-    }
-    images
-}
-
 /// Splits depth-sorted shapes into consecutive runs that together cover every shape once: a run of
 /// quads sharing a depth, or a single other shape, each marked for a layer when it is long enough.
 fn runs(shapes: &[Shape]) -> Vec<(std::ops::Range<usize>, bool)> {
@@ -140,12 +115,13 @@ fn runs(shapes: &[Shape]) -> Vec<(std::ops::Range<usize>, bool)> {
 /// which keeps the painting port pixel-identical to GPUI's own example.
 const LAYERED_RUN: usize = 64;
 
-/// Whether GPUI draws this primitive as a single quad.
+/// Whether GPUI draws this primitive as a single quad: a turned rectangle is a path.
 fn quad_like(shape: &Shape) -> bool {
-    matches!(
-        shape,
-        Shape::Rect { .. } | Shape::Disc { .. } | Shape::Sprite { .. }
-    )
+    match shape {
+        Shape::Rect { angle, .. } => *angle == 0.,
+        Shape::Disc { .. } | Shape::Sprite { .. } => true,
+        _ => false,
+    }
 }
 
 /// Paints exactly one primitive with GPUI's low-level operations.
@@ -157,6 +133,20 @@ fn paint_shape(
     cx: &mut App,
 ) -> Result<(), String> {
     match shape {
+        Shape::Rect {
+            x,
+            y,
+            w,
+            h,
+            angle,
+            colour,
+            ..
+        } if *angle != 0. => {
+            let mut builder = PathBuilder::fill();
+            let corners = corners((*x, *y), (*w, *h), *angle);
+            builder.add_polygon(&corners.map(|(x, y)| transform.point(x, y)), true);
+            window.paint_path(built(builder, "rectangle")?, rgba(*colour));
+        }
         Shape::Rect {
             x, y, w, h, colour, ..
         } => window.paint_quad(fill(centre(*x, *y, *w, *h, transform), rgba(*colour))),
@@ -239,24 +229,21 @@ fn paint_shape(
     Ok(())
 }
 
+/// The corners of a box given by its centre and size and turned about it by `angle` radians,
+/// clockwise on screen from its own top left.
+fn corners((x, y): (f32, f32), (w, h): (f32, f32), angle: f32) -> [(f32, f32); 4] {
+    let (sin, cos) = angle.sin_cos();
+    [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(right, down)| {
+        let (dx, dy) = (right * w / 2., down * h / 2.);
+        (x + cos * dx - sin * dy, y + sin * dx + cos * dy)
+    })
+}
+
 /// Produces centre-based pixel bounds for rects, discs and sprite placeholders.
 fn centre(x: f32, y: f32, w: f32, h: f32, transform: Transform) -> Bounds<Pixels> {
     Bounds {
         origin: transform.point(x - w / 2., y - h / 2.),
         size: size(px(w * transform.scale), px(h * transform.scale)),
-    }
-}
-
-/// Makes untextured opaque-white sprites distinguishable by their atlas index.
-fn sprite_colour(atlas: usize, tint: u32) -> Rgba {
-    if tint != 0xffff_ffff {
-        return rgba(tint);
-    }
-    match atlas {
-        0 => rgb(0x87ceeb),
-        1 => rgb(0xffa500),
-        2 => rgb(0x55aa55),
-        _ => rgb(0x888888),
     }
 }
 
@@ -404,7 +391,7 @@ fn hsla(tint: Tint) -> Hsla {
 
 #[cfg(test)]
 mod tests {
-    use super::{hsla, runs, LAYERED_RUN};
+    use super::{corners, hsla, runs, LAYERED_RUN};
     use crate::scene::{Shape, Tint};
 
     #[test]
@@ -431,6 +418,35 @@ mod tests {
             colour: 0,
             depth,
         }
+    }
+
+    /// A quarter turn stands a flat bar upright about its centre, turning its top left to its top right.
+    #[test]
+    fn a_turned_rectangle_keeps_its_centre() {
+        let turned = corners((150., 100.), (80., 10.), std::f32::consts::FRAC_PI_2);
+        let expected = [(155., 60.), (155., 140.), (145., 140.), (145., 60.)];
+        for (got, wanted) in turned.into_iter().zip(expected) {
+            assert!(
+                (got.0 - wanted.0).abs() < 0.001 && (got.1 - wanted.1).abs() < 0.001,
+                "{got:?} is not {wanted:?}"
+            );
+        }
+    }
+
+    /// A turned rectangle is a path, so it never joins a layer of quads.
+    #[test]
+    fn only_an_unturned_rectangle_joins_a_run() {
+        let bar = |angle| Shape::Rect {
+            x: 0.,
+            y: 0.,
+            w: 1.,
+            h: 1.,
+            angle,
+            colour: 0,
+            depth: 0.,
+        };
+        let shapes = [disc(0.), bar(0.), bar(0.5), disc(0.)];
+        assert_eq!(runs(&shapes), [(0..2, false), (2..3, false), (3..4, false)]);
     }
 
     fn glyphs(depth: f32) -> Shape {

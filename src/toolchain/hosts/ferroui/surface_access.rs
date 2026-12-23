@@ -288,6 +288,7 @@ extern "C" fn key<const KIND: usize>(_data: *mut c_void, object: FerroHandle, ki
         return cabi::FERRO_OK;
     }
     let down = kind == cabi::FERRO_KEY_DOWN;
+    if down { surface_menu::passed() }
     if let Some(next) = surface_menu::beside(&drawn(), object, &name) {
         if down { cabi::focus(next) }
         return 1;

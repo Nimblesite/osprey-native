@@ -328,6 +328,23 @@ fn a_list_opened_from_the_keyboard_is_walked_by_the_arrows_and_gives_the_focus_b
         show(select("Cherry pie", false, None));
         assert_eq!(focus(), "Cherry pie", "Escape returns to the trigger");
 
+        // A list that narrows as a person types loses the item with the focus, and the field hears what is typed next.
+        let _ = strike(window, &host, ENTER);
+        show(select("Cherry pie", true, Some("Banana")));
+        let mut narrowed = select("Cherry pie", true, None);
+        narrowed.access.retain(|one| one.label != "Banana");
+        show(narrowed);
+        assert_eq!(focus(), "Cherry pie", "the opener takes the focus back from an item that went");
+        assert_eq!(typed(window, &host, "a"), [Touch::written(SCENE, "a")]);
+        show(select("Cherry pie", false, None));
+
+        // A list that opens after another key was pressed is not the pressed control's.
+        let _ = strike(window, &host, ENTER);
+        let _ = strike(window, &host, KEY_A);
+        show(select("Cherry pie", true, None));
+        assert_eq!(focus(), "Cherry pie", "typing opens a list without losing the field");
+        show(select("Cherry pie", false, None));
+
         let _ = click(window, &host, 120.0, 20.0);
         show(select("Cherry pie", true, Some("Banana")));
         assert_eq!(focus(), "Cherry pie", "a list the pointer opened leaves the focus alone");

@@ -14,7 +14,7 @@ type Drawn = (FerroHandle, Placed);
 /// What is open, as the keyboard sees it.
 #[derive(Default)]
 struct Menu {
-    /// A key has pressed a control and no menu has opened since.
+    /// The last key pressed a control and no menu has opened since.
     asked: bool,
     /// The control whose press opened the menu that has the focus.
     opener: Option<Placed>,
@@ -44,6 +44,11 @@ pub fn pressed(found: &Placed) {
     });
 }
 
+/// Another key or text came: a menu that opens now is not the pressed control's, so it leaves the focus alone.
+pub fn passed() {
+    MENU.with(|menu| menu.borrow_mut().asked = false);
+}
+
 /// The pointer took over: a menu it opens leaves the focus where the pointer put it.
 pub fn pointed() {
     MENU.with(|menu| {
@@ -53,8 +58,8 @@ pub fn pointed() {
     });
 }
 
-/// Moves the focus into a menu a key has just opened, or back to its opener once it has closed. `before` had the focus
-/// in the last frame.
+/// Moves the focus into a menu a key has just opened, or back to its opener once the item that had it is gone: the menu
+/// closed, or typing narrowed its list. `before` had the focus in the last frame.
 pub fn follow(drawn: &[Drawn], before: Option<&(i64, String)>) {
     let items: Vec<&Drawn> = drawn.iter().filter(|(_, found)| is_item(found)).collect();
     let now: HashSet<_> = items.iter().map(|(_, found)| id(found)).collect();
@@ -67,7 +72,9 @@ pub fn follow(drawn: &[Drawn], before: Option<&(i64, String)>) {
             menu.asked = false;
             return opened.iter().find(|(_, found)| found.access.selected).or(opened.first()).map(|(object, _)| *object);
         }
-        if left && now.is_empty() { menu.opener.take().and_then(|opener| again(drawn, &opener)) } else { None }
+        let opener = menu.opener.clone().filter(|_| left);
+        if now.is_empty() && left { menu.opener = None }
+        opener.and_then(|opener| again(drawn, &opener))
     });
     if let Some(object) = target { cabi::focus(object) }
 }

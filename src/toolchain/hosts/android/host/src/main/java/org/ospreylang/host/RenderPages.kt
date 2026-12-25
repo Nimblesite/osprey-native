@@ -1,6 +1,5 @@
 package org.ospreylang.host
 
-import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
 import android.view.Gravity
@@ -254,7 +253,6 @@ object RenderPages {
     }
 
     /** Secondary actions: the body drawn, the items on its context menu. */
-    @SuppressLint("ClickableViewAccessibility")
     private fun contextMenu(renderer: ToldRenderer, box: ViewGroup, tree: Tree, path: String,
                             theme: ThemeResolver, inherited: Inherited): Boolean {
         val body = renderer.node(tree["body"] ?: Tree.Null, "$path/body", theme, inherited)

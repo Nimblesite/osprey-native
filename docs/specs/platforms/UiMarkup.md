@@ -15,7 +15,7 @@ flowchart LR
     S[player.screen] <--> CST
     T[DTCG 2025.10 Tokens] --> CHK
     TD[Contract in typeDiagram] --> CHK
-    CST --> CHK[Static Checker & Proof Kernel]
+    CST --> CHK[Static Checker]
     CHK --> OSP[Osprey Native Code: Typed Module]
     CHK --> BIN[Versioned tdbin Screen Pack]
     OSP --> M["ui::Machines::settle (Typed Records)"]
@@ -110,7 +110,7 @@ The **Osprey UI Designer** (our own native visual designer product and code edit
   - `Markup → Visual Edit`: editing `.screen` by hand or with AI reparses the CST and updates the Osprey UI Designer canvas, property inspector and state-machine graph immediately.
 - **Provenance via `#id`.** Every node in `DesignTree` carries its CST `#id` provenance link. Visual gestures target `#id` directly; the designer never re-serializes raw `.screen` text from scratch.
 - **Attribute ownership (complement lens).** Visual design properties (layout, sizing, spacing, tokens, copy, states, `@design.*` metadata) are writable through `put`. Developer-owned constructs (`data`, `commands`, `on` handlers, `enabled`/`when` data conditions) are displayed in the inspector and preserved verbatim across every visual edit.
-- **Mandatory lens laws.** Verified by property tests and proof obligations ([UI-MARKUP-VERIFY]):
+- **Mandatory lens laws.** The lens must keep these laws. They are not proved and there is no property test: the lens test checks them for a fixed list of edits on one screen, and the checker runs one round trip on each document ([UI-MARKUP-VERIFY]):
   1. **GetPut:** `put (get s) s == s` (byte-identical).
   2. **PutGet:** `get (put v s) == v` (every accepted visual edit reads back identically).
   3. **Retentiveness:** for every `#id` not targeted by an edit, its CST subtree, surrounding comments, attribute order and developer-owned attributes remain byte-identical.
@@ -214,14 +214,14 @@ A file the OS asks the application to open (Finder, document association) arrive
 - **Signal Flow skins (`[UI-MACHINE-FLOW-SKINS]`):** Four canvas skins — Topology, Notation, Paper and Perception — generated into `.screen` markup from `src/osprey/packages/signal_flow/design/` by `scripts/packages/signal-flow-skins/build.py`. In Perception, nodes are draggable sprites over a tiled grid with `cable` connections following `<role>X`/`<role>Y` offsets, and skin switches preserve all inputs, states and undo history.
 - **Perception keyboard deck (`[UI-MACHINE-FLOW-SYNTH]`):** Two octaves (C3–B4) drawn under the graph when `keys == 1`, firing `strike` / `synth.strike` for Flow while [Perception](https://nimblesite.github.io/perception/) leaves the deck undrawn and routes live MIDI directly to track patches ([DAW-MIDI]).
 
-## Verification and proof kernel [UI-MARKUP-VERIFY]
+## Static checks [UI-MARKUP-VERIFY]
 
-Static guarantees are proved in staged order and enforced in CI:
+Nothing here is formally proved. The checker (`Checks::run`) runs the checks below on each `.screen` document it is given, and codegen refuses a document that fails one. The package's tests run every check on fixed passing and failing documents in CI. A proof that any of these holds for every document is open work ([plan](../../plans/ui-markup.md)).
 
-1. **Name & type soundness:** every data field, command, formatter, token and state reference resolves to its exact type.
-2. **Accessibility & layout invariants (Cassius/VizAssert-inspired):** every live control/area has a valid role and unique non-empty label; canvas hit areas meet ≥24×24 pt target size and have no unguarded overlap; responsive box containers never create circular `fill`-inside-`hug` sizing.
-3. **Statechart safety:** every state is reachable from `initial`; no guardless microstep cycle exists; settlement terminates within 32 rounds.
-4. **Retentive lens laws:** property tests and proof obligations verify GetPut, PutGet and Retentiveness across arbitrary edits, comments and unknown `@design.*` attributes.
+1. **Names and types:** every data field, command, formatter, token and state reference resolves to its exact type.
+2. **Accessibility and layout (Cassius/VizAssert-inspired):** every live control/area has a valid role and unique non-empty label; canvas hit areas meet ≥24×24 pt target size and have no unguarded overlap; responsive box containers never create circular `fill`-inside-`hug` sizing.
+3. **Statecharts:** every state is reachable from `initial`; no guardless microstep cycle exists. Settlement stops within 32 rounds because the settle loop counts its rounds, not because termination is proved.
+4. **One lens round trip:** on the document being checked, writing back no edits returns the source byte for byte, and setting then removing one scratch `@design.*` attribute on the first root reads back and leaves a source that prints as it parses. That is one round trip on one document: GetPut, PutGet and Retentiveness are not checked for arbitrary edits.
 
 ## Tooling and Osprey UI Designer [UI-MARKUP-TOOLING]
 

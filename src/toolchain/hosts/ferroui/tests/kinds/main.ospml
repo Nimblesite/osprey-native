@@ -146,6 +146,9 @@ test ("a frame writes its fill, line, corners, insets, size and shadow, and its 
     expect (told (plain(frameShadow = "floating", frameGrow = true)), ["BoxShadow=0 20 50 0 #227C3AED", flush (), "HorizontalAlignment=Stretch", "VerticalAlignment=Stretch"])
     expect (told (plain(frameFill = "absent", frameLine = "absent", frameHug = true)), [flush (), "HorizontalAlignment=Left"])
     forEachList ([{edge = "all", sides = "1"}, {edge = "left", sides = "1,0,0,0"}, {edge = "top", sides = "0,1,0,0"}, {edge = "right", sides = "0,0,1,0"}, {edge = "bottom", sides = "0,0,0,1"}], \pair => expect (told (plain(frameLine = "line", frameLineEdge = pair.edge)), ["BorderBrush=#E4E4E7", "BorderThickness=${pair.sides}", flush ()]))
+    faces = [{font = "serif", tried = "Georgia, Times New Roman, serif"}, {font = "sans", tried = "Inter, Segoe UI, Helvetica Neue, Arial, sans-serif"}, {font = "mono", tried = "Menlo, Consolas, monospace"}, {font = "Geist", tried = "Geist"}]
+    forEachList (faces, \face => expect (told (plain(frameFont = face.font)), [flush (), "TextElement.FontFamily=${face.tried}"]))
+    expect (told (plain(frameFont = "serif", frameItalic = true, frameLineHeight = 24.0, frameTracking = 0.5)), [flush (), "TextElement.FontFamily=Georgia, Times New Roman, serif", "TextElement.FontStyle=Italic", "TextBlock.LineHeight=24.0", "TextBlock.LetterSpacing=0.5"])
     inked = Nodes::within (worn, plain(frameInk = "line", frameGap = 24))
     nested = Nodes::within (inked, plain)
     looks = [worn, inked, nested]

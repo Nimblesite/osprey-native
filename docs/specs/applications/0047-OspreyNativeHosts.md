@@ -62,7 +62,7 @@ Each host declares its column in code:
 
 | Host | Column | Test |
 | --- | --- | --- |
-| FerroUI | shared bridge coverage with GPUI plus `nodes.ospml` in [`@osprey/ferroui-native`](https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/ferroui_native) | `ferroui-host-test` (headless pixel goldens + macOS menu bar) and `ferroui-capi-test` (GC/ARC, windowed) with `ferroui-capi-proofs` (Z3, Lean) |
+| FerroUI | shared bridge coverage with GPUI plus `nodes.ospml` in [`@osprey/ferroui-native`](https://github.com/Nimblesite/osprey-native/tree/main/src/osprey/packages/ferroui_native) | `ferroui-host-test` (headless pixel goldens + macOS menu bar) and `ferroui-capi-test` (GC/ARC, windowed) with `ferroui-capi-proofs` (Z3 on the emitted LLVM) |
 | GPUI | `DRAWN`, `REFUSED`, `ANSWERED`, `UNANSWERED` and `MOBILE_ONLY` in [`coverage.rs`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/gpui/src/coverage.rs), checked against the host's match arms | `cargo test coverage`, which also verifies that mobile-only capabilities are restricted to iOS and Android |
 | Webview | `RENDERERS` in [`render.ts`](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/vscode-extension/client/src/osprey-ui/render.ts), `ANSWERED_CAPABILITIES` in [`capabilities.ts`](https://github.com/Nimblesite/osprey/blob/main/src/toolchain/vscode-extension/client/src/osprey-ui/capabilities.ts) | the renderer and capability suites in `src/toolchain/vscode-extension/test/suite` |
 | WinUI | [`Coverage.cs`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs) | `CoverageTests`, with the tests reading the framework's sources so a kind added to `@osprey/native` fails them until this host declares it |
@@ -141,8 +141,32 @@ One host event is one typed call: a kind, the control it names, two texts, two n
 | 9 phase | the host reached the lifecycle phase in `words` |
 | 10 frame | a display frame, `x` seconds after the last |
 | 11 appearance | the appearance changed: `down` when dark |
+| 12 secondary | a secondary click on the scene `ordinal`: `x`, `y` in scene units |
+| 13 written | text typed over the scene `ordinal`, as the keyboard layout or an input method made it, in `words` |
+| 14 scrolled | the wheel or a trackpad scrolled over the scene `ordinal`: the pointer at `x`, `y` in scene units, the distance across in `words` and down in `detail`, `shift` ([UI-SCENE-SCROLL]) |
 
 The framework numbers each control that delivers a binding in drawing order and keeps the bindings in the surface. To resolve an event it looks the number up, checks the value kind and produces the typed message; an unknown number or a mismatched value kind is refused, the same store is drawn again and the reason arrives as a diagnostic ask. The host cannot construct an arbitrary action, and a control number is never an authorization token.
+
+### Scrolling over a scene [UI-SCENE-SCROLL]
+
+A scene takes the mouse wheel and trackpad scrolling only when the application asks, with `Ui::scrolling(scene)`. Its record then carries `scrolls: true`, and every scroll over it reaches `update` as `Scrolled(action, Scroll)`. A scene that never asked hears no scroll, so the page around it scrolls as before; a host that sends one anyway is refused with "This scene does not take scrolls; make it with `Ui::scrolling`".
+
+- **Place.** `x`, `y` are where the pointer is, in scene units, so the application can zoom about the pointer.
+- **Distance.** `words` is the distance across and `detail` the distance down, each a decimal number in scene units. Positive brings what lies right or below into view: turning the wheel toward the user is a positive distance down. Text that is no number is refused.
+- **Units.** A device that reports pixels (a trackpad) gives its exact distance. A wheel that counts lines moves 40 window points a notch. Either is divided by the scene's scale.
+- **Shift.** `shift` says whether Shift was held. The application decides what it means (a timeline scrolls across); the host swaps no axis.
+- **Handled.** A scrolling scene keeps the scroll: the page under it does not move.
+- **Keyboard (WCAG 2.1.1).** On a focused scrolling scene Page Down and Page Up send one scroll of a whole view, down or up, from the view's centre; with Shift the scroll goes across, right or left. Shift chose the axis, so `shift` is false. The application writes nothing for this: every scroll a wheel can make in whole views, a key can make. A scene that never asked hears no page key.
+- **Agents.** The scene's record says `scrolls: true`, so anything reading the tree knows the scene scrolls, `Drive::scroll` in `@osprey/uitest` sends the same event a wheel does, and a self-test's `scroll` step (`["scroll", "<element>", "<across>", "<down>"]`) scrolls over the element an agent names.
+
+| Host | Scrolls delivered |
+| --- | --- |
+| FerroUI (desktop and its browser build) | yes |
+| GPUI | yes |
+| Web (HTML renderer) | the session passes a scroll on; the shared webview client does not send one yet |
+| Android | yes, for a scene told in the component tree: a mouse wheel or a trackpad (`ACTION_SCROLL`), the page keys, and the platform's scroll actions, so TalkBack, Switch Access and Voice Access scroll it as the page keys do. A touch drag stays a pointer drag |
+| WinUI | yes, for a scene told in the component tree: a mouse wheel or a touchpad (`PointerWheelChanged`, 120 a notch) and the page keys. A canvas of plain view rows carries no `scrolls` flag, so it hears none |
+| SwiftUI | not yet: the scene hears nothing and the page scrolls |
 
 ### Component rows [NATIVE-SHM-NODES]
 
@@ -186,7 +210,7 @@ Events are delivered one typed call at a time, serialized on the host's UI threa
 
 ### Accessibility [NATIVE-SHM-ACCESSIBILITY]
 
-The schema carries a complete semantic tree contract — instance-scoped node ids, roles, names, states, relations, supported actions, bounds and text selections, with secure fields exposing no text — and `native.td` marks it a logical contract whose host adapters are not implemented. What ships today: a canvas's `Accessible` elements cross as scene rows (code 22, with a minimum and maximum point row), the GPUI host lays them onto AccessKit and the WinUI host onto UI Automation, and `@osprey/uitest` reads the same tree without a host. The full contract — coherent semantic and render revisions, retained callbacks, stable focus, virtualized lists and reliable announcements — plus web acceptance against WCAG 2.2 A/AA and per-host assistive-technology journeys remain delivery work in [shm-accessibility](../../plans/shm-accessibility.md).
+The schema carries a complete semantic tree contract — instance-scoped node ids, roles, names, states, relations, supported actions, bounds and text selections, with secure fields exposing no text — and `native.td` marks it a logical contract whose host adapters are not implemented. What ships today: a canvas's `Accessible` elements cross as scene rows (code 22, with a minimum and maximum point row), the GPUI host lays them onto AccessKit, the WinUI host onto UI Automation and the Android host onto virtual accessibility nodes under the scene's view (a button, popup or menu item is pressed at its centre, a slider steps a twentieth of its range; an announce-only element is not carried yet, [#146](https://github.com/Nimblesite/osprey-native/issues/146)), and `@osprey/uitest` reads the same tree without a host. The full contract — coherent semantic and render revisions, retained callbacks, stable focus, virtualized lists and reliable announcements — plus web acceptance against WCAG 2.2 A/AA and per-host assistive-technology journeys remain delivery work in [shm-accessibility](../../plans/shm-accessibility.md).
 
 ### Verification [NATIVE-SHM-VERIFY] [NATIVE-LINTS]
 

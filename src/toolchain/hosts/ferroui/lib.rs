@@ -56,6 +56,7 @@ mod surface_menu;
 pub mod surface_draw;
 pub mod surface_path;
 pub mod surface_scene;
+mod surface_scroll;
 mod surface_sprite;
 #[cfg(test)]
 #[path = "../gpui/src/symbol_names.rs"]
@@ -67,6 +68,7 @@ pub mod tree;
 pub mod view;
 pub(crate) mod view_controls;
 pub(crate) mod view_layout;
+pub(crate) mod view_type;
 
 #[cfg(feature = "desktop")]
 pub mod desktop;

@@ -519,4 +519,12 @@ test ("a resident fixture is driven by labels, pointers, completions, lifecycle 
     expectCleanSurface ()
     reading (["menu 12.5 34.0"], lettersIn, true)
     post (\d => Drive::written (d, "Ada"))
+    expectCleanSurface ()
+    // [UI-SCENE-SCROLL] The driver scrolls as a host does: this canvas never asked for the wheel, so it is refused by name, and the next event is still answered.
+    forEachList ([{ across = 30.5, down = 0.0 - 4.0, shift = true }, { across = 0.0, down = 120.0, shift = false }]) (\turn =>
+        post (\d => Drive::scroll (d, 12.5, 34.0, turn.across, turn.down, turn.shift))
+        expect (driven.drivenSurface.surfaceProblem, "This scene does not take scrolls; make it with `Ui::scrolling`"))
+    post (\d => Drive::scroll (d, exp 1000.0, 34.0, 1.0, 1.0, false))
+    expect (driven.drivenSurface.surfaceProblem, "A scene was sent a number that is not finite")
+    post (\d => Drive::secondary (d, 12.5, 34.0))
     expectCleanSurface ())))

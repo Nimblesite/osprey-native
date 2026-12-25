@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites ui-doctests goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-headless gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -106,15 +106,13 @@ ferroui-raw-test:
 	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
 	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"
 
-# Compiles every Lean file in the folder $(1), then audits each with src/osprey/packages/uitest/tests/proofs/Axioms.lean: every theorem may
-# rest only on Lean's own axioms, so an `axiom`, a `sorry` or a `native_decide` fails. $(2) names the Lean sources of
-# shipped code, which the theorems must be about. The folder's `lean-toolchain` picks the Lean for all of it.
-define CHECK_PROOFS
+# Compiles the Lean source of shipped code $(2), then every proof in the folder $(1), into target/proofs. The folder's
+# `lean-toolchain` picks the Lean. design-proofs then audits them all [PROOF-GUARD].
+define COMPILE_PROOFS
 	mkdir -p target/proofs
-	@set -eu; root=$(CURDIR); cd $(1); modules=; shipped=; \
-	  for source in $(2); do module=$$(basename "$$source" .lean); lean --root="$$root/$$(dirname "$$source")" -DwarningAsError=true -o "$$root/target/proofs/$$module.olean" "$$root/$$source"; shipped="$$shipped $$module"; done; \
-	  for proof in *.lean; do LEAN_PATH="$$root/target/proofs" lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; modules="$$modules $${proof%.lean}"; done; \
-	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/src/osprey/packages/uitest/tests/proofs/Axioms.lean" $$modules --shipped $$shipped
+	@set -eu; root=$(CURDIR); cd $(1); module=$$(basename "$(2)" .lean); \
+	  lean --root="$$root/$$(dirname "$(2)")" -DwarningAsError=true -o "$$root/target/proofs/$$module.olean" "$$root/$(2)"; \
+	  for proof in *.lean; do LEAN_PATH="$$root/target/proofs" lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; done
 endef
 
 # The environment every program over FerroUI's C library is compiled and run in.
@@ -122,10 +120,9 @@ FERROUI_CAPI_ENV = set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetc
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib";
 
-## ferroui-capi-proofs: Check the C ABI host's Lean proofs, then prove its compiled dispatch arithmetic with Z3 and hold
-##                      every extern to ferroui.h. Needs lean and z3. No Mac needed: CI proves it on Linux.
+## ferroui-capi-proofs: Prove the C ABI host's tag arithmetic with Z3 on the LLVM the compiler emits for it, under gc and arc,
+##                      and hold every extern to ferroui.h. Needs z3. No Mac needed: CI proves it on Linux.
 ferroui-capi-proofs:
-	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
 	@$(FERROUI_CAPI_ENV) python3 src/toolchain/hosts/ferroui/tests/prove_tags.py
 
 # The C ABI host's suites that open no window, each under each memory backend: independent, so they run side by side.
@@ -141,10 +138,12 @@ $(FERROUI_CAPI_RUNS): _ferroui-capi-%:
 
 ferroui-capi-headless: $(FERROUI_CAPI_RUNS)
 
-## ferroui-capi-test: Exercise real headless frames under gc and arc, side by side, then real desktop frames in turn.
+## ferroui-capi-test: Exercise real headless frames under gc and arc, side by side, every documented example of the
+##                    host written in Osprey (ferroui_native), then real desktop frames in turn.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
 	$(MAKE) -j3 -f scripts/make/osprey-native.mk ferroui-capi-headless
+	@$(FERROUI_CAPI_ENV) "$$OSPREY_BIN" src/osprey/packages/ferroui_native --doctests
 	@$(FERROUI_CAPI_ENV) for memory in gc arc; do \
 	    python3 src/toolchain/hosts/ferroui/tests/window/run.py --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
@@ -307,7 +306,7 @@ goldens-suite: goldens-launcher
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(OSPREY_TEST) src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
 
-## ui-suites: The UI-machine suites [UI-MACHINE-TEST], each package's doctests and the proof workbench, moved from ospreylang
+## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
 ##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
 ##            its committed proof exports byte-checked against the pinned corpus and its package [[assets]] against its files.
@@ -315,9 +314,6 @@ ui-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	for package in uitest signal_flow graphics vscode markup; do \
 	  $(OSPREY_TEST) src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
-	done
-	for package in uitest signal_flow graphics vscode markup; do \
-	  $(BIN) src/osprey/packages/$$package --doctests || exit 1; \
 	done
 	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
 	$(OSPREY_TEST) src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
@@ -330,6 +326,12 @@ ui-suites:
 	python3 scripts/workbench-package.py --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
+
+## ui-doctests: The documentation examples of the packages ui-suites tests [DOC-DOCTEST-HARNESS], its own parallel job in CI [CI-PHASES].
+ui-doctests:
+	for package in uitest signal_flow graphics vscode markup workbench; do \
+	  $(BIN) src/osprey/packages/$$package --doctests || exit 1; \
+	done
 
 ## design-suites: @osprey/design, @osprey/shadcn, Material M3, generic Conformance across all 25 shadcn components,
 ##                C ABI request/JSON suites, design doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
@@ -409,12 +411,14 @@ shadcn-oracle: goldens-launcher
 	  SHADCN_ROOT="$(CURDIR)/src/osprey/packages/shadcn" SHADCN_ICON_HTML="$(CURDIR)/target/shadcn-oracle/icons.html" \
 	  "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/icons
 
-## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath and gallery Tiling ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
+## design-proofs: Lean 4 proofs about the Lean sources the compiler builds into the code ([MATH-CODE]): @osprey/design ColourMath,
+##                gallery Tiling and microgrid GridMath. scripts/proof-guard.sh refuses a theorem about anything else [PROOF-GUARD].
 design-proofs:
-	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
-	$(call CHECK_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
-	$(call CHECK_PROOFS,src/osprey/packages/shadcn/ui/proofs)
-	$(call CHECK_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
+	$(call COMPILE_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
+	$(call COMPILE_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
+	$(call COMPILE_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
+	cd src/osprey/packages/design/proofs && bash "$(CURDIR)/.split/scripts/proof-guard/audit.test.sh"
+	cd src/osprey/packages/design/proofs && LEAN_PATH="$(CURDIR)/target/proofs" bash "$(CURDIR)/.split/scripts/proof-guard.sh" --audit design-proofs
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.
@@ -469,7 +473,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
+native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites ui-doctests shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

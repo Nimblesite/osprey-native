@@ -8,6 +8,7 @@ use crate::theme::{Color, Look};
 use crate::tree::{self, Tree};
 use crate::view::{self, bound, child, emit_muted, emit_symbol, refused, window_menus, Cx, HAIRLINE};
 use crate::view_controls::open_selector;
+use crate::view_type::{self, positive};
 
 pub(crate) fn stack(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     stacked(cx, tree::list(node, "children"), tree::string(node, "axis") == "horizontal")
@@ -234,6 +235,7 @@ pub(crate) fn framed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_frame_host(style, scrolls)?;
     cx.look.ink = outer.token(tree::string(style, "ink")).or(outer.ink);
     cx.look.spaced = positive(style, "gap").or(outer.spaced);
+    cx.look.controls = outer.controls.within(style);
     let drawn = child(cx, node, "body");
     cx.look = outer;
     drawn?;
@@ -247,7 +249,7 @@ fn open_frame_host(style: &Tree, scrolls: bool) -> Result<(), String> {
         cabi::frame_str("HorizontalScrollBarVisibility", "Disabled")?;
         cabi::frame_str("VerticalScrollBarVisibility", "Auto")?;
     }
-    emit_face(style)
+    view_type::emit_face(style)
 }
 
 fn viewport_inset(style: &Tree) -> Option<f64> {
@@ -255,11 +257,6 @@ fn viewport_inset(style: &Tree) -> Option<f64> {
         .filter(|inset| *inset >= 0)
         .and_then(|inset| u32::try_from(inset).ok())
         .map(f64::from)
-}
-
-/// A whole member of a style in points, when it is above zero.
-fn positive(style: &Tree, name: &str) -> Option<f64> {
-    Some(tree::whole(style, name)).filter(|given| *given > 0).map(|given| given as f64)
 }
 
 /// A frame's fill, corners, outline and shadow ([UI-COMPONENTS-FRAMED]): the line is one point wide, on
@@ -337,30 +334,6 @@ fn emit_viewport_height(cx: &Cx<'_>, style: &Tree, inset: f64, scrolls: bool) ->
     let across = if tree::flag(style, "hug") && !tree::flag(style, "grow") { "Left" } else { "Stretch" };
     cabi::frame_str("HorizontalAlignment", across)?;
     cabi::frame_str("VerticalAlignment", "Stretch")
-}
-
-/// The body's place in its frame and the face its words inherit.
-fn emit_face(style: &Tree) -> Result<(), String> {
-    let across = match tree::string(style, "cross") {
-        "start" => "Left",
-        "center" => "Center",
-        "end" => "Right",
-        _ => "Stretch",
-    };
-    let down = match tree::string(style, "align") {
-        "center" => "Center",
-        "end" => "Bottom",
-        _ => "Stretch",
-    };
-    cabi::frame_str("HorizontalContentAlignment", across)?;
-    cabi::frame_str("VerticalContentAlignment", down)?;
-    if let Some(size) = positive(style, "textSize") {
-        cabi::frame_f64("FontSize", size)?;
-    }
-    if tree::flag(style, "italic") {
-        cabi::frame_str("FontStyle", "Italic")?;
-    }
-    Ok(())
 }
 
 pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
@@ -483,6 +456,7 @@ pub(crate) fn rows(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         let key = tree::string(row, "key");
         cabi::frame_open("ListBoxItem", 0)?;
         cabi::frame_key_str(&format!("row:{key}"))?;
+        cx.look.controls.emit_row()?;
         cabi::frame_open("StackPanel", 0)?;
         cabi::frame_str("Orientation", "Horizontal")?;
         cabi::frame_f64("Spacing", cx.look.gap())?;

@@ -113,8 +113,8 @@ Run `make _shadcn-gallery-content` again to check each compiled page against its
 - **[SHADCN-GALLERY-WORKS]** Each preview does what upstream's does by pointer, keyboard and touch, and meets WCAG 2.2 AA.
   Where upstream's own look fails WCAG, ours is fixed and the difference is listed here.
   The English and Arabic payment table checkboxes name their own email address so assistive technology can distinguish rows.
-- **[SHADCN-GALLERY-PROVED]** What can be proved is proved, about the code that ships and not a copy of it: colour and contrast
-  maths, and, as Osprey's proof route reaches them, popup placement and open, closed and focus states. `make design-proofs`
+- **[SHADCN-GALLERY-PROVED]** `ShippedProofs.lean` and `TilingProofs.lean` are about the code that ships, not a copy of it: colour,
+  contrast and page-tile maths, and, as Osprey's proof route reaches them, popup placement and open, closed and focus states. `make design-proofs`
   refuses a shipped function in `ColourMath.lean` that no theorem is about, and prints any that Lean cannot look inside.
 - **[SHADCN-GALLERY-CREDIT]** The app and the website name shadcn and its MIT licence.
 
@@ -187,7 +187,7 @@ Done:
   - [x] Move Attachment photo cards and remove actions into the package. The fixtures supply typed photo data.
   - [x] Use the shared modal root, trigger, heading, and footer for Dialog, Alert Dialog, Sheet, and Drawer. The package selects slots and state by modal kind.
 - [x] 66 component journeys press, open, choose and close them (`journeys`)
-- [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are the proved ones in `src/Tiling.lean`
+- [x] A page scrolls as a stack of 1,000-point canvases, and only those near the screen are drawn. The sums are `src/Tiling.lean`, the shipped source, with a fact proved about each of its 8 functions in `TilingProofs.lean`; full coverage of the page with no gap or overlap is tested, not proved
 - [x] The website serves the app at `/shadcn/components/`, with an address for each page, the index grids, and Back and Forward
 - [x] View Code, Copy, the family tabs, previous and next
 - [x] View Code highlights the running example's Osprey source. The light and dark source disclosure goldens cover both states.

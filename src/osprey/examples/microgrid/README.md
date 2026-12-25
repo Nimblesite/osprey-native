@@ -1,6 +1,6 @@
 # Helios Microgrid Dispatch
 
-A serious Osprey Native sample application whose **entire UI layout, interactive controls, statechart and visual style system are soft-coded in external `.screen` markup and W3C DTCG 2025.10 `.tokens.json` files** — compiled, formally verified across 4 proof tiers, serialized through canonical `tdbin` screen packs, and swappable live without touching a single line of application logic.
+A serious Osprey Native sample application whose **entire UI layout, interactive controls, statechart and visual style system are soft-coded in external `.screen` markup and W3C DTCG 2025.10 `.tokens.json` files** — compiled, run through `@osprey/markup`'s static checks (checks, not proofs), serialized through canonical `tdbin` screen packs, and swappable live without touching a single line of application logic.
 
 ## What you can swap live
 
@@ -18,7 +18,7 @@ A serious Osprey Native sample application whose **entire UI layout, interactive
 
 ## Formal verification
 
-- [`src/GridMath.lean`](src/GridMath.lean) compiles directly into `microgrid::GridMath` (`[MATH-CODE]`), and [`proofs/GridProofs.lean`](proofs/GridProofs.lean) proves all 8 shipped functions over exact IEEE-754 doubles (frequency droop bounds, battery SOC bounds, renewable share, non-negative spinning reserve and carbon intensity) with zero `sorry`, zero `axiom` and zero `native_decide`.
+- [`src/GridMath.lean`](src/GridMath.lean) compiles directly into `microgrid::GridMath` (`[MATH-CODE]`), and [`proofs/GridProofs.lean`](proofs/GridProofs.lean) proves one range fact about each of its 8 shipped functions over exact IEEE-754 doubles (frequency, battery state of charge and renewable share stay in range; spinning reserve and carbon intensity are never negative), and nothing else about the grid model, with zero `sorry`, zero `axiom` and zero `native_decide`.
 - [`microgrid.td`](microgrid.td) declares every data model in typeDiagram, generating [`src/model.ospml`](src/model.ospml).
 
 ## Run it

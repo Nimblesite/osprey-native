@@ -18,7 +18,7 @@ pub(crate) fn text_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         cabi::frame_str("FontWeight", "SemiBold")?;
     }
     if role == "mono" {
-        cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?;
+        cabi::frame_str("FontFamily", crate::view_type::MONO)?;
     }
     cabi::frame_close()
 }
@@ -34,7 +34,7 @@ pub(crate) fn rich_text(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         }
         match tree::string(run, "emphasis") {
             "strong" => cabi::frame_str("FontWeight", "SemiBold")?,
-            "code" => cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?,
+            "code" => cabi::frame_str("FontFamily", crate::view_type::MONO)?,
             _ => {}
         }
         cabi::frame_close()?;
@@ -207,13 +207,36 @@ pub(crate) fn button_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_bool("IsEnabled", tree::flag(node, "enabled"))?;
     cabi::frame_on("Click", tag, "")?;
     apply_button_role(cx, tree::string(node, "role"))?;
+    button_face(cx, sym, label)?;
+    cabi::frame_close()
+}
+
+/// What the open button shows, as the frames around style it ([UI-COMPONENTS-FRAMED]): its label, its symbol alone
+/// with the label as its accessible name, or both in a row.
+fn button_face(cx: &mut Cx<'_>, sym: &str, label: &str) -> Result<(), String> {
+    let styled = cx.look.controls;
+    let lone = styled.icon_only && !sym.is_empty();
+    styled.emit_height()?;
+    styled.emit_padding(lone)?;
     if sym.is_empty() {
-        cabi::frame_str("Content", label)?;
+        return cabi::frame_str("Content", label);
+    }
+    if lone {
+        cabi::frame_str("AutomationProperties.Name", label)?;
+        return emit_symbol(cx, sym);
+    }
+    button_row(cx, sym, label, styled.trailing)
+}
+
+/// A button's symbol and label in a row: the symbol first, or last where its frame asks for trailing symbols.
+fn button_row(cx: &mut Cx<'_>, sym: &str, label: &str, trailing: bool) -> Result<(), String> {
+    open_row(6.0)?;
+    if trailing {
+        emit_plain_text(cx, "", label, true)?;
+        emit_symbol(cx, sym)?;
     } else {
-        open_row(6.0)?;
         emit_symbol(cx, sym)?;
         emit_plain_text(cx, "", label, true)?;
-        cabi::frame_close()?;
     }
     cabi::frame_close()
 }
@@ -223,9 +246,11 @@ fn apply_button_role(cx: &Cx<'_>, role: &str) -> Result<(), String> {
         "prominent" => view::emit_colour(cx, "Background", "accent"),
         "destructive" => view::emit_colour(cx, "Foreground", "danger"),
         _ => {
-            if let (Some(fill), Some(ink)) = (cx.look.colour("button"), cx.look.colour("buttonText"))
-            {
-                cabi::frame_str("Background", &fill.to_hex())?;
+            let quiet = cx.look.controls.emit_quiet()?;
+            if let (Some(fill), Some(ink)) = (cx.look.colour("button"), cx.look.colour("buttonText")) {
+                if !quiet {
+                    cabi::frame_str("Background", &fill.to_hex())?;
+                }
                 cabi::frame_str("Foreground", &ink.to_hex())?;
             }
             Ok(())
@@ -233,13 +258,21 @@ fn apply_button_role(cx: &Cx<'_>, role: &str) -> Result<(), String> {
     }
 }
 
-fn open_labelled_box(cx: &Cx<'_>, label: &str) -> Result<(), String> {
+/// Opens a text box under its label, as the frames around style it ([UI-COMPONENTS-FRAMED]). A quiet one shows no label,
+/// fill or outline: its label stays its accessible name.
+fn open_field_box(cx: &Cx<'_>, label: &str) -> Result<(), String> {
+    let styled = cx.look.controls;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", 4.0)?;
-    if !label.is_empty() {
+    if !label.is_empty() && !styled.quiet {
         emit_plain_text(cx, "text", label, false)?;
     }
-    cabi::frame_open("TextBox", 0)
+    cabi::frame_open("TextBox", 0)?;
+    if styled.emit_quiet()? {
+        cabi::frame_str("BorderThickness", "0")?;
+        cabi::frame_str("AutomationProperties.Name", label)?;
+    }
+    styled.emit_height()
 }
 
 pub(crate) fn open_selector(
@@ -264,7 +297,7 @@ pub(crate) fn field(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let value = tree::string(node, "value");
     let edit = tree::string(node, "commit") == "edit";
     let multiline = tree::flag(node, "multiline");
-    open_labelled_box(cx, tree::string(node, "label"))?;
+    open_field_box(cx, tree::string(node, "label"))?;
     cabi::frame_str("Text", value)?;
     cabi::frame_str("PlaceholderText", tree::string(node, "prompt"))?;
     cabi::frame_bool("AcceptsReturn", multiline)?;
@@ -328,6 +361,7 @@ pub(crate) fn picker(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     }
     open_selector(cx, "ComboBox", event, keys, tree::string(node, "selected").to_owned())?;
     cabi::frame_f64("MinWidth", 120.0)?;
+    cx.look.controls.emit_height()?;
     view::emit_colour(cx, "Foreground", "text")?;
     for choice in choices {
         cabi::frame_open("ComboBoxItem", 0)?;
@@ -368,12 +402,12 @@ pub(crate) fn editor(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let inline = tree::flag(node, "inline");
     let edit_tag = cx.issue(Action::Text { event: edit, current: value.to_owned() });
     let _place_tag = cx.issue(Action::Caret { event: place, current: cursor });
-    open_labelled_box(cx, tree::string(node, "label"))?;
+    open_field_box(cx, tree::string(node, "label"))?;
     cabi::frame_str("Text", value)?;
     cabi::frame_i64("CaretIndex", cursor)?;
     cabi::frame_bool("AcceptsReturn", !inline)?;
     cabi::frame_bool("AcceptsTab", !inline)?;
-    cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?;
+    cabi::frame_str("FontFamily", crate::view_type::MONO)?;
     if !inline {
         cabi::frame_f64("MinHeight", 120.0)?;
     }

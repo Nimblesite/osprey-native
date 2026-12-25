@@ -1,9 +1,10 @@
 //! Focus, filtered keys and pointer events in scene units ([GPUI-HOST-SCENE]).
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{paint, Decoded};
-use crate::events::Touch;
+use super::{paint, Decoded, Transform};
+use crate::events::{Touch, WHEEL_LINE};
 use crate::host::HostView;
 use crate::render::Binding;
 use crate::view;
@@ -14,7 +15,7 @@ pub(super) fn interactive<'b>(
     window: &mut Window,
     cx: &mut Context<'b, HostView>,
     row: usize,
-    ordinal: i64,
+    (ordinal, scrolls): (i64, bool),
     decoded: Decoded,
 ) -> AnyElement {
     let handle = cx.entity();
@@ -42,8 +43,11 @@ pub(super) fn interactive<'b>(
         .overflow_hidden()
         .track_focus(&focus)
         .on_key_down({
-            let handle = handle.clone();
-            move |event, window, cx| send_key(&handle, &binding, &event.keystroke.key, true, window, cx)
+            let (handle, scene_key) = (handle.clone(), key.clone());
+            move |event, window, cx| match page(&event.keystroke.key).filter(|_| scrolls) {
+                Some(down) => paged(&handle, &binding, &scene_key, (down, event.keystroke.modifiers.shift), window, cx),
+                None => send_key(&handle, &binding, &event.keystroke.key, true, window, cx),
+            }
         })
         .on_key_up({
             let handle = handle.clone();
@@ -65,7 +69,10 @@ pub(super) fn interactive<'b>(
             MouseButton::Left,
             mouse_up(handle.clone(), binding, key.clone()),
         )
-        .on_mouse_move(mouse_move(handle.clone(), binding, key.clone()));
+        .on_mouse_move(mouse_move(handle.clone(), binding, key.clone()))
+        .when(scrolls, |surface| {
+            surface.on_scroll(wheel(handle.clone(), binding, key.clone()))
+        });
     surface
         .child(paint::canvas(row, handle, binding_for_paint, decoded))
         .children(access)
@@ -177,6 +184,61 @@ fn mouse_move(
             cx,
         );
     }
+}
+
+/// Whether `key` pages a scrolling scene down (true) or up (false): none for every other key.
+pub(super) fn page(key: &str) -> Option<bool> {
+    match key {
+        "pagedown" => Some(true),
+        "pageup" => Some(false),
+        _ => None,
+    }
+}
+
+/// Scrolls the focused scene one whole view from the keyboard, across with Shift ([UI-SCENE-SCROLL], WCAG 2.1.1).
+fn paged(
+    handle: &Entity<HostView>,
+    binding: &Binding,
+    key: &str,
+    (down, across): (bool, bool),
+    window: &mut Window,
+    cx: &mut App,
+) {
+    handle.update(cx, |view, cx| {
+        if let Some(transform) = view.scene_transforms.get(key).copied() {
+            let viewed = (f64::from(transform.viewed.0), f64::from(transform.viewed.1));
+            view.send(Touch::paged(binding.ordinal, viewed, down, across), window, cx);
+        }
+    });
+}
+
+/// Sends a scrolling scene the wheel and keeps it from the page under the scene ([UI-SCENE-SCROLL]).
+fn wheel(
+    handle: Entity<HostView>,
+    binding: Binding,
+    key: String,
+) -> impl Fn(&ScrollEvent, &mut Window, &mut App) {
+    move |event, window, cx| {
+        cx.stop_propagation();
+        handle.update(cx, |view, cx| {
+            if let Some(transform) = view.scene_transforms.get(&key).copied() {
+                let touch = scrolled(binding.ordinal, transform, event);
+                view.send(touch, window, cx);
+            }
+        });
+    }
+}
+
+/// One scroll as the application hears it: the pointer and the distance in scene units, positive
+/// toward what lies right and below. GPUI counts up and left as positive, and a wheel in lines.
+pub(super) fn scrolled(ordinal: i64, transform: Transform, event: &ScrollEvent) -> Touch {
+    let (left, up) = match event.delta {
+        ScrollDelta::Pixels(by) => (f64::from(f32::from(by.x)), f64::from(f32::from(by.y))),
+        ScrollDelta::Lines(by) => (f64::from(by.x) * WHEEL_LINE, f64::from(by.y) * WHEEL_LINE),
+    };
+    let scale = f64::from(transform.scale);
+    let by = (-left / scale, -up / scale);
+    Touch::scrolled(ordinal, transform.scene(event.position), by, event.modifiers.shift)
 }
 
 /// Converts and dispatches a pointer, with whether Shift is held, through the scene's existing binding.

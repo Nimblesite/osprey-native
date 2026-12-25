@@ -206,7 +206,7 @@ fn scene_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     };
     let shown = cx.host.shown();
     match shown.scenes.get(&row) {
-        Some(scene) => crate::surface::emit_scene(cx.host, ordinal, scene),
+        Some(scene) => crate::surface::emit_scene(cx.host, ordinal, scene, node.get("scrolls").and_then(Tree::as_bool) == Some(true)),
         None => refused(cx, format!("the scene at row {row} streamed no scene")),
     }
 }
@@ -260,6 +260,9 @@ pub(crate) fn emit_symbol_tinted(cx: &mut Cx<'_>, name: &str, tone: Option<Color
             cabi::frame_open("TextBlock", 0)?;
             cabi::frame_str("Text", glyph)?;
             cabi::frame_str("VerticalAlignment", "Center")?;
+            if cx.look.controls.symbol > 0.0 {
+                cabi::frame_f64("FontSize", cx.look.controls.symbol)?;
+            }
             if let Some(ink) = tone {
                 cabi::frame_str("Foreground", &ink.to_hex())?;
             }

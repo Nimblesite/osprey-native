@@ -13,6 +13,8 @@ import ui::Pick
 import ui::Surfaces
 import ui::Tell
 import ui::Tellings
+import ui::Hosting
+import ui::Views
 import fixtures::SceneEvents
 
 // One scene row as its numbers and text, so a table can hold exactly what a host reads.
@@ -129,8 +131,11 @@ sceneSaid (binding, input) = match Surfaces::scene (SceneEvents::held (binding),
         still = Messages::ignoring (message, "tap")
         Messages::dispatch (message, still(onText = \(_, _) => "text", onToggle = \(_, _) => "flag", onSize = \(_, _) => "size", onCompleted = \(_, _) => "done", onPhase = \_ => "phase", onStroke = \(_, _) => "stroke", onLasso = \(_, _) => "lasso", onFrame = \_ => "frame", onControl = \(_, theInput) => Inputs::route (theInput, \(name, down) => "key ${name} ${down}", \(x, y, down, shift) => "pointer ${x} ${y} ${down} ${shift}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))
 
+// What a control that owns no scene answers to a scene's input.
+wrongKind () = "A non-scene control was sent a value of the wrong kind"
+
 // `binding`, which owns no scene, refuses `value` as the wrong kind.
-notScene (binding, value) = expect (sceneSaid (binding, value), "A non-scene control was sent a value of the wrong kind")
+notScene (binding, value) = expect (sceneSaid (binding, value), wrongKind ())
 
 sceneViewInput (width, height) = ui::Viewed(viewWidth = width, viewHeight = height)
 
@@ -171,6 +176,71 @@ sceneCaseASceneBindingDeliversKeysAndPointer () =
     // A surface that drew no scene at that control number refuses too.
     bare = Surfaces::idle 0
     expect (problemOr (Surfaces::scene (bare, 0, SceneEvents::key ("a", true)), "delivered"), "Unknown control 0")
+
+// What a scroll means to the control bound at 0, spelt as its place, distance and Shift, or the refusal.
+scrollSaid : (ui::Binding<probe::Act>, float, float, string, string, bool) -> string
+scrollSaid (binding, x, y, across, down, shift) = match Surfaces::scrolled (SceneEvents::held (binding), 0, x, y, across, down, shift)
+    Error problem => problem
+    Success message =>
+        still = Messages::ignoring (message, "ignored")
+        Messages::dispatch (message, still(onControl = \(_, _) => "input", onScroll = \(_, s) => "at ${s.scrollX} ${s.scrollY} by ${s.scrollAcross} ${s.scrollDown} ${s.scrollShift}"))
+
+// [UI-SCENE-SCROLL]: a scroll reaches only a scene that asked for it, with its place and both distances.
+(** a scrolling scene delivers the pointer's place and both distances, and every other control refuses. *)
+sceneCaseAScrollingSceneDeliversItsScrolls () =
+    lane = scrollOf probe::Typed
+    forEachList ([
+    { x = 12.5, y = 3.0, across = "30.5", down = "-4", shift = false, want = "at 12.5 3.0 by 30.5 -4.0 false" },
+    { x = 0.0, y = 0.0, across = "0", down = "120", shift = true, want = "at 0.0 0.0 by 0.0 120.0 true" },
+    { x = 0.0 - 2.0, y = 900.0, across = "-0.25", down = "1e2", shift = false, want = "at -2.0 900.0 by -0.25 100.0 false" },
+    { x = 1.0, y = 1.0, across = "", down = "1", shift = false, want = "A scroll's distance `` is not a number" },
+    { x = 1.0, y = 1.0, across = "1", down = "far", shift = false, want = "A scroll's distance `far` is not a number" },
+    { x = 1.0, y = 1.0, across = "1,5", down = "1", shift = false, want = "A scroll's distance `1,5` is not a number" },
+    { x = 1.0, y = 1.0, across = "inf", down = "1", shift = false, want = "A scroll's distance `inf` is not a number" },
+    { x = 1.0, y = 1.0, across = "1", down = "NaN", shift = false, want = "A scroll's distance `NaN` is not a number" },
+    { x = 1.0, y = 1.0, across = "1", down = "1e999", shift = false, want = "A scroll's distance `1e999` is not a number" },
+    { x = exp 1000.0, y = 1.0, across = "1", down = "1", shift = false, want = "A scene was sent a number that is not finite" },
+    { x = 1.0, y = 0.0 - exp 1000.0, across = "1", down = "1", shift = false, want = "A scene was sent a number that is not finite" },
+    ], \row => expect (scrollSaid (lane, row.x, row.y, row.across, row.down, row.shift), row.want))
+    // A scene that never asked keeps its keys and pointer and refuses the wheel by name.
+    expect (scrollSaid (sceneOf probe::Typed, 1.0, 2.0, "3", "4", false), "This scene does not take scrolls; make it with `Ui::scrolling`")
+    expect (sceneSaid (lane, SceneEvents::key ("ArrowLeft", true)), "key ArrowLeft true")
+    expect (sceneSaid (lane, SceneEvents::pointer (1.0, 2.0, true, true)), "pointer 1.0 2.0 true true")
+    forEachList ([tapOf probe::Load, textOf probe::Load, flagOf probe::Load, choiceOf probe::Load, sizeOf probe::Load, placeOf probe::Load, strokeOf probe::Load, lassoOf probe::Load], \binding => expect (scrollSaid (binding, 1.0, 2.0, "3", "4", false), wrongKind ()))
+    expect (problemOr (Surfaces::scrolled (Surfaces::idle 0, 0, 1.0, 2.0, "3", "4", false), "delivered"), "Unknown control 0")
+    scrollJourney ()
+
+// A lane that scrolls beside a scene that does not; the store is every scroll and input heard.
+scrollHeard : (ui::Context, List<string>, ui::Message<string>) -> ui::Step<List<string>>
+scrollHeard (_context, heard, message) =
+    still = Messages::ignoring (message, Runtime::step heard)
+    Messages::dispatch (message, still(onControl = \(act, _) => Runtime::step (listAppend heard "input ${act}"), onScroll = \(act, s) => Runtime::step (listAppend heard "scroll ${act} ${s.scrollX} ${s.scrollY} ${s.scrollAcross} ${s.scrollDown} ${s.scrollShift}")))
+
+scrollRegions (_, _, frames, _) = [Keyed::region (frames, Surfaces::rootKey, [], \() => Ui::column [Ui::scrolling (Ui::scene (40.0, 20.0, [], [], "lane")), Ui::scene (40.0, 20.0, [], [], "still"), Ui::button ("Go", "play", "go")])]
+
+scrollProgram () = ui::Program(programInit = \_ => Runtime::step [], programUpdate = scrollHeard, programRender = scrollRegions, programTheme = \_ => ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+
+// From the host event to `update`: the wheel over the lane arrives, and over anything else changes nothing and says why.
+scrollJourney () =
+    program = scrollProgram ()
+    wheel = \(held, ordinal, x, y, across, down, shift) => Views::quiet (\() => Hosting::touched (held, program, 2, Hosting::scrolled, ordinal, across, down, x, y, false, shift))
+    opened = Views::quiet (\() => Hosting::opened (Surfaces::idle [], program, 1, 0, "macos", "", false))
+    expect ("${opened.surfaceBound}", "[ScrollInput { action: \"lane\" }, SceneInput { action: \"still\" }, Tap { action: \"go\" }]")
+    once = wheel (opened, 0, 4.0, 5.0, "12.5", "-3", true)
+    expect ("${once.surfaceSession.sessionStore} [${once.surfaceProblem}] ${Hosting::answer once}", "[\"scroll lane 4.0 5.0 12.5 -3.0 true\"] [] 0")
+    twice = wheel (once, 0, 4.0, 5.0, "0", "40", false)
+    expect ("${twice.surfaceSession.sessionStore}", "[\"scroll lane 4.0 5.0 12.5 -3.0 true\", \"scroll lane 4.0 5.0 0.0 40.0 false\"]")
+    forEachList ([
+    { ordinal = 1, across = "1", why = "This scene does not take scrolls; make it with `Ui::scrolling`" },
+    { ordinal = 2, across = "1", why = wrongKind () },
+    { ordinal = 3, across = "1", why = "Unknown control 3" },
+    { ordinal = 0, across = "wide", why = "A scroll's distance `wide` is not a number" },
+    ], \row =>
+        refused = wheel (twice, row.ordinal, 1.0, 1.0, row.across, "1", false)
+        expect ("${length refused.surfaceSession.sessionStore} [${refused.surfaceProblem}] ${Hosting::answer refused}", "2 [${row.why}] 1"))
+    // The lane still takes its keys as any scene does.
+    keyed = Views::quiet (\() => Hosting::touched (twice, program, 3, Hosting::key, 0, "Space", "", 0.0, 0.0, true, false))
+    expect (listGet keyed.surfaceSession.sessionStore 2 ?: "", "input lane")
 
 // The elapsed seconds a delivered `Frame` message carried, with sentinels for other messages.
 elapsedOf : ui::Message<probe::Act> -> float

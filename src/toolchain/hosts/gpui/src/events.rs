@@ -28,7 +28,11 @@ pub mod kind {
     pub const APPEARANCE: i64 = 11;
     pub const SECONDARY: i64 = 12;
     pub const WRITTEN: i64 = 13;
+    pub const SCROLLED: i64 = 14;
 }
+
+/// One notch of a wheel that counts lines, in window points ([UI-SCENE-SCROLL]).
+pub const WHEEL_LINE: f64 = 40.0;
 
 impl Touch {
     fn of(kind: i64) -> Self {
@@ -86,6 +90,27 @@ impl Touch {
     /// `text` typed over the scene numbered `ordinal`, as the keyboard layout or an input method made it.
     pub fn written(ordinal: i64, text: &str) -> Self {
         Self::with_words(kind::WRITTEN, ordinal, text)
+    }
+
+    /// The wheel or a trackpad scrolled over the scene numbered `ordinal` with the pointer at (`x`, `y`): `across` and
+    /// `down` are the distance in scene units, positive toward what lies right and below ([UI-SCENE-SCROLL]).
+    pub fn scrolled(ordinal: i64, (x, y): (f64, f64), (across, down): (f64, f64), shift: bool) -> Self {
+        Self {
+            // Adding zero writes a negative zero as `0`.
+            words: (across + 0.0).to_string(),
+            detail: (down + 0.0).to_string(),
+            shift,
+            ..Self::with_point(kind::SCROLLED, ordinal, x, y)
+        }
+    }
+
+    /// Page Down (`down`) or Page Up over the focused scrolling scene numbered `ordinal`, `viewed` scene units wide
+    /// and tall: one scroll of a whole view from its centre, across instead when Shift is held ([UI-SCENE-SCROLL],
+    /// WCAG 2.1.1). Shift chose the axis, so the scroll itself carries none.
+    pub fn paged(ordinal: i64, (wide, tall): (f64, f64), down: bool, across: bool) -> Self {
+        let toward = if down { 1.0 } else { -1.0 };
+        let by = if across { (toward * wide, 0.0) } else { (0.0, toward * tall) };
+        Self::scrolled(ordinal, (wide / 2.0, tall / 2.0), by, false)
     }
 
     /// The scene numbered `ordinal` measured in scene units.

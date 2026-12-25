@@ -134,6 +134,20 @@ sealed class Session
         return true;
     }
 
+    /// <summary>Clicks the scene element a screen reader announces as <paramref name="label"/> and types <paramref name="text"/> over the scene [NATIVE-SHM-EVENT]; false when no scene on screen announces it.</summary>
+    public bool Write(string label, string text) => OnShow() is { } scene && scene.Write(label, text);
+
+    /// <summary>Scrolls over the scene element a screen reader announces as <paramref name="label"/> by a distance in scene units, as a wheel does [UI-SCENE-SCROLL].</summary>
+    public bool Scroll(string label, double across, double down)
+    {
+        if (OnShow() is not { } scene)
+        {
+            return false;
+        }
+        scene.Scroll(label, across, down);
+        return true;
+    }
+
     // The scene the frame on show gave its canvas, from whichever view is drawing.
     SceneView? OnShow() => told.Visibility == Visibility.Visible ? renderer.FirstScene() : rows.FirstScene();
 

@@ -27,7 +27,7 @@ module Lsp
     0
     ```
     *)
-    export diagnostics (source, tokenSet, tdSource) = (Proofs::certify (source, tokenSet, tdSource)).certDiags
+    export diagnostics (source, tokenSet, tdSource) = (Checks::run (source, tokenSet, tdSource)).reportDiags
 
     tokenCompletions (tokenSet, prefix) =
         items = mapList (tokenSet.tokenEntries, \t => CompletionItem(compLabel = "@${t.dtcgPath}", compKind = "token:${t.dtcgType}", compDetail = t.dtcgValue))

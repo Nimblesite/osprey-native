@@ -105,24 +105,26 @@ pub fn node<'b>(
         return crate::render::broken(view, "scene node without its scene row".to_owned());
     };
     let row = usize::try_from(row).unwrap_or(usize::MAX);
+    let scrolls = node.get("scrolls").and_then(Tree::as_bool) == Some(true);
     match view.shown.scenes.get(&row).cloned() {
-        Some(scene) => draw(view, window, cx, row, ordinal, scene),
+        Some(scene) => draw(view, window, cx, row, (ordinal, scrolls), scene),
         None => crate::render::broken(view, format!("scene at row {row} streamed no scene")),
     }
 }
 
-/// Draws the canvas at view row `row` with its scene, delivering input to control `ordinal`.
+/// Draws the canvas at view row `row` with its scene, delivering input to control `ordinal`, the
+/// wheel too when the scene `scrolls` ([UI-SCENE-SCROLL]).
 pub fn draw<'b>(
     view: &mut HostView,
     window: &mut Window,
     cx: &mut Context<'b, HostView>,
     row: usize,
-    ordinal: i64,
+    (ordinal, scrolls): (i64, bool),
     scene: Scene,
 ) -> AnyElement {
     let decoded = decoded(scene);
     diagnostics(view, &decoded);
-    input::interactive(view, window, cx, row, ordinal, decoded)
+    input::interactive(view, window, cx, row, (ordinal, scrolls), decoded)
 }
 
 /// A checked scene stably depth-sorted for the painter.

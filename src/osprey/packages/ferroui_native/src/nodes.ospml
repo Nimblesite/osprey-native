@@ -25,11 +25,15 @@ type Issued A =
     issuedReading : Reading
 
 (** What a view is drawn in at one place of its tree: the nearest theme, the ink of words without a tone of their own
-(empty for FerroUI's own) and the gap between the children of a stack, in points. *)
+(empty for FerroUI's own), the gap between the children of a stack, in points, and what the frames around it ask of
+its controls: their least height (0 for FerroUI's own), their side padding (-1 for FerroUI's own) and whether they are quiet. *)
 type Look =
     lookTheme : ui::Theme
     lookInk : string
     lookGap : int
+    lookHeight : int
+    lookPadding : int
+    lookQuiet : bool
 
 (** A FerroUI property and the text it is set from. *)
 type Setting =
@@ -88,7 +92,7 @@ module Nodes
     #111111 10
     ```
     *)
-    export look theme = Look(lookTheme = theme, lookInk = colour (theme, "text", ""), lookGap = theme.spacing[1] ?: 8)
+    export look theme = Look(lookTheme = theme, lookInk = colour (theme, "text", ""), lookGap = theme.spacing[1] ?: 8, lookHeight = 0, lookPadding = 0 - 1, lookQuiet = false)
 
     (** The look inside a frame of `style`: its ink and its gap where it names them, else the ones around it.
     # Examples
@@ -101,7 +105,50 @@ module Nodes
     24 8
     ```
     *)
-    export within (outer, style) = outer(lookInk = colour (outer.lookTheme, style.frameInk, outer.lookInk), lookGap = Pick::either (style.frameGap > 0, style.frameGap, outer.lookGap))
+    export within (outer, style) =
+        inner = styled (outer, style)
+        inner(lookInk = colour (outer.lookTheme, style.frameInk, outer.lookInk), lookGap = Pick::either (style.frameGap > 0, style.frameGap, outer.lookGap))
+
+    // The look whose controls a frame of `style` restyles: a height or padding it names replaces the one around it, and quiet stays quiet.
+    styled (outer, style) = outer(lookHeight = Pick::either (style.frameControlHeight > 0, style.frameControlHeight, outer.lookHeight), lookPadding = Pick::either (style.frameControlPadding >= 0, style.frameControlPadding, outer.lookPadding), lookQuiet = outer.lookQuiet || style.frameQuietControls)
+
+    // What the frames around a field or picker set on it in the look `worn`: the least height they name ([UI-COMPONENTS-FRAMED]).
+    tall worn = sized ("MinHeight", worn.lookHeight)
+
+    (** What the frames around a button of `role` set on it in the look `worn` ([UI-COMPONENTS-FRAMED]): its least height, its padding on the leading and trailing sides, and for a plain button among quiet controls no fill and no outline.
+    # Examples
+    ```osprey
+    worn = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    bare = ui::Frames::plain
+    inner = Nodes::within (Nodes::within (worn, bare(frameControlHeight = 28, frameControlPadding = 0, frameQuietControls = true)), bare(frameControlHeight = 40))
+    told = \sets => join (mapList (sets, \set => "${set.settingName} ${set.settingText}"), "; ")
+    print "${told (Nodes::pressed (inner, ui::Plain))} | ${told (Nodes::pressed (inner, ui::Prominent))} | ${length (Nodes::pressed (worn, ui::Plain))}"
+    ```
+    ```output
+    MinHeight 40; Padding 0,5,0,6; Background Transparent; BorderBrush Transparent | MinHeight 40; Padding 0,5,0,6 | 0
+    ```
+    A frame's button, field and picker are written with them, each still issuing its event:
+    ```osprey
+    demo () =
+        _ = ferroui::ferro_init ()
+        _ = Ferro::begin ()
+        held = ui::Ui::column [ui::Ui::button ("Go", "", "go"), ui::Ui::field ("Name", "Ada", "Your name", "name"), ui::Ui::picker ("Size", [ui::Ui::choice ("s", "Small"), ui::Ui::choice ("l", "Large")], "l", "size")]
+        bare = ui::Frames::plain
+        framed = ui::Ui::framed (bare(frameControlHeight = 28, frameControlPadding = 4, frameQuietControls = true), held)
+        after = Nodes::node (Writing(writingIssued = [], writingRegions = [], writingLook = Nodes::look (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0))), framed)
+        length after.writingIssued
+    counted attempt = match attempt
+        Success count => toString count
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (counted (try (demo ())))
+    ```
+    ```output
+    3
+    ```
+    *)
+    export pressed (worn, role) = foldList ([
+    Pick::either (worn.lookPadding >= 0, [setting ("Padding", "${worn.lookPadding},5,${worn.lookPadding},6")], []),
+    Pick::either (worn.lookQuiet && role == ui::Plain, [setting ("Background", "Transparent"), setting ("BorderBrush", "Transparent")], [])], tall worn, listConcat)
 
     (** The ink of `tone`: the theme's, else this host's own; words of the primary tone wear the ink around them.
     # Examples
@@ -150,6 +197,31 @@ module Nodes
         true => [setting ("HorizontalAlignment", "Stretch"), setting ("VerticalAlignment", "Stretch")]
         false => Pick::either (style.frameHug, [setting ("HorizontalAlignment", "Left")], [])
 
+    // The faces FerroUI tries for a frame's font: a generic family's usual faces, or the bundled typeface by its name.
+    family font = match font
+        "serif" => "Georgia, Times New Roman, serif"
+        "sans" => "Inter, Segoe UI, Helvetica Neue, Arial, sans-serif"
+        "mono" => "Menlo, Consolas, monospace"
+        face => face
+
+    faces font = toned ("TextElement.FontFamily", family font)
+
+    (** The type a frame of `style` gives the words it holds ([UI-COMPONENTS-FRAMED]): its typeface, italic, line height
+    and tracking, which FerroUI's words inherit from the frame's `Border`.
+    # Examples
+    ```osprey
+    bare = ui::Frames::plain
+    print "${mapList (Nodes::faced (bare(frameFont = "mono", frameItalic = true, frameLineHeight = 24.0, frameTracking = 0.0 - 0.5)), \set => "${set.settingName} ${set.settingText}")} ${length (Nodes::faced bare)}"
+    ```
+    ```output
+    ["TextElement.FontFamily Menlo, Consolas, monospace", "TextElement.FontStyle Italic", "TextBlock.LineHeight 24.0", "TextBlock.LetterSpacing -0.5"] 0
+    ```
+    *)
+    export faced style = foldList ([
+    Pick::either (style.frameItalic, [setting ("TextElement.FontStyle", "Italic")], []),
+    Pick::either (style.frameLineHeight > 0.0, [setting ("TextBlock.LineHeight", "${style.frameLineHeight}")], []),
+    Pick::either (style.frameTracking != 0.0, [setting ("TextBlock.LetterSpacing", "${style.frameTracking}")], [])], faces style.frameFont, listConcat)
+
     (** What a frame of `style` sets on FerroUI's `Border` in the look `worn` ([UI-COMPONENTS-FRAMED]).
     # Examples
     ```osprey
@@ -168,7 +240,8 @@ module Nodes
     [setting ("Padding", "${style.frameLeft},${style.frameTop},${style.frameRight},${style.frameBottom}")],
     sized ("Width", style.frameWidth),
     sized ("Height", style.frameHeight),
-    placed style], toned ("Background", colour (worn.lookTheme, style.frameFill, "")), listConcat)
+    placed style,
+    faced style], toned ("Background", colour (worn.lookTheme, style.frameFill, "")), listConcat)
 
     applied settings = foldList (settings, 0, \(_, set) => Ferro::text (set.settingName, set.settingText))
 
@@ -228,7 +301,7 @@ module Nodes
         Error _ => said (writing, "[no region ${key}]", ui::Body, ui::Danger)
         Success region => node (writing, region.snapshotValue)
 
-    button (writing, label, enabled, action) = control (writing, "Button", \() => labelled (label, enabled), \w => issue (w, ui::Tap(action = action), Read, "Click", ""))
+    button (writing, label, role, enabled, action) = control (writing, "Button", \() => labelled (label, enabled) + applied (pressed (writing.writingLook, role)), \w => issue (w, ui::Tap(action = action), Read, "Click", ""))
 
     labelled (label, enabled) =
         _ = Ferro::text ("Content", label)
@@ -239,7 +312,7 @@ module Nodes
 
     flagging (writing, label, on, bind) = control (writing, "CheckBox", \() => labelled (label, true) + Ferro::text ("IsChecked", boolText on), \w => issue (w, ui::FlagInput(action = bind), Read, "IsCheckedChanged", "IsChecked"))
 
-    field (writing, value, prompt, bind) = control (writing, "TextBox", \() => typed (value, prompt), \w => issue (w, ui::TextInput(action = bind), Read, "TextChanged", "Text"))
+    field (writing, value, prompt, bind) = control (writing, "TextBox", \() => typed (value, prompt) + applied (tall writing.writingLook), \w => issue (w, ui::TextInput(action = bind), Read, "TextChanged", "Text"))
 
     typed (value, prompt) =
         _ = Ferro::text ("Text", value)
@@ -249,7 +322,7 @@ module Nodes
 
     picked (choices, selected) = Lists::position (choices, \choice => choice.choiceKey == selected)
 
-    picker (writing, choices, selected, bind) = control (writing, "ComboBox", \() => Ferro::number ("SelectedIndex", toFloat (picked (choices, selected))), \w => options (issue (w, ui::ChoiceInput(action = bind), Indexed(keys = mapList (choices, keyOf)), "SelectionChanged", "SelectedIndex"), choices))
+    picker (writing, choices, selected, bind) = control (writing, "ComboBox", \() => Ferro::number ("SelectedIndex", toFloat (picked (choices, selected))) + applied (tall writing.writingLook), \w => options (issue (w, ui::ChoiceInput(action = bind), Indexed(keys = mapList (choices, keyOf)), "SelectionChanged", "SelectedIndex"), choices))
 
     options (writing, choices) = foldList (choices, writing, \(w, choice) => leaf (w, "ComboBoxItem", \() => Ferro::text ("Content", choice.choiceLabel)))
 
@@ -323,7 +396,7 @@ module Nodes
         ui::Meter label amount total tone => said (writing, "${label} ${amount}/${total}", ui::Body, tone)
         ui::Swatch name _ _ => bodyText (writing, name)
         ui::Rows rows _ bind => listed (writing, rows, bind)
-        ui::Button label _ _ enabled action => button (writing, label, enabled, action)
+        ui::Button label _ role enabled action => button (writing, label, role, enabled, action)
         ui::Field label value prompt _ _ _ bind => field (captionText (writing, label), value, prompt, bind)
         ui::Toggle label on bind => flagging (writing, label, on, bind)
         ui::Picker label choices selected bind => picker (captionText (writing, label), choices, selected, bind)
@@ -335,7 +408,8 @@ module Nodes
         ui::Image _ _ _ _ => unsupported (writing, "image")
         ui::Video _ _ _ _ _ => unsupported (writing, "video")
         ui::Board _ _ _ _ _ _ _ _ _ => unsupported (writing, "board")
-        ui::Scene _ _ _ _ _ _ _ => unsupported (writing, "scene")
+        // Names no field: the launcher compiles this file with whichever @osprey/native release a project locks.
+        ui::Scene => unsupported (writing, "scene")
 
     (** Writes the root region of `regions` into the one window titled `title` in `theme`, commits it, and answers what it issued
     after `earlier`: tags already issued for events still waiting keep the controls they name; `[]` starts the tags again.

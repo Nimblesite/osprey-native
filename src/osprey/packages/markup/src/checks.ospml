@@ -1,0 +1,83 @@
+// Implements [UI-MARKUP-VERIFY]: runs every static checker on one `.screen` document, then one lens
+// round trip on that same document. These are checks of the document handed in. Nothing here is a formal proof.
+namespace markup
+
+(** What the static checks found on one `.screen` document ([UI-MARKUP-VERIFY]). Each flag says one group of checks reported no error on this document. *)
+type CheckReport =
+    reportRefsPassed : bool
+    reportA11yLayoutPassed : bool
+    reportStatechartsPassed : bool
+    reportLensRoundTripPassed : bool
+    reportAllPassed : bool
+    reportDiags : List<Diag>
+
+(** Runs the static checkers and one lens round trip on a `.screen` document ([UI-MARKUP-VERIFY]). *)
+module Checks
+    scratchAttr () = "@design.roundTripCheck"
+
+    (** Whether what the lens `written` back is `src` itself: an edit of nothing changes nothing ([UI-MARKUP-VERIFY]).
+    # Examples
+    ```osprey
+    print "${Checks::restores (Success(value = "a"), "a")} ${Checks::restores (Success(value = "b"), "a")} ${Checks::restores (Error(message = "no"), "a")}"
+    ```
+    ```output
+    true false false
+    ```
+    *)
+    export restores : (Result<string, string>, string) -> bool
+    restores (written, src) = match written
+        Success out => out == src
+        Error _ => false
+
+    // Writing no edits back gives `src` again, for this document.
+    noEditRestores src = restores (Lens::put ([], src), src)
+
+    // One edit on this document: set a scratch attribute on the first root, read it back, remove it again,
+    // and the result still prints as it parses. One round trip, not a law for every edit.
+    attrEditRoundTrips src = match Lens::get src
+        Error _ => false
+        Success tree => match listGet tree.dRoots 0
+            Error _ => true
+            Success root =>
+                tag = scratchAttr ()
+                edit = SetAttr(editId = root.dNodeId, editAttr = tag, editValue = "1")
+                match Lens::put ([edit], src)
+                    Error _ => false
+                    Success edited => match Lens::get edited
+                        Error _ => false
+                        Success tree2 =>
+                            readBack = match Lens::findNode (tree2, root.dNodeId)
+                                Error _ => false
+                                Success n => ListOps::any (n.dNodeAttrs, \a => a.dAttrName == tag && a.dAttrValue == "1")
+                            removed = match Lens::put ([RemoveAttr(editId = root.dNodeId, editAttr = tag)], edited)
+                                Success restored => Cst::printGreen (Parser::parse restored).parsedGreen == restored
+                                Error _ => false
+                            readBack && removed
+
+    (** Run every static check on `source` against `tokenSet` and optional `tdSource`, then one lens round trip on `source` ([UI-MARKUP-VERIFY]).
+    The report says what these checks found on this one document; it proves nothing about other documents or other edits.
+    # Examples
+    ```osprey
+    ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"12px\"}}}", [])
+    src = "screen Ok { data { title: text } commands { go } states s { initial a\n a -> b on go } stack #r (gap: @space.m) { button #b (label: \"Go\") { on press -> go } } }"
+    report = Checks::run (src, ts, "")
+    print "${report.reportAllPassed}"
+    ```
+    ```output
+    true
+    ```
+    *)
+    export run (source, tokenSet, tdSource) =
+        parsed = Parser::parse source
+        tokenErrs = Tokens::checkScreen (tokenSet, parsed.parsedGreen)
+        contractErrs = listConcat (Contract::check (parsed.parsedGreen, tdSource)) (ConditionCheck::check parsed.parsedGreen)
+        layoutErrs = Verify::check parsed.parsedGreen
+        stateErrs = States::verify parsed.parsedGreen
+        allDiags = listConcat (listConcat parsed.parsedDiags (listConcat tokenErrs contractErrs)) (listConcat layoutErrs stateErrs)
+        refs = length parsed.parsedDiags == 0 && length contractErrs == 0 && length tokenErrs == 0
+        a11yLayout = length layoutErrs == 0
+        statecharts = length stateErrs == 0
+        noEdit = noEditRestores source
+        attrEdit = attrEditRoundTrips source
+        roundTrip = noEdit && attrEdit
+        CheckReport(reportRefsPassed = refs, reportA11yLayoutPassed = a11yLayout, reportStatechartsPassed = statecharts, reportLensRoundTripPassed = roundTrip, reportAllPassed = refs && a11yLayout && statecharts && roundTrip, reportDiags = allDiags)

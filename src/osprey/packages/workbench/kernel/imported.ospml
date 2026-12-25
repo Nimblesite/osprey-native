@@ -215,7 +215,10 @@ module CachedImports
     # Examples
     ```osprey
     shown () = CachedImports::run (\() => CachedImports::catalogue "")
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
     Error(the export declares no theorems)
@@ -233,7 +236,10 @@ module CachedImports
     # Examples
     ```osprey
     shown () = CachedImports::run (\() => CachedImports::check ("", "id_imp"))
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
     Error(the export declares no theorems)
@@ -253,7 +259,10 @@ module CachedImports
     # Examples
     ```osprey
     shown () = CachedImports::run (\() => CachedImports::catalogue "")
-    print "${shown ()}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try ("${shown ()}")))
     ```
     ```output
     Error(the export declares no theorems)
@@ -264,8 +273,13 @@ module CachedImports
     (** `work ()` under a handler that keeps each source's checked outcome for later asks in the same run, calling `noted` once per source it checks.
     # Examples
     ```osprey
-    work = \() => CachedImports::catalogue ""
-    print "${CachedImports::memoized (\_source => 0, work)}"
+    shown () =
+        work = \() => CachedImports::catalogue ""
+        "${CachedImports::memoized (\_source => 0, work)}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     Error(the export declares no theorems)

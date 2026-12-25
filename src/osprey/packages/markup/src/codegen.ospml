@@ -1,15 +1,15 @@
 // Implements [UI-MARKUP-CODEGEN] and [UI-MARKUP-WIRE]: emits typed, lint-clean Osprey modules
 // (`<Screen>Data`, `<Screen>Command`, `<Screen>::machine`) aligned 1:1 with `@osprey/native`
-// and canonical versioned `tdbin` `ScreenPack` binaries from verified `.screen` CSTs.
+// and canonical versioned `tdbin` `ScreenPack` binaries from `.screen` CSTs that passed the static checks.
 namespace markup
 
-(** Output of compiling a `.screen` file: generated Osprey module, canonical `tdbin` pack bytes and proof certificate. *)
+(** Output of compiling a `.screen` file: generated Osprey module, canonical `tdbin` pack bytes and the static check report. *)
 type CompileOutput =
     outScreenName : string
     outOspreySource : string
     outPack : ScreenPack
     outPackBytes : List<int>
-    outCert : ProofCertificate
+    outChecks : CheckReport
 
 (** Typed Osprey code generator and `ScreenPack` lowering pass ([UI-MARKUP-CODEGEN], [UI-MARKUP-WIRE]). *)
 module Codegen
@@ -246,7 +246,7 @@ module Codegen
         machine = foldList (layers, { conds = lowered.conds, layers = [] }, lowerLayer)
         ScreenPack(header = hdr, knobs = mapList (contract.scData, lowerKnob), commands = mapList (contract.scCommands, lowerCommand), conditions = machine.conds, layers = machine.layers, templates = tpls, rootTemplateIndex = rootIdx, skins = skins)
 
-    (** Verify `source` across all 4 proof tiers and compile it into a typed Osprey module plus a canonical `tdbin` screen pack ([UI-MARKUP-CODEGEN], [UI-MARKUP-WIRE]).
+    (** Run every static check on `source` (`Checks::run`) and, when none reports an error, compile it into a typed Osprey module plus a canonical `tdbin` screen pack ([UI-MARKUP-CODEGEN], [UI-MARKUP-WIRE]).
     # Examples
     ```osprey
     ts = Tokens::load ("{\"space\":{\"$type\":\"dimension\",\"m\":{\"$value\":\"12px\"}}}", [])
@@ -259,9 +259,9 @@ module Codegen
     ```
     *)
     export compile (source, tokenSet, tdSource) =
-        cert = Proofs::certify (source, tokenSet, tdSource)
-        match cert.certAllProved
-            false => Error(message = "refusing codegen: ${length cert.certDiags} verification error(s)")
+        report = Checks::run (source, tokenSet, tdSource)
+        match report.reportAllPassed
+            false => Error(message = "refusing codegen: ${length report.reportDiags} static check error(s)")
             true =>
                 green = (Parser::parse source).parsedGreen
                 contract = Contract::extract green
@@ -278,4 +278,4 @@ module Codegen
                     ""
                 ] "\n"
                 pack = lowerPack (green, contract, layers, tokenSet)
-                Success(value = CompileOutput(outScreenName = contract.scName, outOspreySource = ospreySrc, outPack = pack, outPackBytes = PackEncode::encode pack, outCert = cert))
+                Success(value = CompileOutput(outScreenName = contract.scName, outOspreySource = ospreySrc, outPack = pack, outPackBytes = PackEncode::encode pack, outChecks = report))

@@ -55,6 +55,8 @@ pub struct Look {
     pub ink: Option<Color>,
     /// The gap of the nearest frame that names one, in points.
     pub spaced: Option<f64>,
+    /// How the frames around draw the controls they hold.
+    pub controls: crate::view_type::Controls,
 }
 
 impl Look {

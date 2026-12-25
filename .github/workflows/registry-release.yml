@@ -9,6 +9,9 @@ name: Registry release
 # Release a dependency first: graphics, native, then uitest, signal_flow, vscode and workbench.
 # @osprey/graphics is the exception: its grant names release.yml, which releases it (gh workflow run release.yml --ref main).
 #   gh workflow run registry-release.yml -f package=native
+# A release claims to be compatible with the package's current epoch, and the registry refuses the claim when public
+# types, constructors or values broke. `-f breaking=true` opens the next epoch instead; then name that epoch in the
+# osprey.toml of each package that depends on it and release those.
 on:
   workflow_dispatch:
     inputs:
@@ -17,6 +20,11 @@ on:
         required: true
         type: choice
         options: [design, native, shadcn, signal_flow, uitest, vscode, workbench]
+      breaking:
+        description: Start a new compatibility epoch, because the package's public API broke
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -42,3 +50,4 @@ jobs:
         with:
           osprey-pkg-version: v0.12.8
           project: ${{ inputs.package == 'workbench' && 'src/osprey/packages/workbench' || format('src/osprey/packages/{0}', inputs.package) }}
+          breaking: ${{ inputs.breaking }}

@@ -190,7 +190,7 @@ module Canvases
         machine = MachineDocs::load doc ?: MachineDocs::faulty "unloaded"
         shown = match (Templates::skin machine).skinBoard
             Boarded w h zoom atlas stamps _ => match (Canvases::artboard (machine, zoom, w, h, atlas, stamps))
-                Scene width height _ _ primitives _ access => "${width}x${height} ${length primitives} ${mapList (access, \a => a.accessLabel)}"
+                Scene width height _ _ primitives _ access _ => "${width}x${height} ${length primitives} ${mapList (access, \a => a.accessLabel)}"
                 _ => "not a scene"
             _ => "no canvas"
         "${shown}"

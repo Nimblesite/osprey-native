@@ -79,7 +79,7 @@ checkLegible (styleKey, theme, fg, bg, floor) =
 
 test ("swapping all three .screen markup layouts reshapes the UI while preserving live grid state", \() => ui::Runtime::checked (\() =>
     started ()
-    expect ((holding ()).markup.certified, true)
+    expect ((holding ()).markup.checksPassed, true)
     expect ((holding ()).markup.packBytes > 500, true)
     expect ((holding ()).markup.templateCount >= 20, true)
     expect (shown appTitle, true)
@@ -97,7 +97,7 @@ test ("swapping all three .screen markup layouts reshapes the UI while preservin
     // Swap to Compact Dispatch (.screen): sidebar and schematic disappear, compact strip appears, state intact:
     choose ("Layout", "compact_bar")
     expect ((holding ()).markup.layoutKey, "compact_bar")
-    expect ((holding ()).markup.certified, true)
+    expect ((holding ()).markup.checksPassed, true)
     expect (shown "Helios Compact Dispatch", true)
     expect (shown "24-Hour Telemetry Strip", true)
     expect (shown "Substation Bus & Power Flow", false)
@@ -135,7 +135,7 @@ test ("all four W3C DTCG 2025.10 style sheets swap cleanly and pass independent 
     forEachList styles (\st =>
         choose ("Style", st.key)
         expect ((holding ()).markup.styleKey, st.key)
-        expect ((holding ()).markup.certified, true)
+        expect ((holding ()).markup.checksPassed, true)
         th = App::theme (holding ())
         check "${st.key} accent" st.accent (tokenHex (th, "accent"))
         check "${st.key} feedback ms" (toString st.snap) (toString th.feedback)
@@ -336,11 +336,11 @@ test ("grid physics, scenarios, alarms, scene picking, playback and CLI file ove
     expect (tokenHex (App::theme (holding ()), "accent"), "#38BDF8")
     // Offline fallback when disk directory does not exist still compiles and runs cleanly:
     startedWith ["--dir", "/nonexistent/microgrid/dir"]
-    expect ((holding ()).markup.certified, true)
+    expect ((holding ()).markup.checksPassed, true)
     expect (shown appTitle, true)
-    // Broken external file on initial load falls back cleanly with certified = false:
+    // Broken external file on initial load falls back cleanly with checksPassed = false:
     badInit = MarkupEngine::loadInitial (dir, "${dir}/README.md", "", (holding ()).grid)
-    expect (badInit.certified, false)
+    expect (badInit.checksPassed, false)
     // Lens errors (syntax error + developer-owned attr) & hitAsset out-of-bounds guards:
     brokenLens = MarkupEngine::applyLens ((holding ()).markup(screenSource = "screen { broken"), "gap", "@space.s", (holding ()).grid)
     expect (brokenLens.lastError != "", true)

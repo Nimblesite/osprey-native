@@ -102,13 +102,14 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         "invoke" => Act(words[0], Invoke, Invocable, "no enabled control is named"),
         "toggle" => Act(words[0], Toggle),
         "choose" => Chosen(words[0]),
-        "type" => Act(words[0], element => Type(element, words[1])),
+        "type" => Act(words[0], element => Typed(element, words[0], words[1])),
         "shot" => Shot(words[0]),
         "frames" => Framed(long.Parse(words[0], System.Globalization.CultureInfo.InvariantCulture)),
         "sleep" => Slept(double.Parse(words[0], System.Globalization.CultureInfo.InvariantCulture)),
         "key" => Task.FromResult(window.Press(words[0]) ? null : "no scene is drawn to take a key"),
         "set" => Act(words[0], element => Set(element, Number(words[1]))),
         "drag" => Act(words[0], _ => window.Drag(words[0], Number(words[1]), Number(words[2])) ? null : "no scene is drawn to take a drag"),
+        "scroll" => Act(words[0], _ => window.Scroll(words[0], Number(words[1]), Number(words[2])) ? null : "no scene is drawn to take a scroll"),
         _ => Task.FromResult<string?>($"there is no step called {verb}"),
     };
 
@@ -288,6 +289,11 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         (_, { } bar) => Invoked(() => new AppBarToggleButtonAutomationPeer(bar).Toggle()),
         _ => "it is not a switch",
     };
+
+    // A field takes the text as its own; a field a scene draws and announces takes a click and the
+    // text as written over the scene [NATIVE-SHM-EVENT], as the GPUI host's self-test types into one.
+    string? Typed(FrameworkElement element, string label, string text) =>
+        Type(element, text) is { } refused && !window.Write(label, text) ? refused : null;
 
     static string? Type(FrameworkElement element, string text)
     {

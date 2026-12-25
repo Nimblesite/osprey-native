@@ -4,7 +4,7 @@ import GridMath
 
 Every shipped definition in `../src/GridMath.lean` (`microgrid::GridMath`) is proved over
 exact IEEE-754 doubles (rounding, signed zeros, infinities and `NaN` included).
-Audited by `src/osprey/packages/uitest/tests/proofs/Axioms.lean` with zero `sorry`,
+Audited by `scripts/proof-guard/Audit.lean` with zero `sorry`,
 zero `axiom`, and zero `native_decide`.
 -/
 
@@ -20,9 +20,6 @@ private theorem lt_iff {a b : Float} : a < b ↔ order a b = some .lt :=
 
 private theorem le_iff {a b : Float} : a ≤ b ↔ (order a b).any (·.isLE) = true :=
   decide_eq_true_iff
-
-private theorem sign_swap (s t : UnpackedFloat.Sign) : compare t s = (compare s t).swap := by
-  cases s <;> cases t <;> rfl
 
 private theorem size_swap (e f : Int) (m n : Nat) :
     (compare f e).then (compare n m) = ((compare e f).then (compare m n)).swap := by

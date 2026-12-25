@@ -9,6 +9,18 @@ use crate::adapters::tests::sleeping_child;
 use std::io::{Cursor, Write};
 use std::sync::mpsc;
 
+/// A deadline, in milliseconds, that no worker on a busy runner meets late: where a case waits for a reply, an end of
+/// output or a flood, the worker decides it and never the clock. A case that passes ends as soon as the worker acts.
+#[cfg(unix)]
+const PATIENT: u64 = 30_000;
+
+/// How long a worker that never answers sleeps, in seconds, and the bound a host that stops it must beat: stopping
+/// takes milliseconds, so anything near `STALLED` means the host waited for the worker to end by itself.
+#[cfg(unix)]
+const STALLED: u64 = 30;
+#[cfg(unix)]
+const STOPPED_WITHIN: std::time::Duration = std::time::Duration::from_secs(10);
+
 fn line(receiver: &mpsc::Receiver<Event>) -> Vec<u8> {
     match receiver.recv().expect("line event") {
         Event::Line(bytes) => bytes,
@@ -167,7 +179,7 @@ fn retained_sessions_validate_without_destroying_a_healthy_worker() {
     let mut session = Session::open("/bin/cat", &[]).expect("retained cat");
     let id = session.id();
     for input in ["", "first", "héllo 🦀", &"x".repeat(700_000)] {
-        assert_eq!(session.exchange(input, 2_000, 1_000_000).as_deref(), Ok(input), "input length {}", input.len());
+        assert_eq!(session.exchange(input, PATIENT, 1_000_000).as_deref(), Ok(input), "input length {}", input.len());
         assert_eq!(session.id(), id);
         assert_eq!(session.diagnostics(), "");
     }
@@ -177,7 +189,7 @@ fn retained_sessions_validate_without_destroying_a_healthy_worker() {
     for (timeout, limit) in [(0, 100), (60_001, 100), (1_000, 0), (1_000, 4 * 1024 * 1024 + 1)] {
         assert_eq!(session.exchange("valid", timeout, limit).err().as_deref(), Some("Session requires 1..60000 ms and 1..4194304 output bytes"));
     }
-    assert_eq!(session.exchange("still alive", 1_000, 100).as_deref(), Ok("still alive"));
+    assert_eq!(session.exchange("still alive", PATIENT, 100).as_deref(), Ok("still alive"));
     assert!(!session.exited().expect("live child"));
     session.stop();
     assert!(session.exited().expect("reaped child"));
@@ -192,12 +204,12 @@ fn retained_sessions_validate_without_destroying_a_healthy_worker() {
 fn retained_sessions_fail_closed_and_reap_every_failed_worker() {
     let script = "IFS= read -r line; printf diagnostic >&2; sleep 0.05; printf '%s\\n' \"$line\"";
     let mut session = Session::open("/bin/sh", &["-c".to_owned(), script.to_owned()]).expect("diagnostic worker");
-    assert_eq!(session.exchange("reply", 1_000, 100).as_deref(), Ok("reply"));
+    assert_eq!(session.exchange("reply", PATIENT, 100).as_deref(), Ok("reply"));
     assert_eq!(session.diagnostics(), "diagnostic");
     let cases = [
-        ("/bin/cat", vec![], "too large", 1_000, 3, "Unexpected or oversized session response; stderr: "),
-        ("/bin/sh", vec!["-c", "IFS= read -r line; printf '\\377\\n'"], "x", 1_000, 100, "invalid utf-8 sequence of 1 bytes from index 0; stderr: "),
-        ("/bin/sh", vec!["-c", "IFS= read -r line; exec 1>&- 2>&-; exec sleep 2"], "x", 100, 100, "Session stdout ended or exceeded its line limit; stderr: "),
+        ("/bin/cat", vec![], "too large", PATIENT, 3, "Unexpected or oversized session response; stderr: "),
+        ("/bin/sh", vec!["-c", "IFS= read -r line; printf '\\377\\n'"], "x", PATIENT, 100, "invalid utf-8 sequence of 1 bytes from index 0; stderr: "),
+        ("/bin/sh", vec!["-c", "IFS= read -r line; exec 1>&- 2>&-; exec sleep 30"], "x", PATIENT, 100, "Session stdout ended or exceeded its line limit; stderr: "),
     ];
     for (executable, arguments, input, timeout, limit, expected) in cases {
         let arguments = arguments.into_iter().map(str::to_owned).collect::<Vec<_>>();
@@ -206,15 +218,15 @@ fn retained_sessions_fail_closed_and_reap_every_failed_worker() {
         assert!(session.exited().expect("failed child reaped"), "{arguments:?}");
         assert_eq!(session.exchange("again", 100, 100).err().as_deref(), Some("Session is closed; stderr: "));
     }
-    let mut stalled = Session::open("/bin/sleep", &["2".to_owned()]).expect("stalled worker");
+    let mut stalled = Session::open("/bin/sleep", &[STALLED.to_string()]).expect("stalled worker");
     let started = std::time::Instant::now();
     let error = stalled.exchange("x", 20, 100).expect_err("timeout");
     assert!(error.starts_with("Session"), "timeout error: {error}");
     assert!(error.ends_with("; stderr: "), "timeout diagnostics: {error}");
-    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+    assert!(started.elapsed() < STOPPED_WITHIN, "the host waited for the stalled worker");
     assert!(stalled.exited().expect("stalled child reaped"));
     let mut flooded = Session::open("/bin/sh", &["-c".to_owned(), "while :; do printf diagnostic >&2; done".to_owned()]).expect("stderr flood");
-    let error = flooded.exchange("x", 1_000, 100).expect_err("stderr flood");
+    let error = flooded.exchange("x", PATIENT, 100).expect_err("stderr flood");
     let prefix = "Session stderr exceeds 64 KiB; stderr: ";
     assert_eq!(error, format!("{prefix}{}", flooded.diagnostics()));
     assert!(flooded.diagnostics().len() > STDERR_LIMIT - 4_096);

@@ -73,14 +73,17 @@ internal class AsideSplitter(context: Context) : View(context) {
         val sized = column ?: return false
         return when (motion.actionMasked) {
             MotionEvent.ACTION_DOWN -> pressed(motion)
-            MotionEvent.ACTION_MOVE -> previewed(sized, moved(from, motion.rawX - start))
+            MotionEvent.ACTION_MOVE -> previewed(sized, moved(from, dragged(motion)))
             MotionEvent.ACTION_UP -> {
                 if (abs(motion.rawX - start) <= slop) performClick()
-                resize(moved(from, motion.rawX - start))
+                resize(moved(from, dragged(motion)))
             }
             else -> false
         }
     }
+
+    /** How far right the finger is from where it went down, in points: a touch counts the screen's own pixels. */
+    private fun dragged(motion: MotionEvent): Double = (motion.rawX - start) / resources.displayMetrics.density
 
     private fun pressed(motion: MotionEvent): Boolean {
         start = motion.rawX.toDouble()

@@ -131,8 +131,11 @@ sceneSaid (binding, input) = match Surfaces::scene (SceneEvents::held (binding),
         still = Messages::ignoring (message, "tap")
         Messages::dispatch (message, still(onText = \(_, _) => "text", onToggle = \(_, _) => "flag", onSize = \(_, _) => "size", onCompleted = \(_, _) => "done", onPhase = \_ => "phase", onStroke = \(_, _) => "stroke", onLasso = \(_, _) => "lasso", onFrame = \_ => "frame", onControl = \(_, theInput) => Inputs::route (theInput, \(name, down) => "key ${name} ${down}", \(x, y, down, shift) => "pointer ${x} ${y} ${down} ${shift}", \(w, h) => "viewed ${w} ${h}", \(_, _) => "secondary")))
 
+// What a control that owns no scene answers to a scene's input.
+wrongKind () = "A non-scene control was sent a value of the wrong kind"
+
 // `binding`, which owns no scene, refuses `value` as the wrong kind.
-notScene (binding, value) = expect (sceneSaid (binding, value), "A non-scene control was sent a value of the wrong kind")
+notScene (binding, value) = expect (sceneSaid (binding, value), wrongKind ())
 
 sceneViewInput (width, height) = ui::Viewed(viewWidth = width, viewHeight = height)
 
@@ -203,7 +206,7 @@ sceneCaseAScrollingSceneDeliversItsScrolls () =
     expect (scrollSaid (sceneOf probe::Typed, 1.0, 2.0, "3", "4", false), "This scene does not take scrolls; make it with `Ui::scrolling`")
     expect (sceneSaid (lane, SceneEvents::key ("ArrowLeft", true)), "key ArrowLeft true")
     expect (sceneSaid (lane, SceneEvents::pointer (1.0, 2.0, true, true)), "pointer 1.0 2.0 true true")
-    forEachList ([tapOf probe::Load, textOf probe::Load, flagOf probe::Load, choiceOf probe::Load, sizeOf probe::Load, placeOf probe::Load, strokeOf probe::Load, lassoOf probe::Load], \binding => expect (scrollSaid (binding, 1.0, 2.0, "3", "4", false), "A non-scene control was sent a value of the wrong kind"))
+    forEachList ([tapOf probe::Load, textOf probe::Load, flagOf probe::Load, choiceOf probe::Load, sizeOf probe::Load, placeOf probe::Load, strokeOf probe::Load, lassoOf probe::Load], \binding => expect (scrollSaid (binding, 1.0, 2.0, "3", "4", false), wrongKind ()))
     expect (problemOr (Surfaces::scrolled (Surfaces::idle 0, 0, 1.0, 2.0, "3", "4", false), "delivered"), "Unknown control 0")
     scrollJourney ()
 
@@ -229,7 +232,7 @@ scrollJourney () =
     expect ("${twice.surfaceSession.sessionStore}", "[\"scroll lane 4.0 5.0 12.5 -3.0 true\", \"scroll lane 4.0 5.0 0.0 40.0 false\"]")
     forEachList ([
     { ordinal = 1, across = "1", why = "This scene does not take scrolls; make it with `Ui::scrolling`" },
-    { ordinal = 2, across = "1", why = "A non-scene control was sent a value of the wrong kind" },
+    { ordinal = 2, across = "1", why = wrongKind () },
     { ordinal = 3, across = "1", why = "Unknown control 3" },
     { ordinal = 0, across = "wide", why = "A scroll's distance `wide` is not a number" },
     ], \row =>

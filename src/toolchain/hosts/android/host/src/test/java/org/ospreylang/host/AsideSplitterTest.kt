@@ -178,6 +178,22 @@ class AsideSplitterTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-xxhdpi")
+    fun onADenseScreenTheEdgeStaysUnderTheFinger() {
+        val (store, page) = tally()
+        assertEquals("Three pixels to a point", 3f, context.resources.displayMetrics.density)
+        for ((side, dragged) in listOf("leading" to 60f, "trailing" to -60f)) {
+            val handle = splitter(store, page, side, 200)
+            val column = (handle.parent as ViewGroup).let { it.getChildAt(if (side == "leading") 0 else 2) }
+            touch(handle, MotionEvent.ACTION_DOWN to 500f, MotionEvent.ACTION_MOVE to 500f + dragged)
+            assertEquals("60 pixels are 20 points, previewed under the finger, $side", 660, column.layoutParams.width)
+            touch(handle, MotionEvent.ACTION_UP to 500f + dragged)
+            assertEquals("and delivered in points, $side", "220's tally", store.words(1))
+        }
+        store.close()
+    }
+
+    @Test
     fun aTapIsAClickAndADragStillDeliversTheWidthItMoved() {
         val (store, page) = tally()
         val handle = splitter(store, page, "leading", 250)

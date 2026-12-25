@@ -150,6 +150,31 @@ module Nodes
         true => [setting ("HorizontalAlignment", "Stretch"), setting ("VerticalAlignment", "Stretch")]
         false => Pick::either (style.frameHug, [setting ("HorizontalAlignment", "Left")], [])
 
+    // The faces FerroUI tries for a frame's font: a generic family's usual faces, or the bundled typeface by its name.
+    family font = match font
+        "serif" => "Georgia, Times New Roman, serif"
+        "sans" => "Inter, Segoe UI, Helvetica Neue, Arial, sans-serif"
+        "mono" => "Menlo, Consolas, monospace"
+        face => face
+
+    faces font = toned ("TextElement.FontFamily", family font)
+
+    (** The type a frame of `style` gives the words it holds ([UI-COMPONENTS-FRAMED]): its typeface, italic, line height
+    and tracking, which FerroUI's words inherit from the frame's `Border`.
+    # Examples
+    ```osprey
+    bare = ui::Frames::plain
+    print "${mapList (Nodes::faced (bare(frameFont = "mono", frameItalic = true, frameLineHeight = 24.0, frameTracking = 0.0 - 0.5)), \set => "${set.settingName} ${set.settingText}")} ${length (Nodes::faced bare)}"
+    ```
+    ```output
+    ["TextElement.FontFamily Menlo, Consolas, monospace", "TextElement.FontStyle Italic", "TextBlock.LineHeight 24.0", "TextBlock.LetterSpacing -0.5"] 0
+    ```
+    *)
+    export faced style = foldList ([
+    Pick::either (style.frameItalic, [setting ("TextElement.FontStyle", "Italic")], []),
+    Pick::either (style.frameLineHeight > 0.0, [setting ("TextBlock.LineHeight", "${style.frameLineHeight}")], []),
+    Pick::either (style.frameTracking != 0.0, [setting ("TextBlock.LetterSpacing", "${style.frameTracking}")], [])], faces style.frameFont, listConcat)
+
     (** What a frame of `style` sets on FerroUI's `Border` in the look `worn` ([UI-COMPONENTS-FRAMED]).
     # Examples
     ```osprey
@@ -168,7 +193,8 @@ module Nodes
     [setting ("Padding", "${style.frameLeft},${style.frameTop},${style.frameRight},${style.frameBottom}")],
     sized ("Width", style.frameWidth),
     sized ("Height", style.frameHeight),
-    placed style], toned ("Background", colour (worn.lookTheme, style.frameFill, "")), listConcat)
+    placed style,
+    faced style], toned ("Background", colour (worn.lookTheme, style.frameFill, "")), listConcat)
 
     applied settings = foldList (settings, 0, \(_, set) => Ferro::text (set.settingName, set.settingText))
 

@@ -4,6 +4,8 @@
 //! pointer events that report the application's own refusal.
 #![allow(dead_code)]
 
+use std::io::Write as _;
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use ferroui_osprey_native::events::Touch;
@@ -128,21 +130,95 @@ pub fn open_session(
     (first, regions, canvas)
 }
 
-/// Assert mean and worst event timings against one display frame budget.
+/// Names the file a repeat run writes its timings to; a run that has it judges none of them.
+const RECORD: &str = "OSPREY_BUDGET_RECORD";
+/// How often the test runs again when an event was slow.
+const REPEATS: usize = 2;
+
+/// Assert mean and worst event timings against one display frame budget. A shared runner can stop its whole virtual
+/// machine for a tenth of a second, and the thread's clock counts that as work (#41). So an event over two frames is
+/// timed again by this same test in a new process, where it does the same work from the same cold start: a slow event
+/// is slow every time and fails, a stall is not.
 pub fn assert_frame_budget(label: &str, samples: &[f64], frame_ms: f64) {
+    if let Some(record) = std::env::var_os(RECORD) {
+        return record_timings(Path::new(&record), label, samples);
+    }
+    judge(label, samples, frame_ms, || time_again(label));
+}
+
+/// The largest of `samples`.
+fn slowest(samples: &[f64]) -> f64 {
+    samples.iter().copied().fold(0.0, f64::max)
+}
+
+/// Fails unless the mean of `samples` is within a frame and every event is within two, in this run or in one of the
+/// repeats that `again` answers.
+pub fn judge(label: &str, samples: &[f64], frame_ms: f64, mut again: impl FnMut() -> Vec<f64>) {
     let mean = samples.iter().sum::<f64>() / samples.len() as f64;
-    let worst = samples.iter().copied().fold(0.0, f64::max);
     println!(
-        "{label}: mean {mean:.2} ms, worst {worst:.2} ms over {} events",
+        "{label}: mean {mean:.2} ms, worst {:.2} ms over {} events",
+        slowest(samples),
         samples.len()
     );
     assert!(
         mean < frame_ms,
         "{label} average {mean:.2} ms; one frame is {frame_ms:.2} ms"
     );
+    let mut lowest = samples.to_vec();
+    for repeat in 1..=REPEATS {
+        if slowest(&lowest) < 2.0 * frame_ms {
+            break;
+        }
+        let timed = again();
+        assert_eq!(timed.len(), lowest.len(), "{label} repeats the same events");
+        println!(
+            "{label}: repeat {repeat} has worst {:.2} ms",
+            slowest(&timed)
+        );
+        lowest = lowest.iter().zip(&timed).map(|(a, b)| a.min(*b)).collect();
+    }
     assert!(
-        worst < 2.0 * frame_ms,
-        "the slowest of {label} takes {worst:.2} ms; two frames are {:.2} ms",
+        slowest(&lowest) < 2.0 * frame_ms,
+        "the slowest of {label} takes {:.2} ms every time; two frames are {:.2} ms",
+        slowest(&lowest),
         2.0 * frame_ms
     );
+}
+
+/// Adds the line `label`, a tab and its timings to `record`.
+fn record_timings(record: &Path, label: &str, samples: &[f64]) {
+    let timings: Vec<String> = samples.iter().map(f64::to_string).collect();
+    let mut file = std::fs::File::options()
+        .append(true)
+        .create(true)
+        .open(record)
+        .expect("open the record of timings");
+    writeln!(file, "{label}\t{}", timings.join(" ")).expect("record the timings");
+}
+
+/// Runs the current test in a new process and answers its timings of `label`.
+fn time_again(label: &str) -> Vec<f64> {
+    let record = std::env::temp_dir().join(format!("osprey-budget-{}", std::process::id()));
+    let thread = std::thread::current();
+    let test = thread.name().expect("libtest names a test's thread");
+    let run = std::process::Command::new(std::env::current_exe().expect("this test's program"))
+        .args(["--exact", test, "--nocapture"])
+        .env(RECORD, &record)
+        .output()
+        .expect("run the test again");
+    assert!(
+        run.status.success(),
+        "{test} fails when it runs again:\n{}{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let recorded = std::fs::read_to_string(&record).expect("the repeat run recorded its timings");
+    std::fs::remove_file(&record).expect("remove the record of timings");
+    recorded
+        .lines()
+        .find_map(|line| line.strip_prefix(label)?.strip_prefix('\t'))
+        .unwrap_or_else(|| panic!("the repeat run timed no {label}"))
+        .split(' ')
+        .map(|timing| timing.parse().expect("a timing in milliseconds"))
+        .collect()
 }

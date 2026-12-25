@@ -13,7 +13,7 @@ use ferroui_osprey_native::rows::Shown;
 use ferroui_osprey_native::scene::Shape;
 
 mod common;
-use common::{access, assert_frame_budget, center, open_session, repo, shapes};
+use common::{access, assert_frame_budget, center, judge, open_session, repo, shapes};
 
 /// One display frame at 120 Hz, in milliseconds.
 const FRAME_MS: f64 = 1000.0 / 120.0;
@@ -170,4 +170,45 @@ fn dragging_a_studio_module_answers_every_pointer_event_within_one_display_frame
 
     assert_frame_budget("studio drag", &costs[WARM_UP..], FRAME_MS);
     drag_across_resized_canvas(canvas);
+}
+
+/// What `judge` says of three events in a run and its repeats: how many repeats it asked for, and whether it passed.
+fn judged(runs: &[[f64; 3]]) -> (usize, bool) {
+    let mut used = 0;
+    let verdict = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        judge("events", &runs[0], 10.0, || {
+            used += 1;
+            runs[used].to_vec()
+        });
+    }));
+    (used, verdict.is_ok())
+}
+
+/// (#41) A stall hits one run of an event; a slow event is slow in each, and no repeat excuses a slow mean.
+#[test]
+fn the_frame_budget_fails_a_slow_event_and_forgives_a_stall() {
+    let quick = [4.0, 5.0, 6.0];
+    assert_eq!(judged(&[quick]), (0, true), "a quick run is not repeated");
+    let stalled = [1.0, 26.0, 1.0];
+    assert_eq!(judged(&[stalled, quick]), (1, true), "one stall");
+    assert_eq!(
+        judged(&[stalled, [21.0, 5.0, 1.0]]),
+        (1, true),
+        "stalls on different events"
+    );
+    assert_eq!(
+        judged(&[stalled, stalled, quick]),
+        (2, true),
+        "two stalls on one event"
+    );
+    assert_eq!(
+        judged(&[stalled, [1.0, 20.0, 1.0], [1.0, 25.0, 1.0]]),
+        (2, false),
+        "an event that takes two frames every time"
+    );
+    assert_eq!(
+        judged(&[[12.0, 11.0, 10.0], quick]),
+        (0, false),
+        "a mean over one frame"
+    );
 }

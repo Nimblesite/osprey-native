@@ -9,7 +9,7 @@ pub(crate) const MONO: &str = "Menlo, Consolas, monospace";
 
 /// A whole member of a style in points, when it is above zero.
 fn positive(style: &Tree, name: &str) -> Option<f64> {
-    Some(tree::whole(style, name)).filter(|given| *given > 0).map(|given| given as f64)
+    Some(tree::whole(style, name)).filter(|given| *given > 0).and_then(exact)
 }
 
 /// How a frame lays its content out and sets its type ([UI-COMPONENTS-FRAMED]): alignment, text size, italic, typeface,
@@ -48,11 +48,16 @@ pub(crate) fn family(font: &str) -> Option<String> {
     }
 }
 
+/// A whole number as a real one, when it is small enough to stay exact: a size past `i32` is no size.
+fn exact(whole: i64) -> Option<f64> {
+    i32::try_from(whole).ok().map(f64::from)
+}
+
 /// A real member of a style, when it is a finite number other than zero.
 fn real(style: &Tree, name: &str) -> Option<f64> {
     let given = match style.get(name)? {
         Tree::Real(real) => *real,
-        Tree::Whole(whole) => *whole as f64,
+        Tree::Whole(whole) => exact(*whole)?,
         _ => return None,
     };
     Some(given).filter(|given| given.is_finite() && *given != 0.0)
@@ -99,7 +104,7 @@ impl Controls {
         let padding = tree::whole(style, "controlPadding");
         Self {
             height: positive(style, "controlHeight").unwrap_or(self.height),
-            padding: Some(padding).filter(|given| *given >= 0 && style.get("controlPadding").is_some()).map(|given| given as f64).or(self.padding),
+            padding: Some(padding).filter(|given| *given >= 0 && style.get("controlPadding").is_some()).and_then(exact).or(self.padding),
             symbol: positive(style, "symbolSize").unwrap_or(self.symbol),
             quiet: self.quiet || tree::flag(style, "quietControls"),
             icon_only: self.icon_only || tree::flag(style, "iconOnly"),

@@ -41,9 +41,12 @@ data class Touch(val kind: Long, val ordinal: Long = 0, val words: String = "",
 
         /** The wheel or a trackpad scrolled over the scene numbered `ordinal` with the pointer at `x`, `y`: `across`
          * and `down` are the distance in scene units, positive toward what lies right and below ([UI-SCENE-SCROLL]).
-         * Adding zero writes a negative zero as `0.0`. */
+         * Each distance is plain decimal text, as every host writes it: `40`, `-0.25`, never an exponent. */
         fun scrolled(ordinal: Long, x: Double, y: Double, across: Double, down: Double, shift: Boolean) =
-            Touch(SCROLLED, ordinal, (across + 0.0).toString(), (down + 0.0).toString(), x, y, shift = shift)
+            Touch(SCROLLED, ordinal, distance(across), distance(down), x, y, shift = shift)
+
+        /** A finite distance as plain decimal text; adding zero writes a negative zero as `0`. */
+        private fun distance(value: Double) = java.math.BigDecimal.valueOf(value + 0.0).stripTrailingZeros().toPlainString()
 
         /** A wheel's turn as a scroll: `right` and `away` are the notches Android reports (positive toward the right
          * and away from the user), `line` the pixels one notch moves and `scale` the pixels of one scene unit. */

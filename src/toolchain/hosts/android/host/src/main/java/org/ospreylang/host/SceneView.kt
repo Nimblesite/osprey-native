@@ -352,7 +352,7 @@ private class SceneView(context: Context) : View(context) {
     /** A mouse wheel or a trackpad over a scrolling scene: the application hears it and the page stays put. A scene
      * that never asked lets the page scroll. */
     override fun onGenericMotionEvent(motion: MotionEvent): Boolean {
-        if (!scrolls || motion.actionMasked != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(motion)
+        if (!scrolls || scale <= 0f || motion.actionMasked != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(motion)
         val line = Touch.WHEEL_LINE * resources.displayMetrics.density
         store.send(Touch.wheeled(ordinal, motion.x.toDouble(), motion.y.toDouble(), motion.getAxisValue(MotionEvent.AXIS_HSCROLL).toDouble(),
                                  motion.getAxisValue(MotionEvent.AXIS_VSCROLL).toDouble(), line, scale.toDouble(), motion.metaState and KeyEvent.META_SHIFT_ON != 0))
@@ -366,7 +366,7 @@ private class SceneView(context: Context) : View(context) {
             KeyEvent.KEYCODE_PAGE_UP -> false
             else -> return null
         }
-        return if (scrolls) Touch.paged(ordinal, width / scale.toDouble(), height / scale.toDouble(), down, event.isShiftPressed) else null
+        return if (scrolls && scale > 0f) Touch.paged(ordinal, width / scale.toDouble(), height / scale.toDouble(), down, event.isShiftPressed) else null
     }
 
     override fun onKeyDown(code: Int, event: KeyEvent): Boolean {

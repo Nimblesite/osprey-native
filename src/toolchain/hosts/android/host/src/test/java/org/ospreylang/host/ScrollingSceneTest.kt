@@ -54,36 +54,53 @@ class ScrollingSceneTest {
         return scene.dispatchKeyEvent(KeyEvent(now, now + 10, KeyEvent.ACTION_UP, code, 0)) && down
     }
 
+    /** The cases `events_tests.rs` pins for the Rust hosts, so every host writes one scroll the same way. */
     @Test
-    fun aWheelTurnIsOneScrollInSceneUnitsTowardRightAndBelow() {
-        val towardUser = Touch.wheeled(7, 60.0, 40.0, 0.0, -1.0, 80.0, 2.0, false)
-        assertEquals("A scroll is kind 14", Touch.SCROLLED, towardUser.kind)
-        assertEquals("It names the scene", 7L, towardUser.ordinal)
-        assertEquals("The pointer is told in scene units", 30.0 to 20.0, towardUser.x to towardUser.y)
-        assertEquals("A wheel has no sideways turn, and a zero is never negative", "0.0", towardUser.words)
-        assertEquals("One notch toward the user moves one line down: 80 pixels at 2 pixels a unit", "40.0", towardUser.detail)
-        assertFalse("Shift was not held", towardUser.shift)
+    fun aScrollNamesItsPlaceItsDistancesAndShift() {
+        for ((given, written) in listOf(
+            Scroll(12.5, 3.0, 30.5, -4.0, false) to ("30.5" to "-4"),
+            Scroll(0.0, 0.0, 0.0, 0.0, true) to ("0" to "0"),
+            Scroll(0.0, 0.0, -0.0, -0.0, false) to ("0" to "0"),
+            Scroll(-2.0, 900.0, -0.25, 100.0, true) to ("-0.25" to "100"),
+            Scroll(1.0, 2.0, 1e-3, -1e6, false) to ("0.001" to "-1000000"),
+        )) {
+            val sent = Touch.scrolled(7, given.x, given.y, given.across, given.down, given.shift)
+            assertEquals("A scroll is kind 14 for its scene", Touch.SCROLLED to 7L, sent.kind to sent.ordinal)
+            assertEquals("The pointer's place", given.x to given.y, sent.x to sent.y)
+            assertEquals("The distances of $given", written, sent.words to sent.detail)
+            assertEquals("Shift, and no press", given.shift to false, sent.shift to sent.down)
+        }
+    }
 
-        val away = Touch.wheeled(7, 0.0, 0.0, 0.5, 2.0, 40.0, 1.0, true)
-        assertEquals("Half a notch to the right moves half a line across", "20.0", away.words)
-        assertEquals("Two notches away move two lines up", "-80.0", away.detail)
-        assertTrue("Shift travels with the scroll", away.shift)
-        assertEquals("A still wheel moves nothing", "0.0" to "0.0", Touch.wheeled(7, 0.0, 0.0, 0.0, 0.0, 40.0, 1.0, false).let { it.words to it.detail })
+    /** The page-key cases `events_tests.rs` pins: one whole view from the centre, across with Shift, no Shift sent. */
+    @Test
+    fun aPageKeyScrollsOneViewDownUpOrAcross() {
+        for ((viewed, keys, by) in listOf(
+            Triple(200.0 to 100.0, true to false, 0.0 to 100.0),
+            Triple(200.0 to 100.0, false to false, 0.0 to -100.0),
+            Triple(200.0 to 100.0, true to true, 200.0 to 0.0),
+            Triple(200.0 to 100.0, false to true, -200.0 to 0.0),
+            Triple(0.5 to 3.25, true to false, 0.0 to 3.25),
+        )) {
+            val sent = Touch.paged(4, viewed.first, viewed.second, keys.first, keys.second)
+            assertEquals("$viewed $keys", Touch.scrolled(4, viewed.first / 2, viewed.second / 2, by.first, by.second, false), sent)
+            assertFalse("A page key sends no Shift and no press", sent.shift || sent.down)
+        }
     }
 
     @Test
-    fun aPageKeyIsOneWholeViewFromTheCentre() {
-        val down = Touch.paged(4, 300.0, 200.0, down = true, across = false)
-        assertEquals("Page Down scrolls from the centre", 150.0 to 100.0, down.x to down.y)
-        assertEquals("Page Down moves one view down and nothing across", "0.0" to "200.0", down.words to down.detail)
-        assertEquals("It is a scroll for the scene", Touch.SCROLLED to 4L, down.kind to down.ordinal)
-        val up = Touch.paged(4, 300.0, 200.0, down = false, across = false)
-        assertEquals("Page Up moves one view up", "0.0" to "-200.0", up.words to up.detail)
-        val right = Touch.paged(4, 300.0, 200.0, down = true, across = true)
-        assertEquals("Shift and Page Down move one view right", "300.0" to "0.0", right.words to right.detail)
-        assertFalse("The key's Shift picks the axis and is not sent again", right.shift)
-        val left = Touch.paged(4, 300.0, 200.0, down = false, across = true)
-        assertEquals("Shift and Page Up move one view left", "-300.0" to "0.0", left.words to left.detail)
+    fun aWheelTurnIsOneScrollInSceneUnitsTowardRightAndBelow() {
+        val towardUser = Touch.wheeled(7, 60.0, 40.0, 0.0, -1.0, 80.0, 2.0, false)
+        assertEquals("The pointer is told in scene units", 30.0 to 20.0, towardUser.x to towardUser.y)
+        assertEquals("A wheel has no sideways turn, and a zero is never negative", "0", towardUser.words)
+        assertEquals("One notch toward the user moves one line down: 80 pixels at 2 pixels a unit", "40", towardUser.detail)
+        assertFalse("Shift was not held", towardUser.shift)
+
+        val away = Touch.wheeled(7, 0.0, 0.0, 0.5, 2.0, 40.0, 1.0, true)
+        assertEquals("Half a notch to the right moves half a line across", "20", away.words)
+        assertEquals("Two notches away move two lines up", "-80", away.detail)
+        assertTrue("Shift travels with the scroll", away.shift)
+        assertEquals("One wheel line is the 40 points every host counts", 40.0, Touch.WHEEL_LINE, 0.0)
     }
 
     @Test
@@ -107,6 +124,9 @@ class ScrollingSceneTest {
         assertEquals("No key was refused", emptyList<String>(), plain.diagnostics)
         plain.close()
     }
+
+    /** One scroll: the pointer's place, both distances and Shift. */
+    private data class Scroll(val x: Double, val y: Double, val across: Double, val down: Double, val shift: Boolean)
 
     private companion object {
         const val WIDE = 300

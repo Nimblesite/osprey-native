@@ -458,6 +458,18 @@ jobs:
           if-no-files-found: error
 
   # @osprey/shadcn and shadcn gallery documentation examples sharded across runners [DOC-DOCTEST-HARNESS].
+  ui-doctests:
+    name: UI package doctests (ubuntu-latest)
+    needs: [build, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *workspace
+      - *compiler
+      - name: Documentation examples of uitest, signal_flow, graphics, vscode, markup and the workbench
+        run: make -f scripts/make/osprey-native.mk ui-doctests OSPREY_PREBUILT=1
+
   shadcn-doctests:
     name: "shadcn doctests (${{ matrix.shard }})"
     needs: [build, lint]
@@ -1137,7 +1149,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
+    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, ui-doctests, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       # [CI-PHASES] budget: 15-20 minutes. Over 20 is a mandatory ci-speed investigation (release skill).
@@ -1165,6 +1177,7 @@ jobs:
           test "${{ needs.website-test.result }}" = success && \
           test "${{ needs.shadcn-suites.result }}" = success && \
           test "${{ needs.design-suites.result }}" = success && \
+          test "${{ needs.ui-doctests.result }}" = success && \
           test "${{ needs.shadcn-doctests.result }}" = success && \
           test "${{ needs.gpui-unit.result }}" = success && \
           test "${{ needs.ferroui-host.result }}" = success && \

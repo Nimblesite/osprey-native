@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites ui-doctests goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	gpui-apps gpui-smoke gpui-self-test gpui-headless gpui-app-self-test gpui-suites \
 	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -306,8 +306,8 @@ goldens-suite: goldens-launcher
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(OSPREY_TEST) src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
 
-## ui-suites: The UI-machine suites [UI-MACHINE-TEST], each package's doctests and the proof workbench, moved from ospreylang
-##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites and doctests,
+## ui-suites: The UI-machine suites [UI-MACHINE-TEST] and the proof workbench, moved from ospreylang
+##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
 ##            its committed proof exports byte-checked against the pinned corpus and its package [[assets]] against its files.
 ui-suites:
@@ -315,12 +315,8 @@ ui-suites:
 	for package in uitest signal_flow graphics vscode markup; do \
 	  $(OSPREY_TEST) src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
 	done
-	for package in uitest signal_flow graphics vscode markup; do \
-	  $(BIN) src/osprey/packages/$$package --doctests || exit 1; \
-	done
 	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
 	$(OSPREY_TEST) src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
-	$(BIN) src/osprey/packages/workbench --doctests
 	for target in wasm32 macos ios-sim; do \
 	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
 	  grep -q define target/workbench-$$target.ll || exit 1; \
@@ -330,6 +326,12 @@ ui-suites:
 	python3 scripts/workbench-package.py --check
 	python3 scripts/proof/test-workbench-proof-assets.py
 	python3 scripts/proof/test-workbench-navier-lesson.py
+
+## ui-doctests: The documentation examples of the packages ui-suites tests [DOC-DOCTEST-HARNESS], its own parallel job in CI [CI-PHASES].
+ui-doctests:
+	for package in uitest signal_flow graphics vscode markup workbench; do \
+	  $(BIN) src/osprey/packages/$$package --doctests || exit 1; \
+	done
 
 ## design-suites: @osprey/design, @osprey/shadcn, Material M3, generic Conformance across all 25 shadcn components,
 ##                C ABI request/JSON suites, design doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
@@ -471,7 +473,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
+native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites ui-doctests shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:

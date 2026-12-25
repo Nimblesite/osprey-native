@@ -13,21 +13,33 @@ pkg=$1
 compiler=${2:-$(command -v osprey)}
 staged=src/osprey-staged
 packages="native graphics json signal_flow"
-# The epoch of @osprey/$1 that the manifest $2 depends on, or nothing.
-epoch() { sed -n "s|^\"@osprey/${1//_/-}\" *=.*epoch *= *\\([0-9][0-9]*\\).*|\\1|p" "$2"; }
-# The epoch Studio is staged with: its own, or the first where Studio reaches the package only through another.
+# The epoch of @osprey/$1 that the manifest $2 depends on, or nothing: `"@osprey/x" = { epoch = N }`,
+# `"@osprey/x".epoch = N`, or `epoch = N` under `[dependencies."@osprey/x"]`.
+epoch() {
+    awk -v key="@osprey/${1//_/-}" '
+        function named(text) { return index(text, "\"" key "\"") || index(text, "\047" key "\047") }
+        /^[ \t]*#/ { next }
+        /^[ \t]*\[/ { table = named($0); next }
+        (table || named($0)) && match($0, /epoch[ \t]*=[ \t]*[0-9]+/) {
+            found = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", found); print found; exit
+        }' "$2"
+}
+# The epoch Studio is staged with: the one its manifest names, else the first. A wrong guess ends in osprey-pkg's
+# `resolution.epoch-conflict`, never in a build of something else.
 asked() {
     local found
     found=$(epoch "$1" src/studio/osprey.toml)
+    [ -n "$found" ] || echo "studio-packages.sh: src/studio/osprey.toml names no epoch of @osprey/${1//_/-}: taken as 1" >&2
     echo "${found:-1}"
 }
-[ -n "$(epoch native src/studio/osprey.toml)" ] || { echo "studio-packages.sh: src/studio/osprey.toml names no epoch of @osprey/native" >&2; exit 1; }
 # Makes the staged manifest $1 ask for Studio's epochs, saying each one it changes.
 align() {
     local name own want
     for name in $packages; do
-        own=$(epoch "$name" "$1") want=$(asked "$name")
-        if [ -z "$own" ] || [ "$own" = "$want" ]; then continue; fi
+        own=$(epoch "$name" "$1")
+        [ -n "$own" ] || continue
+        want=$(asked "$name")
+        [ "$own" != "$want" ] || continue
         echo "studio-packages.sh: $1 asks for epoch $own of @osprey/${name//_/-}, Studio for $want: staged at $want"
         sed "s|^\"@osprey/${name//_/-}\" *=.*|\"@osprey/${name//_/-}\" = { epoch = $want, min_release = 1 }|" "$1" > "$1.aligned"
         mv "$1.aligned" "$1"

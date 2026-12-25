@@ -260,6 +260,9 @@ pub(crate) fn emit_symbol_tinted(cx: &mut Cx<'_>, name: &str, tone: Option<Color
             cabi::frame_open("TextBlock", 0)?;
             cabi::frame_str("Text", glyph)?;
             cabi::frame_str("VerticalAlignment", "Center")?;
+            if cx.look.controls.symbol > 0.0 {
+                cabi::frame_f64("FontSize", cx.look.controls.symbol)?;
+            }
             if let Some(ink) = tone {
                 cabi::frame_str("Foreground", &ink.to_hex())?;
             }

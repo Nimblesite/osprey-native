@@ -235,6 +235,7 @@ pub(crate) fn framed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     open_frame_host(style, scrolls)?;
     cx.look.ink = outer.token(tree::string(style, "ink")).or(outer.ink);
     cx.look.spaced = positive(style, "gap").or(outer.spaced);
+    cx.look.controls = outer.controls.within(style);
     let drawn = child(cx, node, "body");
     cx.look = outer;
     drawn?;

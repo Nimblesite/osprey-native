@@ -82,3 +82,80 @@ fn a_frames_font_names_the_faces_ferroui_tries() {
         assert_eq!(family(bundled).as_deref(), Some(bundled), "a bundled typeface is asked for by its own name");
     }
 }
+
+/// Draws `node` and answers every handle of the window.
+fn drawn(window: cabi::FerroHandle, host: &std::rc::Rc<Host>, node: Value) -> Vec<cabi::FerroHandle> {
+    host.adopt_for_test(shown_from_json(&[("root", node)], None, std::collections::HashMap::new(), vec![]));
+    host.redraw();
+    assert!(host.diagnostics().is_empty(), "{:?}", host.diagnostics());
+    headless_layout_window(window, 900.0, 400.0).expect("lay the window out");
+    collect_handles(window)
+}
+
+fn button(label: &str, symbol: &str, role: &str, event: i64) -> Value {
+    json!({"kind": "button", "label": label, "symbol": symbol, "role": role, "enabled": true, "event": event})
+}
+
+/// The words of every text block under the window, in drawing order.
+fn words(handles: &[cabi::FerroHandle]) -> Vec<String> {
+    handles_of(handles, "TextBlock").into_iter().map(|block| cabi::get_str(block, "Text")).collect()
+}
+
+#[test]
+fn a_frame_styles_the_controls_it_holds_and_only_those() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        let window = cabi::create("Window").expect("headless window");
+        let host = Host::new();
+        host.attach(window).expect("attach window");
+        let glyph = crate::symbols::glyph("check").expect("the check symbol").to_owned();
+        let held = json!({"kind": "stack", "axis": "vertical", "children": [
+            button("Save", "", "plain", 1), button("Add", "check", "plain", 2), button("Go", "", "prominent", 3),
+            {"kind": "field", "label": "Name", "value": "Ada", "prompt": "", "event": 4},
+            {"kind": "picker", "label": "Rate", "selected": "a", "event": 5, "choices": [{"key": "a", "label": "Alpha"}]}
+        ]});
+        let style = json!({"controlHeight": 44, "controlPadding": 20, "symbolSize": 22, "quietControls": true, "trailingSymbols": true});
+        let node = json!({"kind": "stack", "axis": "vertical", "children": [{"kind": "framed", "style": style, "body": held}, button("After", "check", "plain", 6)]});
+        let handles = drawn(window, &host, node);
+        let buttons = handles_of(&handles, "Button");
+        assert_eq!(buttons.len(), 4);
+        for (at, styled) in [(0, true), (1, true), (2, true), (3, false)] {
+            assert_eq!(cabi::get_number(buttons[at], "MinHeight") == Some(44.0), styled, "button {at} height");
+            assert_eq!(cabi::get_sides(buttons[at], "Padding") == Some([20.0, 5.0, 20.0, 6.0]), styled, "button {at} padding");
+            assert!(cabi::layout_bounds(buttons[at]).1 >= if styled { 44.0 } else { 1.0 }, "button {at} is laid out that tall");
+        }
+        // Quiet: a plain button has no fill and no outline; a prominent one and one outside the frame keep theirs.
+        let clear = |handle, property| cabi::get_colour(handle, property).map(|argb| (argb >> 24) & 0xFF) == Some(0);
+        assert_eq!([0, 1, 2, 3].map(|at| clear(buttons[at], "Background")), [true, true, false, false]);
+        assert_eq!([0, 1].map(|at| clear(buttons[at], "BorderBrush")), [true, true]);
+        // Trailing symbols follow their label at the frame's size; outside, the symbol leads at its own size.
+        assert_eq!(words(&handles), ["Add", glyph.as_str(), "Rate", glyph.as_str(), "After"], "a quiet field shows no label");
+        let symbols: Vec<_> = handles_of(&handles, "TextBlock").into_iter().filter(|block| cabi::get_str(*block, "Text") == glyph).collect();
+        assert_eq!(cabi::get_number(symbols[0], "FontSize"), Some(22.0));
+        assert_ne!(cabi::get_number(symbols[1], "FontSize"), Some(22.0));
+        // The field and the picker take the height; the quiet field keeps its label as its accessible name.
+        let field = handles_of(&handles, "TextBox")[0];
+        assert_eq!((cabi::get_number(field, "MinHeight"), cabi::get_str(field, "AutomationProperties.Name")), (Some(44.0), "Name".to_owned()));
+        assert_eq!(cabi::get_sides(field, "BorderThickness"), Some([0.0; 4]));
+        assert_eq!(cabi::get_number(handles_of(&handles, "ComboBox")[0], "MinHeight"), Some(44.0));
+        release_all(handles);
+
+        // Icon only: a button with a symbol shows it alone and is named by its label; one without keeps its label.
+        // A nearer frame's members win and the rest are inherited.
+        let inner = json!({"kind": "framed", "style": {"controlHeight": 28}, "body": button("Close", "check", "plain", 3)});
+        let lone = json!({"kind": "framed", "style": {"iconOnly": true, "controlHeight": 36, "controlPadding": 0}, "body":
+            {"kind": "stack", "axis": "vertical", "children": [button("Add", "check", "plain", 1), button("Save", "", "plain", 2), inner, {"kind": "field", "label": "Name", "value": "", "prompt": "", "event": 4}]}});
+        let handles = drawn(window, &host, lone);
+        let buttons = handles_of(&handles, "Button");
+        assert_eq!(words(&handles), [glyph.as_str(), glyph.as_str(), "Name"], "a symbol stands alone; a field keeps its label");
+        let named: Vec<_> = buttons.iter().map(|button| cabi::get_str(*button, "AutomationProperties.Name")).collect();
+        assert_eq!(named, ["Add", "", "Close"]);
+        assert_eq!(cabi::get_str(buttons[1], "Content"), "Save");
+        let sizes = buttons.iter().map(|button| (cabi::get_number(*button, "MinHeight"), cabi::get_number(*button, "MinWidth"), cabi::get_sides(*button, "Padding")));
+        let none = Some([0.0; 4]);
+        assert_eq!(sizes.collect::<Vec<_>>(), [(Some(36.0), Some(36.0), none), (Some(36.0), cabi::get_number(buttons[1], "MinWidth"), Some([0.0, 5.0, 0.0, 6.0])), (Some(28.0), Some(28.0), none)]);
+        release_all(handles);
+        cabi::frame_clear(window);
+        cabi::release(window);
+    });
+}

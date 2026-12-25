@@ -72,3 +72,68 @@ fn emit_type(style: &Tree) -> Result<(), String> {
     Ok(())
 }
 
+
+/// The look a frame gives the controls it holds ([UI-COMPONENTS-FRAMED], #86): a nearer frame's members win, and a
+/// member it leaves unset is inherited.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Controls {
+    /// The least height of a button, a field and a picker, in points; zero for the control's own.
+    pub height: f64,
+    /// A button's padding on its leading and trailing sides, in points.
+    pub padding: Option<f64>,
+    /// The size of a symbol, in points; zero for the symbol's own.
+    pub symbol: f64,
+    /// Plain buttons and fields are drawn with no fill and no outline.
+    pub quiet: bool,
+    /// A button with a symbol shows the symbol alone; its label stays its accessible name.
+    pub icon_only: bool,
+    /// A button's symbol follows its label.
+    pub trailing: bool,
+}
+
+impl Controls {
+    /// These controls as the frame styled `style` changes them.
+    pub fn within(self, style: &Tree) -> Self {
+        let padding = tree::whole(style, "controlPadding");
+        Self {
+            height: positive(style, "controlHeight").unwrap_or(self.height),
+            padding: Some(padding).filter(|given| *given >= 0 && style.get("controlPadding").is_some()).map(|given| given as f64).or(self.padding),
+            symbol: positive(style, "symbolSize").unwrap_or(self.symbol),
+            quiet: self.quiet || tree::flag(style, "quietControls"),
+            icon_only: self.icon_only || tree::flag(style, "iconOnly"),
+            trailing: self.trailing || tree::flag(style, "trailingSymbols"),
+        }
+    }
+
+    /// Writes the least height onto the open button, field or picker.
+    pub fn emit_height(self) -> Result<(), String> {
+        if self.height > 0.0 {
+            cabi::frame_f64("MinHeight", self.height)?;
+        }
+        Ok(())
+    }
+
+    /// Writes the open button's padding: none around a lone symbol, else the frame's on its leading and trailing sides.
+    pub fn emit_padding(self, lone_symbol: bool) -> Result<(), String> {
+        if lone_symbol {
+            cabi::frame_str("Padding", "0")?;
+            return cabi::frame_f64("MinWidth", if self.height > 0.0 { self.height } else { LONE_SYMBOL });
+        }
+        match self.padding {
+            Some(sides) => cabi::frame_str("Padding", &format!("{sides},5,{sides},6")),
+            None => Ok(()),
+        }
+    }
+
+    /// Writes a quiet control's surface onto the open button or field: no fill and no outline.
+    pub fn emit_quiet(self) -> Result<bool, String> {
+        if self.quiet {
+            cabi::frame_str("Background", "Transparent")?;
+            cabi::frame_str("BorderBrush", "Transparent")?;
+        }
+        Ok(self.quiet)
+    }
+}
+
+/// The least width of a button that shows a symbol alone, in points, where its frame names no control height.
+const LONE_SYMBOL: f64 = 32.0;

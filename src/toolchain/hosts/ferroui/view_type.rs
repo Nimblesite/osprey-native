@@ -89,6 +89,8 @@ pub struct Controls {
     pub icon_only: bool,
     /// A button's symbol follows its label.
     pub trailing: bool,
+    /// A list's rows are drawn with no padding of their own.
+    pub flat_rows: bool,
 }
 
 impl Controls {
@@ -102,6 +104,7 @@ impl Controls {
             quiet: self.quiet || tree::flag(style, "quietControls"),
             icon_only: self.icon_only || tree::flag(style, "iconOnly"),
             trailing: self.trailing || tree::flag(style, "trailingSymbols"),
+            flat_rows: self.flat_rows || tree::flag(style, "flatRows"),
         }
     }
 
@@ -123,6 +126,14 @@ impl Controls {
             Some(sides) => cabi::frame_str("Padding", &format!("{sides},5,{sides},6")),
             None => Ok(()),
         }
+    }
+
+    /// Writes a flat row's padding onto the open row of a list: none.
+    pub fn emit_row(self) -> Result<(), String> {
+        if self.flat_rows {
+            cabi::frame_str("Padding", "0")?;
+        }
+        Ok(())
     }
 
     /// Writes a quiet control's surface onto the open button or field: no fill and no outline.

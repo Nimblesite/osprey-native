@@ -462,6 +462,7 @@ pub(crate) fn rows(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         let key = tree::string(row, "key");
         cabi::frame_open("ListBoxItem", 0)?;
         cabi::frame_key_str(&format!("row:{key}"))?;
+        cx.look.controls.emit_row()?;
         cabi::frame_open("StackPanel", 0)?;
         cabi::frame_str("Orientation", "Horizontal")?;
         cabi::frame_f64("Spacing", cx.look.gap())?;

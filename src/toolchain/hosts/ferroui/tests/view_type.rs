@@ -155,6 +155,18 @@ fn a_frame_styles_the_controls_it_holds_and_only_those() {
         let none = Some([0.0; 4]);
         assert_eq!(sizes.collect::<Vec<_>>(), [(Some(36.0), Some(36.0), none), (Some(36.0), cabi::get_number(buttons[1], "MinWidth"), Some([0.0, 5.0, 0.0, 6.0])), (Some(28.0), Some(28.0), none)]);
         release_all(handles);
+
+        // Flat rows: a list's rows take no padding of their own inside the frame, and keep theirs outside it. FerroUI
+        // hands out no row handle, so the lists' heights tell.
+        let list = |event: i64| json!({"kind": "rows", "selected": "a", "event": event, "rows": [
+            {"key": "a", "group": "", "symbol": "", "child": {"kind": "text", "text": "Alpha"}},
+            {"key": "b", "group": "", "symbol": "", "child": {"kind": "text", "text": "Beta"}}]});
+        let flat = json!({"kind": "stack", "axis": "vertical", "children": [{"kind": "framed", "style": {"flatRows": true}, "body": list(1)}, list(2)]});
+        let handles = drawn(window, &host, flat);
+        let lists: Vec<_> = handles_of(&handles, "ListBox").into_iter().map(|list| cabi::layout_bounds(list).1).collect();
+        assert_eq!(lists.len(), 2);
+        assert!(lists[0] > 0.0 && lists[0] < lists[1], "a list of flat rows is shorter than the same list padded: {lists:?}");
+        release_all(handles);
         cabi::frame_clear(window);
         cabi::release(window);
     });

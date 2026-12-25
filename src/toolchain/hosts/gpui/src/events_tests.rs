@@ -47,6 +47,25 @@ fn constructors_fill_every_field_of_the_typed_host_event() {
     assert_eq!(kind::APPEARANCE, 11);
     assert_eq!(kind::SECONDARY, 12);
     assert_eq!(kind::WRITTEN, 13);
+    assert_eq!(kind::SCROLLED, 14);
+}
+
+/// A scroll carries the pointer's place, both distances as decimal text and the Shift key ([UI-SCENE-SCROLL]).
+#[test]
+fn a_scroll_names_its_place_its_distances_and_shift() {
+    for (place, by, shift, words, detail) in [
+        ((12.5, 3.0), (30.5, -4.0), false, "30.5", "-4"),
+        ((0.0, 0.0), (0.0, 0.0), true, "0", "0"),
+        ((0.0, 0.0), (-0.0, -0.0), false, "0", "0"),
+        ((-2.0, 900.0), (-0.25, 100.0), true, "-0.25", "100"),
+        ((1.0, 2.0), (1e-3, -1e6), false, "0.001", "-1000000"),
+    ] {
+        let sent = Touch::scrolled(7, place, by, shift);
+        assert_eq!((sent.kind, sent.ordinal), (kind::SCROLLED, 7));
+        assert_eq!((sent.x, sent.y), place, "the pointer's place");
+        assert_eq!((sent.words.as_str(), sent.detail.as_str()), (words, detail), "the distances of {by:?}");
+        assert_eq!((sent.shift, sent.down), (shift, false), "Shift, and no press");
+    }
 }
 
 /// URL escapes are decoded bytewise, malformed escapes stay literal, and invalid UTF-8 is lossy.

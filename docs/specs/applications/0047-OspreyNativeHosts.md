@@ -141,8 +141,26 @@ One host event is one typed call: a kind, the control it names, two texts, two n
 | 9 phase | the host reached the lifecycle phase in `words` |
 | 10 frame | a display frame, `x` seconds after the last |
 | 11 appearance | the appearance changed: `down` when dark |
+| 12 secondary | a secondary click on the scene `ordinal`: `x`, `y` in scene units |
+| 13 written | text typed over the scene `ordinal`, as the keyboard layout or an input method made it, in `words` |
+| 14 scrolled | the wheel or a trackpad scrolled over the scene `ordinal`: the pointer at `x`, `y` in scene units, the distance across in `words` and down in `detail`, `shift` ([UI-SCENE-SCROLL]) |
 
 The framework numbers each control that delivers a binding in drawing order and keeps the bindings in the surface. To resolve an event it looks the number up, checks the value kind and produces the typed message; an unknown number or a mismatched value kind is refused, the same store is drawn again and the reason arrives as a diagnostic ask. The host cannot construct an arbitrary action, and a control number is never an authorization token.
+
+### Scrolling over a scene [UI-SCENE-SCROLL]
+
+A scene takes the mouse wheel and trackpad scrolling only when the application asks, with `Ui::scrolling(scene)`. Its record then carries `scrolls: true`, and every scroll over it reaches `update` as `Scrolled(action, Scroll)`. A scene that never asked hears no scroll, so the page around it scrolls as before; a host that sends one anyway is refused with "This scene does not take scrolls; make it with `Ui::scrolling`".
+
+- **Place.** `x`, `y` are where the pointer is, in scene units, so the application can zoom about the pointer.
+- **Distance.** `words` is the distance across and `detail` the distance down, each a decimal number in scene units. Positive brings what lies right or below into view: turning the wheel toward the user is a positive distance down. Text that is no number is refused.
+- **Units.** A device that reports pixels (a trackpad) gives its exact distance. A wheel that counts lines moves 40 window points a notch. Either is divided by the scene's scale.
+- **Shift.** `shift` says whether Shift was held. The application decides what it means (a timeline scrolls across); the host swaps no axis.
+- **Handled.** A scrolling scene keeps the scroll: the page under it does not move.
+
+| Host | Scrolls delivered |
+| --- | --- |
+| FerroUI | yes |
+| GPUI, web, WinUI, SwiftUI, Android | not yet: the scene hears nothing and the page scrolls |
 
 ### Component rows [NATIVE-SHM-NODES]
 

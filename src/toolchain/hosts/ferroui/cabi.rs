@@ -77,7 +77,13 @@ pub type KeyFn = extern "C" fn(
 pub type InputFn = extern "C" fn(data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus;
 
 /// [`InputFn`]: text was typed, or committed by an input method.
+pub const FERRO_INPUT_WHEEL: i32 = 1;
 pub const FERRO_INPUT_TEXT: i32 = 2;
+pub const FERRO_EVENT_MODIFIERS: i32 = 1;
+pub const FERRO_EVENT_WHEEL_X: i32 = 18;
+pub const FERRO_EVENT_WHEEL_Y: i32 = 19;
+pub const FERRO_EVENT_WHEEL_PIXELS_X: i32 = 20;
+pub const FERRO_EVENT_WHEEL_PIXELS_Y: i32 = 21;
 
 extern "C" {
     fn ferro_abi_version() -> i32;
@@ -138,6 +144,9 @@ extern "C" {
     fn ferro_event_button() -> i64;
     fn ferro_event_key() -> *const c_char;
     fn ferro_event_text() -> *const c_char;
+    fn ferro_event_value(field: i32) -> f64;
+    fn ferro_event_x(relative_to: FerroHandle) -> f64;
+    fn ferro_event_y(relative_to: FerroHandle) -> f64;
 
     fn ferro_frame_begin() -> FerroStatus;
     fn ferro_frame_open(type_id: i64, key: i64) -> FerroStatus;
@@ -597,6 +606,19 @@ pub fn raise(object: FerroHandle, event: &str) -> Result<(), String> {
 pub fn event_button() -> i64 {
     // SAFETY: reads the button of the current pointer event, or negative outside one.
     unsafe { ferro_event_button() }
+}
+
+/// One number of the event being handled (`FERRO_EVENT_*`): none for a field the event does not have.
+pub fn event_value(field: i32) -> Option<f64> {
+    // SAFETY: reads a field of the current event, or NaN outside one.
+    Some(unsafe { ferro_event_value(field) }).filter(|value| value.is_finite())
+}
+
+/// Where the pointer of the event being handled is over `object`: none for an event without a place.
+pub fn event_place(object: FerroHandle) -> Option<(f64, f64)> {
+    // SAFETY: reads the pointer of the current event relative to a live object, or NaN outside one.
+    let (x, y) = unsafe { (ferro_event_x(object), ferro_event_y(object)) };
+    (x.is_finite() && y.is_finite()).then_some((x, y))
 }
 
 pub fn event_key() -> String {

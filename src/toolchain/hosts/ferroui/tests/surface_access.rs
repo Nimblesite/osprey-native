@@ -8,7 +8,7 @@ use serde_json::json;
 use super::{collect_handles, headless_close_window, headless_layout_window, on_ui_thread, release_all, shown_from_json};
 use crate::cabi::access as peer;
 use crate::cabi::{self, FerroHandle, FerroStatus, FERRO_OK};
-use crate::events::{kind, Touch};
+use crate::events::{kind, Touch, WHEEL_LINE};
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::{Access, Role, Shape};
@@ -17,6 +17,7 @@ use crate::surface_access::{automation, queried};
 extern "C" {
     fn ferro_headless_key(window: FerroHandle, action: i32, key: i64, physical: i64, modifiers: i64, device: i64) -> FerroStatus;
     fn ferro_headless_pointer(window: FerroHandle, action: i32, x: f64, y: f64, button: i64, modifiers: i64) -> FerroStatus;
+    fn ferro_headless_wheel(window: FerroHandle, x: f64, y: f64, delta_x: f64, delta_y: f64, modifiers: i64) -> FerroStatus;
     fn ferro_headless_text(window: FerroHandle, text: *const std::ffi::c_char, length: i64) -> FerroStatus;
 }
 
@@ -352,5 +353,69 @@ fn a_list_opened_from_the_keyboard_is_walked_by_the_arrows_and_gives_the_focus_b
         cabi::frame_clear(window);
         headless_close_window(window);
         cabi::release(window);
+    });
+}
+
+/// Moves the pointer to (`x`, `y`) in the window and turns the wheel there: what the application was sent, but for the move.
+fn wheeled(window: FerroHandle, host: &std::rc::Rc<Host>, (x, y): (f64, f64), (left, up): (f64, f64), modifiers: i64) -> Vec<Touch> {
+    let _ = host.listen();
+    // SAFETY: a live headless window on its UI thread.
+    let moved = unsafe { ferro_headless_pointer(window, 2, x, y, 0, modifiers) };
+    // SAFETY: the same window.
+    let turned = unsafe { ferro_headless_wheel(window, x, y, left, up, modifiers) };
+    assert_eq!((moved, turned), (FERRO_OK, FERRO_OK), "{}", cabi::last_error());
+    cabi::run_jobs().expect("run what the move and the wheel posted");
+    host.listen().into_iter().filter(|sent| sent.kind != kind::POINTER).collect()
+}
+
+/// [UI-SCENE-SCROLL] A scene that takes scrolls hears the wheel in scene units, toward what lies right and below, with
+/// Shift; a scene that never asked hears nothing, so the page under it scrolls.
+#[test]
+fn a_scrolling_scene_hears_the_wheel_and_a_plain_scene_lets_it_go() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        let window = cabi::create("Window").expect("headless window");
+        let host = Host::new();
+        host.attach(window).expect("attach headless window");
+        let node = json!({"kind": "stack", "axis": "horizontal", "children": [
+            {"kind": "scene", "sceneRow": 0, "event": SCENE, "scrolls": true},
+            {"kind": "scene", "sceneRow": 1, "event": 9}
+        ]});
+        let plain = Scene { access: vec![], ..described(5.0, false) };
+        let frame = || {
+            let scenes = HashMap::from([(0, described(5.0, false)), (1, plain.clone())]);
+            host.adopt_for_test(shown_from_json(&[("root", node.clone())], None, scenes, vec![]));
+            host.redraw();
+        };
+        for _ in 0..2 {
+            // The second frame knows the size the first was drawn at.
+            frame();
+            headless_layout_window(window, 808.0, 200.0).expect("lay the window out");
+        }
+        frame();
+        assert!(host.diagnostics().is_empty(), "unexpected diagnostics: {:?}", host.diagnostics());
+        let first: Vec<_> = click(window, &host, 120.0, 140.0).iter().map(|sent| (sent.kind, sent.ordinal)).collect();
+        assert_eq!(first, [(kind::VIEWED, SCENE), (kind::VIEWED, 9), (kind::POINTER, SCENE), (kind::POINTER, SCENE)], "both scenes say their size before the first press");
+        let notch = WHEEL_LINE / 2.0;
+        for (at, turned, modifiers, place, by, shift) in [
+            ((120.0, 20.0), (0.0, -1.0), 0, (60.0, 10.0), (0.0, notch), false),
+            ((120.0, 20.0), (0.0, 3.0), 0, (60.0, 10.0), (0.0, -3.0 * notch), false),
+            ((300.0, 150.0), (-2.0, 0.0), 4, (150.0, 75.0), (2.0 * notch, 0.0), true),
+            ((40.0, 100.0), (0.5, -0.25), 4, (20.0, 50.0), (-0.5 * notch, 0.25 * notch), true),
+        ] {
+            let heard = wheeled(window, &host, at, turned, modifiers);
+            assert_eq!(heard, [Touch::scrolled(SCENE, place, by, shift)], "the wheel turned {turned:?} at {at:?}");
+            assert_eq!(heard[0].kind, kind::SCROLLED);
+        }
+        // Over a control of the scene the wheel still scrolls the scene: the control takes no pointer.
+        assert_eq!(wheeled(window, &host, (120.0, 120.0), (0.0, -1.0), 0), [Touch::scrolled(SCENE, (60.0, 60.0), (0.0, notch), false)]);
+        for at in [(600.0, 20.0), (700.0, 150.0)] {
+            assert_eq!(wheeled(window, &host, at, (0.0, -1.0), 0), [], "a scene that never asked hears no wheel at {at:?}");
+        }
+        // The next press is still answered, and a frame that stops asking stops the scrolls.
+        assert_eq!(click(window, &host, 120.0, 140.0), clicked(60.0, 70.0));
+        adopt(&host, described(5.0, false));
+        assert_eq!(wheeled(window, &host, (120.0, 20.0), (0.0, -1.0), 0), [], "the scene no longer asks");
+        headless_close_window(window);
     });
 }

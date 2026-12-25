@@ -8,7 +8,7 @@ use std::ffi::c_void;
 use std::rc::{Rc, Weak};
 
 use crate::cabi::{self, FerroHandle, FerroStatus};
-use crate::events::Touch;
+use crate::events::{Touch, WHEEL_LINE};
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::surface_access;
@@ -111,33 +111,33 @@ pub fn begin_frame(described: bool) {
 }
 
 /// Emits one scene into the open FerroUI frame: its surface and, over it, the controls it describes.
-pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), String> {
+pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> Result<(), String> {
     if scene.access.is_empty() {
-        return emit_surface(host, ordinal, scene).map(drop);
+        return emit_surface(host, ordinal, scene, scrolls).map(drop);
     }
     cabi::frame_open("Grid", 0)?;
-    let prepared = emit_surface(host, ordinal, scene)?;
+    let prepared = emit_surface(host, ordinal, scene, scrolls)?;
     let (width, height) = SIZES.with(|sizes| sizes.borrow().get(&ordinal).copied()).unwrap_or_default();
     let scale = Placement::of(&prepared, width, height).scale;
     surface_access::emit(host, ordinal, &scene.access, scale)?;
     cabi::frame_close()
 }
 
-fn make_entry(host: Weak<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
+fn make_entry(host: Weak<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> SceneEntry {
     SceneEntry {
         told: scene.clone(),
         revision: REVISION.with(Cell::get),
-        prepared: Rc::new(Prepared::of(scene)),
+        prepared: Rc::new(Prepared::of(scene).scrolling(scrolls)),
         ordinal,
         host,
     }
 }
 
 /// This frame's entry for `scene`: the last frame's, when it repeats it.
-fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
+fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> SceneEntry {
     let repeated = REPEATABLE.with(|last| {
         let mut last = last.borrow_mut();
-        let found = last.iter().position(|entry| entry.ordinal == ordinal && entry.told == *scene)?;
+        let found = last.iter().position(|entry| entry.ordinal == ordinal && entry.told == *scene && entry.prepared.scrolls == scrolls)?;
         Some(last.swap_remove(found))
     });
     let host = Rc::downgrade(host);
@@ -145,13 +145,13 @@ fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
         return SceneEntry { host, ..entry };
     }
     REVISION.with(|rev| rev.set(rev.get().wrapping_add(1)));
-    make_entry(host, ordinal, scene)
+    make_entry(host, ordinal, scene, scrolls)
 }
 
 /// Emits one `OspreySceneSurface` element into the open FerroUI frame.
-fn emit_surface(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<Rc<Prepared>, String> {
+fn emit_surface(host: &Rc<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> Result<Rc<Prepared>, String> {
     ensure_registered()?;
-    let entry = entered(host, ordinal, scene);
+    let entry = entered(host, ordinal, scene, scrolls);
     let (revision, prepared) = (entry.revision, entry.prepared.clone());
     let slot = SCENES.with(|scenes| {
         let mut list = scenes.borrow_mut();
@@ -383,7 +383,28 @@ fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
 }
 
 extern "C" fn on_input(_data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus {
-    entry_for(object).map_or(cabi::FERRO_OK, |(_, ordinal, host)| surface_access::written(kind, &host, ordinal))
+    entry_for(object).map_or(cabi::FERRO_OK, |(scene, ordinal, host)| match kind {
+        cabi::FERRO_INPUT_WHEEL => wheel(object, &scene, ordinal, &host),
+        _ => surface_access::written(kind, &host, ordinal),
+    })
+}
+
+/// The wheel or a trackpad scrolled over a scene that takes scrolls ([UI-SCENE-SCROLL]): the application hears the
+/// distance in scene units and the page under the scene stays put. Any other scene lets the page scroll.
+fn wheel(object: FerroHandle, scene: &Prepared, ordinal: i64, host: &Weak<Host>) -> FerroStatus {
+    let (Some(host), Some(place)) = (host.upgrade().filter(|_| scene.scrolls), cabi::event_place(object)) else {
+        return cabi::FERRO_OK;
+    };
+    let (width, height) = cabi::layout_bounds(object);
+    let scale = Placement::of(scene, width, height).scale;
+    // FerroUI counts up and left as positive; a scroll counts toward what lies right and below.
+    let along = |pixels, lines| {
+        -cabi::event_value(pixels).unwrap_or_else(|| cabi::event_value(lines).unwrap_or_default() * WHEEL_LINE) / scale
+    };
+    let by = (along(cabi::FERRO_EVENT_WHEEL_PIXELS_X, cabi::FERRO_EVENT_WHEEL_X), along(cabi::FERRO_EVENT_WHEEL_PIXELS_Y, cabi::FERRO_EVENT_WHEEL_Y));
+    let shift = cabi::event_value(cabi::FERRO_EVENT_MODIFIERS).is_some_and(|held| (held as i64 & MOD_SHIFT) != 0);
+    host.send(Touch::scrolled(ordinal, (place.0 / scale, place.1 / scale), by, shift));
+    1
 }
 
 #[cfg(all(test, not(app_dll)))]
@@ -392,7 +413,7 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
         SCENES.with(|scenes| {
             let mut list = scenes.borrow_mut();
             list.clear();
-            list.push(make_entry(Rc::downgrade(host), 7, scene));
+            list.push(make_entry(Rc::downgrade(host), 7, scene, false));
         });
         let _ = cabi::set_i64(object, PROP_SLOT, 0);
         let _ = cabi::set_i64(object, PROP_REVISION, REVISION.with(Cell::get));

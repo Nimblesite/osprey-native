@@ -135,10 +135,15 @@ const RECORD: &str = "OSPREY_BUDGET_RECORD";
 /// How often the test runs again when an event was slow.
 const REPEATS: usize = 2;
 
+/// Whether this process is a repeat run, which only times its events.
+pub fn repeating() -> bool {
+    std::env::var_os(RECORD).is_some()
+}
+
 /// Assert mean and worst event timings against one display frame budget. A shared runner can stop its whole virtual
-/// machine for a tenth of a second, and the thread's clock counts that as work (#41). So an event over two frames is
-/// timed again by this same test in a new process, where it does the same work from the same cold start: a slow event
-/// is slow every time and fails, a stall is not.
+/// machine for a tenth of a second, and the thread's clock counts that as work (#41). So when an event takes over two
+/// frames, this same test runs again in a new process, from the same cold start, and one whole run has to be clean.
+/// An application that is slow somewhere in every run fails; one that is slow in only some runs can pass.
 pub fn assert_frame_budget(label: &str, samples: &[f64], frame_ms: f64) {
     if let Some(record) = std::env::var_os(RECORD) {
         return record_timings(Path::new(&record), label, samples);
@@ -146,41 +151,53 @@ pub fn assert_frame_budget(label: &str, samples: &[f64], frame_ms: f64) {
     judge(label, samples, frame_ms, || time_again(label));
 }
 
-/// The largest of `samples`.
-fn slowest(samples: &[f64]) -> f64 {
-    samples.iter().copied().fold(0.0, f64::max)
+/// The largest of `samples` and its place among them.
+fn slowest(samples: &[f64]) -> (usize, f64) {
+    samples
+        .iter()
+        .copied()
+        .enumerate()
+        .fold(
+            (0, 0.0),
+            |worst, event| {
+                if event.1 > worst.1 { event } else { worst }
+            },
+        )
 }
 
-/// Fails unless the mean of `samples` is within a frame and every event is within two, in this run or in one of the
-/// repeats that `again` answers.
+/// Fails unless the mean of `samples` is within a frame, and every event of this run, or of one of the repeats that
+/// `again` answers, is within two.
 pub fn judge(label: &str, samples: &[f64], frame_ms: f64, mut again: impl FnMut() -> Vec<f64>) {
     let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+    let (event, mut worst) = slowest(samples);
     println!(
-        "{label}: mean {mean:.2} ms, worst {:.2} ms over {} events",
-        slowest(samples),
+        "{label}: mean {mean:.2} ms, worst {worst:.2} ms at event {event} of {}",
         samples.len()
     );
     assert!(
         mean < frame_ms,
         "{label} average {mean:.2} ms; one frame is {frame_ms:.2} ms"
     );
-    let mut lowest = samples.to_vec();
     for repeat in 1..=REPEATS {
-        if slowest(&lowest) < 2.0 * frame_ms {
+        if worst < 2.0 * frame_ms {
             break;
         }
         let timed = again();
-        assert_eq!(timed.len(), lowest.len(), "{label} repeats the same events");
-        println!(
-            "{label}: repeat {repeat} has worst {:.2} ms",
-            slowest(&timed)
+        assert_eq!(
+            timed.len(),
+            samples.len(),
+            "{label} repeats the same events"
         );
-        lowest = lowest.iter().zip(&timed).map(|(a, b)| a.min(*b)).collect();
+        let mean = timed.iter().sum::<f64>() / timed.len() as f64;
+        let (event, slow) = slowest(&timed);
+        println!(
+            "{label}: repeat {repeat}: mean {mean:.2} ms, worst {slow:.2} ms at event {event}"
+        );
+        worst = slow;
     }
     assert!(
-        slowest(&lowest) < 2.0 * frame_ms,
-        "the slowest of {label} takes {:.2} ms every time; two frames are {:.2} ms",
-        slowest(&lowest),
+        worst < 2.0 * frame_ms,
+        "{label} has an event over two frames, {:.2} ms, in every run; the last one takes {worst:.2} ms",
         2.0 * frame_ms
     );
 }
@@ -196,12 +213,27 @@ fn record_timings(record: &Path, label: &str, samples: &[f64]) {
     writeln!(file, "{label}\t{}", timings.join(" ")).expect("record the timings");
 }
 
+/// Starts `program` in the application role the make target gives this process: macOS times a background one far slower.
+#[cfg(target_os = "macos")]
+fn foreground(program: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new("/usr/sbin/taskpolicy");
+    command.arg("-a").arg(program);
+    command
+}
+
+/// Starts `program`: only macOS has roles.
+#[cfg(not(target_os = "macos"))]
+fn foreground(program: &Path) -> std::process::Command {
+    std::process::Command::new(program)
+}
+
 /// Runs the current test in a new process and answers its timings of `label`.
 fn time_again(label: &str) -> Vec<f64> {
-    let record = std::env::temp_dir().join(format!("osprey-budget-{}", std::process::id()));
     let thread = std::thread::current();
     let test = thread.name().expect("libtest names a test's thread");
-    let run = std::process::Command::new(std::env::current_exe().expect("this test's program"))
+    let record = std::env::temp_dir().join(format!("osprey-budget-{}-{test}", std::process::id()));
+    let program = std::env::current_exe().expect("this test's program");
+    let run = foreground(&program)
         .args(["--exact", test, "--nocapture"])
         .env(RECORD, &record)
         .output()

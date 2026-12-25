@@ -796,3 +796,49 @@ test ("the scaling formatters measure a number instead of passing it through", \
         { text = "half | count 24 8", want = "8" }
     ]
     forEachList cases (\c => check c.text c.want (Conditions::formatText (c.text, vals, []))))
+
+// [UI-MARKUP-STATES] [UI-MACHINE-WHEN]: a trigger or command cannot share a name with a non-trigger data field (#140).
+test ("a non-trigger data field cannot share a name with a state-change trigger or command", \() =>
+    clashCode = "[\"E-CONTRACT-TYPE\"]"
+    checkClash = \(name, src, wantCode, wantNeedles) =>
+        diags = ConditionCheck::check (parsedGreen src)
+        codes = "${mapList (diags, \d => d.diagCode)}"
+        msgs = join (mapList (diags, \d => d.diagMessage)) " | "
+        check "${name} codes" wantCode codes
+        check "${name} compiles" (if wantCode == "[]" => "true" else "false") (toString (compiles src))
+        forEachList wantNeedles (\needle => check "${name} names ${needle}" "true" (toString (contains msgs needle)))
+    cases = [
+        { name = "bool vs unguarded trigger", src = "screen S { data { knock: bool } states door { initial shut\n shut -> open on knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
+        { name = "bool vs guarded trigger", src = "screen S { data { knock: bool\n armed: bool } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
+        { name = "optional vs trigger", src = "screen S { data { chosen: optional text } states door { initial shut\n shut -> open on chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "door"] },
+        { name = "number vs trigger", src = "screen S { data { level: number } states door { initial shut\n shut -> open on level when level gt 1 } stack #r {} }", code = clashCode, needles = ["level", "number", "door"] },
+        { name = "bool vs command", src = "screen S { data { knock: bool } commands { knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "command"] },
+        { name = "optional vs command", src = "screen S { data { chosen: optional text } commands { chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "command"] },
+        { name = "number vs command", src = "screen S { data { level: number } commands { level } stack #r {} }", code = clashCode, needles = ["level", "number", "command"] },
+        { name = "trigger field vs trigger and command", src = "screen S { data { knock: trigger\n armed: bool } commands { knock } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = "[]", needles = [] }
+    ]
+    forEachList cases (\c => checkClash (c.name, c.src, c.code, c.needles))
+    // Even without compile-time checking, a true data value named like a trigger never fires the state change.
+    layers = States::extractLayers (parsedGreen "screen S { data { knock: bool } states door { initial shut\n shut -> open on knock } stack #r {} }")
+    dataKnock = [markup::BoundValue(bvName = "knock", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true)))]
+    check "unfired data bool stays shut" "[\"shut\"]" "${(States::settleWith (layers, ["shut"], [], dataKnock)).ssCurrents}"
+    check "fired trigger opens" "[\"open\"]" "${(States::settleWith (layers, ["shut"], ["knock"], [])).ssCurrents}")
+
+// [UI-MACHINE-WHEN] [UI-MACHINE-VIEW]: unset optionals never satisfy lt/gt, unclosed quotes fault, and negative clocks clamp to 00:00.
+test ("unset optionals, unclosed condition quotes and negative clocks do not fabricate values", \() =>
+    unset = [markup::BoundValue(bvName = "temp", bvValue = markup::Unset)]
+    zero = [markup::BoundValue(bvName = "temp", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0)))]
+    forEachList ["temp lt 5", "temp gt -5", "temp lt 0", "temp gt 0"] (\expr => check "unset ${expr}" "false" (toString (evalCond (expr, unset, []))))
+    forEachList ["temp lt 5", "temp gt -5"] (\expr => check "zero ${expr}" "true" (toString (evalCond (expr, zero, []))))
+    unclosedMsg = "unclosed quote"
+    check "unclosed 1" unclosedMsg (Conditions::fault "band eq \"unclosed")
+    check "unclosed 2" unclosedMsg (Conditions::fault "band eq \"ok\" and mode eq \"open")
+    check "closed empty quote" "" (Conditions::fault "band eq \"\"")
+    negVals = [
+        markup::BoundValue(bvName = "neg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 5.0))),
+        markup::BoundValue(bvName = "deepNeg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 65.0))),
+        markup::BoundValue(bvName = "zero", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0)))
+    ]
+    zeroClock = "00:00"
+    forEachList ["neg | clock", "deepNeg | clock", "zero | clock"] (\expr => check expr zeroClock (Conditions::formatText (expr, negVals, []))))
+

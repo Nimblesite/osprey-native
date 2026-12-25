@@ -198,9 +198,10 @@ module States
 
     firedValue name = BoundValue(bvName = name, bvValue = Flag(payload = FlagBox(valueFlag = true)))
 
-    // What a move is checked against: with `readsGuards` off, one that has a guard is never taken.
+    // What a move is checked against: with `readsGuards` off, one that has a guard is never taken, and a named trigger must be fired.
     moveHolds (seen, layers, currents, m) = if
         m.pmGuard != "" && seen.readsGuards == false => false
+        m.pmTrigger != "" && ListOps::contains (seen.fired, m.pmTrigger) == false => false
         else =>
             // Lowered as the compiled pack holds it, so the source and the pack agree.
             move = Conditions::lowerMove (m.pmTrigger, m.pmGuard, [Always])

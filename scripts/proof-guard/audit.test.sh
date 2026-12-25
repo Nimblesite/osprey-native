@@ -5,6 +5,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# The folder this is run from picks the Lean; a machine may have no default one.
+[ ! -f lean-toolchain ] || cp lean-toolchain "$work"
 cd "$work"
 cases=0
 failed=0

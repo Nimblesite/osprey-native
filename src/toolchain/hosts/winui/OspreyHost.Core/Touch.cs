@@ -38,6 +38,12 @@ public sealed record Touch(long Kind, long Ordinal, string Words, string Detail,
     /// <summary>A secondary click at a scene position.</summary>
     public static Touch Secondary(long ordinal, double x, double y) => Of(TouchKind.Secondary) with { Ordinal = ordinal, X = x, Y = y };
 
+    /// <summary>
+    /// <paramref name="text"/> typed over the scene numbered <paramref name="ordinal"/>, as the keyboard layout or an
+    /// input method made it. It travels as it was made: the scene's application reads it as entered text.
+    /// </summary>
+    public static Touch Written(long ordinal, string text) => Of(TouchKind.Written) with { Ordinal = ordinal, Words = text };
+
     /// <summary>One notch of a wheel, in window points [UI-SCENE-SCROLL].</summary>
     public const double WheelLine = 40;
 
@@ -145,6 +151,9 @@ public static class TouchKind
 
     /// <summary>A secondary click at a scene point.</summary>
     public const long Secondary = 12;
+
+    /// <summary>Text typed over a scene, as the keyboard layout or an input method made it.</summary>
+    public const long Written = 13;
 
     /// <summary>The wheel or a touchpad scrolled over a scene [UI-SCENE-SCROLL].</summary>
     public const long Scrolled = 14;

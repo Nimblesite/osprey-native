@@ -16,6 +16,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.FrameLayout
 import kotlin.math.abs
 import kotlin.math.pow
@@ -46,6 +47,9 @@ private class SceneView(context: Context) : View(context) {
 
     private var scrolls = false
 
+    /** The scene's accessible elements as virtual nodes ([UI-MACHINE-A11Y]); a canvas not yet bound has none. */
+    private val nodes = SceneNodes(this, { if (::store.isInitialized) store.scene(row) else null }, { ordinal }) { store.send(it) }
+
     // A key reaches only the view that holds focus: a keyboard moves focus to the scene, and a press on it leaves
     // focus there, so its keys and page keys arrive (WCAG 2.1.1, [UI-SCENE-SCROLL]).
     init {
@@ -67,7 +71,15 @@ private class SceneView(context: Context) : View(context) {
     /** Reads the scene the frame gave this canvas and draws it again. */
     fun refresh() {
         invalidate()
+        nodes.refreshed()
     }
+
+    /** A scene with elements shows each to assistive services; one with none stays one plain view. */
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? = nodes.takeIf { it.any }
+
+    /** Someone exploring by touch hears the element under the finger; any other hover is the platform's. */
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+        nodes.hovered(event.x, event.y, event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) || super.dispatchHoverEvent(event)
 
     /** Window pixels in scene units. Null while the scene has no scale (it is zoomed out to nothing) and for a
      * place a device reports as no number: neither is a place in the scene, and a division by nought or a value

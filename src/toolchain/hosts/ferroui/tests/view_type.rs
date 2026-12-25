@@ -52,12 +52,16 @@ fn a_frames_typeface_line_height_and_tracking_reach_its_words_and_end_with_it() 
             let (led, still) = measured(window, &host, json!({"lineHeight": leading}));
             assert_eq!((led.0, led.1, still), (plain.0, f64::ceil(leading), after), "line height {leading}");
         }
-        // A typeface is accepted for every name a frame may give. The headless window has one face, so the width
-        // cannot tell them apart here; `family` is checked on its own below.
+        // A typeface is accepted for every name a frame may give, and tracking moves its words as it moves the usual
+        // ones. A face has a width and height of its own where the system has it; `family` is checked on its own below.
         for font in ["serif", "sans", "mono", "Inter-Tight"] {
+            let (bare, _) = measured(window, &host, json!({"font": font}));
             let (faced, still) = measured(window, &host, json!({"font": font, "tracking": 2.0}));
-            assert!(faced.0 > plain.0 && faced.1 >= plain.1, "{font}: {faced:?}");
-            assert_eq!(still, after, "{font}");
+            let grown = faced.0 - bare.0;
+            assert!((grown - 2.0 * letters).abs() <= 3.0, "{font}: tracking moved the width by {grown}");
+            assert_eq!((faced.1, still), (bare.1, after), "{font}: tracking changes no height and nothing after the frame");
+            // Every Mac has Georgia, so there the serif words are laid out in another face.
+            assert!(!(cfg!(target_os = "macos") && font == "serif") || bare != plain, "{font} is drawn in its own face: {bare:?}");
         }
         // Unset members and their zero values change nothing.
         for style in [json!({"font": "", "lineHeight": 0.0, "tracking": 0.0}), json!({"lineHeight": 0, "tracking": 0})] {

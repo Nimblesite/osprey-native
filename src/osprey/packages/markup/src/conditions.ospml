@@ -126,6 +126,11 @@ module Conditions
             ListOps::contains (comparisons (), op) => unless (length parts == 3, "`${op}` compares with one value, and text goes in quotes")
             else => "unknown operator `${op}`; use `eq`, `ne`, `lt`, `gt`, `in`, `is some` or `is none`"
 
+    // Splitting at `"` gives an odd number of pieces when every quote is closed, and even when one is left open.
+    unclosedQuote expr =
+        n = length (split expr "\"" ?: [])
+        satSub n (satMul ((try (intDiv n 2)) ?: 0) 2) == 0
+
     (** What is wrong with the condition `expr`, or `""` when every test in it is one the language has ([UI-MACHINE-WHEN]).
     # Examples
     ```osprey
@@ -137,6 +142,7 @@ module Conditions
     *)
     export fault expr = if
         trim expr == "" => ""
+        unclosedQuote expr => "unclosed quote"
         else => foldList (mapList (tests expr, testFault), "", \(found, next) => if found == "" => next else found)
 
     lowerSides (sides, conds, lowerSide, join_) =
@@ -208,8 +214,12 @@ module Conditions
     evalCompare (held, op, lit) = match op
         Equal => structuralEquals (held, lit)
         Unequal => structuralEquals (held, lit) == false
-        Below => asNumber held < asNumber lit
-        Above => asNumber held > asNumber lit
+        Below => match held
+            Unset => false
+            _ => asNumber held < asNumber lit
+        Above => match held
+            Unset => false
+            _ => asNumber held > asNumber lit
 
     evalNode (conds, node, values, layers, depth) = match node
         Always => true
@@ -243,7 +253,7 @@ module Conditions
     pad2 n = padStart (toString n) 2 "0" ?: toString n
 
     fmtClock secs =
-        total = floatToInt (floor secs) ?: 0
+        total = max 0 (floatToInt (floor secs) ?: 0)
         mins = (try (intDiv total 60)) ?: 0
         "${pad2 mins}:${pad2 (satSub total (satMul mins 60))}"
 

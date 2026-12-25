@@ -89,6 +89,18 @@ module ConditionCheck
         within = inEach || node.greenKind == GkEachBlock
         listConcat own (ListOps::flatten (mapList (Cst::childNodes node, \c => walk (contract, layers, c, within))))
 
+    // A data field that is not a `trigger` cannot share its name with a command or a state change's trigger (#140).
+    clashFaults (contract, what, name) = if
+        name == "" => []
+        else => match ListOps::find (contract.scData, \f => f.dfName == name && f.dfType != "trigger")
+            Error _ => []
+            Success field => [wrongType ("`${name}` is a `${field.dfType}` data field and cannot also be ${what}")]
+
+    nameClashes (contract, layers) =
+        cmdClashes = ListOps::flatten (mapList (contract.scCommands, \c => clashFaults (contract, "a command", c.cdName)))
+        moveClashes = ListOps::flatten (mapList (layers, \l => ListOps::flatten (mapList (l.plMoves, \m => clashFaults (contract, "the trigger of a state change in `${l.plName}`", m.pmTrigger)))))
+        listConcat cmdClashes moveClashes
+
     (** Every fault in the conditions of a `.screen` CST: an unknown operator, name or state, or a value of the wrong type ([UI-MACHINE-WHEN]).
     # Examples
     ```osprey
@@ -102,6 +114,7 @@ module ConditionCheck
     export check green =
         contract = Contract::extract green
         layers = States::extractLayers green
+        clashes = nameClashes (contract, layers)
         guards = ListOps::flatten (mapList (layers, \l => mapList (l.plMoves, \m => m.pmGuard)))
         guardFaults = ListOps::flatten (mapList (guards, \g => exprFaults (contract, layers, g)))
-        listConcat guardFaults (walk (contract, layers, green, false))
+        listConcat (listConcat clashes guardFaults) (walk (contract, layers, green, false))

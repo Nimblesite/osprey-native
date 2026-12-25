@@ -4,7 +4,7 @@ import GridMath
 
 Every shipped definition in `../src/GridMath.lean` (`microgrid::GridMath`) is proved over
 exact IEEE-754 doubles (rounding, signed zeros, infinities and `NaN` included).
-Audited by `src/osprey/packages/uitest/tests/proofs/Axioms.lean` with zero `sorry`,
+Audited by `scripts/proof-guard/Audit.lean` with zero `sorry`,
 zero `axiom`, and zero `native_decide`.
 -/
 

@@ -106,16 +106,13 @@ ferroui-raw-test:
 	  FERROUI_CAPI_PREFIX="$$prefix" bash scripts/tests/ferroui.sh "$$OSPREY_BIN" target/ferroui-raw-test; \
 	  cp target/ferroui-raw-test/*.json "$(COVERAGE_OUT)/"
 
-# Compiles every Lean file in the folder $(1), then audits each with src/osprey/packages/uitest/tests/proofs/Axioms.lean: every theorem may
-# rest only on Lean's own axioms, so an `axiom`, a `sorry` or a `native_decide` fails. $(2) names the Lean sources of
-# shipped code, which every theorem must be about: one about anything else, such as a hand-written model, fails, and so does
-# a folder with no shipped source. The folder's `lean-toolchain` picks the Lean for all of it.
-define CHECK_PROOFS
+# Compiles the Lean source of shipped code $(2), then every proof in the folder $(1), into target/proofs. The folder's
+# `lean-toolchain` picks the Lean. design-proofs then audits them all [PROOF-GUARD].
+define COMPILE_PROOFS
 	mkdir -p target/proofs
-	@set -eu; root=$(CURDIR); cd $(1); modules=; shipped=; \
-	  for source in $(2); do module=$$(basename "$$source" .lean); lean --root="$$root/$$(dirname "$$source")" -DwarningAsError=true -o "$$root/target/proofs/$$module.olean" "$$root/$$source"; shipped="$$shipped $$module"; done; \
-	  for proof in *.lean; do LEAN_PATH="$$root/target/proofs" lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; modules="$$modules $${proof%.lean}"; done; \
-	  LEAN_PATH="$$root/target/proofs" lean --run "$$root/src/osprey/packages/uitest/tests/proofs/Axioms.lean" $$modules --shipped $$shipped
+	@set -eu; root=$(CURDIR); cd $(1); module=$$(basename "$(2)" .lean); \
+	  lean --root="$$root/$$(dirname "$(2)")" -DwarningAsError=true -o "$$root/target/proofs/$$module.olean" "$$root/$(2)"; \
+	  for proof in *.lean; do LEAN_PATH="$$root/target/proofs" lean -DwarningAsError=true -o "$$root/target/proofs/$${proof%.lean}.olean" "$$proof"; done
 endef
 
 # The environment every program over FerroUI's C library is compiled and run in.
@@ -413,11 +410,13 @@ shadcn-oracle: goldens-launcher
 	  "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/icons
 
 ## design-proofs: Lean 4 proofs about the Lean sources the compiler builds into the code ([MATH-CODE]): @osprey/design ColourMath,
-##                gallery Tiling and microgrid GridMath. A theorem about anything else is refused.
+##                gallery Tiling and microgrid GridMath. scripts/proof-guard.sh refuses a theorem about anything else [PROOF-GUARD].
 design-proofs:
-	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
-	$(call CHECK_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
-	$(call CHECK_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
+	$(call COMPILE_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
+	$(call COMPILE_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
+	$(call COMPILE_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
+	cd src/osprey/packages/design/proofs && bash "$(CURDIR)/scripts/proof-guard/audit.test.sh"
+	cd src/osprey/packages/design/proofs && LEAN_PATH="$(CURDIR)/target/proofs" bash "$(CURDIR)/scripts/proof-guard.sh" --audit design-proofs
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.

@@ -125,6 +125,13 @@ jobs:
       - name: Duplication under .deslop.toml's threshold (deslop)
         if: matrix.shard == '4/4'
         run: bash .split/scripts/deslop.sh
+      - name: No untied proof, unbacked claim or hollow assertion, and each check refuses its planted fakes ([PROOF-GUARD])
+        if: matrix.shard == '4/4'
+        run: |
+          bash .split/scripts/proof-guard.sh
+          bash .split/scripts/hollow-assertions.sh
+          bash .split/scripts/proof-guard.test.sh
+          bash .split/scripts/hollow-assertions.test.sh
       - *workspace
       - *compiler
       - name: CI is three phases, every test job within its 15 minutes ([CI-PHASES])
@@ -421,7 +428,7 @@ jobs:
           restore-keys: Linux-elan-
       - name: gallery content, design doctests, design/shadcn/C ABI suites (gc + arc) and guide, with line coverage
         run: make -f scripts/make/osprey-native.mk design-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/design
-      - name: Lean 4 proofs about the shipped ColourMath, Tiling and GridMath sources
+      - name: Lean 4 proofs about the shipped ColourMath, Tiling and GridMath sources, audited by an auditor that refuses planted fakes ([PROOF-GUARD])
         run: |
           if [ ! -x "$HOME/.elan/bin/elan" ]; then
             # The release and hash .devcontainer/setup.sh installs: nothing unpinned runs here.

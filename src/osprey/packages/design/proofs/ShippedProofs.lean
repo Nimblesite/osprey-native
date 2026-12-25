@@ -4,7 +4,7 @@ import ColourMath
 
 Every theorem here is about a function in `../src/ColourMath.lean` itself, the source `osprey math` compiles into
 `@osprey/design`, over the exact IEEE-754 doubles it runs on: rounding, signed zero, infinities and `NaN` included.
-`src/osprey/packages/uitest/tests/proofs/Axioms.lean` refuses a shipped function that no theorem names.
+`scripts/proof-guard/Audit.lean` refuses a shipped function that no theorem names.
 
 Lean cannot look inside `Float.floor` and `Float.pow`, so `roundHalfUp` is unproved and the transfer curves `linear`
 and `encoded` are proved only where they take no power. -/

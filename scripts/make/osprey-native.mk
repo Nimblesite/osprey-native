@@ -141,10 +141,12 @@ $(FERROUI_CAPI_RUNS): _ferroui-capi-%:
 
 ferroui-capi-headless: $(FERROUI_CAPI_RUNS)
 
-## ferroui-capi-test: Exercise real headless frames under gc and arc, side by side, then real desktop frames in turn.
+## ferroui-capi-test: Exercise real headless frames under gc and arc, side by side, every documented example of the
+##                    host written in Osprey (ferroui_native), then real desktop frames in turn.
 ferroui-capi-test:
 	mkdir -p $(COVERAGE_OUT)
 	$(MAKE) -j3 -f scripts/make/osprey-native.mk ferroui-capi-headless
+	@$(FERROUI_CAPI_ENV) "$$OSPREY_BIN" src/osprey/packages/ferroui_native --doctests
 	@$(FERROUI_CAPI_ENV) for memory in gc arc; do \
 	    python3 src/toolchain/hosts/ferroui/tests/window/run.py --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
@@ -308,7 +310,7 @@ goldens-suite: goldens-launcher
 	OSPREY_NATIVE="$(GOLDENS_LAUNCHER)" $(OSPREY_TEST) src/osprey/packages/uitest/tests/goldens --coverage-json $(COVERAGE_OUT)/uitest-goldens.json
 
 ## ui-suites: The UI-machine suites [UI-MACHINE-TEST], each package's doctests and the proof workbench, moved from ospreylang
-##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites,
+##            [REPO-SPLIT-NATIVE-APPS]: @osprey/uitest, @osprey/signal_flow, the graphics and vscode packages, the workbench's own suites and doctests,
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
 ##            its committed proof exports byte-checked against the pinned corpus and its package [[assets]] against its files.
 ui-suites:
@@ -321,6 +323,7 @@ ui-suites:
 	done
 	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
 	$(OSPREY_TEST) src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
+	$(BIN) src/osprey/packages/workbench --doctests
 	for target in wasm32 macos ios-sim; do \
 	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
 	  grep -q define target/workbench-$$target.ll || exit 1; \

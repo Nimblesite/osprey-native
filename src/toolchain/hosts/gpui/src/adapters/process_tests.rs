@@ -124,11 +124,13 @@ fn process_validation_and_output_bounds_fail_closed() {
 #[test]
 /// Deadlines survive closed pipes and cancellation kills a whole shell process group.
 fn process_deadlines_and_cancellation_reap_real_children() {
-    for (script, timeout) in [("exec sleep 2", 20), ("exec 1>&- 2>&-; exec sleep 2", 20)] {
+    // Each worker sleeps 30 seconds and the run must end within 10: stopping takes milliseconds, so the bound holds on
+    // a busy runner and still fails a host that waits for the worker to end by itself.
+    for (script, timeout) in [("exec sleep 30", 20), ("exec 1>&- 2>&-; exec sleep 30", 20)] {
         let started = Instant::now();
         let request = request("/bin/sh", &["-c", script], timeout, 100, "process-timeout");
         assert_process_error(&request, &format!("Timed out after {timeout} ms"));
-        assert!(started.elapsed() < Duration::from_secs(1), "bounded {script}");
+        assert!(started.elapsed() < Duration::from_secs(10), "bounded {script}");
     }
     let cancel = AtomicBool::new(false);
     let request = request("/bin/sh", &["-c", "sleep 12 & wait"], 15_000, 100, "process-cancel");

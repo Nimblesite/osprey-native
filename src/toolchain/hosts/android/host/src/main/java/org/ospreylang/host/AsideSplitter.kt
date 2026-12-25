@@ -26,7 +26,7 @@ private const val RESIZES = "Resize side panel"
 private const val STEP = 16
 
 /** The least and most width an aside's column takes, in points. */
-private fun limits(tree: Tree): IntRange = tree.count("least")..maxOf(tree.count("most"), tree.count("least"))
+internal fun limits(tree: Tree): IntRange = tree.count("least")..maxOf(tree.count("most"), tree.count("least"))
 
 /** The aside's column width in points: `moved` on from `from`, inside the frame's least and most. */
 internal fun asideWidth(tree: Tree, from: Int = tree.count("width"), moved: Int = 0): Int =

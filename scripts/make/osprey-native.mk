@@ -415,8 +415,8 @@ design-proofs:
 	$(call COMPILE_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
 	$(call COMPILE_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
 	$(call COMPILE_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
-	cd src/osprey/packages/design/proofs && bash "$(CURDIR)/scripts/proof-guard/audit.test.sh"
-	cd src/osprey/packages/design/proofs && LEAN_PATH="$(CURDIR)/target/proofs" bash "$(CURDIR)/scripts/proof-guard.sh" --audit design-proofs
+	cd src/osprey/packages/design/proofs && bash "$(CURDIR)/.split/scripts/proof-guard/audit.test.sh"
+	cd src/osprey/packages/design/proofs && LEAN_PATH="$(CURDIR)/target/proofs" bash "$(CURDIR)/.split/scripts/proof-guard.sh" --audit design-proofs
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.

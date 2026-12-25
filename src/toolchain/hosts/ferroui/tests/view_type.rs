@@ -156,6 +156,14 @@ fn a_frame_styles_the_controls_it_holds_and_only_those() {
         assert_eq!(sizes.collect::<Vec<_>>(), [(Some(36.0), Some(36.0), none), (Some(36.0), cabi::get_number(buttons[1], "MinWidth"), Some([0.0, 5.0, 0.0, 6.0])), (Some(28.0), Some(28.0), none)]);
         release_all(handles);
 
+        // With no control height a lone symbol is still wide enough to press, and a style member of the wrong kind is no style.
+        let bare = json!({"kind": "framed", "style": {"iconOnly": true, "lineHeight": "tall", "tracking": true}, "body": button("Add", "check", "plain", 1)});
+        let handles = drawn(window, &host, bare);
+        let lone = handles_of(&handles, "Button")[0];
+        assert_eq!((cabi::get_number(lone, "MinWidth"), cabi::get_str(lone, "AutomationProperties.Name")), (Some(32.0), "Add".to_owned()));
+        assert_eq!(cabi::get_sides(lone, "Padding"), Some([0.0; 4]));
+        release_all(handles);
+
         // Flat rows: a list's rows take no padding of their own inside the frame, and keep theirs outside it. FerroUI
         // hands out no row handle, so the lists' heights tell.
         let list = |event: i64| json!({"kind": "rows", "selected": "a", "event": event, "rows": [

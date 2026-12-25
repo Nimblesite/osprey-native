@@ -432,6 +432,8 @@ fn a_scrolling_scene_hears_the_wheel_and_a_plain_scene_lets_it_go() {
         assert_eq!(click(window, &host, 120.0, 140.0), clicked(60.0, 70.0));
         adopt(&host, described(5.0, false));
         assert_eq!(wheeled(window, &host, (120.0, 20.0), (0.0, -1.0), 0), [], "the scene no longer asks");
+        let _ = click(window, &host, 120.0, 140.0);
+        assert_eq!(strike(window, &host, PAGE_DOWN), [], "a scene that takes no scrolls hears no page key");
         headless_close_window(window);
     });
 }

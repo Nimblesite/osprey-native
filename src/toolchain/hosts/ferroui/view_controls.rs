@@ -18,7 +18,7 @@ pub(crate) fn text_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         cabi::frame_str("FontWeight", "SemiBold")?;
     }
     if role == "mono" {
-        cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?;
+        cabi::frame_str("FontFamily", crate::view_type::MONO)?;
     }
     cabi::frame_close()
 }
@@ -34,7 +34,7 @@ pub(crate) fn rich_text(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
         }
         match tree::string(run, "emphasis") {
             "strong" => cabi::frame_str("FontWeight", "SemiBold")?,
-            "code" => cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?,
+            "code" => cabi::frame_str("FontFamily", crate::view_type::MONO)?,
             _ => {}
         }
         cabi::frame_close()?;
@@ -373,7 +373,7 @@ pub(crate) fn editor(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     cabi::frame_i64("CaretIndex", cursor)?;
     cabi::frame_bool("AcceptsReturn", !inline)?;
     cabi::frame_bool("AcceptsTab", !inline)?;
-    cabi::frame_str("FontFamily", "Menlo, Consolas, monospace")?;
+    cabi::frame_str("FontFamily", crate::view_type::MONO)?;
     if !inline {
         cabi::frame_f64("MinHeight", 120.0)?;
     }

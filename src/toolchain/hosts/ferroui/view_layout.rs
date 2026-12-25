@@ -8,6 +8,7 @@ use crate::theme::{Color, Look};
 use crate::tree::{self, Tree};
 use crate::view::{self, bound, child, emit_muted, emit_symbol, refused, window_menus, Cx, HAIRLINE};
 use crate::view_controls::open_selector;
+use crate::view_type;
 
 pub(crate) fn stack(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     stacked(cx, tree::list(node, "children"), tree::string(node, "axis") == "horizontal")
@@ -247,7 +248,7 @@ fn open_frame_host(style: &Tree, scrolls: bool) -> Result<(), String> {
         cabi::frame_str("HorizontalScrollBarVisibility", "Disabled")?;
         cabi::frame_str("VerticalScrollBarVisibility", "Auto")?;
     }
-    emit_face(style)
+    view_type::emit_face(style)
 }
 
 fn viewport_inset(style: &Tree) -> Option<f64> {
@@ -340,29 +341,6 @@ fn emit_viewport_height(cx: &Cx<'_>, style: &Tree, inset: f64, scrolls: bool) ->
 }
 
 /// The body's place in its frame and the face its words inherit.
-fn emit_face(style: &Tree) -> Result<(), String> {
-    let across = match tree::string(style, "cross") {
-        "start" => "Left",
-        "center" => "Center",
-        "end" => "Right",
-        _ => "Stretch",
-    };
-    let down = match tree::string(style, "align") {
-        "center" => "Center",
-        "end" => "Bottom",
-        _ => "Stretch",
-    };
-    cabi::frame_str("HorizontalContentAlignment", across)?;
-    cabi::frame_str("VerticalContentAlignment", down)?;
-    if let Some(size) = positive(style, "textSize") {
-        cabi::frame_f64("FontSize", size)?;
-    }
-    if tree::flag(style, "italic") {
-        cabi::frame_str("FontStyle", "Italic")?;
-    }
-    Ok(())
-}
-
 pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let Some(theme) = crate::tree::Theme::told(node.get("theme")) else {
         return refused(cx, "a themed node without a valid theme".to_owned());

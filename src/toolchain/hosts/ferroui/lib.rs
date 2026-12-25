@@ -68,6 +68,7 @@ pub mod tree;
 pub mod view;
 pub(crate) mod view_controls;
 pub(crate) mod view_layout;
+pub(crate) mod view_type;
 
 #[cfg(feature = "desktop")]
 pub mod desktop;

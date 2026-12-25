@@ -16,7 +16,7 @@ import markup::Conditions
 import markup::Contract
 import markup::States
 import markup::Verify
-import markup::Proofs
+import markup::Checks
 import markup::Codegen
 import markup::Lsp
 
@@ -191,7 +191,7 @@ test ("lossless CST print(parse(s)) == s byte-for-byte across valid, commented, 
     fmtTwice = Formatter::format fmtOnce
     expectAll [exact, cleanMain, missingId, fmtOnce == fmtTwice, hasSub (fmtOnce, "// keep"), hasSub (fmtOnce, "@design.x: 10")])
 
-test ("retentive bidirectional lens satisfies GetPut, PutGet, Retentiveness and refuses developer-owned edits", \() =>
+test ("retentive bidirectional lens keeps GetPut, PutGet and Retentiveness for fixed edits on the Player screen and refuses developer-owned edits", \() =>
     src = playerScreen ()
     getPutOk = holds (Lens::put ([], src), \out => out == src)
     edits = [
@@ -306,11 +306,19 @@ test ("a11y and layout verifier catches WCAG target size, overlap, roles, labels
     ]
     expectAll [length cleanPlayer == 0, checkCases (negCases, \s => Verify::check (parsedGreen s))])
 
-test ("four-tier proof kernel certifies valid screens and refutes invalid ones with zero admitted axioms", \() =>
+test ("the static checks pass every group and the lens round trip on a valid screen and report an invalid one", \() =>
     ts = sampleTokens ()
-    certOk = Proofs::certify (playerScreen (), ts, "")
-    certBad = Proofs::certify ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
-    expectAll [certOk.certTier1Refs, certOk.certTier2A11yLayout, certOk.certTier3Statecharts, certOk.certTier4LensLaws, certOk.certAllProved, certBad.certAllProved == false])
+    reportOk = Checks::run (playerScreen (), ts, "")
+    reportBad = Checks::run ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
+    expectAll [reportOk.reportRefsPassed, reportOk.reportA11yLayoutPassed, reportOk.reportStatechartsPassed, reportOk.reportLensRoundTripPassed, reportOk.reportAllPassed, reportBad.reportAllPassed == false])
+
+test ("the static checks say which group failed, and a screen with no element has nothing for the lens to edit", \() =>
+    ts = sampleTokens ()
+    bad = Checks::run ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
+    bare = Checks::run ("screen S { }", ts, "")
+    badGroups = bad.reportRefsPassed == false && bad.reportA11yLayoutPassed == false && bad.reportStatechartsPassed && bad.reportLensRoundTripPassed
+    bareGroups = bare.reportRefsPassed && bare.reportA11yLayoutPassed && bare.reportStatechartsPassed && bare.reportLensRoundTripPassed
+    expectAll [badGroups, bad.reportAllPassed == false, length bad.reportDiags == 3, bareGroups, bare.reportAllPassed, length bare.reportDiags == 0])
 
 test ("codegen emits typed Osprey Data/Command/Module and canonical tdbin screen pack that round-trips cleanly", \() =>
     ts = sampleTokens ()
@@ -322,7 +330,7 @@ test ("codegen emits typed Osprey Data/Command/Module and canonical tdbin screen
     hasSub (out.outOspreySource, "module Player"),
     hasSub (out.outOspreySource, "seek_to : float"),
     holds (PackDecode::decode out.outPackBytes, \p => structuralEquals (p, out.outPack)),
-    out.outCert.certAllProved
+    out.outChecks.reportAllPassed
     ], \b => b))
     refusedBad = isErr (Codegen::compile ("screen Bad { stack #r (width: hug) { button #b (width: fill) {} } }", ts, ""))
     expectAll [ok, refusedBad])
@@ -488,10 +496,10 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     ts = Tokens::load (sampleTokensJson (), ["{\"f\":{\"$type\":\"number\",\"v\":{\"$value\":1.5}}}"])
     allAttrsSrc = "screen T { stack #r (padding: @space.m, width: @space.l, height: @space.s, stroke: @space.s, dash: @space.s, colour: @color.canvas, ink: @color.accent, line: @color.canvas) {} }"
     allAttrsOk = length (Tokens::checkScreen (ts, parsedGreen allAttrsSrc)) == 0
-    // Cover multi-pose blend clamping, motionDuration negative ms, and Proofs::certify on broken syntax:
+    // Cover multi-pose blend clamping, effectiveDuration negative ms, and Checks::run on broken syntax:
     b3 = markup::BlendSpec(blendName = "b", blendInput = "x", blendPoses = [markup::BlendPose(poseAt = 0.0, poseProperty = "a", poseValue = 0.0), markup::BlendPose(poseAt = 0.5, poseProperty = "a", poseValue = 0.5), markup::BlendPose(poseAt = 1.0, poseProperty = "a", poseValue = 1.0)])
-    blendEdges = States::evalBlend (b3, 0.75) == 0.75 && States::evalBlend (b3, 1.5) == 1.0 && States::evalBlend (b3, 0.0 - 0.5) == 0.0 && markup::ProofMath::motionDuration (0.0 - 5.0, false) == 0.0
-    badProof = (Proofs::certify ("screen { broken", ts, "")).certAllProved == false
+    blendEdges = States::evalBlend (b3, 0.75) == 0.75 && States::evalBlend (b3, 1.5) == 1.0 && States::evalBlend (b3, 0.0 - 0.5) == 0.0 && States::effectiveDuration (0.0 - 5.0, false) == 0.0
+    brokenReported = (Checks::run ("screen { broken", ts, "")).reportAllPassed == false
     // Cover Cst::toRed, greenWidth, spanAt, Wire::getList overflow & bad envelope mismatch:
     red = Cst::toRed (parsedGreen "screen R {\n  stack #r {}\n}\n")
     sp = Cst::spanAt ("a\nb", 2, 3)
@@ -517,7 +525,7 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     badCase ("screen S { data {} stack #r { picker #p (items: missing, label: \"P\") {} } }", contractField ()),
     badCase ("screen S { data { x: list of Item } stack #r { progress #p (value: x, label: \"P\") {} } }", contractType ())
     ], contractOf)
-    expectAll [extraOk, allAttrsOk, blendEdges, badProof, redOk, listOverflow, envMismatch, minOk, tokHelperOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])
+    expectAll [extraOk, allAttrsOk, blendEdges, brokenReported, redOk, listOverflow, envMismatch, minOk, tokHelperOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])
 
 evalCond (expr, vals, lays) =
     c = Conditions::lower (expr, [markup::Always])

@@ -92,7 +92,7 @@ When this is done, nothing in `@osprey/native` reads or writes JSON. The typed m
 | [UI-MARKUP-HOSTS] | The output is the existing typed machine records and `Node` tree, so every host draws it unchanged |
 | [UI-MARKUP-TOKENS] | Colours, spacing, type and motion come from design tokens in the W3C DTCG 2025.10 format, shared with the design tool |
 | [UI-MARKUP-WIRE] | A compiled screen pack, Osprey's `.riv`, is the typeDiagram machine model in tdbin, versioned like Rive's format |
-| [UI-MARKUP-VERIFY] | The checker's guarantees (reference resolution, labelled controls, statechart reachability and microstep termination, retentive lens laws, and accessible layout invariants) are stated as properties for Osprey's proof kernel |
+| [UI-MARKUP-VERIFY] | The checker runs static checks on each document (reference resolution, labelled controls, statechart reachability and microstep cycles, accessible layout rules) and one lens round trip. They are tested, not proved: stating them as properties for Osprey's proof kernel is open work |
 | [UI-MARKUP-TOOLING] | The LSP reports diagnostics, completion and hover for markup, and a live preview redraws on save |
 
 ## Peer-reviewed HCI/PL foundations and formal standards
@@ -265,7 +265,7 @@ All open design questions from this report are resolved in [docs/specs/platforms
 3. **Migration ([UI-MARKUP-MIGRATION]).** Convert every `.machine.json` and skin generator to `.screen` markup, verify parity through `@osprey/uitest`, and delete `machine_doc.ospml`, `jsonAsTold`, and `@osprey/native`'s `@osprey/json` dependency immediately with no fallback mode.
 4. **Formatters ([UI-MARKUP-NO-CODE]).** Closed, statically checked set of built-in formatters and conditions only — no arbitrary Osprey function escape hatch in markup — so bidirectional lenses and layout verification stay deterministic.
 5. **Lists and identity ([UI-MARKUP-LAYOUT]).** Repeated items declare an explicit typed `key` selector (e.g. `each item in items key .id`) so hosts preserve focus and scroll and design tools edit one template prototype.
-6. **Proof order ([UI-MARKUP-VERIFY]).** Prove in order: (a) reference & type resolution, (b) WAI-ARIA role/label + WCAG 2.2 target-size/non-overlap invariants, (c) bounded RTC statechart reachability and cycle-free termination, (d) retentive lens round-trip laws (GetPut, PutGet, Retentiveness).
+6. **Check order ([UI-MARKUP-VERIFY]).** Nothing is proved yet: these ship as static checks with tests, and a proof of each is open work, to be taken in this order: (a) reference & type resolution, (b) WAI-ARIA role/label + WCAG 2.2 target-size/non-overlap invariants, (c) bounded RTC statechart reachability and cycle-free termination, (d) retentive lens round-trip laws (GetPut, PutGet, Retentiveness).
 
 ## Sources
 

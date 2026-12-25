@@ -1,5 +1,5 @@
 // Implements [UI-MARKUP-STATES], [UI-MACHINE-LAYERS] and [UI-MARKUP-VERIFY]:
-// bounded RTC statechart extraction, reachability & guardless-cycle static verification,
+// bounded RTC statechart extraction, reachability & guardless-cycle static checks (checks, not proofs),
 // Rive-style `ease @motion.<token>` transitions & numeric `blend` interpolation honoring reduced-motion,
 // and an executable `settle` oracle matching `Machines::settle` (32-round bound).
 namespace markup
@@ -174,7 +174,7 @@ module States
         blendErrs = ListOps::flatten (mapList (layer.plBlends, \b => checkBlend (contract, b)))
         listConcat (listConcat (listConcat initErr unreach) (listConcat selfLoops cycles)) blendErrs
 
-    (** Statically verify every `states` layer: initial state, reachability, dead self-loops, guardless microstep cycles and Rive blends ([UI-MARKUP-STATES], [UI-MARKUP-VERIFY]).
+    (** Statically check every `states` layer: initial state, reachability, dead self-loops, guardless microstep cycles and Rive blends ([UI-MARKUP-STATES], [UI-MARKUP-VERIFY]).
     # Examples
     ```osprey
     p = Parser::parse "screen S { states loop { initial a\n a -> b\n b -> a } stack #r {} }"
@@ -265,7 +265,15 @@ module States
     240.0 0.0
     ```
     *)
-    export effectiveDuration (durationMs, reducedMotion) = ProofMath::motionDuration (durationMs, reducedMotion)
+    export effectiveDuration (durationMs, reducedMotion) = if reducedMotion || durationMs < 0.0 => 0.0 else durationMs
+
+    // Linear interpolation from `a` to `b`, with `t` clamped to 0..1.
+    blendLerp (a, b, t) =
+        c = if
+            t < 0.0 => 0.0
+            t > 1.0 => 1.0
+            else => t
+        a + (b - a) * c
 
     interpSegment (poses, idx, x) = match listGet poses (satAdd idx 1)
         Error _ => (listGet poses idx ?: BlendPose(poseAt = 0.0, poseProperty = "", poseValue = 0.0)).poseValue
@@ -277,7 +285,7 @@ module States
                     t = match span <= 0.0
                         true => 0.0
                         false => (try ((x - p0.poseAt) / span)) ?: 0.0
-                    ProofMath::blendLerp (p0.poseValue, p1.poseValue, t)
+                    blendLerp (p0.poseValue, p1.poseValue, t)
                 false => interpSegment (poses, satAdd idx 1, x)
 
     (** Deterministically interpolate a Rive-style numeric `BlendSpec` at input `x` (clamped to 0..1) ([UI-MARKUP-STATES]).
@@ -292,4 +300,4 @@ module States
     *)
     export evalBlend (blend, x) = match length blend.blendPoses == 0
         true => 0.0
-        false => interpSegment (blend.blendPoses, 0, ProofMath::blendLerp (0.0, 1.0, x))
+        false => interpSegment (blend.blendPoses, 0, blendLerp (0.0, 1.0, x))

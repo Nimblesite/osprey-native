@@ -243,6 +243,8 @@ class KitScriptsTests(unittest.TestCase):
             self.assertIn(f"        {line}\n", asked.group(1))
         steps = re.findall(r"(?m)^      - uses: Nimblesite/osprey-packages/\.github/actions/release@.+\n        with:\n((?:          .+\n?)+)", jobs)
         self.assertEqual(len(steps), 1, "one step releases")
+        resolved, released = jobs.find('run: bash scripts/resolve-package.sh "$PACKAGE"\n'), jobs.find("actions/release@")
+        self.assertTrue(0 < resolved < released, "the package's dependencies resolve before it is released")
         self.assertIn("          breaking: ${{ inputs.breaking }}\n", steps[0])
         self.assertIn("    if: github.ref == 'refs/heads/main'\n", jobs)
 

@@ -159,10 +159,10 @@ pub(crate) fn starting(journey: &Journey) {
         "# The hosts this application ships to; the first is the one `osprey-native run` opens.\n[native]\nhosts = [\"tool\"]\n"
     );
     // The oldest registry release of each that the released compiler still builds.
-    for (package, oldest) in [("native", 12), ("graphics", 4), ("json", 1)] {
+    for (package, epoch, oldest) in [("native", 2, 1), ("graphics", 1, 4), ("json", 1, 1)] {
         assert!(
             toml.contains(&format!(
-                "\"@osprey/{package}\" = {{ epoch = 1, min_release = {oldest} }}"
+                "\"@osprey/{package}\" = {{ epoch = {epoch}, min_release = {oldest} }}"
             )),
             "{toml}"
         );

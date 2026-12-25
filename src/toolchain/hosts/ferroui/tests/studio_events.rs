@@ -13,7 +13,7 @@ use ferroui_osprey_native::rows::Shown;
 use ferroui_osprey_native::scene::Shape;
 
 mod common;
-use common::{access, assert_frame_budget, center, open_session, repo, shapes};
+use common::{access, assert_frame_budget, center, judge, open_session, repeating, repo, shapes};
 
 /// One display frame at 120 Hz, in milliseconds.
 const FRAME_MS: f64 = 1000.0 / 120.0;
@@ -170,4 +170,60 @@ fn dragging_a_studio_module_answers_every_pointer_event_within_one_display_frame
 
     assert_frame_budget("studio drag", &costs[WARM_UP..], FRAME_MS);
     drag_across_resized_canvas(canvas);
+}
+
+/// What `judge` says of three events in a run and its repeats: how many repeats it asked for, and whether it passed.
+fn judged(runs: &[[f64; 3]]) -> (usize, bool) {
+    let mut used = 0;
+    let verdict = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        judge("events", &runs[0], 10.0, || {
+            used += 1;
+            runs[used].to_vec()
+        });
+    }));
+    (used, verdict.is_ok())
+}
+
+/// (#41) One whole run has to be clean: a slow event that moves from run to run still fails, and no repeat excuses a
+/// slow mean.
+#[test]
+fn the_frame_budget_wants_one_whole_run_without_a_slow_event() {
+    let quick = [4.0, 5.0, 6.0];
+    let stalled = [1.0, 26.0, 1.0];
+    let elsewhere = [21.0, 5.0, 1.0];
+    assert_eq!(judged(&[quick]), (0, true), "a clean run is not repeated");
+    assert_eq!(judged(&[stalled, quick]), (1, true), "one stall");
+    assert_eq!(
+        judged(&[stalled, elsewhere, quick]),
+        (2, true),
+        "two stalls, then a clean run"
+    );
+    assert_eq!(
+        judged(&[stalled, elsewhere, [1.0, 5.0, 30.0]]),
+        (2, false),
+        "a slow event in every run, never the same one"
+    );
+    assert_eq!(
+        judged(&[stalled, [1.0, 20.0, 1.0], [1.0, 25.0, 1.0]]),
+        (2, false),
+        "the same slow event in every run, once at exactly two frames"
+    );
+    assert_eq!(
+        judged(&[[12.0, 11.0, 10.0], quick]),
+        (0, false),
+        "a mean over one frame"
+    );
+}
+
+/// (#41) The repeat run is a real second process, in the same application role: the log shows the same work at both
+/// speeds. The first process reports a stall of a fixed length, so how fast it runs decides nothing.
+#[test]
+fn a_stalled_event_is_timed_again_in_a_new_process() {
+    let started = std::time::Instant::now();
+    let sum = (0..500_000_u64).fold(0, |sum: u64, next| std::hint::black_box(sum ^ next));
+    let work = started.elapsed().as_secs_f64() * 1000.0;
+    println!("fixed work: {work:.2} ms in this process ({sum})");
+    let mut events = [0.0; 20];
+    events[7] = if repeating() { work } else { 2.5 * FRAME_MS };
+    assert_frame_budget("fixed work after a stall", &events, FRAME_MS);
 }

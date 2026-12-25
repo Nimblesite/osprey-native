@@ -77,7 +77,7 @@ default_namespace = "app"
 entry = "main.ospml"
 
 [dependencies]
-"@osprey/native" = { epoch = 1, min_release = 12 }
+"@osprey/native" = { epoch = 2, min_release = 1 }
 ```
 
 ### As source roots

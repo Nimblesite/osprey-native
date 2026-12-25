@@ -24,10 +24,10 @@ import kotlin.math.pow
 // A zoom of 0 fits the scene to its region whole.
 
 /** Draws the scene `row` names into `box`, building its canvas the first time. */
-internal fun showScene(box: FrameLayout, store: Store, row: Int, ordinal: Long) {
+internal fun showScene(box: FrameLayout, store: Store, row: Int, ordinal: Long, scrolls: Boolean = false) {
     if (box.childCount == 0) box.addView(SceneView(box.context))
     val scene = box.getChildAt(0) as SceneView
-    scene.bind(store, row, ordinal)
+    scene.bind(store, row, ordinal, scrolls)
     scene.refresh()
 }
 
@@ -42,10 +42,14 @@ private class SceneView(context: Context) : View(context) {
     private var sentWidth = 0.0
     private var sentHeight = 0.0
 
-    fun bind(store: Store, row: Int, ordinal: Long) {
+    private var scrolls = false
+
+    /** `scrolls` when the scene takes the wheel and the page keys ([UI-SCENE-SCROLL]). */
+    fun bind(store: Store, row: Int, ordinal: Long, scrolls: Boolean) {
         this.store = store
         this.row = row
         this.ordinal = ordinal
+        this.scrolls = scrolls
     }
 
     /** Reads the scene the frame gave this canvas and draws it again. */
@@ -345,18 +349,48 @@ private class SceneView(context: Context) : View(context) {
     /** A release is the canvas's click, so accessibility services that click it reach the same path. */
     override fun performClick(): Boolean = super.performClick()
 
+    /** A mouse wheel or a trackpad over a scrolling scene: the application hears it and the page stays put. A scene
+     * that never asked lets the page scroll. */
+    override fun onGenericMotionEvent(motion: MotionEvent): Boolean {
+        if (!scrolls || motion.actionMasked != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(motion)
+        val line = Touch.WHEEL_LINE * resources.displayMetrics.density
+        store.send(Touch.wheeled(ordinal, motion.x.toDouble(), motion.y.toDouble(), motion.getAxisValue(MotionEvent.AXIS_HSCROLL).toDouble(),
+                                 motion.getAxisValue(MotionEvent.AXIS_VSCROLL).toDouble(), line, scale.toDouble(), motion.metaState and KeyEvent.META_SHIFT_ON != 0))
+        return true
+    }
+
+    /** Page Down or Page Up on a scrolling scene, as the scroll it makes; null for any other key or scene. */
+    private fun paged(code: Int, event: KeyEvent): Touch? {
+        val down = when (code) {
+            KeyEvent.KEYCODE_PAGE_DOWN -> true
+            KeyEvent.KEYCODE_PAGE_UP -> false
+            else -> return null
+        }
+        return if (scrolls) Touch.paged(ordinal, width / scale.toDouble(), height / scale.toDouble(), down, event.isShiftPressed) else null
+    }
+
     override fun onKeyDown(code: Int, event: KeyEvent): Boolean {
-        store.send(Touch.key(ordinal, event.displayLabel.toString().ifEmpty { keyCodeName(code) }, true))
+        paged(code, event)?.let { store.send(it); return true }
+        store.send(Touch.key(ordinal, keyName(code, event), true))
         return true
     }
 
     override fun onKeyUp(code: Int, event: KeyEvent): Boolean {
-        store.send(Touch.key(ordinal, event.displayLabel.toString().ifEmpty { keyCodeName(code) }, false))
+        if (paged(code, event) != null) return true
+        store.send(Touch.key(ordinal, keyName(code, event), false))
         return true
     }
 
+    /** The letter a key prints, or the key's own name for one that prints nothing: Android reports that as the
+     * NUL character, which no text may carry to the application. */
+    private fun keyName(code: Int, event: KeyEvent) =
+        event.displayLabel.takeIf { it != NO_LABEL }?.toString() ?: keyCodeName(code)
+
     private fun keyCodeName(code: Int) = KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").lowercase()
 }
+
+/** What `KeyEvent.displayLabel` gives for a key that prints nothing. */
+private const val NO_LABEL = '\u0000'
 
 /** The colour of a sprite with no picture: its tint, or, for a tint of opaque white, one that tells atlas indexes apart. */
 internal fun plainQuad(shape: Shape.Sprite): Long =

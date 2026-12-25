@@ -138,7 +138,7 @@ object RenderStatus {
     /** A scene: its shapes arrive in the scene run, named by the record's row. */
     private fun scene(renderer: ToldRenderer, box: FrameLayout, tree: Tree): Boolean {
         val row = tree.count("sceneRow")
-        showScene(box, renderer.store, row, tree.count("event").toLong())
+        showScene(box, renderer.store, row, tree.count("event").toLong(), tree.flag("scrolls"))
         return true
     }
 }

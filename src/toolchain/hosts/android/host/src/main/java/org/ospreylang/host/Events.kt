@@ -22,6 +22,10 @@ data class Touch(val kind: Long, val ordinal: Long = 0, val words: String = "",
         const val PHASE: Long = 9
         const val FRAME: Long = 10
         const val APPEARANCE: Long = 11
+        const val SCROLLED: Long = 14
+
+        /** One notch of a wheel that counts lines, in window points ([UI-SCENE-SCROLL]). */
+        const val WHEEL_LINE: Double = 40.0
 
         /** The control numbered `ordinal` delivering `words`: empty for a tap,
          * true/false for a switch, a key for a picker, text for a field. */
@@ -34,6 +38,25 @@ data class Touch(val kind: Long, val ordinal: Long = 0, val words: String = "",
         /** The pointer over the scene numbered `ordinal`, in scene units. */
         fun pointer(ordinal: Long, x: Double, y: Double, down: Boolean, shift: Boolean) =
             Touch(POINTER, ordinal, x = x, y = y, down = down, shift = shift)
+
+        /** The wheel or a trackpad scrolled over the scene numbered `ordinal` with the pointer at `x`, `y`: `across`
+         * and `down` are the distance in scene units, positive toward what lies right and below ([UI-SCENE-SCROLL]).
+         * Adding zero writes a negative zero as `0.0`. */
+        fun scrolled(ordinal: Long, x: Double, y: Double, across: Double, down: Double, shift: Boolean) =
+            Touch(SCROLLED, ordinal, (across + 0.0).toString(), (down + 0.0).toString(), x, y, shift = shift)
+
+        /** A wheel's turn as a scroll: `right` and `away` are the notches Android reports (positive toward the right
+         * and away from the user), `line` the pixels one notch moves and `scale` the pixels of one scene unit. */
+        fun wheeled(ordinal: Long, x: Double, y: Double, right: Double, away: Double, line: Double, scale: Double, shift: Boolean) =
+            scrolled(ordinal, x / scale, y / scale, right * line / scale, -away * line / scale, shift)
+
+        /** Page Down (`down`) or Page Up over the focused scrolling scene, `wide` by `tall` scene units: one scroll
+         * of a whole view from its centre, across instead when Shift is held, which the scroll then does not carry
+         * (WCAG 2.1.1). */
+        fun paged(ordinal: Long, wide: Double, tall: Double, down: Boolean, across: Boolean): Touch {
+            val toward = if (down) 1.0 else -1.0
+            return scrolled(ordinal, wide / 2, tall / 2, if (across) toward * wide else 0.0, if (across) 0.0 else toward * tall, false)
+        }
 
         /** The scene numbered `ordinal` measured in scene units. */
         fun viewed(ordinal: Long, width: Double, height: Double) =

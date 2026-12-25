@@ -164,7 +164,8 @@ A scene takes the mouse wheel and trackpad scrolling only when the application a
 | FerroUI (desktop and its browser build) | yes |
 | GPUI | yes |
 | Web (HTML renderer) | the session passes a scroll on; the shared webview client does not send one yet |
-| WinUI, SwiftUI, Android | not yet: the scene hears nothing and the page scrolls |
+| Android | yes, for a scene told in the component tree: a mouse wheel or a trackpad (`ACTION_SCROLL`) and the page keys. A touch drag stays a pointer drag |
+| WinUI, SwiftUI | not yet: the scene hears nothing and the page scrolls |
 
 ### Component rows [NATIVE-SHM-NODES]
 

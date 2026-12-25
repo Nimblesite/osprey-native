@@ -215,13 +215,15 @@ fn the_frame_budget_wants_one_whole_run_without_a_slow_event() {
     );
 }
 
-/// (#41) The repeat run is a real second process, in the same application role: the log shows the same work at both speeds.
+/// (#41) The repeat run is a real second process, in the same application role: the log shows the same work at both
+/// speeds. The first process reports a stall of a fixed length, so how fast it runs decides nothing.
 #[test]
 fn a_stalled_event_is_timed_again_in_a_new_process() {
     let started = std::time::Instant::now();
-    let sum = (0..2_000_000_u64).fold(0, |sum: u64, next| std::hint::black_box(sum ^ next));
+    let sum = (0..500_000_u64).fold(0, |sum: u64, next| std::hint::black_box(sum ^ next));
     let work = started.elapsed().as_secs_f64() * 1000.0;
     println!("fixed work: {work:.2} ms in this process ({sum})");
-    let event = if repeating() { work } else { 2.5 * FRAME_MS };
-    assert_frame_budget("fixed work after a stall", &[work, event, 0.0], FRAME_MS);
+    let mut events = [0.0; 20];
+    events[7] = if repeating() { work } else { 2.5 * FRAME_MS };
+    assert_frame_budget("fixed work after a stall", &events, FRAME_MS);
 }

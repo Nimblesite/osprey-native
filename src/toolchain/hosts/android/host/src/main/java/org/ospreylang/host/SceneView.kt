@@ -360,9 +360,12 @@ private class SceneView(context: Context) : View(context) {
 
 /** The colour of a sprite with no picture: its tint, or, for a tint of opaque white, one that tells atlas indexes apart. */
 internal fun plainQuad(shape: Shape.Sprite): Long =
-    if (shape.tint != 0xFFFF_FFFFL) shape.tint else PLAIN_QUADS[shape.atlas % PLAIN_QUADS.size]
-
-private val PLAIN_QUADS = listOf(0x87CE_EBFFL, 0xFFA5_00FFL, 0x55AA_55FFL)
+    if (shape.tint != 0xFFFF_FFFFL) shape.tint else when (shape.atlas) {
+        0 -> 0x87CE_EBFFL
+        1 -> 0xFFA5_00FFL
+        2 -> 0x55AA_55FFL
+        else -> 0x8888_88FFL
+    }
 
 /** Atlas images by source, decoded once off the main thread: the canvas that asked draws again when the picture lands. */
 private object Sprites {

@@ -262,6 +262,7 @@ object RenderPages {
             (body.parent as? ViewGroup)?.removeView(body)
             box.addView(body, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            body.isFocusable = true
             body.setOnLongClickListener { subject ->
                 val menu = PopupMenu(subject.context, subject)
                 (box.tag as? Tree)?.list("items").orEmpty().forEach { item ->

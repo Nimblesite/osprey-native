@@ -77,7 +77,6 @@ fn emit_type(style: &Tree) -> Result<(), String> {
     Ok(())
 }
 
-
 /// The look a frame gives the controls it holds ([UI-COMPONENTS-FRAMED], #86): a nearer frame's members win, and a
 /// member it leaves unset is inherited.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

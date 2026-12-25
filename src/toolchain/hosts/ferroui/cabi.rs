@@ -76,9 +76,11 @@ pub type KeyFn = extern "C" fn(
 
 pub type InputFn = extern "C" fn(data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus;
 
-/// [`InputFn`]: text was typed, or committed by an input method.
+/// [`InputFn`]: the wheel or a trackpad turned.
 pub const FERRO_INPUT_WHEEL: i32 = 1;
+/// [`InputFn`]: text was typed, or committed by an input method.
 pub const FERRO_INPUT_TEXT: i32 = 2;
+/// [`event_value`]: the held modifier keys, then a wheel's turn in lines and in pixels.
 pub const FERRO_EVENT_MODIFIERS: i32 = 1;
 pub const FERRO_EVENT_WHEEL_X: i32 = 18;
 pub const FERRO_EVENT_WHEEL_Y: i32 = 19;

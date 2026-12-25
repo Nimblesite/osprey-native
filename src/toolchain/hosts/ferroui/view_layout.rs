@@ -336,7 +336,6 @@ fn emit_viewport_height(cx: &Cx<'_>, style: &Tree, inset: f64, scrolls: bool) ->
     cabi::frame_str("VerticalAlignment", "Stretch")
 }
 
-/// The body's place in its frame and the face its words inherit.
 pub(crate) fn themed(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let Some(theme) = crate::tree::Theme::told(node.get("theme")) else {
         return refused(cx, "a themed node without a valid theme".to_owned());

@@ -258,13 +258,21 @@ fn apply_button_role(cx: &Cx<'_>, role: &str) -> Result<(), String> {
     }
 }
 
-fn open_labelled_box(cx: &Cx<'_>, label: &str) -> Result<(), String> {
+/// Opens a text box under its label, as the frames around style it ([UI-COMPONENTS-FRAMED]). A quiet one shows no label,
+/// fill or outline: its label stays its accessible name.
+fn open_field_box(cx: &Cx<'_>, label: &str) -> Result<(), String> {
+    let styled = cx.look.controls;
     cabi::frame_open("StackPanel", 0)?;
     cabi::frame_f64("Spacing", 4.0)?;
-    if !label.is_empty() {
+    if !label.is_empty() && !styled.quiet {
         emit_plain_text(cx, "text", label, false)?;
     }
-    cabi::frame_open("TextBox", 0)
+    cabi::frame_open("TextBox", 0)?;
+    if styled.emit_quiet()? {
+        cabi::frame_str("BorderThickness", "0")?;
+        cabi::frame_str("AutomationProperties.Name", label)?;
+    }
+    styled.emit_height()
 }
 
 pub(crate) fn open_selector(
@@ -289,14 +297,7 @@ pub(crate) fn field(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let value = tree::string(node, "value");
     let edit = tree::string(node, "commit") == "edit";
     let multiline = tree::flag(node, "multiline");
-    let (label, styled) = (tree::string(node, "label"), cx.look.controls);
-    // A quiet field shows no label of its own: the label stays its accessible name.
-    open_labelled_box(cx, if styled.quiet { "" } else { label })?;
-    if styled.emit_quiet()? {
-        cabi::frame_str("BorderThickness", "0")?;
-        cabi::frame_str("AutomationProperties.Name", label)?;
-    }
-    styled.emit_height()?;
+    open_field_box(cx, tree::string(node, "label"))?;
     cabi::frame_str("Text", value)?;
     cabi::frame_str("PlaceholderText", tree::string(node, "prompt"))?;
     cabi::frame_bool("AcceptsReturn", multiline)?;
@@ -401,14 +402,7 @@ pub(crate) fn editor(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     let inline = tree::flag(node, "inline");
     let edit_tag = cx.issue(Action::Text { event: edit, current: value.to_owned() });
     let _place_tag = cx.issue(Action::Caret { event: place, current: cursor });
-    let (label, styled) = (tree::string(node, "label"), cx.look.controls);
-    // A quiet field shows no label of its own: the label stays its accessible name.
-    open_labelled_box(cx, if styled.quiet { "" } else { label })?;
-    if styled.emit_quiet()? {
-        cabi::frame_str("BorderThickness", "0")?;
-        cabi::frame_str("AutomationProperties.Name", label)?;
-    }
-    styled.emit_height()?;
+    open_field_box(cx, tree::string(node, "label"))?;
     cabi::frame_str("Text", value)?;
     cabi::frame_i64("CaretIndex", cursor)?;
     cabi::frame_bool("AcceptsReturn", !inline)?;

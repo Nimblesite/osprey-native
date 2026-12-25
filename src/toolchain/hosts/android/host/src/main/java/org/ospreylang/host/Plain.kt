@@ -234,24 +234,38 @@ class PlainRenderer(private val context: Context, private val store: Store) {
         }
     }
 
-    /** The words binding: the store's current text, delivered on each edit.
-     * The once-only preparation and the watcher land with the binding. */
+    /** The words binding: the store's current text, delivered on each edit. A row keeps its view while a later
+     * frame may name another action, so the view holds one watcher that reads the binding the latest frame set
+     * ([NATIVE-SHM-EVENT]); the once-only preparation lands with each new action. */
     private fun field(view: EditText, control: RowControl, index: Int, prepare: (EditText) -> Unit) {
         view.isEnabled = !control.has(Flags.DISABLED)
         face(view, control)
-        if (view.tag != control.action) {
-            view.tag = control.action
-            prepare(view)
-            view.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(text: CharSequence, a: Int, b: Int, c: Int) = Unit
-                override fun onTextChanged(text: CharSequence, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(text: Editable) {
-                    if (view.isFocused && text.toString() != store.words(index)) deliver(control, text.toString())
-                }
-            })
-        }
+        val held = view.tag as? Bound ?: watched(view).also { view.tag = it }
+        if (held.control?.action != control.action) prepare(view)
+        held.control = control
+        held.index = index
         val words = store.words(index)
         if (!view.isFocused && view.text.toString() != words) view.setText(words)
+    }
+
+    /** The field's one watcher, installed once: a person's edit goes to the control the latest frame bound. */
+    private fun watched(view: EditText): Bound {
+        val held = Bound()
+        view.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(text: CharSequence, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(text: Editable) {
+                val control = held.control ?: return
+                if (view.isFocused && text.toString() != store.words(held.index)) deliver(control, text.toString())
+            }
+        })
+        return held
+    }
+
+    /** One row field's binding, held by its view: the control and the row the latest frame named. */
+    private class Bound {
+        var control: RowControl? = null
+        var index = 0
     }
 
     private fun toggle(view: Switch, control: RowControl) {

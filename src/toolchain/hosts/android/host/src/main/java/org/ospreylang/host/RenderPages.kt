@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -166,15 +165,10 @@ object RenderPages {
         val column = box.getChildAt(if (trailing) 2 else 0)
         place(renderer, column as FrameLayout, tree["aside"] ?: Tree.Null, "$path/aside", theme, inherited)
         place(renderer, box.getChildAt(if (trailing) 0 else 2) as FrameLayout, tree["pane"] ?: Tree.Null, "$path/pane", theme, inherited)
-        val handle = box.getChildAt(1)
-        val held = handle.tag as? Drag
-        handle.tag = Drag(tree, column, held?.start ?: 0.0, held?.from ?: 0)
-        column.layoutParams = LinearLayout.LayoutParams(dp(box.context, width(tree).toDouble()), ViewGroup.LayoutParams.MATCH_PARENT)
+        (box.getChildAt(1) as AsideSplitter).bind(tree, column, renderer::send)
+        column.layoutParams = LinearLayout.LayoutParams(dp(box.context, asideWidth(tree).toDouble()), ViewGroup.LayoutParams.MATCH_PARENT)
         return true
     }
-
-    /** The column's width in points, inside the frame's least and most. */
-    private fun width(tree: Tree): Int = tree.count("width").coerceIn(tree.count("least"), maxOf(tree.count("most"), tree.count("least")))
 
     /** The aside's column, splitter and pane, in the order its side spells. */
     private fun build(renderer: ToldRenderer, box: LinearLayout, trailing: Boolean, theme: ThemeResolver) {
@@ -200,44 +194,11 @@ object RenderPages {
         }
     }
 
-    /** What a splitter's drag reads: the latest frame's aside and column, and where the finger went down. */
-    private class Drag(val tree: Tree, val column: View, var start: Double, var from: Int)
-
-    /** The splitter: a divider-coloured strip inside its drag area. */
-    @SuppressLint("ClickableViewAccessibility")
+    /** The splitter: a divider-coloured strip inside its drag area, resized by finger, key or range action. */
     private fun splitter(renderer: ToldRenderer, theme: ThemeResolver): View =
-        View(renderer.context).apply {
+        AsideSplitter(renderer.context).apply {
             background = surfaceOf(theme.colour("divider") ?: theme.overlay(0.15), 0f, null)
-            setOnTouchListener { _, motion -> dragged(renderer, this, motion) }
         }
-
-    /** One touch of the splitter: a drag previews the column's width from where the finger went down,
-     * a lift delivers the width it lands on to the binding the latest frame issued. */
-    private fun dragged(renderer: ToldRenderer, handle: View, motion: MotionEvent): Boolean {
-        val drag = handle.tag as? Drag ?: return false
-        return when (motion.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                drag.start = motion.rawX.toDouble()
-                drag.from = width(drag.tree)
-                true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                drag.column.layoutParams = LinearLayout.LayoutParams(
-                    dp(handle.context, clamped(drag, motion).toDouble()), ViewGroup.LayoutParams.MATCH_PARENT)
-                true
-            }
-            MotionEvent.ACTION_UP -> {
-                renderer.send(drag.tree.count("event"), Tree.Num(clamped(drag, motion).toDouble()))
-                true
-            }
-            else -> false
-        }
-    }
-
-    private fun clamped(drag: Drag, motion: MotionEvent): Int {
-        val moved = (if (drag.tree.text("side") == "trailing") drag.start - motion.rawX else motion.rawX - drag.start).toInt()
-        return (drag.from + moved).coerceIn(drag.tree.count("least"), maxOf(drag.tree.count("most"), drag.tree.count("least")))
-    }
 
     /** One tab of many: a row of tab faces and the chosen page beneath. */
     private fun tabs(renderer: ToldRenderer, box: LinearLayout, tree: Tree, path: String,

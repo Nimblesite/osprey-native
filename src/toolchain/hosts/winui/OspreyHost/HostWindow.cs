@@ -71,6 +71,9 @@ sealed partial class HostWindow : Window
     /// <summary>Drags the scene element announced as <paramref name="label"/> by a distance in scene units; false when no scene is drawn.</summary>
     public bool Drag(string label, double dx, double dy) => session?.Drag(label, dx, dy) ?? false;
 
+    /// <summary>Clicks the scene element announced as <paramref name="label"/> and types <paramref name="text"/> over the scene [NATIVE-SHM-EVENT]; false when no scene on screen announces it.</summary>
+    public bool Write(string label, string text) => session?.Write(label, text) ?? false;
+
     /// <summary>Scrolls over the scene element announced as <paramref name="label"/> by a distance in scene units [UI-SCENE-SCROLL]; false when no scene is drawn.</summary>
     public bool Scroll(string label, double across, double down) => session?.Scroll(label, across, down) ?? false;
 

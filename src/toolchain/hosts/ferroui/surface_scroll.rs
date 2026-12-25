@@ -9,15 +9,6 @@ use crate::host::Host;
 use crate::surface::MOD_SHIFT;
 use crate::surface_scene::{Placement, Prepared};
 
-/// What the Shift bit is worth in a modifier mask FerroUI gives as a real number: `MOD_SHIFT`.
-const SHIFT_WORTH: f64 = 4.0;
-
-/// Whether the modifier mask of the event being handled holds Shift. The mask arrives as a small whole number in a
-/// real, so the bit is read by dividing down to it and asking whether what is left is odd.
-fn shift_held(mask: f64) -> bool {
-    (mask / SHIFT_WORTH).floor().rem_euclid(2.0) >= 1.0
-}
-
 /// Where `scene` is drawn in `object`: its scale and how much of it shows.
 fn placed(object: FerroHandle, scene: &Prepared) -> Placement {
     let (width, height) = cabi::layout_bounds(object);
@@ -36,7 +27,7 @@ pub fn wheel(object: FerroHandle, scene: &Prepared, ordinal: i64, host: &Weak<Ho
         -cabi::event_value(pixels).unwrap_or_else(|| cabi::event_value(lines).unwrap_or_default() * WHEEL_LINE) / scale
     };
     let by = (along(cabi::FERRO_EVENT_WHEEL_PIXELS_X, cabi::FERRO_EVENT_WHEEL_X), along(cabi::FERRO_EVENT_WHEEL_PIXELS_Y, cabi::FERRO_EVENT_WHEEL_Y));
-    let shift = cabi::event_value(cabi::FERRO_EVENT_MODIFIERS).is_some_and(shift_held);
+    let shift = cabi::event_whole(cabi::FERRO_EVENT_MODIFIERS).is_some_and(|held| (held & MOD_SHIFT) != 0);
     host.send(Touch::scrolled(ordinal, (place.0 / scale, place.1 / scale), by, shift));
     1
 }

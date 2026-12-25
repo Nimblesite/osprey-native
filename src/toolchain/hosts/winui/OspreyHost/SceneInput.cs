@@ -4,13 +4,17 @@ using Windows.System;
 namespace Osprey.Host.WinUI;
 
 /// <summary>
-/// A scene's keys, and the wheel and page keys of a scene that scrolls [UI-SCENE-SCROLL]. What each
-/// becomes is decided in the core (<see cref="ScrollTaker"/>), which the host's tests cover; this
-/// only reads WinUI's events and marks the ones the scene keeps.
+/// A scene's keys, the text typed over it [NATIVE-SHM-EVENT], and the wheel and page keys of a scene
+/// that scrolls [UI-SCENE-SCROLL]. What each becomes is decided in the core (<see cref="ScrollTaker"/>,
+/// <see cref="Writer"/>), which the host's tests cover; this only reads WinUI's events and marks the
+/// ones the scene keeps.
 /// </summary>
 sealed partial class SceneView
 {
     bool scrolls;
+
+    // The half of a character typed over this scene that still waits for its partner.
+    Writer writer;
 
     // The scene as scrolling sees it now: its scale, and its view as the application was last told it.
     ScrollTaker Taker => new(scrolls, ordinal, shown?.Scale ?? 1, viewed);
@@ -37,6 +41,20 @@ sealed partial class SceneView
         else if (Keys.Name(args.Key) is { } name)
         {
             emit(Touch.Key(ordinal, name, down));
+            // WCAG 2.1.2: the application hears Tab, and the focus still moves on, so a scene is no keyboard trap.
+            args.Handled = args.Key != VirtualKey.Tab;
+        }
+    }
+
+    // A character typed over the focused scene, one UTF-16 code unit at a time, as the keyboard layout
+    // made it [NATIVE-SHM-EVENT]: the scene keeps the ones that made text, and a control character,
+    // which already travelled as a key, is left unhandled.
+    void Typed(CharacterReceivedRoutedEventArgs args)
+    {
+        (writer, var heard) = writer.Typed(ordinal, args.Character);
+        if (heard is { } written)
+        {
+            emit(written);
             args.Handled = true;
         }
     }
@@ -55,6 +73,22 @@ sealed partial class SceneView
     // A key event names no modifiers, so Shift is read from the keyboard as this thread last saw it.
     static bool ShiftHeld() =>
         Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+    /// <summary>
+    /// Clicks the middle of the element announced as <paramref name="label"/> and sends <paramref name="text"/>
+    /// as written over the scene [NATIVE-SHM-EVENT], as typing into a field a scene draws does; false when
+    /// the scene announces no such element.
+    /// </summary>
+    public bool Write(string label, string text)
+    {
+        if (announced.FirstOrDefault(item => item.Label == label) is not { } item)
+        {
+            return false;
+        }
+        Tap(item.X + (item.W / 2), item.Y + (item.H / 2));
+        emit(Touch.Written(ordinal, text));
+        return true;
+    }
 
     /// <summary>Scrolls over the middle of the element announced as <paramref name="label"/> by a distance in scene units, as a wheel does [UI-SCENE-SCROLL].</summary>
     public void Scroll(string label, double across, double down)

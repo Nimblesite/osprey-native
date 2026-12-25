@@ -64,6 +64,7 @@ sealed partial class SceneView
         canvas.PointerWheelChanged += (_, args) => Wheeled(args);
         holder.KeyDown += (_, args) => Keyed(args, down: true);
         holder.KeyUp += (_, args) => Keyed(args, down: false);
+        holder.CharacterReceived += (_, args) => Typed(args);
         holder.SizeChanged += (_, _) => { if (shown is { } scene) { Fitted(scene); } };
         holder.Loaded += (_, _) => CompositionTarget.Rendering += Refreshed;
         holder.Unloaded += (_, _) => CompositionTarget.Rendering -= Refreshed;

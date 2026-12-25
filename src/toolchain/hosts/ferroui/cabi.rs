@@ -614,6 +614,12 @@ pub fn event_value(field: i32) -> Option<f64> {
     Some(unsafe { ferro_event_value(field) }).filter(|value| value.is_finite())
 }
 
+/// One whole number of the event being handled, such as its modifier mask: none for a field the event does not have
+/// or one that is not whole. The number crosses as a real; its digits are read back, which no cast could check.
+pub fn event_whole(field: i32) -> Option<i64> {
+    event_value(field).filter(|value| value.fract() == 0.0).and_then(|value| format!("{value:.0}").parse().ok())
+}
+
 /// Where the pointer of the event being handled is over `object`: none for an event without a place.
 pub fn event_place(object: FerroHandle) -> Option<(f64, f64)> {
     // SAFETY: reads the pointer of the current event relative to a live object, or NaN outside one.

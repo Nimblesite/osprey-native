@@ -24,12 +24,12 @@ interface DeferredKind {
   readonly detail: string;
 }
 
-/** Workaround for Nimblesite/osprey#801: admit Hosting::secondary (12) and Hosting::written (13)
- * through `createWorkspaceSession`, whose `parseTouch` drops kinds above `EVENT.lasso` (7). */
+/** Workaround for Nimblesite/osprey#801: admit Hosting::secondary (12), Hosting::written (13) and
+ * Hosting::scrolled (14, [UI-SCENE-SCROLL]) through `createWorkspaceSession`, whose `parseTouch` drops kinds above `EVENT.lasso` (7). */
 function extendedTouch(raw: unknown): DeferredKind | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const e = raw as Record<string, unknown>;
-  if (e.type !== "event" || (e.kind !== 12 && e.kind !== 13)) return undefined;
+  if (e.type !== "event" || (e.kind !== 12 && e.kind !== 13 && e.kind !== 14)) return undefined;
   if (typeof e.ordinal !== "number" || !Number.isInteger(e.ordinal) || e.ordinal < 0) return undefined;
   if (typeof e.words !== "string" || typeof e.detail !== "string") return undefined;
   if (typeof e.x !== "number" || !Number.isFinite(e.x) || typeof e.y !== "number" || !Number.isFinite(e.y)) return undefined;

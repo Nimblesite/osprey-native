@@ -159,8 +159,10 @@ A scene takes the mouse wheel and trackpad scrolling only when the application a
 
 | Host | Scrolls delivered |
 | --- | --- |
-| FerroUI | yes |
-| GPUI, web, WinUI, SwiftUI, Android | not yet: the scene hears nothing and the page scrolls |
+| FerroUI (desktop and its browser build) | yes |
+| GPUI | yes |
+| Web (HTML renderer) | the session passes a scroll on; the shared webview client does not send one yet |
+| WinUI, SwiftUI, Android | not yet: the scene hears nothing and the page scrolls |
 
 ### Component rows [NATIVE-SHM-NODES]
 

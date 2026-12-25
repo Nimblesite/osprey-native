@@ -8,7 +8,7 @@ use crate::theme::{Color, Look};
 use crate::tree::{self, Tree};
 use crate::view::{self, bound, child, emit_muted, emit_symbol, refused, window_menus, Cx, HAIRLINE};
 use crate::view_controls::open_selector;
-use crate::view_type;
+use crate::view_type::{self, positive};
 
 pub(crate) fn stack(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     stacked(cx, tree::list(node, "children"), tree::string(node, "axis") == "horizontal")
@@ -257,11 +257,6 @@ fn viewport_inset(style: &Tree) -> Option<f64> {
         .filter(|inset| *inset >= 0)
         .and_then(|inset| u32::try_from(inset).ok())
         .map(f64::from)
-}
-
-/// A whole member of a style in points, when it is above zero.
-fn positive(style: &Tree, name: &str) -> Option<f64> {
-    Some(tree::whole(style, name)).filter(|given| *given > 0).map(|given| given as f64)
 }
 
 /// A frame's fill, corners, outline and shadow ([UI-COMPONENTS-FRAMED]): the line is one point wide, on

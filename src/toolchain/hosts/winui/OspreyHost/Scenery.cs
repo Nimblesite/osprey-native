@@ -17,7 +17,8 @@ namespace Osprey.Host.WinUI;
 /// One canvas row's scene on screen [WINUI-HOST-SCENE]: its shapes drawn with WinUI's own shapes on
 /// a canvas in the scene's unit space at its fixed zoom from the region's top left. The elements
 /// live between frames and are reused, so a frame that moves a thousand discs only moves them. Keys
-/// and the pointer reach the canvas's binding in scene units.
+/// and the pointer reach the canvas's binding in scene units, and so do the wheel and the page keys
+/// of a scene that scrolls (SceneInput.cs).
 /// </summary>
 sealed partial class SceneView
 {
@@ -60,6 +61,7 @@ sealed partial class SceneView
         canvas.PointerPressed += (_, args) => Pressed(args);
         canvas.PointerMoved += (_, args) => Moved(args);
         canvas.PointerReleased += (_, args) => Pointed(args, down: false);
+        canvas.PointerWheelChanged += (_, args) => Wheeled(args);
         holder.KeyDown += (_, args) => Keyed(args, down: true);
         holder.KeyUp += (_, args) => Keyed(args, down: false);
         holder.SizeChanged += (_, _) => { if (shown is { } scene) { Fitted(scene); } };
@@ -101,10 +103,13 @@ sealed partial class SceneView
     /// <summary>The element that holds the scene in the page.</summary>
     public FrameworkElement Element => holder;
 
-    /// <summary>Draws <paramref name="scene"/>, reusing the shapes already on screen, and sends input to the binding numbered <paramref name="action"/>.</summary>
-    public void Show(Scene scene, long action, Action<Touch> send)
+    /// <summary>
+    /// Draws <paramref name="scene"/>, reusing the shapes already on screen, and sends input to the binding numbered
+    /// <paramref name="action"/>: the wheel and the page keys too when its record says it <paramref name="scrolls"/> [UI-SCENE-SCROLL].
+    /// </summary>
+    public void Show(Scene scene, long action, bool scrolls, Action<Touch> send)
     {
-        (emit, ordinal) = (send, action);
+        (emit, ordinal, this.scrolls) = (send, action, scrolls);
         sources = scene.Atlas;
         Fitted(scene);
         foreach (var pool in new IPool[] { rects, discs, strips, glyphs, paths })
@@ -128,6 +133,7 @@ sealed partial class SceneView
     {
         shown = null;
         ordinal = -1;
+        scrolls = false;
         viewed = default;
         sources = [];
         foreach (var pool in new IPool[] { rects, discs, strips, glyphs, paths })
@@ -440,39 +446,6 @@ sealed partial class SceneView
             emit(Touch.Cursor(ordinal, x + dx, y + dy, false, false));
         }
     }
-
-    void Keyed(KeyRoutedEventArgs args, bool down)
-    {
-        if (Keys.Name(args.Key) is { } name)
-        {
-            emit(Touch.Key(ordinal, name, down));
-            args.Handled = true;
-        }
-    }
-}
-
-/// <summary>The scene key vocabulary [UI-SCENE]: arrows and a few named keys, and single lowercase letters and digits.</summary>
-static class Keys
-{
-    static readonly Dictionary<VirtualKey, string> Named = new()
-    {
-        [VirtualKey.Left] = "left",
-        [VirtualKey.Right] = "right",
-        [VirtualKey.Up] = "up",
-        [VirtualKey.Down] = "down",
-        [VirtualKey.Space] = "space",
-        [VirtualKey.Enter] = "enter",
-        [VirtualKey.Escape] = "escape",
-        [VirtualKey.Tab] = "tab",
-        [VirtualKey.Back] = "backspace",
-    };
-
-    /// <summary>The framework's name for <paramref name="key"/>, or null for a key scenes do not take.</summary>
-    public static string? Name(VirtualKey key) =>
-        Named.TryGetValue(key, out var name) ? name
-        : key is >= VirtualKey.A and <= VirtualKey.Z ? ((char)('a' + (key - VirtualKey.A))).ToString()
-        : key is >= VirtualKey.Number0 and <= VirtualKey.Number9 ? ((char)('0' + (key - VirtualKey.Number0))).ToString()
-        : null;
 }
 
 /// <summary>Elements of one kind kept on a canvas between frames: a frame takes what it needs and hides the rest.</summary>

@@ -290,7 +290,8 @@ sealed partial class SharedViewPage
     {
         if (shown.Scenes.TryGetValue(index, out var scene))
         {
-            view.Show(scene, shown.Controls[index].Action ?? RowsNone, send);
+            // Only a told scene record says it scrolls [UI-SCENE-SCROLL]; a canvas row carries no such flag.
+            view.Show(scene, shown.Controls[index].Action ?? RowsNone, scrolls: false, send);
         }
         else
         {

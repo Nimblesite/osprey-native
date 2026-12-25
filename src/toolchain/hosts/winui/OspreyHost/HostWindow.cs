@@ -71,6 +71,9 @@ sealed partial class HostWindow : Window
     /// <summary>Drags the scene element announced as <paramref name="label"/> by a distance in scene units; false when no scene is drawn.</summary>
     public bool Drag(string label, double dx, double dy) => session?.Drag(label, dx, dy) ?? false;
 
+    /// <summary>Scrolls over the scene element announced as <paramref name="label"/> by a distance in scene units [UI-SCENE-SCROLL]; false when no scene is drawn.</summary>
+    public bool Scroll(string label, double across, double down) => session?.Scroll(label, across, down) ?? false;
+
     /// <summary>
     /// Shows the window at its own size beyond every screen, without activating it and out of the
     /// task switcher [WINUI-HOST-SELF-TEST]. It is still composed, so it draws and captures as a

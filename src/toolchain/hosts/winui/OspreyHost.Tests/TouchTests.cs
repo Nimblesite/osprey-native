@@ -82,6 +82,8 @@ public sealed class TouchTests
         Assert.Equal(9, TouchKind.Phase);
         Assert.Equal(10, TouchKind.Frame);
         Assert.Equal(11, TouchKind.Appearance);
+        Assert.Equal(12, TouchKind.Secondary);
+        Assert.Equal(14, TouchKind.Scrolled);
     }
 
     /// <summary>A slice write keeps its key and text, and a diagnostic its reason.</summary>

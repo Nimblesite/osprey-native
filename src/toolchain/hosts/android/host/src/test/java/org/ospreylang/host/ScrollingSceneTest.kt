@@ -6,9 +6,11 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.widget.LinearLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +65,8 @@ class ScrollingSceneTest {
             Scroll(0.0, 0.0, -0.0, -0.0, false) to ("0" to "0"),
             Scroll(-2.0, 900.0, -0.25, 100.0, true) to ("-0.25" to "100"),
             Scroll(1.0, 2.0, 1e-3, -1e6, false) to ("0.001" to "-1000000"),
+            Scroll(0.0, 0.0, Double.NaN, Double.POSITIVE_INFINITY, false) to ("NaN" to "inf"),
+            Scroll(0.0, 0.0, Double.NEGATIVE_INFINITY, 0.0, false) to ("-inf" to "0"),
         )) {
             val sent = Touch.scrolled(7, given.x, given.y, given.across, given.down, given.shift)
             assertEquals("A scroll is kind 14 for its scene", Touch.SCROLLED to 7L, sent.kind to sent.ordinal)
@@ -123,6 +127,115 @@ class ScrollingSceneTest {
         }
         assertEquals("No key was refused", emptyList<String>(), plain.diagnostics)
         plain.close()
+    }
+
+    /** Each scroll action a screen reader, switch access or voice control can perform is the page key it stands
+     * for, so its scroll is that key's: one whole view from the centre, no Shift sent (WCAG 2.1.1). */
+    @Test
+    fun anAssistiveScrollActionIsThePageKeyItStandsFor() {
+        for ((action, by) in listOf(
+            AccessibilityAction.ACTION_SCROLL_FORWARD to (0.0 to 100.0),
+            AccessibilityAction.ACTION_SCROLL_BACKWARD to (0.0 to -100.0),
+            AccessibilityAction.ACTION_SCROLL_DOWN to (0.0 to 100.0),
+            AccessibilityAction.ACTION_SCROLL_UP to (0.0 to -100.0),
+            AccessibilityAction.ACTION_SCROLL_RIGHT to (200.0 to 0.0),
+            AccessibilityAction.ACTION_SCROLL_LEFT to (-200.0 to 0.0),
+            AccessibilityAction.ACTION_PAGE_DOWN to (0.0 to 100.0),
+            AccessibilityAction.ACTION_PAGE_UP to (0.0 to -100.0),
+            AccessibilityAction.ACTION_PAGE_RIGHT to (200.0 to 0.0),
+            AccessibilityAction.ACTION_PAGE_LEFT to (-200.0 to 0.0),
+        )) {
+            val sent = ScrollActions.key(action.id)?.over(4, 200.0, 100.0)
+            assertEquals("Action ${action.id}", Touch.scrolled(4, 100.0, 50.0, by.first, by.second, false), sent)
+            assertTrue("The scene offers action ${action.id}", action in ScrollActions.offered)
+        }
+        assertEquals("Every offered action is pinned above", 10, ScrollActions.offered.size)
+        assertEquals("Forward is Page Down", PageKey(down = true, across = false), ScrollActions.key(AccessibilityAction.ACTION_SCROLL_FORWARD.id))
+        assertEquals("Left is Shift with Page Up", PageKey(down = false, across = true), ScrollActions.key(AccessibilityAction.ACTION_SCROLL_LEFT.id))
+        for (other in listOf(AccessibilityAction.ACTION_CLICK, AccessibilityAction.ACTION_FOCUS, AccessibilityAction.ACTION_SET_PROGRESS)) {
+            assertNull("Action ${other.id} is no scroll", ScrollActions.key(other.id))
+        }
+    }
+
+    @Test
+    fun aScrollingSceneOffersAssistiveScrollActionsAndAPlainSceneOffersNone() {
+        val (scrolling, canvas) = scene(true)
+        val told = canvas.createAccessibilityNodeInfo()
+        assertTrue("A scrolling scene says it scrolls", told.isScrollable)
+        assertTrue("Assistive services are shown a scrolling scene", canvas.isImportantForAccessibility)
+        for (action in ScrollActions.offered) {
+            assertTrue("A scrolling scene offers action ${action.id}", action in told.actionList)
+            assertTrue("A scrolling scene performs action ${action.id}", canvas.performAccessibilityAction(action.id, null))
+            assertEquals("The application handled action ${action.id}", null, scrolling.failure)
+        }
+        assertEquals("No assistive scroll was refused", emptyList<String>(), scrolling.diagnostics)
+        scrolling.close()
+
+        val (plain, still) = scene(false)
+        val quiet = still.createAccessibilityNodeInfo()
+        assertFalse("A plain scene does not say it scrolls", quiet.isScrollable)
+        for (action in ScrollActions.offered) {
+            assertFalse("A plain scene offers no action ${action.id}", action in quiet.actionList)
+            assertFalse("A plain scene performs no action ${action.id}", still.performAccessibilityAction(action.id, null))
+        }
+        assertEquals("The application is still running", null, plain.failure)
+        assertEquals("A plain scene sent no scroll to be refused", emptyList<String>(), plain.diagnostics)
+        plain.close()
+    }
+
+    /** A key reaches only the view that holds focus, so a scene a keyboard cannot focus hears no key at all
+     * (WCAG 2.1.1). */
+    @Test
+    fun aKeyboardCanFocusASceneSoItsKeysArrive() {
+        for (scrolls in listOf(true, false)) {
+            val (store, canvas) = scene(scrolls)
+            assertTrue("A keyboard can move focus to a scene (scrolls: $scrolls)", canvas.isFocusable)
+            assertTrue("A click or a tap leaves focus on the scene (scrolls: $scrolls)", canvas.isFocusableInTouchMode)
+            assertFalse("Nothing has given the scene focus yet (scrolls: $scrolls)", canvas.isFocused)
+            val now = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 30f, 20f, 0)
+            assertTrue("The scene takes a press (scrolls: $scrolls)", canvas.dispatchTouchEvent(down).also { down.recycle() })
+            assertTrue("A press leaves focus on the scene, so the keys that follow reach it (scrolls: $scrolls)", canvas.isFocused)
+            assertEquals("The application handled the press (scrolls: $scrolls)", null, store.failure)
+            assertEquals("Nothing was refused (scrolls: $scrolls)", emptyList<String>(), store.diagnostics)
+            store.close()
+        }
+    }
+
+    /** A device or an injected event can report a turn that is no number. It is no scroll: the scene leaves it
+     * to the page, sends nothing, and the host and the application keep running. */
+    @Test
+    fun aWheelTurnThatIsNoNumberIsNoScroll() {
+        val (store, canvas) = scene(true)
+        val before = store.revision
+        for (turn in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertFalse("A turn of $turn is not taken", wheel(canvas, turn))
+            assertEquals("A turn of $turn sends nothing", before, store.revision)
+        }
+        assertTrue("A real turn is still taken", wheel(canvas, -1f))
+        assertEquals("It reached the application", before + 1, store.revision)
+        assertEquals("The application is still running", null, store.failure)
+        assertEquals("Nothing was refused", emptyList<String>(), store.diagnostics)
+        store.close()
+    }
+
+    /** A scene that holds focus must let it go: Tab moves focus on (WCAG 2.1.2, no keyboard trap), and Back, Home
+     * and the volume keys stay the system's. The scene takes none of them and tells the application nothing. */
+    @Test
+    fun aFocusedSceneLeavesTabAndTheSystemKeysToThePlatform() {
+        for (scrolls in listOf(true, false)) {
+            val (store, canvas) = scene(scrolls)
+            val before = store.revision
+            for (code in listOf(KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN)) {
+                assertFalse("The scene leaves key $code to the platform (scrolls: $scrolls)", press(canvas, code))
+            }
+            assertEquals("None of them reached the application (scrolls: $scrolls)", before, store.revision)
+            assertTrue("A letter is still the scene's (scrolls: $scrolls)", press(canvas, KeyEvent.KEYCODE_A))
+            assertEquals("Its press and its release reached the application (scrolls: $scrolls)", before + 2, store.revision)
+            assertEquals("The application is still running (scrolls: $scrolls)", null, store.failure)
+            assertEquals("Nothing was refused (scrolls: $scrolls)", emptyList<String>(), store.diagnostics)
+            store.close()
+        }
     }
 
     /** One scroll: the pointer's place, both distances and Shift. */

@@ -38,6 +38,47 @@ public sealed record Touch(long Kind, long Ordinal, string Words, string Detail,
     /// <summary>A secondary click at a scene position.</summary>
     public static Touch Secondary(long ordinal, double x, double y) => Of(TouchKind.Secondary) with { Ordinal = ordinal, X = x, Y = y };
 
+    /// <summary>One notch of a wheel, in window points [UI-SCENE-SCROLL].</summary>
+    public const double WheelLine = 40;
+
+    /// <summary>What WinUI's <c>MouseWheelDelta</c> reads for one notch of a wheel.</summary>
+    public const double WheelNotch = 120;
+
+    /// <summary>
+    /// The wheel or a touchpad scrolled over the scene numbered <paramref name="ordinal"/> with the pointer at
+    /// <paramref name="place"/>: <paramref name="by"/> is the distance across and down in scene units, positive
+    /// toward what lies right and below [UI-SCENE-SCROLL]. Each distance travels as plain decimal text, as every
+    /// host writes it: <c>40</c>, <c>-0.25</c>, never an exponent.
+    /// </summary>
+    public static Touch Scrolled(long ordinal, (double X, double Y) place, (double Across, double Down) by, bool shift) =>
+        Of(TouchKind.Scrolled) with { Ordinal = ordinal, Words = Decimals.Plain(by.Across), Detail = Decimals.Plain(by.Down), X = place.X, Y = place.Y, Shift = shift };
+
+    /// <summary>
+    /// Page Down (<paramref name="down"/>) or Page Up over the focused scrolling scene numbered
+    /// <paramref name="ordinal"/>, <paramref name="viewed"/> scene units wide and tall: one scroll of a whole view
+    /// from its centre, across instead when Shift is held [UI-SCENE-SCROLL] (WCAG 2.1.1). Shift chose the axis, so
+    /// the scroll itself carries none.
+    /// </summary>
+    public static Touch Paged(long ordinal, (double Wide, double Tall) viewed, bool down, bool across)
+    {
+        var toward = down ? 1.0 : -1.0;
+        var by = across ? (toward * viewed.Wide, 0.0) : (0.0, toward * viewed.Tall);
+        return Scrolled(ordinal, (viewed.Wide / 2, viewed.Tall / 2), by, false);
+    }
+
+    /// <summary>
+    /// One wheel reading as the scroll it makes [UI-SCENE-SCROLL], with the pointer at <paramref name="place"/> in
+    /// scene units. A notch is <see cref="WheelNotch"/> and moves one line of <see cref="WheelLine"/> window
+    /// points, which <paramref name="scale"/> (window points per scene unit) turns into scene units. WinUI counts
+    /// away from the user and to the right as positive, a scroll counts toward right and below: a wheel turned
+    /// toward the user scrolls down. Shift travels as it was held; no axis is swapped.
+    /// </summary>
+    public static Touch Wheeled(long ordinal, (double X, double Y) place, Wheel wheel, double scale, bool shift)
+    {
+        var moved = wheel.Delta * WheelLine / WheelNotch / scale;
+        return Scrolled(ordinal, place, wheel.Horizontal ? (moved, 0.0) : (0.0, -moved), shift);
+    }
+
     /// <summary>The scene numbered <paramref name="ordinal"/> measured in scene units.</summary>
     public static Touch Viewed(long ordinal, double width, double height) => Of(TouchKind.Viewed) with { Ordinal = ordinal, X = width, Y = height };
 
@@ -101,6 +142,10 @@ public static class TouchKind
 
     /// <summary>The system appearance changed.</summary>
     public const long Appearance = 11;
+
     /// <summary>A secondary click at a scene point.</summary>
     public const long Secondary = 12;
+
+    /// <summary>The wheel or a touchpad scrolled over a scene [UI-SCENE-SCROLL].</summary>
+    public const long Scrolled = 14;
 }

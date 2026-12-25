@@ -45,8 +45,13 @@ data class Touch(val kind: Long, val ordinal: Long = 0, val words: String = "",
         fun scrolled(ordinal: Long, x: Double, y: Double, across: Double, down: Double, shift: Boolean) =
             Touch(SCROLLED, ordinal, distance(across), distance(down), x, y, shift = shift)
 
-        /** A finite distance as plain decimal text; adding zero writes a negative zero as `0`. */
-        private fun distance(value: Double) = java.math.BigDecimal.valueOf(value + 0.0).stripTrailingZeros().toPlainString()
+        /** A distance as plain decimal text; adding zero writes a negative zero as `0`. One that is no number is
+         * written by name as the Rust hosts write it (`NaN`, `inf`, `-inf`), which the application refuses. */
+        private fun distance(value: Double) = when {
+            value.isNaN() -> "NaN"
+            value.isInfinite() -> if (value > 0) "inf" else "-inf"
+            else -> java.math.BigDecimal.valueOf(value + 0.0).stripTrailingZeros().toPlainString()
+        }
 
         /** A wheel's turn as a scroll: `right` and `away` are the notches Android reports (positive toward the right
          * and away from the user), `line` the pixels one notch moves and `scale` the pixels of one scene unit. */

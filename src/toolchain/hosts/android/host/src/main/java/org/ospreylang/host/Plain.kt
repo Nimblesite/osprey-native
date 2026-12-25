@@ -105,7 +105,7 @@ class PlainRenderer(private val context: Context, private val store: Store) {
         Kind.COLUMN, Kind.SHEET -> LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         Kind.LINE -> LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         Kind.LABEL, Kind.PRESS -> TextView(context)
-        Kind.ENTRY, Kind.EDITOR -> EditText(context)
+        Kind.ENTRY, Kind.EDITOR -> fieldOf(context)
         Kind.GAP -> Space(context)
         Kind.SCROLL -> ScrollView(context).apply { addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }) }
         Kind.LAYER -> FrameLayout(context)

@@ -280,7 +280,7 @@ fn tell_size(
 
 /// Bitmask for Shift/Control modifiers in FerroUI's `KeyModifiers` enum.
 const MOD_CONTROL: i64 = 2;
-const MOD_SHIFT: i64 = 4;
+pub(crate) const MOD_SHIFT: i64 = 4;
 
 extern "C" fn on_pointer(
     _data: *mut c_void,

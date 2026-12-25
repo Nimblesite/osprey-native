@@ -109,6 +109,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         "key" => Task.FromResult(window.Press(words[0]) ? null : "no scene is drawn to take a key"),
         "set" => Act(words[0], element => Set(element, Number(words[1]))),
         "drag" => Act(words[0], _ => window.Drag(words[0], Number(words[1]), Number(words[2])) ? null : "no scene is drawn to take a drag"),
+        "scroll" => Act(words[0], _ => window.Scroll(words[0], Number(words[1]), Number(words[2])) ? null : "no scene is drawn to take a scroll"),
         _ => Task.FromResult<string?>($"there is no step called {verb}"),
     };
 

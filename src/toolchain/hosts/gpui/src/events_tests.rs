@@ -59,6 +59,8 @@ fn a_scroll_names_its_place_its_distances_and_shift() {
         ((0.0, 0.0), (-0.0, -0.0), false, "0", "0"),
         ((-2.0, 900.0), (-0.25, 100.0), true, "-0.25", "100"),
         ((1.0, 2.0), (1e-3, -1e6), false, "0.001", "-1000000"),
+        ((0.0, 0.0), (f64::NAN, f64::INFINITY), false, "NaN", "inf"),
+        ((0.0, 0.0), (f64::NEG_INFINITY, 0.0), false, "-inf", "0"),
     ] {
         let sent = Touch::scrolled(7, place, by, shift);
         assert_eq!((sent.kind, sent.ordinal), (kind::SCROLLED, 7));

@@ -8,7 +8,7 @@ use crate::tree::{self, Tree};
 pub(crate) const MONO: &str = "Menlo, Consolas, monospace";
 
 /// A whole member of a style in points, when it is above zero.
-fn positive(style: &Tree, name: &str) -> Option<f64> {
+pub(crate) fn positive(style: &Tree, name: &str) -> Option<f64> {
     Some(tree::whole(style, name)).filter(|given| *given > 0).and_then(exact)
 }
 

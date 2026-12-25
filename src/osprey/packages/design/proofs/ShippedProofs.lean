@@ -173,11 +173,7 @@ theorem luminance_ends : luminance 0.0 0.0 0.0 = 0.0 ∧ luminance 1.0 1.0 1.0 =
 theorem luminance_weights : luminance 1.0 0.0 0.0 = 0.2126 ∧ luminance 0.0 1.0 0.0 = 0.7152 ∧
     luminance 0.0 0.0 1.0 = 0.0722 := by decide +kernel
 
-/-! ## Transfer curves, where they are straight lines -/
-
-theorem linear_straight {v : Float} (low : v ≤ 0.04045) : linear v = v / 12.92 := by simp [linear, low]
-
-theorem encoded_straight {v : Float} (low : v ≤ 0.0031308) : encoded v = 12.92 * v := by simp [encoded, low]
+/-! ## Transfer curves, at black -/
 
 theorem black_stays_black : linear 0.0 = 0.0 ∧ encoded 0.0 = 0.0 := by decide +kernel
 

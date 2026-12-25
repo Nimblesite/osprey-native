@@ -6,12 +6,8 @@ scrolls the same way.
 
 The Osprey module `gallery::Tiling` is generated directly from this Lean 4 source by the
 compiler (`[MATH-CODE]`), so the shipped canvas boundaries, heights, control ownership, shape
-overlap and viewport culling formulas are identical in Lean and Osprey.
-
-`../proofs/TilingProofs.lean` proves facts about these shipped functions over exact IEEE-754
-doubles and proves the exact whole-number tiling invariants (no gap, no overlap, every point
-covered once, every control owned by one canvas, every crossed shape included, every visible
-canvas kept near the screen).
+overlap and viewport culling formulas are identical in Lean and Osprey. Nothing is proved
+about them.
 -/
 open Float (ceil)
 

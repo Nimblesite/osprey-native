@@ -3,10 +3,7 @@
 The Osprey module `microgrid::GridMath` is compiled directly from this Lean 4 source by
 `osprey math`, so the shipped frequency droop, battery state-of-charge clamping, renewable
 share, reserve margin, carbon intensity and operating-band classification are identical
-in Lean and Osprey.
-
-`../proofs/GridProofs.lean` proves safety invariants about every function below over exact
-IEEE-754 doubles (including `NaN`, signed zeros and infinities), audited with zero axioms.
+in Lean and Osprey. Nothing is proved about them.
 -/
 
 namespace microgrid.GridMath

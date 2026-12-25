@@ -2,7 +2,10 @@
 the modules' .olean files on LEAN_PATH. Every theorem a module holds, private ones too, may rest only on Lean's own three axioms. An `axiom`, a `sorry`
 or a `native_decide` anywhere beneath one is refused by name, and so is a module that proves nothing. Every definition of a shipped module, the code users run, must be named in a
 theorem's statement: proofs about a look-alike copy do not count [DESIGN-CORE-VERIFY]. Only a definition built on one
-of Lean's opaque functions, such as `Float.floor`, may go unproved, and the check names it on every run. -/
+of Lean's opaque functions, such as `Float.floor`, may go unproved, and the check names it on every run. The other way round
+holds too: every theorem must name a shipped definition in its statement, or be a lemma that the proof of such a theorem
+uses. A theorem about anything else, such as a hand-written model of the code, is refused by name, and so is a run that
+names no shipped module. -/
 import Lean
 open Lean
 
@@ -53,9 +56,35 @@ def covered (proofs : List String) (shipped : String) : IO Bool := do
   IO.println s!"{shipped}: {mine.length - bare.length} of {mine.length} shipped definitions proved"
   return sound
 
+/-- What `names` and everything their types and proofs use hold, among the constants `own` picks. -/
+partial def reach (env : Environment) (own : Name → Bool) (seen : NameSet) : List Name → NameSet
+  | [] => seen
+  | name :: next =>
+    if seen.contains name || !own name then reach env own seen next
+    else match env.find? name with
+      | some held => reach env own (seen.insert name) (held.getUsedConstantsAsSet.toList ++ next)
+      | none => reach env own (seen.insert name) next
+
+/-- The theorems of the proof modules that are about no shipped definition and that no proof of a shipped fact uses:
+proofs about a look-alike copy, which do not count [DESIGN-CORE-VERIFY]. -/
+def strays (proofs shipped : List String) : IO (List Name) := do
+  let env ← importModules ((shipped ++ proofs).map fun module => { module := module.toName }).toArray {}
+  let within := fun (modules : List String) (name : Name) =>
+    (env.getModuleIdxFor? name).any (modules.filterMap (env.getModuleIdx? ·.toName)).contains
+  let theorems := proofs.filterMap (env.getModuleIdx? ·.toName) |>.filterMap (env.header.moduleData[·.toNat]?)
+    |>.flatMap (·.constants.toList) |>.filter (· matches .thmInfo _)
+  let direct := theorems.filter (·.type.getUsedConstants.any (within shipped))
+  let used := reach env (within proofs) {} (direct.map (·.name))
+  return theorems.map (·.name) |>.filter fun name => !name.isInternalDetail && !isReservedName env name && !used.contains name
+
 def main (arguments : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   let (modules, rest) := arguments.span (· != "--shipped")
+  let shipped := rest.drop 1
+  if shipped.isEmpty then IO.eprintln "no shipped module is named, so nothing here is about the code users run"
   let sound ← modules.mapM (audit ·.toName)
-  let about ← (rest.drop 1).mapM (covered modules)
-  return if !sound.isEmpty && (sound ++ about).all id then 0 else 1
+  let about ← shipped.mapM (covered modules)
+  let stray ← if shipped.isEmpty then pure [] else strays modules shipped
+  for name in stray do
+    IO.eprintln s!"{privateToUserName name} is about no shipped definition, and no proof of one uses it"
+  return if !sound.isEmpty && !shipped.isEmpty && stray.isEmpty && (sound ++ about).all id then 0 else 1

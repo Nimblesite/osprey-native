@@ -78,7 +78,7 @@ GitHub runs five Mac jobs at once and phase 2 has six, so the FerroUI host's Mac
 12m36s. The browser renderer took 12m50s, though its Cargo cache was restored: a fresh checkout is newer than any cached
 build, so Cargo compiled all of FerroUI again.
 
-- [x] The C ABI host's Lean and Z3 proofs run on Linux, beside the other Lean proofs [CI-SPEED-CAPI-PROOFS]
+- [x] The C ABI host's Z3 proofs run on Linux, beside the Lean proofs [CI-SPEED-CAPI-PROOFS]
 - [x] Its headless suites run side by side under gc and arc; the windowed ones still take turns
 - [x] The Mac canary and libshadcn's C ABI suite run side by side
 - [x] The pinned FerroUI checkout wears one old date, so the restored build stands [CI-SPEED-PAGE-CACHE]

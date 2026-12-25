@@ -67,7 +67,7 @@ module Simulation
     (** Net generation minus active load (MW). *)
     export netBalance grid = totalGen grid - totalDemand grid
 
-    (** Bus AC frequency (Hz) from formally verified droop physics (`GridMath::gridFrequency`). *)
+    (** Bus AC frequency (Hz) from `GridMath::gridFrequency`, which Lean proves stays within 47.5 to 52.5 Hz. *)
     export frequency grid = GridMath::gridFrequency (totalGen grid, totalDemand grid, inertia ())
 
     (** Absolute deviation from 50.00 Hz (`GridMath::frequencyDeviation`). *)

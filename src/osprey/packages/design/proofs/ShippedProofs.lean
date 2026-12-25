@@ -21,9 +21,6 @@ theorem lt_iff {a b : Float} : a < b ↔ order a b = some .lt := decide_eq_true_
 
 theorem le_iff {a b : Float} : a ≤ b ↔ (order a b).any (·.isLE) = true := decide_eq_true_iff
 
-theorem sign_swap (s t : UnpackedFloat.Sign) : compare t s = (compare s t).swap := by
-  cases s <;> cases t <;> rfl
-
 theorem size_swap (e f : Int) (m n : Nat) :
     (compare f e).then (compare n m) = ((compare e f).then (compare m n)).swap := by
   rw [Ordering.swap_then, ← Int.compare_swap, ← Nat.compare_swap]

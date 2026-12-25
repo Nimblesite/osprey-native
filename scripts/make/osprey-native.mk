@@ -108,7 +108,8 @@ ferroui-raw-test:
 
 # Compiles every Lean file in the folder $(1), then audits each with src/osprey/packages/uitest/tests/proofs/Axioms.lean: every theorem may
 # rest only on Lean's own axioms, so an `axiom`, a `sorry` or a `native_decide` fails. $(2) names the Lean sources of
-# shipped code, which the theorems must be about. The folder's `lean-toolchain` picks the Lean for all of it.
+# shipped code, which every theorem must be about: one about anything else, such as a hand-written model, fails, and so does
+# a folder with no shipped source. The folder's `lean-toolchain` picks the Lean for all of it.
 define CHECK_PROOFS
 	mkdir -p target/proofs
 	@set -eu; root=$(CURDIR); cd $(1); modules=; shipped=; \
@@ -122,10 +123,9 @@ FERROUI_CAPI_ENV = set -eu; prefix="$${FERROUI_CAPI_PREFIX:-$$(bash scripts/fetc
 	  export OSPREY_BIN="$(abspath $(BIN))" CPATH="$$prefix/include" LIBRARY_PATH="$$prefix/lib"; \
 	  export DYLD_LIBRARY_PATH="$$prefix/lib" LD_LIBRARY_PATH="$$prefix/lib";
 
-## ferroui-capi-proofs: Check the C ABI host's Lean proofs, then prove its compiled dispatch arithmetic with Z3 and hold
-##                      every extern to ferroui.h. Needs lean and z3. No Mac needed: CI proves it on Linux.
+## ferroui-capi-proofs: Prove the C ABI host's tag arithmetic with Z3 on the LLVM the compiler emits for it, under gc and arc,
+##                      and hold every extern to ferroui.h. Needs z3. No Mac needed: CI proves it on Linux.
 ferroui-capi-proofs:
-	$(call CHECK_PROOFS,src/toolchain/hosts/ferroui/tests/proofs)
 	@$(FERROUI_CAPI_ENV) python3 src/toolchain/hosts/ferroui/tests/prove_tags.py
 
 # The C ABI host's suites that open no window, each under each memory backend: independent, so they run side by side.
@@ -412,11 +412,11 @@ shadcn-oracle: goldens-launcher
 	  SHADCN_ROOT="$(CURDIR)/src/osprey/packages/shadcn" SHADCN_ICON_HTML="$(CURDIR)/target/shadcn-oracle/icons.html" \
 	  "$(abspath $(BIN))" test src/osprey/packages/shadcn/tests/icons
 
-## design-proofs: Lean 4 formal proofs for @osprey/design ColourMath and gallery Tiling ([MATH-CODE]), Porter-Duff blending, contrast and state layering.
+## design-proofs: Lean 4 proofs about the Lean sources the compiler builds into the code ([MATH-CODE]): @osprey/design ColourMath,
+##                gallery Tiling and microgrid GridMath. A theorem about anything else is refused.
 design-proofs:
 	$(call CHECK_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
 	$(call CHECK_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
-	$(call CHECK_PROOFS,src/osprey/packages/shadcn/ui/proofs)
 	$(call CHECK_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +

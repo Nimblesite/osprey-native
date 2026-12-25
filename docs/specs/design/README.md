@@ -1,6 +1,6 @@
 # Design systems for Osprey [DESIGN-SYSTEM]
 
-**Status:** Layer 1 (`@osprey/design`, `@osprey/shadcn`, `libshadcn` C ABI, standalone `wasm32`, Lean 4 proofs and Chromium oracle) is implemented; Layer 2 (`@osprey/design-native` and Osprey Native host extensions) is in progress. Settled design questions and open Layer 2 questions are recorded in the [review](../../reports/design-system-review.md).
+**Status:** Layer 1 (`@osprey/design`, `@osprey/shadcn`, `libshadcn` C ABI, standalone `wasm32`, Lean 4 proofs of the colour maths and Chromium oracle) is implemented; Layer 2 (`@osprey/design-native` and Osprey Native host extensions) is in progress. Settled design questions and open Layer 2 questions are recorded in the [review](../../reports/design-system-review.md).
 
 Build a reusable design system template for Osprey, with shadcn as its first design system. The first deliverable is the shadcn Osprey package with its C ABI. After that, Osprey Native's hosts gain the missing drawing features, so the full styling appears on desktop, web, iOS and Android.
 

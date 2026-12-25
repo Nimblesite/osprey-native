@@ -7,7 +7,7 @@ use gpui_kit::{
     Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext,
 };
 
-use super::{key_name, scrolled};
+use super::{key_name, page, scrolled};
 use crate::events::{Touch, WHEEL_LINE};
 use crate::rows::{fixtures::told_row, Kind, Scene, Shown};
 use crate::scene::Transform;
@@ -206,6 +206,36 @@ fn only_a_scrolling_scene_sends_the_wheel(app: &mut TestAppContext) {
             cx.run_until_parked();
             assert_eq!(exports() - before, expected, "scrolls={scrolls} {delta:?}");
         }
+    }
+    crate::ffi::tests::quiet();
+}
+
+#[gpui_kit::test]
+/// [UI-SCENE-SCROLL] WCAG 2.1.1: Page Down and Page Up scroll a focused scrolling scene, with Shift
+/// too; a scene that never asked sends neither, and no other key pages.
+fn page_keys_scroll_only_a_focused_scrolling_scene(app: &mut TestAppContext) {
+    assert_eq!([page("pagedown"), page("pageup")], [Some(true), Some(false)]);
+    for key in ["down", "up", "space", "home", "end", "PageDown", ""] {
+        assert_eq!(page(key), None, "{key}");
+    }
+    let _serial = serial();
+    let (view, cx) = window(app);
+    for (scrolls, keys, expected) in [
+        (true, "pagedown", 1),
+        (true, "pageup", 1),
+        (true, "shift-pagedown", 1),
+        (false, "pagedown", 0),
+        (false, "shift-pageup", 0),
+    ] {
+        crate::ffi::tests::quiet();
+        let frame = scene_frame(scrolls);
+        show(cx, &view, &frame, &frame);
+        view.update_in(cx, |view, window, cx| view.scene_focus["canvas:2"].focus(window, cx));
+        cx.run_until_parked();
+        let before = exports();
+        cx.simulate_keystrokes(keys);
+        cx.run_until_parked();
+        assert_eq!(exports() - before, expected, "scrolls={scrolls} {keys}");
     }
     crate::ffi::tests::quiet();
 }

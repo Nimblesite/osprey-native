@@ -104,6 +104,15 @@ impl Touch {
         }
     }
 
+    /// Page Down (`down`) or Page Up over the focused scrolling scene numbered `ordinal`, `viewed` scene units wide
+    /// and tall: one scroll of a whole view from its centre, across instead when Shift is held ([UI-SCENE-SCROLL],
+    /// WCAG 2.1.1). Shift chose the axis, so the scroll itself carries none.
+    pub fn paged(ordinal: i64, (wide, tall): (f64, f64), down: bool, across: bool) -> Self {
+        let toward = if down { 1.0 } else { -1.0 };
+        let by = if across { (toward * wide, 0.0) } else { (0.0, toward * tall) };
+        Self::scrolled(ordinal, (wide / 2.0, tall / 2.0), by, false)
+    }
+
     /// The scene numbered `ordinal` measured in scene units.
     pub fn viewed(ordinal: i64, width: f64, height: f64) -> Self {
         Self::with_point(kind::VIEWED, ordinal, width, height)

@@ -43,8 +43,11 @@ pub(super) fn interactive<'b>(
         .overflow_hidden()
         .track_focus(&focus)
         .on_key_down({
-            let handle = handle.clone();
-            move |event, window, cx| send_key(&handle, &binding, &event.keystroke.key, true, window, cx)
+            let (handle, scene_key) = (handle.clone(), key.clone());
+            move |event, window, cx| match page(&event.keystroke.key).filter(|_| scrolls) {
+                Some(down) => paged(&handle, &binding, &scene_key, (down, event.keystroke.modifiers.shift), window, cx),
+                None => send_key(&handle, &binding, &event.keystroke.key, true, window, cx),
+            }
         })
         .on_key_up({
             let handle = handle.clone();
@@ -181,6 +184,32 @@ fn mouse_move(
             cx,
         );
     }
+}
+
+/// Whether `key` pages a scrolling scene down (true) or up (false): none for every other key.
+pub(super) fn page(key: &str) -> Option<bool> {
+    match key {
+        "pagedown" => Some(true),
+        "pageup" => Some(false),
+        _ => None,
+    }
+}
+
+/// Scrolls the focused scene one whole view from the keyboard, across with Shift ([UI-SCENE-SCROLL], WCAG 2.1.1).
+fn paged(
+    handle: &Entity<HostView>,
+    binding: &Binding,
+    key: &str,
+    (down, across): (bool, bool),
+    window: &mut Window,
+    cx: &mut App,
+) {
+    handle.update(cx, |view, cx| {
+        if let Some(transform) = view.scene_transforms.get(key).copied() {
+            let viewed = (f64::from(transform.viewed.0), f64::from(transform.viewed.1));
+            view.send(Touch::paged(binding.ordinal, viewed, down, across), window, cx);
+        }
+    });
 }
 
 /// Sends a scrolling scene the wheel and keeps it from the page under the scene ([UI-SCENE-SCROLL]).

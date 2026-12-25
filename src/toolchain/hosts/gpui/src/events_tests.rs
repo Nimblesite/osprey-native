@@ -93,3 +93,19 @@ fn url_unescaping_covers_valid_partial_invalid_and_non_utf8_sequences() {
         assert_eq!(unescaped(input), expected, "unescaping {input:?}");
     }
 }
+
+/// [UI-SCENE-SCROLL] Page Down and Page Up scroll one whole view from its centre, across with Shift, and carry no Shift.
+#[test]
+fn a_page_key_scrolls_one_view_down_up_or_across() {
+    for (viewed, down, across, by) in [
+        ((200.0, 100.0), true, false, (0.0, 100.0)),
+        ((200.0, 100.0), false, false, (0.0, -100.0)),
+        ((200.0, 100.0), true, true, (200.0, 0.0)),
+        ((200.0, 100.0), false, true, (-200.0, 0.0)),
+        ((0.5, 3.25), true, false, (0.0, 3.25)),
+    ] {
+        let sent = Touch::paged(4, viewed, down, across);
+        assert_eq!(sent, Touch::scrolled(4, (viewed.0 / 2.0, viewed.1 / 2.0), by, false), "{viewed:?} {down} {across}");
+        assert!(!sent.shift && !sent.down);
+    }
+}

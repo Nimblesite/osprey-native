@@ -26,6 +26,8 @@ const TAB: i64 = 3;
 const ENTER: i64 = 6;
 const ESCAPE: i64 = 13;
 const SPACE: i64 = 18;
+const PAGE_UP: i64 = 19;
+const PAGE_DOWN: i64 = 20;
 const LEFT: i64 = 23;
 const RIGHT: i64 = 25;
 const UP: i64 = 24;
@@ -412,6 +414,20 @@ fn a_scrolling_scene_hears_the_wheel_and_a_plain_scene_lets_it_go() {
         for at in [(600.0, 20.0), (700.0, 150.0)] {
             assert_eq!(wheeled(window, &host, at, (0.0, -1.0), 0), [], "a scene that never asked hears no wheel at {at:?}");
         }
+        // WCAG 2.1.1: the focused scene scrolls a whole view from the keyboard, across with Shift, once a press.
+        let paged = |key, modifiers| {
+            let _ = host.listen();
+            for action in [1, 3] {
+                // SAFETY: a live headless window on its UI thread.
+                assert_eq!(unsafe { ferro_headless_key(window, action, key, 0, modifiers, 0) }, FERRO_OK, "{}", cabi::last_error());
+            }
+            cabi::run_jobs().expect("run what the key posted");
+            host.listen()
+        };
+        for (key, modifiers, down, across) in [(PAGE_DOWN, 0, true, false), (PAGE_UP, 0, false, false), (PAGE_DOWN, 4, true, true), (PAGE_UP, 4, false, true)] {
+            assert_eq!(paged(key, modifiers), [Touch::paged(SCENE, (200.0, 100.0), down, across)], "key {key} with {modifiers}");
+        }
+        assert_eq!(paged(LEFT, 0), [true, false].map(|down| Touch::key(SCENE, "left", down)), "every other key is still a key");
         // The next press is still answered, and a frame that stops asking stops the scrolls.
         assert_eq!(click(window, &host, 120.0, 140.0), clicked(60.0, 70.0));
         adopt(&host, described(5.0, false));

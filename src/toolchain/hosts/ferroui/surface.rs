@@ -8,10 +8,11 @@ use std::ffi::c_void;
 use std::rc::{Rc, Weak};
 
 use crate::cabi::{self, FerroHandle, FerroStatus};
-use crate::events::{Touch, WHEEL_LINE};
+use crate::events::Touch;
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::surface_access;
+use crate::surface_scroll;
 use crate::surface_draw::draw_shape;
 use crate::surface_scene::{Placement, Prepared, measure_scene};
 
@@ -365,9 +366,11 @@ extern "C" fn on_key(
     object: FerroHandle,
     kind: i32,
     _key_code: i64,
-    _modifiers: i64,
+    modifiers: i64,
 ) -> FerroStatus {
-    handle_key(object, kind, &cabi::event_key())
+    let raw = cabi::event_key();
+    let paged = entry_for(object).and_then(|(scene, ordinal, host)| surface_scroll::paged(object, &scene, ordinal, &host, (kind, &raw, modifiers)));
+    paged.unwrap_or_else(|| handle_key(object, kind, &raw))
 }
 
 fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
@@ -384,27 +387,9 @@ fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
 
 extern "C" fn on_input(_data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus {
     entry_for(object).map_or(cabi::FERRO_OK, |(scene, ordinal, host)| match kind {
-        cabi::FERRO_INPUT_WHEEL => wheel(object, &scene, ordinal, &host),
+        cabi::FERRO_INPUT_WHEEL => surface_scroll::wheel(object, &scene, ordinal, &host),
         _ => surface_access::written(kind, &host, ordinal),
     })
-}
-
-/// The wheel or a trackpad scrolled over a scene that takes scrolls ([UI-SCENE-SCROLL]): the application hears the
-/// distance in scene units and the page under the scene stays put. Any other scene lets the page scroll.
-fn wheel(object: FerroHandle, scene: &Prepared, ordinal: i64, host: &Weak<Host>) -> FerroStatus {
-    let (Some(host), Some(place)) = (host.upgrade().filter(|_| scene.scrolls), cabi::event_place(object)) else {
-        return cabi::FERRO_OK;
-    };
-    let (width, height) = cabi::layout_bounds(object);
-    let scale = Placement::of(scene, width, height).scale;
-    // FerroUI counts up and left as positive; a scroll counts toward what lies right and below.
-    let along = |pixels, lines| {
-        -cabi::event_value(pixels).unwrap_or_else(|| cabi::event_value(lines).unwrap_or_default() * WHEEL_LINE) / scale
-    };
-    let by = (along(cabi::FERRO_EVENT_WHEEL_PIXELS_X, cabi::FERRO_EVENT_WHEEL_X), along(cabi::FERRO_EVENT_WHEEL_PIXELS_Y, cabi::FERRO_EVENT_WHEEL_Y));
-    let shift = cabi::event_value(cabi::FERRO_EVENT_MODIFIERS).is_some_and(|held| (held as i64 & MOD_SHIFT) != 0);
-    host.send(Touch::scrolled(ordinal, (place.0 / scale, place.1 / scale), by, shift));
-    1
 }
 
 #[cfg(all(test, not(app_dll)))]

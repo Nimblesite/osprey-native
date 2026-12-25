@@ -156,6 +156,8 @@ A scene takes the mouse wheel and trackpad scrolling only when the application a
 - **Units.** A device that reports pixels (a trackpad) gives its exact distance. A wheel that counts lines moves 40 window points a notch. Either is divided by the scene's scale.
 - **Shift.** `shift` says whether Shift was held. The application decides what it means (a timeline scrolls across); the host swaps no axis.
 - **Handled.** A scrolling scene keeps the scroll: the page under it does not move.
+- **Keyboard (WCAG 2.1.1).** On a focused scrolling scene Page Down and Page Up send one scroll of a whole view, down or up, from the view's centre; with Shift the scroll goes across, right or left. Shift chose the axis, so `shift` is false. The application writes nothing for this: every scroll a wheel can make in whole views, a key can make. A scene that never asked hears no page key.
+- **Agents.** The scene's record says `scrolls: true`, so anything reading the tree knows the scene scrolls, and `Drive::scroll` in `@osprey/uitest` sends the same event a wheel does.
 
 | Host | Scrolls delivered |
 | --- | --- |

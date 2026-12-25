@@ -355,10 +355,13 @@ module Tell
     math tree = mathTold ("", tree)
 
     // [UI-SCENE] A scene's shapes, atlas and accessibility tree ride beside its record as scene rows; the record carries its size and its input binding.
-    scene<A> : (List<Binding<A>>, float, float, float, List<string>, List<Primitive>, A, List<Accessible>) -> Walked<A>
-    scene (bindings, width, height, zoom, atlas, primitives, action, access) =
-        members = [str "kind" "scene", real "width" width, real "height" height, real "zoom" zoom, num "event" (length bindings)]
-        one (listAppend bindings (SceneInput(action = action)), ToldScene(sketchName = "", sketchMembers = members, sketching = Sketch(sketchWidth = width, sketchHeight = height, sketchZoom = zoom, sketchAtlas = atlas, sketchShapes = primitives, sketchAccess = access)))
+    scene<A> : (List<Binding<A>>, float, float, float, List<string>, List<Primitive>, A, List<Accessible>, bool) -> Walked<A>
+    scene (bindings, width, height, zoom, atlas, primitives, action, access, scrolls) =
+        sized = [str "kind" "scene", real "width" width, real "height" height, real "zoom" zoom, num "event" (length bindings)]
+        // [UI-SCENE-SCROLL] Only a scene that takes the wheel says so, so a host leaves every other scene's wheel to the page.
+        members = if scrolls => listAppend sized (bit "scrolls" true) else sized
+        binding = if scrolls => ScrollInput(action = action) else SceneInput(action = action)
+        one (listAppend bindings binding, ToldScene(sketchName = "", sketchMembers = members, sketching = Sketch(sketchWidth = width, sketchHeight = height, sketchZoom = zoom, sketchAtlas = atlas, sketchShapes = primitives, sketchAccess = access)))
 
     // Exhaustive: a new component cannot be told by accident as something else.
     (** Tells `node` and collects its bindings after `bindings`, depth first, so each control's ordinal is the index of its binding.
@@ -411,4 +414,4 @@ module Tell
         Video source poster captions alt seconds => leaf (bindings, "video", [str "source" source, str "poster" poster, str "captions" captions, str "alt" alt, num "seconds" seconds])
         Editor label value inline cursor epoch marks edit place => editor (bindings, label, value, inline, cursor, epoch, marks, edit, place)
         Board slice count lassoing backdrop panning camera pan stroke lasso => board (bindings, slice, count, lassoing, backdrop, panning, camera, pan, stroke, lasso)
-        Scene width height zoom atlas primitives action access => scene (bindings, width, height, zoom, atlas, primitives, action, access)
+        Scene width height zoom atlas primitives action access scrolls => scene (bindings, width, height, zoom, atlas, primitives, action, access, scrolls)

@@ -48,6 +48,17 @@ type Message A =
     Controlled
         control : A
         sceneEvent : Input
+    Scrolled
+        scroller : A
+        scroll : Scroll
+
+(** [UI-SCENE-SCROLL] One turn of the mouse wheel or one trackpad scroll over a scene: where the pointer was and how far the scroll went across and down, in scene units, and whether Shift was held. A positive distance brings what lies to the right or below into view. *)
+type Scroll =
+    scrollX : float
+    scrollY : float
+    scrollAcross : float
+    scrollDown : float
+    scrollShift : bool
 
 (** What a scene's input binding delivers: a key going down or up, the pointer moving or pressing in scene units with Shift held or not, or the scene's region measured in scene units when it first shows and whenever it changes size ([UI-SCENE]). *)
 type Input =
@@ -78,6 +89,7 @@ type Handlers A R =
     onLasso : (A, List<int>) -> R
     onFrame : (float) -> R
     onControl : (A, Input) -> R
+    onScroll : (A, Scroll) -> R
 
 (** Takes a message apart for the application's `update`. Osprey cannot yet match a constructor declared in another namespace, so applications fold over messages here. *)
 module Messages
@@ -95,7 +107,7 @@ module Messages
     ```
     *)
     export ignoring<A, R> : (Message<A>, R) -> Handlers<A, R>
-    ignoring (_message, result) = Handlers(onTap = \_ => result, onText = \(_, _) => result, onToggle = \(_, _) => result, onSize = \(_, _) => result, onCompleted = \(_, _) => result, onPhase = \_ => result, onStroke = \(_, _) => result, onLasso = \(_, _) => result, onFrame = \_ => result, onControl = \(_, _) => result)
+    ignoring (_message, result) = Handlers(onTap = \_ => result, onText = \(_, _) => result, onToggle = \(_, _) => result, onSize = \(_, _) => result, onCompleted = \(_, _) => result, onPhase = \_ => result, onStroke = \(_, _) => result, onLasso = \(_, _) => result, onFrame = \_ => result, onControl = \(_, _) => result, onScroll = \(_, _) => result)
 
     (** Calls the handler in `handlers` for `message`.
     # Examples
@@ -111,11 +123,11 @@ module Messages
     ```
     *)
     export dispatch<A, R> : (Message<A>, Handlers<A, R>) -> R !e
-    dispatch (message, handlers) = route (message, handlers.onTap, handlers.onText, handlers.onToggle, handlers.onSize, handlers.onCompleted, handlers.onPhase, handlers.onStroke, handlers.onLasso, handlers.onFrame, handlers.onControl)
+    dispatch (message, handlers) = route (message, handlers.onTap, handlers.onText, handlers.onToggle, handlers.onSize, handlers.onCompleted, handlers.onPhase, handlers.onStroke, handlers.onLasso, handlers.onFrame, handlers.onControl, handlers.onScroll)
 
     // The one match over every message kind, which `dispatch` reads its handlers into.
-    route<A, R> : (Message<A>, (A) -> R, (A, string) -> R, (A, bool) -> R, (A, int) -> R, (string, Result<string, string>) -> R, (string) -> R, (A, Stroke) -> R, (A, List<int>) -> R, (float) -> R, (A, Input) -> R) -> R !e
-    route (message, tapped, typed, toggled, sized, completed, phased, stroked, lassoed, framed, controlled) = match message
+    route<A, R> : (Message<A>, (A) -> R, (A, string) -> R, (A, bool) -> R, (A, int) -> R, (string, Result<string, string>) -> R, (string) -> R, (A, Stroke) -> R, (A, List<int>) -> R, (float) -> R, (A, Input) -> R, (A, Scroll) -> R) -> R !e
+    route (message, tapped, typed, toggled, sized, completed, phased, stroked, lassoed, framed, controlled, scrolled) = match message
         Act action => tapped action
         Entered action text => typed (action, text)
         Chose action key => typed (action, key)
@@ -128,6 +140,7 @@ module Messages
         Phase phase => phased phase
         Frame elapsed => framed elapsed
         Controlled action sceneEvent => controlled (action, sceneEvent)
+        Scrolled action distance => scrolled (action, distance)
 
 (** Takes a scene's input apart for the application's `update` ([UI-SCENE]). *)
 module Inputs

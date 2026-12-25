@@ -255,6 +255,30 @@ module Drive
     *)
     export secondary (d, x, y) = sent (d, touch (d, Hosting::secondary, d.drivenSeen.renderedOrdinal, "", "", x, y, false, false))
 
+    (** [UI-SCENE-SCROLL] The wheel or a trackpad scrolled `across` and `down` scene units with the pointer at `x`, `y` on the scene, Shift held or not. A scene not made with `Ui::scrolling` refuses it, as a host would never send it.
+    # Examples
+    ```osprey
+    update : (ui::Context, List<string>, ui::Message<int>) -> ui::Step<List<string>>
+    update (_context, store, message) =
+        still = ui::Messages::ignoring (message, ui::Runtime::step store)
+        ui::Messages::dispatch (message, still(onScroll = \(_, s) => ui::Runtime::step (listAppend store "scroll ${s.scrollX} ${s.scrollY} by ${s.scrollAcross} ${s.scrollDown} ${s.scrollShift}")))
+    regions = \(_, _, frames, _) => [ui::Keyed::region (frames, ui::Surfaces::rootKey, [], \() => ui::Ui::scrolling (ui::Ui::scene (40.0, 20.0, [], [], 1)))]
+    program = ui::Program(programInit = \_ => ui::Runtime::step [], programUpdate = update, programRender = regions, programTheme = \_ => ui::Theme(tokens = [], spacing = [4, 8], feedback = 120, settle = 220))
+    shown () =
+        opened = Drive::launched (Drive::idle (program, []), "macos", [])
+        scrolled = Drive::scroll (opened, 12.0, 18.0, 30.5, 0.0 - 4.0, true)
+        "${Drive::holding scrolled}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
+    ```
+    ```output
+    ["scroll 12.0 18.0 by 30.5 -4.0 true"]
+    ```
+    *)
+    export scroll (d, x, y, across, down, shift) = sent (d, touch (d, Hosting::scrolled, d.drivenSeen.renderedOrdinal, "${across}", "${down}", x, y, false, shift))
+
     (** Committed text typed over the scene, as an input method or keyboard delivers it.
     # Examples
     ```osprey

@@ -840,6 +840,9 @@ jobs:
     needs: [build, lint]
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      # As on Linux and macOS: no debug info keeps a build without a cache, as after each new MSYS2 Rust, inside the limit.
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
     steps:
       - *checkout
       # Git Bash lays the workspace; pwsh has none of the script's tools.

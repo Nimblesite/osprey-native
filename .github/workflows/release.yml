@@ -11,13 +11,19 @@ name: Release
 #            release is that release's archive restamped, not built again (scripts/kits-changed.sh) [CI-SPEED-RELEASE-CARRY]
 #   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
 #   brew, scoop   the launcher's formula and manifest
-# Run by hand on main it does none of that: it releases @osprey/graphics to the package registry, because that package's
+# Run by hand on main with a new tag, it tags main's commit and starts itself on that tag ([RELEASE-DISPATCH], the `tag` job).
+# Run by hand on main with no tag it does none of that: it releases @osprey/graphics to the package registry, because that package's
 # passkey-signed grant names this workflow file [NATIVE-REGISTRY-RELEASE]. Every other package uses registry-release.yml.
 #   gh workflow run release.yml --ref main
 on:
   push:
     tags: ["v[0-9]*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: The new tag, such as v1.2.3, for the commit this run starts on. Leave it out to release @osprey/graphics
+        required: false
+        type: string
 
 # [SWR-SEC-TOKEN-PRIVILEGE] read-only by default; a job that needs more says so.
 permissions:
@@ -33,10 +39,31 @@ env:
   DESCRIPTION: "Build native apps for any device: starts an Osprey Native project, fetches its host and runs it"
 
 jobs:
+  # [RELEASE-DISPATCH] A manual start on main tags its commit, then starts this workflow on the tag, where every other
+  # job runs exactly as it does for a tag that somebody pushes. scripts/tag-release.sh says how, and what it refuses.
+  tag:
+    name: Tag the commit and start its release
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check, tag and start
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: bash scripts/tag-release.sh
+
   # The grant names no environment; this job still runs in `registry-release`, which deploys from main only.
   graphics:
     name: Release @osprey/graphics
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: registry-release
@@ -54,7 +81,7 @@ jobs:
 
   scope:
     name: Decide release scope
-    if: github.event_name == 'push'
+    if: github.ref_type == 'tag'
     uses: ./.github/workflows/release-change-detection.yml
     permissions:
       contents: read
@@ -64,7 +91,7 @@ jobs:
 
   version:
     name: Resolve version from tag
-    if: github.event_name == 'push'
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

@@ -879,22 +879,34 @@ jobs:
           # MSYS2 updates its Rust with every run: the compiler that built the cache is part of its key, or a new
           # rustc rebuilds every crate from a cache that matches and is never replaced.
           echo "RUSTC_ID=$(/ucrt64/bin/rustc -V | tr -c '[:alnum:].\n' '-')" >> "$GITHUB_ENV"
-      - *gpui-cache-restore
+      # Only a build by the same rustc: cargo rebuilds every crate of another one's, after 20 seconds of unpacking it.
+      - name: Restore GPUI host
+        id: gpui-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/toolchain/hosts/gpui/target
+          key: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
+          restore-keys: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-
       - name: Probe smoke
         shell: msys2 {0}
         run: |
           set -euo pipefail
           test "$(command -v cargo)" = /ucrt64/bin/cargo  # MSYS2's Rust, ahead of rustup's on PATH
           cargo --version
+          # The windows' two archives compile while cargo builds the host.
+          make -f scripts/make/osprey-native.mk gpui-apps BIN=target/release/osprey.exe \
+            GPUI_APPS="src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting" & archives=$!
           make -f scripts/make/osprey-native.mk gpui-smoke GPUI_APPS=src/toolchain/hosts/gpui BIN=target/release/osprey.exe
+          wait "$archives"
       # Restore and save are separate so the host build is cached as soon as it exists: a run that ends later, red or
-      # cancelled, still leaves it for the next.
+      # cancelled, still leaves it for the next. A pull request keeps its own too: a new Cargo.lock or MSYS2 Rust makes
+      # it build cold, which takes most of the job's 15 minutes, and main's cache can't have that build yet.
       - name: Trim GPUI Windows cache before saving (#38)
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.gpui-cache.outputs.cache-hit != 'true' }}
         shell: bash
         run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target
       - name: Save GPUI host
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.gpui-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: src/toolchain/hosts/gpui/target
@@ -905,7 +917,7 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          export OSPREY_BIN="$PWD/target/release/osprey.exe"
+          export OSPREY_BIN="$PWD/target/release/osprey.exe" OSPREY_GPUI_PREBUILT=1
           host=src/toolchain/hosts/gpui/target/release/osprey-gpui.exe
           shots="$RUNNER_TEMP/gpui"
           bash src/osprey/examples/gpui/flock/run.sh --build

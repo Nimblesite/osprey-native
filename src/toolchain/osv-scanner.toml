@@ -6,3 +6,10 @@
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 reason = "chrono is unmaintained (an informational notice; no vulnerable code path and no fixed version). It reaches us only through the vendored third-party GPUI 0.8.1 stack (gpui-base, gpui-component, gpui-pre, notify-rust) in src/toolchain/hosts/gpui and src/osprey/examples/gpui/painting/reference; drop this entry when that stack moves to jiff or time."
+
+[[PackageOverrides]]
+name = "zbus"
+version = "6.5.0"
+ecosystem = "crates.io"
+vulnerability.ignore = true
+reason = "RUSTSEC-2026-0724 and RUSTSEC-2026-0740: a D-Bus message can cut a program off from the bus or use up its memory. FerroUI requires exactly this version (its newest commit on 30 December 2026 too), so src/toolchain/hosts/ferroui/browser/page/Cargo.lock names it. The page is WebAssembly, whose build never compiles zbus. Not a regression: the lock has named 6.5.0 since the page was added. Any other version of zbus still fails. Delete this entry when FerroUI takes zbus 6.10.0 or later."

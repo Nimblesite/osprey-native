@@ -11,6 +11,11 @@ module JsonDoc
         output = work doc
         _freed = jsonFree doc ?: 0
         output
+    failed = -1
+    known : Result<int, string> -> int
+    known answer = answer ?: failed
+    (** How many entries the object or array at `path` in `doc` has, or -1 when neither is there. *)
+    export count doc path = known (jsonLength doc path)
     (** The integer stored at `path` in `doc`, or 0 when there is none. *)
     export number doc path = parseInt (Json::scalar doc path) ?: 0
     (** A string field named `name` holding the scalar at `path` in `doc`. *)

@@ -174,12 +174,16 @@ module Link
         length (filterList (Machines::choicesOf (machineOf store, "skins"), \choice => choice.choiceKey == key)) > 0 => settled (fed (store, [fact ("skin", Values::text key)]))
         else => Runtime::step store
 
+    // What closing answered, or -1 when it failed.
+    closing : Result<int, string> -> int
+    closing answer = answer ?: -1
+
     // [CAST-MOBILE-DELIVERY] A native shell releases both services once, even
     // when one cleanup fails; the failure stays visible in the returned store.
     closed store = if
         !(store.link.linked) => Runtime::step store
         else =>
-            code = Player::end store.link.player
+            code = closing (Player::end store.link.player)
             ended = relinked (store, false, Player::idle (), store.link.polled)
             Runtime::step (ui::Pick::either (code < 0, failed (ended, "Cannot close cast services (${toString code})"), ended))
 

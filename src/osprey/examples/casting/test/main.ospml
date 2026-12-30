@@ -29,13 +29,13 @@ type Fake =
     fakeRender : string
     fakeLoaded : string
     fakeClosed : int
-    fakeCloseCode : int
+    fakeStuck : bool
     fakeStopped : int
 effect Bench
     rig : Fake => Unit
     drive : uitest::Driven<casting::Store, ui::Lever> => Unit
     list : string => Unit
-fresh () = Fake(fakeInbox = "", fakeSaid = "", fakeOut = "", fakeRead = 0, fakePosition = 0.0, fakeVolume = 1.0, fakeRate = 1.0, fakePlaying = "IDLE", fakeReason = "", fakeReachable = true, fakeRender = "", fakeLoaded = "", fakeClosed = 0, fakeCloseCode = 0, fakeStopped = 0)
+fresh () = Fake(fakeInbox = "", fakeSaid = "", fakeOut = "", fakeRead = 0, fakePosition = 0.0, fakeVolume = 1.0, fakeRate = 1.0, fakePlaying = "IDLE", fakeReason = "", fakeReachable = true, fakeRender = "", fakeLoaded = "", fakeClosed = 0, fakeStuck = false, fakeStopped = 0)
 browse = "Living\\032Room\\032TV._googlecast._tcp SRV 0 0 8009 living-room.local. ;\nLiving\\032Room\\032TV._googlecast._tcp TXT \"id=1\" \"fn=Living Room TV\"\nKitchen._googlecast._tcp SRV 0 0 8009 kitchen.local. ;\nKitchen._googlecast._tcp TXT \"fn=Kitchen\"\n"
 // The surface before any launch.
 idling () = Drive::idle (App::program (), casting::Link::store (ui::MachineDocs::faulty ""))
@@ -80,9 +80,25 @@ answer (f, message) = match Doc::text (message, "type")
 heard (f, hex) =
     message = said hex
     answer (f(fakeSaid = "${f.fakeSaid}${Doc::text (message, "type")} "), message)
-onDevice work =
+// A device that refuses every connection, and one whose session cannot be closed. Each answers with a real failed
+// call, so the failure has the type the compiler gives it: a negative number, or an `Error` (Nimblesite/osprey#986).
+refusing work =
     handle chromecast::Wire::Wire
-        dial _ _ _ => ui::Pick::either (fake.fakeReachable, 7, 0 - 4)
+        dial _ _ _ => tlsConnect ("127.0.0.1", 1, 1000)
+    work ()
+stuck work =
+    handle chromecast::Wire::Wire
+        close _ =>
+            fake := fake(fakeClosed = satAdd fake.fakeClosed 1)
+            tlsClose 0
+    work ()
+onDevice work = device (\() => if
+    !fake.fakeReachable => refusing work
+    fake.fakeStuck => stuck work
+    else => work ())
+device work =
+    handle chromecast::Wire::Wire
+        dial _ _ _ => 7
         write _ hex =>
             fake := heard (fake, hex)
             0
@@ -94,7 +110,7 @@ onDevice work =
         status _ => fake.fakeRead
         close _ =>
             fake := fake(fakeClosed = satAdd fake.fakeClosed 1)
-            fake.fakeCloseCode
+            0
         route _ => "192.168.1.20"
         serve _ _ _ => 5123
         unserve _ =>
@@ -561,7 +577,7 @@ test ("closing the native shell releases its connection and media server exactly
     playing sunroom
     frame 0.2
     settled playingOnLivingRoom
-    perform Bench.rig (fake(fakeCloseCode = 0 - 1))
+    perform Bench.rig (fake(fakeStuck = true))
     closedAt 5
     shown ["Cannot close cast services (-1)"]
     closedAt 6))

@@ -36,7 +36,7 @@ module Github
             rest = labels doc prefix ((satAdd index 1) ) count
             if length rest > 0 => name + " · " + rest else name
 
-    issue doc prefix = Json::obj (Json::members [JsonDoc::strField "id" doc (prefix + ".id"), JsonDoc::numField "number" doc (prefix + ".number"), JsonDoc::strField "title" doc (prefix + ".title"), JsonDoc::strField "author" doc (prefix + ".user.login"), JsonDoc::numField "comments" doc (prefix + ".comments"), Json::strField "body" (Text::prefix (optional doc (prefix + ".body")) 2000), Json::strField "labels" (labels doc prefix 0 (jsonLength doc (prefix + ".labels")))])
+    issue doc prefix = Json::obj (Json::members [JsonDoc::strField "id" doc (prefix + ".id"), JsonDoc::numField "number" doc (prefix + ".number"), JsonDoc::strField "title" doc (prefix + ".title"), JsonDoc::strField "author" doc (prefix + ".user.login"), JsonDoc::numField "comments" doc (prefix + ".comments"), Json::strField "body" (Text::prefix (optional doc (prefix + ".body")) 2000), Json::strField "labels" (labels doc prefix 0 (JsonDoc::count doc (prefix + ".labels")))])
 
     collect doc index count output = if
         index >= count => Success(value = Json::arr output)
@@ -44,13 +44,13 @@ module Github
             prefix = "[${index}]"
             next = (satAdd index 1)
             if
-                jsonLength doc (prefix + ".pull_request") >= 0 => collect doc next count output
+                JsonDoc::count doc (prefix + ".pull_request") >= 0 => collect doc next count output
                 else => if
                     issueValid doc prefix => collect doc next count (Json::append output (issue doc prefix))
                     else => Error(message = "GitHub returned an issue missing a valid id, number, title, author, or comment count.")
 
     parseDocument doc = if
-        jsonLength doc "" <= 100 => collect doc 0 (jsonLength doc "") ""
+        JsonDoc::count doc "" <= 100 => collect doc 0 (JsonDoc::count doc "") ""
         else => Error(message = "GitHub returned more than 100 entries; this inbox accepts one bounded page.")
 
     (** The inbox items of GitHub's issue array `source`, skipping pull requests; an error names a document that is not an array, is not JSON, holds more than 100 entries, or holds an issue without a valid id, number, title, author or comment count. *)

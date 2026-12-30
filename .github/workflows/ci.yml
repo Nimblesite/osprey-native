@@ -315,6 +315,84 @@ jobs:
           path: src/toolchain/hosts/web/build/shadcn/
           if-no-files-found: error
 
+  # The GPUI host's crates for Windows, compiled in phase 1 and cached, so the window tests keep their 15 minutes
+  # [CI-PHASES]: a new Cargo.lock or MSYS2 Rust builds cold, which alone takes most of that. Found in the cache, it
+  # builds nothing. The host is built with MSYS2's UCRT64 Rust, so its build scripts run as GNU programs.
+  gpui-windows-build:
+    name: Build the GPUI host (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env: &gpui-windows-env
+      # As on Linux and macOS: no debug info.
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+    steps:
+      - *checkout
+      # Git Bash lays the workspace; pwsh has none of the script's tools.
+      - &gpui-windows-workspace
+        name: Lay the Osprey workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
+      - &gpui-windows-msys2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            diffutils
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-llvm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-rust
+      - &gpui-windows-pin
+        name: Pin the MinGW clang and llvm-ar
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
+          echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
+          # MSYS2 updates its Rust with every run: the compiler that built the cache is part of its key, or a new
+          # rustc rebuilds every crate from a cache that matches and is never replaced.
+          echo "RUSTC_ID=$(/ucrt64/bin/rustc -V | tr -c '[:alnum:].\n' '-')" >> "$GITHUB_ENV"
+      # The key names the rustc: cargo rebuilds every crate of another one's build, after 20 seconds of unpacking it.
+      - name: Look up the compiled host
+        id: gpui-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &gpui-windows-cache
+          path: src/toolchain/hosts/gpui/target
+          key: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
+          restore-keys: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-
+      - name: Build C runtime archives (MinGW)
+        if: steps.gpui-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: make _runtime CC=gcc AR=ar
+      - name: The released compiler
+        if: steps.gpui-cache.outputs.cache-hit != 'true'
+        uses: ./.split/.github/actions/released-osprey
+      - name: Build the host over the probe's archive
+        if: steps.gpui-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          test "$(command -v cargo)" = /ucrt64/bin/cargo  # MSYS2's Rust, ahead of rustup's on PATH
+          OSPREY_BIN="$PWD/target/release/osprey.exe" bash src/toolchain/hosts/gpui/run.sh --build
+      - name: Trim the build before saving (#38)
+        if: steps.gpui-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target
+      - name: Save the compiled host
+        if: steps.gpui-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src/toolchain/hosts/gpui/target
+          key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
+
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
 
   canary:
@@ -837,46 +915,22 @@ jobs:
   # the runner's desktop, each linked into the host and pictured after it has drawn for a while.
   gpui-windows:
     name: GPUI host (windows-latest)
-    needs: [build, lint]
+    needs: [build, lint, gpui-windows-build]
     runs-on: windows-latest
     timeout-minutes: 15
+    env: *gpui-windows-env
     steps:
       - *checkout
-      # Git Bash lays the workspace; pwsh has none of the script's tools.
-      - name: Lay the Osprey workspace
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
-      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
-        with:
-          msystem: UCRT64
-          path-type: inherit
-          update: true
-          install: >-
-            diffutils
-            make
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-clang
-            mingw-w64-ucrt-x86_64-llvm
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-openssl
-            mingw-w64-ucrt-x86_64-sqlite3
-            mingw-w64-ucrt-x86_64-rust
+      - *gpui-windows-workspace
+      - *gpui-windows-msys2
       - name: Build C runtime archives (MinGW)
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
       - *compiler
-      - name: Pin the MinGW clang and llvm-ar
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
-          echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
-          # MSYS2 updates its Rust with every run: the compiler that built the cache is part of its key, or a new
-          # rustc rebuilds every crate from a cache that matches and is never replaced.
-          echo "RUSTC_ID=$(/ucrt64/bin/rustc -V | tr -c '[:alnum:].\n' '-')" >> "$GITHUB_ENV"
-      - *gpui-cache-restore
+      - *gpui-windows-pin
+      - name: Restore the host that gpui-windows-build compiled
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *gpui-windows-cache
       - name: Probe smoke
         shell: msys2 {0}
         run: |
@@ -884,18 +938,6 @@ jobs:
           test "$(command -v cargo)" = /ucrt64/bin/cargo  # MSYS2's Rust, ahead of rustup's on PATH
           cargo --version
           make -f scripts/make/osprey-native.mk gpui-smoke GPUI_APPS=src/toolchain/hosts/gpui BIN=target/release/osprey.exe
-      # Restore and save are separate so the host build is cached as soon as it exists: a run that ends later, red or
-      # cancelled, still leaves it for the next.
-      - name: Trim GPUI Windows cache before saving (#38)
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
-        shell: bash
-        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target
-      - name: Save GPUI host
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: src/toolchain/hosts/gpui/target
-          key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
       # PowerShell starts the host from MSYS2's environment, so it finds the UCRT64 libraries it was linked with.
       - name: Flock and Painting in a real window
         if: ${{ !cancelled() }}
@@ -1149,7 +1191,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, ui-doctests, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
+    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, gpui-windows-build, canary, app-suites, website-test, shadcn-suites, design-suites, ui-doctests, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       # [CI-PHASES] budget: 15-20 minutes. Over 20 is a mandatory ci-speed investigation (release skill).
@@ -1172,6 +1214,7 @@ jobs:
           test "${{ needs.audit.result }}" = success && \
           test "${{ needs.ferroui-capi-build.result }}" = success && \
           test "${{ needs.ferroui-page-build.result }}" = success && \
+          test "${{ needs.gpui-windows-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
           test "${{ needs.app-suites.result }}" = success && \
           test "${{ needs.website-test.result }}" = success && \

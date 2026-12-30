@@ -3,6 +3,7 @@ import io
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
+from http.client import IncompleteRead
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ import time
 from threading import Barrier
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 import dependencies as source
 
@@ -171,6 +173,34 @@ class BackportTests(unittest.TestCase):
         file.unlink()
         file.symlink_to(outside)
         self.expect_stage_error("symlink")
+
+    def download_after(self, *failures):
+        """The bytes and the pauses of a download whose first tries end in `failures`."""
+        answers = [*failures, io.BytesIO(self.bytes)]
+        with patch.object(source, "urlopen", side_effect=answers) as opened, patch.object(source.time, "sleep") as slept:
+            try:
+                result = source.download("https://crates.test/fixture-1.0.crate")
+            except (OSError, IncompleteRead) as error:
+                result = error
+        return result, [call.args[0] for call in slept.call_args_list], opened.call_count
+
+    def test_a_broken_connection_is_tried_again_and_the_bytes_arrive(self):
+        handshake = URLError(TimeoutError("_ssl.c:1015: The handshake operation timed out"))
+        busy = HTTPError("https://crates.test", 503, "Service Unavailable", {}, None)
+        limited = HTTPError("https://crates.test", 429, "Too Many Requests", {}, None)
+        self.assertEqual(self.download_after(), (self.bytes, [], 1))
+        self.assertEqual(self.download_after(handshake), (self.bytes, [2], 2))
+        self.assertEqual(self.download_after(TimeoutError(), IncompleteRead(b"half")), (self.bytes, [2, 8], 3))
+        self.assertEqual(self.download_after(ConnectionResetError(), busy, limited), (self.bytes, [2, 8, 20], 4))
+
+    def test_a_download_that_keeps_failing_or_is_refused_reports_its_own_error(self):
+        last = URLError("the fourth failure")
+        result = self.download_after(URLError("1"), URLError("2"), URLError("3"), last)
+        self.assertEqual(result, (last, [2, 8, 20], 4))
+        for code in (403, 404):
+            with self.subTest(code=code):
+                refusal = HTTPError("https://crates.test", code, "refused", {}, None)
+                self.assertEqual(self.download_after(refusal), (refusal, [], 1), "asking again changes nothing")
 
     def test_empty_backport_inventory_cannot_report_success(self):
         (self.root / "dependencies.json").write_text('{"packages": []}')

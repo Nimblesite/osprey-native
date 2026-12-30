@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Stage checksum-pinned upstream sources with reviewed dependency backports."""
 import hashlib
+from http.client import HTTPException
 import io
 import json
 import os
 from pathlib import Path
 import tarfile
 import tempfile
+import time
 import tomllib
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 DESTINATION = ROOT / "target/gpui-dependencies"
+# The pause before each further try of a download that the network broke.
+RETRY_SECONDS = (2, 8, 20)
 
 
 def digest(data):
@@ -48,15 +53,31 @@ def staged_directory(destination, package):
     return inside(destination, f"{package['name']}-{package['version']}")
 
 
+def refused(error):
+    """Whether the server answered and will answer the same again: a missing crate, not a busy server."""
+    return isinstance(error, HTTPError) and error.code < 500 and error.code != 429
+
+
+def download(url):
+    """The bytes at `url`. A connection that breaks or times out is tried again; the last failure is raised."""
+    for pause in (*RETRY_SECONDS, None):
+        try:
+            with urlopen(url, timeout=30) as response:
+                return response.read()
+        except (OSError, HTTPException) as error:
+            if pause is None or refused(error):
+                raise
+            print(f"{url}: {error}; trying again in {pause} s", flush=True)
+            time.sleep(pause)
+
+
 def fetch_archive(package):
     name = f"{package['name']}-{package['version']}.crate"
     cargo = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
     cached = next((cargo / "registry/cache").glob(f"*/{name}"), None)
     if cached is not None:
         return cached.read_bytes()
-    url = f"https://static.crates.io/crates/{package['name']}/{name}"
-    with urlopen(url, timeout=30) as response:
-        return response.read()
+    return download(f"https://static.crates.io/crates/{package['name']}/{name}")
 
 
 def extract(archive, root, prefix):

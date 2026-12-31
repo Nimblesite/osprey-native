@@ -1,6 +1,8 @@
-# Plan: Storage [UI-EFFECTS-MEASURE] [UI-COMPONENTS-SHORTCUT] [NATIVE-HOSTS-NEUTRAL]
+# Plan: Storage [STORAGE-SHARED] [UI-EFFECTS-MEASURE] [UI-COMPONENTS-SHORTCUT] [NATIVE-HOSTS-NEUTRAL]
 
-Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0048](../specs/platforms/0048-WinUiHost.md). Index: [plans](README.md).
+Contract: [Storage](../specs/applications/Storage.md), [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0048](../specs/platforms/0048-WinUiHost.md). Index: [plans](README.md).
+
+## Every host
 
 - [ ] Run Storage on the FerroUI host, whose view already draws `split` and `context-menu`. Check: `make -C src/toolchain/targets/macos storage` opens it with no diagnostics.
 - [ ] Add the FerroUI `MeasureFolders` adapter in `src/toolchain/hosts/ferroui/adapters/`: Rust on `std::fs`, `st_blocks` and `(st_dev, st_ino)` on Unix, the Windows rules from spec 0048's folder walk; tests on a temporary tree cover a hidden file, a symbolic link, a hard link counted once, an unreadable folder, deadline and cancel. Check: `cargo test --manifest-path src/toolchain/hosts/ferroui/Cargo.toml measure`.
@@ -11,3 +13,18 @@ Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 00
 - [x] Storage acceptance: `osprey test src/osprey/examples/storage/test` is green under ARC and GC (21/21), `osprey src/osprey/examples/storage --check --no-warnings` is clean, and no host source names Storage.
 - [ ] Retire `src/osprey/examples/macos` once Storage runs on FerroUI, WinUI and SwiftUI; move every link to `src/osprey/examples/storage` and keep a website redirect.
 - [ ] Record a full `C:` drive measurement (walk time, peak memory, gap vs used capacity) in `src/osprey/examples/storage/README.md`.
+
+## Index, duplicates and questions
+
+In this order. The same Osprey code serves every platform; the CLI and MCP are for macOS and Windows only.
+
+- [ ] [STORAGE-INDEX] Bind SQLite, declare the models in typeDiagram and build the index from a full walk. Check: folder totals equal `MeasureFolders` on a fixture tree, and a damaged index is rebuilt.
+- [ ] [STORAGE-ASK] The six questions as one module that reads the index. Check: exact answers on a fixture index, and the time limits hold with one million files.
+- [ ] [STORAGE-JOB] The background job on macOS, then Windows: change log, resume, priority, pause and one job per person. Check: a changed, renamed and deleted file each reach the index without a full walk; an unchanged file is never hashed twice; a gap in the log walks again.
+- [ ] [STORAGE-DUPLICATES] Bind BLAKE3's official C code and find duplicates. Check: BLAKE3's published test vectors pass; same size with different content, hard links, clones, cloud placeholders and left-out folders each give the specified answer.
+- [ ] [STORAGE-DUPLICATES-ACT] Delete and merge. Check: a file changed after hashing is refused, no choice can remove the last copy, and a merge stopped at each step leaves a whole file. Formally verify the last-copy rule on the shipped function.
+- [ ] [STORAGE-UI] Duplicates, Largest files and What grew on macOS and Windows. Check: self-tests drive every choice, refusal and empty state by accessible label, with goldens.
+- [ ] [STORAGE-CLI] `osprey-storage` with every question, `--json`, `job`, `delete` and `merge`. Check: its JSON equals the UI's answers, and `delete` with no terminal refuses.
+- [ ] [STORAGE-MCP] `osprey-storage mcp`. Check: a real client asks every question, no tool can change a file, and a file name that contains instructions comes back as plain data.
+- [ ] [STORAGE-SHARED] iOS and Android: the same index, questions and views, within what each system lets the app read. Check: the shared suite passes on both, and no platform has its own copy of a rule.
+- [ ] [STORAGE-PRIVACY] Only the owner can read the index, "Delete index" removes it, and nothing opens a network connection. Check: a test for each.

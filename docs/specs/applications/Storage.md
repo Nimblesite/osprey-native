@@ -4,9 +4,9 @@
 
 Ask what is using the disk and get the answer at once. Storage keeps an index up to date in the background, so a question reads the index and never waits for a scan.
 
-## It never deletes anything [STORAGE-READ-ONLY]
+## 100% read-only, except its database [STORAGE-READ-ONLY]
 
-Storage only looks. It never deletes, moves, merges, renames or changes a file, in the UI, CLI, MCP or background job, and has no button, command, tool or setting that does. It points to files and folders, shows them in Finder or File Explorer, and the person decides what to do. The only files it writes are its own index and settings.
+Storage only looks. It never deletes, moves, merges, renames or changes a file, in the UI, CLI, MCP or background job, and has no button, command, tool or setting that does. It points to files and folders, shows them in Finder or File Explorer, and the person decides what to do. The one thing it writes is its own database, which holds the index and the settings: no settings file, log file, cache or export. It opens everything else on the disk for reading only.
 
 ## One code base [STORAGE-SHARED]
 
@@ -26,7 +26,7 @@ One SQLite database in the app's private data folder.
 - **Files:** path, volume, file id, size, allocated bytes, created, modified and changed times, and the hash if there is one.
 - **Folders:** total bytes and item count, kept up to date as files change, so a folder's size is one lookup.
 
-The background job is the only writer. The UI, CLI and MCP open the database read-only and never block it. The index can always be rebuilt from the disk: a damaged or older-format one is deleted and built again.
+Only the background job writes the index. The UI and CLI write only settings, such as pause, and MCP writes nothing. Reading never waits for the job. The index can always be rebuilt from the disk: a damaged or older-format one is deleted and built again.
 
 ## Background job [STORAGE-JOB]
 
@@ -34,7 +34,7 @@ The background job is the only writer. The UI, CLI and MCP open the database rea
 - **Stays current:** it reads the system's change log from where it stopped (FSEvents on macOS, the USN journal on Windows) and looks only at what changed. If the log has a gap, it walks the affected folders again.
 - **Only changed files:** a file is hashed again only when its size, modified time, changed time or file id differs.
 - **Stays out of the way:** lowest CPU and disk priority, one file at a time, and no hashing on battery or in low-power mode.
-- **One per person:** a lock stops a second job. The person can pause it, and turning it off removes it from login.
+- **One per person:** a lock in the database stops a second job. The person can pause it or turn it off. The operating system starts it at login from the app's own package, so Storage writes no login file.
 
 ## Duplicates [STORAGE-DUPLICATES]
 

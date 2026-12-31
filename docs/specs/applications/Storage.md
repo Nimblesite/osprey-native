@@ -6,7 +6,7 @@ Ask what is using the disk and get the answer at once. Storage keeps an index up
 
 ## It never deletes anything [STORAGE-READ-ONLY]
 
-Storage only looks. It never deletes, moves, merges, renames or changes a file, in the UI, CLI, MCP or background job, and has no button, command, tool or setting that does. It shows where a file is and opens it in Finder or File Explorer; what happens next is up to the person. The only files it writes are its own index and settings.
+Storage only looks. It never deletes, moves, merges, renames or changes a file, in the UI, CLI, MCP or background job, and has no button, command, tool or setting that does. It points to files and folders, shows them in Finder or File Explorer, and the person decides what to do. The only files it writes are its own index and settings.
 
 ## One code base [STORAGE-SHARED]
 

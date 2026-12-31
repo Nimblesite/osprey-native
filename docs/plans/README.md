@@ -21,7 +21,7 @@ Each plan is one deliverable with its own checklist; the specs in [docs/specs](.
 - [web-host](web-host.md): the shared web renderer and the browser host [NATIVE-HOSTS-FAMILY]
 - [winui-host](winui-host.md): the WinUI host's remaining capabilities, packaging and scenes [WINUI-HOST-CAPABILITIES]
 - [phone-hosts](phone-hosts.md): SwiftUI and Android on phones [NATIVE-HOSTS-MOBILE]
-- [storage](storage.md): Storage on every host, with a background index, duplicate files, a CLI and MCP [UI-EFFECTS-MEASURE] [STORAGE-SHARED]
+- [storage](storage/README.md): Storage, read-only, with a background index, questions, duplicate files, a CLI and MCP, in priority order [STORAGE-PLAN]
 - [remaining-apps](remaining-apps.md): Inbox, Counter, Workbench, Bank, GPT-2 and Tally [NATIVE-APPS-ALL]
 - [casting-mobile](casting-mobile.md): Casting on iOS and Android [CAST-MOBILE-GPUI]
 

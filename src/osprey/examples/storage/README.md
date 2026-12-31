@@ -2,7 +2,7 @@
 
 Osprey Storage shows what takes the space in a folder: the volume it sits on, then every child ranked by the bytes it and everything below it allocate. It is written entirely in Osprey with `@osprey/native` ([NATIVE-APPS-ALL](../../../../docs/plans/remaining-apps.md)). The store, the rules, the words and the screens are Osprey. A host only walks folders through the generic `MeasureFolders` capability ([UI-EFFECTS-MEASURE](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md)) and draws the nodes.
 
-Next, a background index, duplicate files, a CLI and MCP: [the spec](../../../../docs/specs/applications/Storage.md) and [the plan](../../../../docs/plans/storage.md).
+Next, a background index, duplicate files, a CLI and MCP: [the spec](../../../../docs/specs/applications/storage/README.md) and [the plan](../../../../docs/plans/storage/README.md).
 
 ## Run
 

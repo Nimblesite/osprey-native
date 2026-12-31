@@ -21,7 +21,6 @@ One SQLite database in the app's private data folder.
 
 - **Files:** path, volume, file id, size, allocated bytes, created, modified and changed times, and the hash if there is one.
 - **Folders:** total bytes and item count, kept up to date as files change, so a folder's size is one lookup.
-- **History:** each large folder's total once a day, so "what grew?" has an answer.
 
 The background job is the only writer. The UI, CLI and MCP open the database read-only and never block it. The index can always be rebuilt from the disk: a damaged or older-format one is deleted and built again.
 
@@ -63,7 +62,6 @@ The UI, CLI and MCP share one set of questions, so they always agree.
 | `usage` | What takes the space in a folder, largest first |
 | `largest` | The largest files, by folder, kind or age |
 | `duplicates` | Groups of identical files, by space you get back |
-| `grew` | What grew or shrank since a date |
 | `find` | Files by name, kind, size and age |
 | `status` | How fresh the index is, what the job is doing and what it could not read |
 
@@ -73,7 +71,7 @@ The UI, CLI and MCP share one set of questions, so they always agree.
 
 ## UI [STORAGE-UI]
 
-Storage opens on the last known answer, with its time, and updates in place. It gains three views beside the folder listing: Duplicates, Largest files and What grew. Each duplicate group shows its paths, dates and the space you get back, with the three choices.
+Storage opens on the last known answer, with its time, and updates in place. It gains two views beside the folder listing: Duplicates and Largest files. Each duplicate group shows its paths, dates and the space you get back, with the three choices.
 
 ## CLI [STORAGE-CLI]
 
@@ -83,10 +81,14 @@ Storage opens on the last known answer, with its time, and updates in place. It 
 
 ## MCP [STORAGE-MCP]
 
-`osprey-storage mcp` speaks MCP over standard input and output, with one tool for each question. So a person can ask an agent "what filled my disk this week?" and get an answer from the index.
+`osprey-storage mcp` speaks MCP over standard input and output, with one tool for each question. So a person can ask an agent "what is using my disk?" and get an answer from the index.
 
 The tools only read. An agent can suggest what to delete, but only the person can do it, in the UI or CLI. File names are data from the disk and are never treated as instructions.
 
 ## Privacy [STORAGE-PRIVACY]
 
 Storage sends nothing over a network. The index holds file names, so only its owner can read it, and "Delete index" removes it.
+
+## Later: what grew [STORAGE-GREW]
+
+Low priority; nothing above waits for it. The index keeps each large folder's total once a day, and a `grew` question, with its own view, says what grew or shrank since a date.

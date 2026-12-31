@@ -4,9 +4,13 @@
 
 Ask what is using the disk and get the answer at once. Storage keeps an index up to date in the background, so a question reads the index and never waits for a scan.
 
+## It never deletes anything [STORAGE-READ-ONLY]
+
+Storage only looks. It never deletes, moves, merges, renames or changes a file, in the UI, CLI, MCP or background job, and has no button, command, tool or setting that does. It shows where a file is and opens it in Finder or File Explorer; what happens next is up to the person. The only files it writes are its own index and settings.
+
 ## One code base [STORAGE-SHARED]
 
-The index, the questions, the rules and the screens are the same Osprey code on macOS, Windows, iOS and Android, in `src/osprey/examples/storage`. A host only does what the operating system has to: walk, watch, hash, compare, clone and move to the Trash.
+The index, the questions, the rules and the screens are the same Osprey code on macOS, Windows, iOS and Android, in `src/osprey/examples/storage`. A host only does what the operating system has to: walk, watch, hash and show a file in its folder.
 
 | | macOS, Windows | iOS, Android |
 | --- | --- | --- |
@@ -37,21 +41,8 @@ The background job is the only writer. The UI, CLI and MCP open the database rea
 1. **Candidates:** files of 100 MB or more, not modified in the last 30 days, whose exact size matches another file's. Both limits are settings.
 2. **Hash:** BLAKE3, 256 bits, stored as 32 bytes. An index on `(size, hash)` puts matches side by side.
 3. **Left out:** the insides of apps, photo libraries, virtual machines, backups and git repositories. Links are never followed, and a cloud placeholder is never opened, so nothing downloads.
-4. **Space you really get back:** hard links and clones that already share their data are marked and not counted. When a local snapshot still holds the data, the answer says the space returns later.
-
-## Delete or merge [STORAGE-DUPLICATES-ACT]
-
-The person chooses for each group. Nothing is preselected.
-
-| Choice | What happens |
-| --- | --- |
-| Keep all | Nothing, and the group is not offered again until it changes |
-| Delete some | The chosen copies go to the Trash. Where the system has none, the UI says the deletion is permanent and asks again |
-| Merge | A copy is replaced by a clone of another: both paths still work and the data is stored once. Offered only when both are on one volume that supports clones, such as APFS |
-
-- Just before acting, the files are compared byte for byte. If either changed, nothing happens and the person is told.
-- At least one copy always stays, whatever is chosen.
-- A merge keeps the replaced file's name, dates and permissions, and swaps it in one step, so a crash leaves the old file or the new one.
+4. **Space really wasted:** hard links and clones that already share their data are marked and not counted.
+5. **Still true:** a file whose size or times changed since it was hashed leaves its group until it is hashed again.
 
 ## Questions [STORAGE-ASK]
 
@@ -61,7 +52,7 @@ The UI, CLI and MCP share one set of questions, so they always agree.
 | --- | --- |
 | `usage` | What takes the space in a folder, largest first |
 | `largest` | The largest files, by folder, kind or age |
-| `duplicates` | Groups of identical files, by space you get back |
+| `duplicates` | Groups of identical files, by space wasted |
 | `find` | Files by name, kind, size and age |
 | `status` | How fresh the index is, what the job is doing and what it could not read |
 
@@ -71,23 +62,23 @@ The UI, CLI and MCP share one set of questions, so they always agree.
 
 ## UI [STORAGE-UI]
 
-Storage opens on the last known answer, with its time, and updates in place. It gains two views beside the folder listing: Duplicates and Largest files. Each duplicate group shows its paths, dates and the space you get back, with the three choices.
+Storage opens on the last known answer, with its time, and updates in place. It gains two views beside the folder listing: Duplicates and Largest files. Each duplicate group shows its paths, dates and the space wasted, and each file has Show in Finder or Show in File Explorer.
 
 ## CLI [STORAGE-CLI]
 
 `osprey-storage <question> [folder]`, on macOS and Windows. It prints a table, or JSON with `--json`.
 
-`osprey-storage job start|stop|pause|status` controls the background job. `osprey-storage delete` and `merge` name exact paths, show what will happen and ask first. With no terminal to ask in, they refuse.
+`osprey-storage job start|stop|pause|status` controls the background job.
 
 ## MCP [STORAGE-MCP]
 
 `osprey-storage mcp` speaks MCP over standard input and output, with one tool for each question. So a person can ask an agent "what is using my disk?" and get an answer from the index.
 
-The tools only read. An agent can suggest what to delete, but only the person can do it, in the UI or CLI. File names are data from the disk and are never treated as instructions.
+The tools only read, like everything else here ([STORAGE-READ-ONLY]). File names are data from the disk and are never treated as instructions.
 
 ## Privacy [STORAGE-PRIVACY]
 
-Storage sends nothing over a network. The index holds file names, so only its owner can read it, and "Delete index" removes it.
+Storage sends nothing over a network. The index holds file names, so only its owner can read it, and "Clear index" empties it.
 
 ## Later: what grew [STORAGE-GREW]
 

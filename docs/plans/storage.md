@@ -22,12 +22,12 @@ In this order. The same Osprey code serves every platform; the CLI and MCP are f
 - [ ] [STORAGE-ASK] The five questions as one module that reads the index. Check: exact answers on a fixture index, and the time limits hold with one million files.
 - [ ] [STORAGE-JOB] The background job on macOS, then Windows: change log, resume, priority, pause and one job per person. Check: a changed, renamed and deleted file each reach the index without a full walk; an unchanged file is never hashed twice; a gap in the log walks again.
 - [ ] [STORAGE-DUPLICATES] Bind BLAKE3's official C code and find duplicates. Check: BLAKE3's published test vectors pass; same size with different content, hard links, clones, cloud placeholders and left-out folders each give the specified answer.
-- [ ] [STORAGE-DUPLICATES-ACT] Delete and merge. Check: a file changed after hashing is refused, no choice can remove the last copy, and a merge stopped at each step leaves a whole file. Formally verify the last-copy rule on the shipped function.
-- [ ] [STORAGE-UI] Duplicates and Largest files on macOS and Windows. Check: self-tests drive every choice, refusal and empty state by accessible label, with goldens.
-- [ ] [STORAGE-CLI] `osprey-storage` with every question, `--json`, `job`, `delete` and `merge`. Check: its JSON equals the UI's answers, and `delete` with no terminal refuses.
-- [ ] [STORAGE-MCP] `osprey-storage mcp`. Check: a real client asks every question, no tool can change a file, and a file name that contains instructions comes back as plain data.
+- [ ] [STORAGE-READ-ONLY] Storage never deletes, moves or changes a file. Check: every question, button, command and tool runs over a fixture tree whose content, names and times are the same afterwards, and no host request Storage makes can write outside its own data folder.
+- [ ] [STORAGE-UI] Duplicates and Largest files on macOS and Windows. Check: self-tests drive every view, Show in Finder or File Explorer and the empty states by accessible label, with goldens.
+- [ ] [STORAGE-CLI] `osprey-storage` with every question, `--json` and `job`. Check: its JSON equals the UI's answers.
+- [ ] [STORAGE-MCP] `osprey-storage mcp`. Check: a real client asks every question, and a file name that contains instructions comes back as plain data.
 - [ ] [STORAGE-SHARED] iOS and Android: the same index, questions and views, within what each system lets the app read. Check: the shared suite passes on both, and no platform has its own copy of a rule.
-- [ ] [STORAGE-PRIVACY] Only the owner can read the index, "Delete index" removes it, and nothing opens a network connection. Check: a test for each.
+- [ ] [STORAGE-PRIVACY] Only the owner can read the index, "Clear index" empties it, and nothing opens a network connection. Check: a test for each.
 
 ## Later
 

@@ -46,7 +46,7 @@ The background job is the only writer. The UI, CLI and MCP open the database rea
 
 ## Questions [STORAGE-ASK]
 
-The UI, CLI and MCP share one set of questions, so they always agree.
+The UI, CLI and MCP share one set of questions and read the same index, so an agent gets the same information the person sees: the same files, folders, sizes, dates, marks and freshness. Nothing is shown in one and missing from another.
 
 | Question | Answer |
 | --- | --- |

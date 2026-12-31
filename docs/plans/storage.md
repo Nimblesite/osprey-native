@@ -25,7 +25,7 @@ In this order. The same Osprey code serves every platform; the CLI and MCP are f
 - [ ] [STORAGE-READ-ONLY] Storage never deletes, moves or changes a file. Check: every question, button, command and tool runs over a fixture tree whose content, names and times are the same afterwards, and no host request Storage makes can write outside its own data folder.
 - [ ] [STORAGE-UI] Duplicates and Largest files on macOS and Windows. Check: self-tests drive every view, Show in Finder or File Explorer and the empty states by accessible label, with goldens.
 - [ ] [STORAGE-CLI] `osprey-storage` with every question, `--json` and `job`. Check: its JSON equals the UI's answers.
-- [ ] [STORAGE-MCP] `osprey-storage mcp`. Check: a real client asks every question, and a file name that contains instructions comes back as plain data.
+- [ ] [STORAGE-MCP] `osprey-storage mcp`. Check: a real client asks every question and gets the same information as the UI and CLI, and a file name that contains instructions comes back as plain data.
 - [ ] [STORAGE-SHARED] iOS and Android: the same index, questions and views, within what each system lets the app read. Check: the shared suite passes on both, and no platform has its own copy of a rule.
 - [ ] [STORAGE-PRIVACY] Only the owner can read the index, "Clear index" empties it, and nothing opens a network connection. Check: a test for each.
 

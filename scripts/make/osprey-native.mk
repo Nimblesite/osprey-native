@@ -428,15 +428,17 @@ shadcn-oracle: goldens-launcher
 
 ## design-proofs: Lean 4 proofs about the Lean sources the compiler builds into the code ([MATH-CODE]): @osprey/design ColourMath,
 ##                gallery Tiling and microgrid GridMath. scripts/proof-guard.sh refuses a theorem about anything else [PROOF-GUARD].
-# ospreylang's make files put their own guard in front of `lean`. It runs on the Lean they pin and not on the latest
-# (osprey#1050), so these proofs take the Lean behind it.
-design-proofs: export PATH := $(subst $(abspath scripts/proof/asked):,,$(PATH))
+# ospreylang's make files put their own guard in front of `lean`. asked.sh has it run on the latest Lean (osprey#1050) and plants fakes
+# that it must refuse. Every proof is compiled by that guard. Our auditor is a program, and its test compiles fakes on purpose: they alone
+# take the Lean behind it.
+design-proofs: BARE_LEAN = PATH="$(subst $(abspath scripts/proof/asked):,,$(PATH))"
 design-proofs:
+	bash "$(CURDIR)/.split/scripts/proof-guard/asked.sh" "$(CURDIR)" src/osprey/packages/design/proofs
 	$(call COMPILE_PROOFS,src/osprey/packages/design/proofs,src/osprey/packages/design/src/ColourMath.lean)
 	$(call COMPILE_PROOFS,src/osprey/examples/shadcn_gallery/proofs,src/osprey/examples/shadcn_gallery/src/Tiling.lean)
 	$(call COMPILE_PROOFS,src/osprey/examples/microgrid/proofs,src/osprey/examples/microgrid/src/GridMath.lean)
-	cd src/osprey/packages/design/proofs && bash "$(CURDIR)/.split/scripts/proof-guard/audit.test.sh"
-	cd src/osprey/packages/design/proofs && LEAN_PATH="$(CURDIR)/target/proofs" bash "$(CURDIR)/.split/scripts/proof-guard.sh" --audit design-proofs
+	cd src/osprey/packages/design/proofs && $(BARE_LEAN) bash "$(CURDIR)/.split/scripts/proof-guard/audit.test.sh"
+	cd src/osprey/packages/design/proofs && $(BARE_LEAN) LEAN_PATH="$(CURDIR)/target/proofs" bash "$(CURDIR)/.split/scripts/proof-guard.sh" --audit design-proofs
 
 ## shadcn-capi-test: Build libshadcn C library for this OS (plus iOS/iOS-Sim/Android headers on macOS), run C11 tests +
 ##                   20,000-call flat memory check, package binaries-only archive and verify cleanroom C guide example.

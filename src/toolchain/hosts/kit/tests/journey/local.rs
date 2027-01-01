@@ -395,39 +395,27 @@ fn capi(project: &std::path::Path) {
     assert!(built.contains("Built for capi: "), "{built}");
     let laid = project.join(".osprey/ferroui-capi");
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let expected = [
-        ("host.ospml", "../ferroui/capi/host.ospml"),
-        (
-            "nodes.ospml",
-            "../../../osprey/packages/ferroui_native/src/nodes.ospml",
-        ),
-        (
-            "ferro.ospml",
-            "../../../osprey/packages/ferroui_native/src/ferro.ospml",
-        ),
-        ("abi.osp", "../../../osprey/packages/ferroui/src/abi.osp"),
-        ("capi.osp", "../../../osprey/packages/ferroui/src/capi.osp"),
-        ("core.osp", "../../../osprey/packages/ferroui/src/core.osp"),
-        (
-            "objects.osp",
-            "../../../osprey/packages/ferroui/src/objects.osp",
-        ),
-        (
-            "runtime.osp",
-            "../../../osprey/packages/ferroui/src/runtime.osp",
-        ),
-        (
-            "views.osp",
-            "../../../osprey/packages/ferroui/src/views.osp",
-        ),
-    ];
-    for (name, rel) in expected {
+    let packages = manifest_dir.join("../../../osprey/packages");
+    let mut expected = vec![manifest_dir.join("../ferroui/capi/host.ospml")];
+    for package in ["ferroui", "ferroui_native"] {
+        let sources = std::fs::read_dir(packages.join(package).join("src")).unwrap();
+        expected.extend(sources.map(|source| source.unwrap().path()));
+    }
+    // The host's own two files, and at least the C ABI, its objects, views, core and runtime.
+    assert!(expected.len() >= 8, "{expected:?}");
+    for source in &expected {
         assert_eq!(
-            std::fs::read_to_string(laid.join(name)).unwrap(),
-            std::fs::read_to_string(manifest_dir.join(rel)).unwrap(),
-            "{name}"
+            std::fs::read_to_string(laid.join(source.file_name().unwrap())).unwrap(),
+            std::fs::read_to_string(source).unwrap(),
+            "{}",
+            source.display()
         );
     }
+    // Nothing else is laid, and no two sources share a name: the manifest is the one more.
+    assert_eq!(
+        std::fs::read_dir(&laid).unwrap().count(),
+        expected.len() + 1
+    );
     assert_eq!(
         std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
         "[project]\nname = \"x\"\nsource_roots = [\".\", \"../../src\"]\nentry = \"host.ospml\"\n"

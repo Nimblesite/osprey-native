@@ -425,7 +425,7 @@ test("AI agents get llms.txt, which lists every docs page, and a page whose link
   await page.locator('.docs-nav-list a[href="/docs/for-ai/"]').click();
   await expect(page.locator("article h1")).toHaveText("For AI Agents");
   await expect(page.locator('.docs-nav-list a[aria-current="page"]')).toHaveText("For AI Agents");
-  for (const name of ["FERROUI_CAPI_PREFIX", "OSPREY_NATIVE_ABI", "osprey_app_event", "ferro_class_register", "make _rust-hosts"]) {
+  for (const name of ["FERROUI_CAPI_PREFIX", "OSPREY_NATIVE_ABI", "osprey_app_event", "ferro_class_register", "make _ferroui-host-test"]) {
     await expect(page.locator("article")).toContainText(name);
   }
   const links = await page.locator("article a").evaluateAll((all) => all.map((link) => link.getAttribute("href")));

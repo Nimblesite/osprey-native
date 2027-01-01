@@ -46,6 +46,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Its dependencies resolve against the live registry
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: bash scripts/resolve-package.sh "$PACKAGE"
       - uses: Nimblesite/osprey-packages/.github/actions/release@e5b7328108063035e5d7caa8ea55fb4e964f48e1 # v0.12.8
         with:
           osprey-pkg-version: v0.12.8

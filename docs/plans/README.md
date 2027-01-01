@@ -28,7 +28,7 @@ Worst first. Arrows: fixing one helps or unblocks the next.
 
 ```mermaid
 flowchart LR
-  R["1 Nothing ships<br/>#159 #153 #154"]
+  R["1 Nothing ships<br/>#153"]
   I["2 Hosts miss input<br/>#158 #40 #147"]
   N["3 Controls nobody can name<br/>#84"]
   L["4 Hosts draw differently<br/>#86"]
@@ -68,17 +68,14 @@ flowchart LR
 
 ### 1. Nothing ships [PLAN-MESH-RELEASE]
 
-**Cause:** Fixes are finished on `main` and nobody can install them. v0.15.0 is older than the fixes marked 📦 below.
+**Cause:** Fixes finished on `main` reach nobody until a release. v0.16.0 (Osprey 0.52.2) shipped those made before it; what is marked 📦 below and not in it waits for the next.
 
-**Fix:** Commit 83072c7d moved to Osprey 0.52.1 (updated to 0.52.2 on PR 161) and fixed [#153](https://github.com/Nimblesite/osprey-native/issues/153) and [#154](https://github.com/Nimblesite/osprey-native/issues/154). Next: green CI, then release. Plans: [host kits](developer-tools.md#1-host-kits-native-dx-hostkit), [CI speed](host-contract.md#5-ci-speed-ci-speed).
+**Fix:** Finish [#153](https://github.com/Nimblesite/osprey-native/issues/153), then release as soon as fixes land. Plans: [host kits](developer-tools.md#1-host-kits-native-dx-hostkit), [CI speed](host-contract.md#5-ci-speed-ci-speed).
 
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
-| [#159](https://github.com/Nimblesite/osprey-native/issues/159) No kit serves Osprey 0.52.1 | showstopper | 📦 On the branch. Needs a green CI | Waits for [#154](https://github.com/Nimblesite/osprey-native/issues/154). Releases every 📦 |
-| [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 📦 On the branch: kits built on `ubuntu-24.04` | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
-| [#154](https://github.com/Nimblesite/osprey-native/issues/154) Android kit and runtimes need two changes after 0.51.2 | critical | 📦 On the branch | Blocks [#159](https://github.com/Nimblesite/osprey-native/issues/159) |
-| [#105](https://github.com/Nimblesite/osprey-native/issues/105) CI takes longer than 20 minutes | high | 🔧 In progress. 15.2 minutes on PR 161 with warm caches and every job green, from 36.8; [what is left](host-contract.md#5-ci-speed-ci-speed) | Slows every row here. [#89](https://github.com/Nimblesite/osprey-native/issues/89) and the GPUI jobs go together |
-| [#41](https://github.com/Nimblesite/osprey-native/issues/41) Studio's event budget fails on a busy runner | normal | 🔍 Check the release: 20 passes in a row on `main` | [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
+| [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 🔧 In progress. 0.16.0 kits need glibc 2.39, which Ubuntu 24.04 has. Left: a release gate on the glibc they need, and the oldest glibc named in the install docs | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
+| [#41](https://github.com/Nimblesite/osprey-native/issues/41) Studio's event budget fails on a busy runner | normal | 🔍 Check the release: 20 passes in a row on `main` | [CI speed](host-contract.md#5-ci-speed-ci-speed) |
 | [#16](https://github.com/Nimblesite/osprey-native/issues/16) No linux-arm64 launcher or kits | normal | ⏳ Waits for another repository | [osprey#487](https://github.com/Nimblesite/osprey/issues/487) → [packages#125](https://github.com/Nimblesite/osprey-packages/issues/125) → this |
 | [#162](https://github.com/Nimblesite/osprey-native/issues/162) Notarize a Mac app with one command, and document it | normal | 🔧 To do | [developer tools](developer-tools.md) |
 
@@ -151,7 +148,7 @@ flowchart LR
 | [#52](https://github.com/Nimblesite/osprey-native/issues/52) The C ABI host lacks what Studio needs | high | 🔧 To do. The build failure is fixed | [The plan](ferroui.md#2-finish-the-c-abi-host) |
 | [#160](https://github.com/Nimblesite/osprey-native/issues/160) Host errors are drawn over the app | normal | 🔧 To do | Shows [#147](https://github.com/Nimblesite/osprey-native/issues/147)'s error in [perception#93](https://github.com/Nimblesite/perception/issues/93). [perception#92](https://github.com/Nimblesite/perception/issues/92) wants them |
 | [#163](https://github.com/Nimblesite/osprey-native/issues/163) Embed FerroUI view in a parent window for VST3 | normal | 🔧 To do | [one desktop host](ferroui.md) |
-| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host is deleted, its apps run on FerroUI. Left: its dead launch scripts and Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host), [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
+| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host and its launch scripts are deleted, its apps run on FerroUI. Left: Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host) |
 
 ### 7. Answers that outlive their frame [PLAN-MESH-STALE]
 

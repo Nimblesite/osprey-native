@@ -4,8 +4,10 @@ namespace shadcn_oracle
 
 (** Runs programs and the headless browser. *)
 module Chromium
-    // What a program printed once it finished cleanly, or why it did not.
-    export ran (program, arguments, folder) = match runArgv (program, arguments, folder)
+    export start (program, arguments, folder) = runArgv (program, arguments, folder)
+
+    // What a started program printed once it finished cleanly, or why it did not.
+    export finish (program, arguments, started) = match started
         Error why => Error(message = "${program}: ${why}")
         Success job =>
             ended = runStatus job
@@ -16,6 +18,9 @@ module Chromium
                 Error lost => Error(message = "${program}: ${lost}")
                 Success status => if status == 0 => out else Error(message = "${program} ${join arguments " "} stopped with ${toString status}: ${err}")
 
+    // What a program printed once it finished cleanly, or why it did not.
+    export ran (program, arguments, folder) = finish (program, arguments, start (program, arguments, folder))
+
     browser () = env "CHROMIUM" ?: "chrome-headless-shell"
 
     // Every timer the page sets runs at once, and the page may read the pictures beside it.
@@ -24,14 +29,74 @@ module Chromium
 
     unescaped text = replace (replace (replace text "&lt;" "<" ?: text) "&gt;" ">" ?: text) "&amp;" "&" ?: text
 
-    // The text a page leaves in its `out` block.
-    export told url = match ran (browser (), listConcat (flags ()) ["--dump-dom", url], "")
+    toldArgs url = listConcat (flags ()) ["--dump-dom", url]
+
+    startTold url = start (browser (), toldArgs url, "")
+
+    finishTold (url, started) = match finish (browser (), toldArgs url, started)
         Error why => Error(message = why)
         Success page => match listGet (split page "<pre id=\"out\">" ?: []) 1
             Error _ => Error(message = "${url} left no answer")
             Success rest => Success(value = unescaped (listGet (split rest "</pre>" ?: []) 0 ?: ""))
 
+    // The text a page leaves in its `out` block.
+    export told url = finishTold (url, startTold url)
+
     // Device pixels to a CSS pixel, so a picture is sharp enough to judge by eye.
     export scale () = 2
 
-    export shot (url, file, height) = ran (browser (), listConcat (flags ()) ["--screenshot=${file}", "--force-device-scale-factor=${scale ()}", "--window-size=1600,${toString height}", url], "")
+    shotArgs (url, file, height) = listConcat (flags ()) ["--screenshot=${file}", "--force-device-scale-factor=${scale ()}", "--window-size=1600,${toString height}", url]
+
+    startShot (url, file, height) = start (browser (), shotArgs (url, file, height), "")
+
+    finishShot (url, file, height, started) = finish (browser (), shotArgs (url, file, height), started)
+
+    export shot (url, file, height) = finishShot (url, file, height, startShot (url, file, height))
+
+    takeN (xs, n) =
+        if n <= 0 => []
+        else match xs
+            [] => []
+            [first, ...rest] => listConcat [first] (takeN (rest, satSub n 1))
+
+    collectTold (urls, started) = match urls
+        [] => []
+        [u, ...us] => match started
+            [] => []
+            [job, ...js] => listConcat [finishTold (u, job)] (collectTold (us, js))
+
+    // Runs `urls` through `--dump-dom` in parallel waves of `width`, preserving order.
+    export toldAll (urls, width) =
+        if isEmpty urls => []
+        else
+            wave = takeN (urls, width)
+            started = mapList (wave, startTold)
+            listConcat (collectTold (wave, started)) (toldAll (listDrop urls width, width))
+
+    startShots (urls, files, heights) = match urls
+        [] => []
+        [u, ...us] => match files
+            [] => []
+            [f, ...fs] => match heights
+                [] => []
+                [h, ...hs] => listConcat [startShot (u, f, h)] (startShots (us, fs, hs))
+
+    collectShots (urls, files, heights, started) = match urls
+        [] => []
+        [u, ...us] => match files
+            [] => []
+            [f, ...fs] => match heights
+                [] => []
+                [h, ...hs] => match started
+                    [] => []
+                    [job, ...js] => listConcat [finishShot (u, f, h, job)] (collectShots (us, fs, hs, js))
+
+    // Captures screenshots in parallel waves of `width`, preserving order.
+    export shotAll (urls, files, heights, width) =
+        if isEmpty urls => []
+        else
+            wu = takeN (urls, width)
+            wf = takeN (files, width)
+            wh = takeN (heights, width)
+            started = startShots (wu, wf, wh)
+            listConcat (collectShots (wu, wf, wh, started)) (shotAll (listDrop urls width, listDrop files width, listDrop heights width, width))

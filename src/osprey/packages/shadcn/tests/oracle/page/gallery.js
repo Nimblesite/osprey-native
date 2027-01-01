@@ -3,7 +3,7 @@
 // every field where the two part ways, and `measure` reads what shadcn resolves for the committed measurements.
 (() => {
   const query = new URLSearchParams(location.search)
-  const [component, dark, mode] = [query.get("component"), query.get("dark") === "1", query.get("mode")]
+  const [component, dark, mode, dataFile] = [query.get("component"), query.get("dark") === "1", query.get("mode"), query.get("data") ?? "data.js"]
   const forced = { hover: ["hover"], pressed: ["active"], "focus-visible": ["focus", "focus-visible"] }
   const focusFollowsPointer = /-item$|-sub-trigger$/
   const named = props => Object.entries(props).filter(([, v]) => v !== "false").map(([k, v]) => `${k}=${v}`).join(",")
@@ -63,7 +63,7 @@
     box.style.cssText = `position:relative;overflow:hidden;width:${clip.width}px;height:${clip.height}px`
     const inner = box.appendChild(document.createElement("iframe"))
     inner.style.cssText = `position:absolute;border:0;left:${-clip.x}px;top:${-clip.y}px;width:${v.width}px;height:900px`
-    inner.src = `${location.pathname}?${new URLSearchParams({ component, dark: dark ? "1" : "0", mode, view: JSON.stringify(v) })}`
+    inner.src = `${location.pathname}?${new URLSearchParams({ component, dark: dark ? "1" : "0", mode, data: dataFile, view: JSON.stringify(v) })}`
     cell.appendChild(Object.assign(document.createElement("figcaption"), { textContent: title(v) }))
     return cell
   }
@@ -71,8 +71,30 @@
   // Every view a scene of this component meets: each width, appearance, app state and host state, in that order.
   const views = (darks, narrow) => window.oracle.list().flatMap((s, scene) => (s.component !== component ? [] : (narrow && s.narrow ? [1024, 375] : [1024]).flatMap(width => darks.flatMap(dark => s.apps.flatMap(app => s.hosts.map(host => ({ scene, app, host, dark, width, props: s.props, states: [...host.split(","), ...app].filter(Boolean).join(",") })))))))
   const heard = new Map()
-  addEventListener("message", e => heard.get(e.data.id)?.(e.data))
+  addEventListener("message", e => { const done = heard.get(e.data.id); if (done) { heard.delete(e.data.id); done(e.data) } })
   const ask = (v, id) => new Promise(done => { heard.set(id, done); document.body.appendChild(frame({ ...v, id }, { x: 0, y: 0, width: 1, height: 1 })) })
+
+  async function askAll(items) {
+    const out = new Array(items.length)
+    const batch = 8
+    for (let at = 0; at < items.length; at += batch) {
+      const slice = items.slice(at, at + batch)
+      const replies = await Promise.all(slice.map((v, offset) => ask(v, at + offset)))
+      document.body.replaceChildren()
+      replies.forEach((r, offset) => { out[at + offset] = r })
+    }
+    return out
+  }
+
+  function loadData() {
+    return new Promise((done, fail) => {
+      const el = document.createElement("script")
+      el.src = dataFile
+      el.onload = done
+      el.onerror = () => fail(new Error(`failed to load ${dataFile}`))
+      document.head.appendChild(el)
+    })
+  }
 
   function laidOut(cells) {
     document.body.replaceChildren()
@@ -91,12 +113,9 @@
 
   // The list the driver reads: each view with where it draws, its requests, and how tall the page is.
   async function listed() {
-    const found = []
-    for (const [id, v] of views([dark], false).entries()) {
-      const answer = await ask(v, id)
-      document.body.replaceChildren()
-      if (!answer.skip) found.push({ ...v, title: title(v), clip: answer.clip, requests: answer.requests })
-    }
+    const items = views([dark], false)
+    const replies = await askAll(items)
+    const found = items.flatMap((v, i) => (replies[i].skip ? [] : [{ ...v, title: title(v), clip: replies[i].clip, requests: replies[i].requests }]))
     const boxes = laidOut(found.map(v => [v, v.clip]))
     document.body.querySelectorAll("iframe").forEach(f => f.remove())
     const out = [`H\t${Math.ceil(document.body.lastElementChild.getBoundingClientRect().bottom) + 24}`, `L\t${JSON.stringify(found.map((v, i) => ({ ...v, box: boxes[i] })))}`, ...new Set(found.flatMap(v => v.requests.map(r => `R\t${r}`)))]
@@ -105,12 +124,9 @@
 
   // Each view of the listing drawn from Osprey and read back, with every field that differs from shadcn.
   async function audited() {
-    const out = []
-    for (const [id, v] of window.data.views.entries()) {
-      const answer = await ask(v, id)
-      document.body.replaceChildren()
-      out.push(...answer.audit.map(line => `A\t${v.title}\t${line}`))
-    }
+    const items = window.data.views
+    const replies = await askAll(items)
+    const out = items.flatMap((v, i) => replies[i].audit.map(line => `A\t${v.title}\t${line}`))
     document.body.replaceChildren(Object.assign(document.createElement("pre"), { id: "out", textContent: out.join("\n") }))
   }
 
@@ -141,9 +157,9 @@
   // One line per distinct style of a part and its props: every case that resolves to it, then the style.
   async function measuring() {
     const styles = new Map()
-    for (const [id, v] of views([false, true], true).entries()) {
-      const answer = await ask(v, id)
-      document.body.replaceChildren()
+    const items = views([false, true], true)
+    const replies = await askAll(items)
+    for (const answer of replies) {
       for (const [part, props, at, style] of answer.rows ?? []) {
         const key = [component, part, props, style].join("\t")
         styles.set(key, [...new Set([...(styles.get(key) ?? []), at])])
@@ -153,7 +169,9 @@
     document.body.replaceChildren(Object.assign(document.createElement("pre"), { id: "out", textContent: lines.join("\n") }))
   }
 
-  window.addEventListener("DOMContentLoaded", () => {
+  window.addEventListener("DOMContentLoaded", async () => {
+    const needsData = query.has("view") ? (mode === "ours" || mode === "audit") : (mode !== "parts" && mode !== "measure")
+    if (needsData) await loadData()
     if (query.has("view")) return view()
     if (mode === "parts") return listed()
     if (mode === "audit") return audited()

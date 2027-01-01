@@ -35,12 +35,12 @@ Issues: [#73](https://github.com/Nimblesite/osprey-native/issues/73), [#74](http
 
 ## 5. CI speed [CI-SPEED]
 
-Over budget: 36.8 minutes in run 52668609317 (28 minutes previously, [#105](https://github.com/Nimblesite/osprey-native/issues/105)). GitHub runs five Mac jobs at once and phase 2 has seven, plus a cold 16.8m `ferroui-page` build evicted from cache ([CI-SPEED-MAC-QUEUE]).
+19.7 minutes, every job green, in run [53093760935](https://github.com/Nimblesite/osprey-native/actions/runs/53093760935) on PR 161; 36.8 in run 52668609317 ([#105](https://github.com/Nimblesite/osprey-native/issues/105)). Just inside the 20-minute limit. Phase 1 takes 5.4 minutes, and its slowest job is `Analyze (1/4)` (5.2). The tail is the Mac queue: SwiftUI waited 5 minutes for a runner, then ran 8.6; shadcn's golden pictures ran 9.1. The slowest doctest shard ran 8.8.
 
-- [x] [CI-SPEED-STUDIO-DOUBLE] `ferroui-studio` compiles Studio once, not twice (201 s on macOS). Run locally; CI has not measured it yet
+- [x] [CI-SPEED-STUDIO-DOUBLE] `ferroui-studio` compiles Studio once, not twice (201 s on macOS). The CI job takes 2.8 minutes
 - [x] [CI-SPEED-GPUI] The GPUI jobs are gone: unit suites and host on Linux and macOS, build and window tests on Windows. Two fewer Mac jobs wait, and about 4.5 GB of caches go
 - [x] [CI-SPEED-LFS] Only the website's own tests download its videos, 297 of Git LFS's 389 MB
-- [x] [CI-SPEED-MAC-LLVM] Mac jobs install no Homebrew LLVM (1.9 GB): Xcode's clang builds everything. Needs a green CI run
+- [x] [CI-SPEED-MAC-LLVM] Mac jobs install no Homebrew LLVM (1.9 GB): Xcode's clang builds everything. Green in run 53093760935
 - [x] [CI-SPEED-ORACLE-PAR] `shadcn-oracle`: parallelize Chromium runs in waves (`Chromium::toldAll`/`shotAll`, per-component `data-<title>.js`) and batch iframe queries (`batch = 8` in `gallery.js`) without changing a pixel (52/52 pass, 139.5 s at `ORACLE_JOBS=4` under contention vs 486 s in run 52668609317)
 - [x] [CI-SPEED-SWIFT-PAR] `swift-host`: support per-app `OSPREY_APP_ARCHIVE` + atomic header copies in `view.sh` for parallel tally/painting/workbench runs (all 3 ran concurrently in 152.9 s locally vs 580 s serial in CI) and fast-path empty text/scenes + capacity reservation in `SharedRows.swift` (workbench soak 86.3 s + 18.2 s locally); CI runs the three with `make -j3`, each with its own archive folder
 - [x] [CI-SPEED-ANALYSE-CACHE] `Analyze` keeps the compiler's findings on unchanged projects (4 KB each, hashed on sources, lints and version); a planted warning still fails warm

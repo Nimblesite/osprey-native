@@ -412,17 +412,18 @@ fn capi(project: &std::path::Path) {
         );
     }
     // Nothing else is laid, and no two sources share a name: the manifest is the one more.
-    assert_eq!(
-        std::fs::read_dir(&laid).unwrap().count(),
-        expected.len() + 1
-    );
+    let count = || std::fs::read_dir(&laid).unwrap().count();
+    assert_eq!(count(), expected.len() + 1);
     assert_eq!(
         std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
         "[project]\nname = \"x\"\nsource_roots = [\".\", \"../../src\"]\nentry = \"host.ospml\"\n"
     );
-    // Laid again over its own files, the host is the same.
+    // Laid again over its own files and one an older release laid, which would declare the C ABI twice, the host is
+    // the same.
+    std::fs::write(laid.join("abi.osp"), "namespace ferroui\n").unwrap();
     let _ = run(&["build", "--host", "capi"]).unwrap();
     assert!(laid.join("host.ospml").is_file());
+    assert_eq!(count(), expected.len() + 1);
     // An entry file listed as a source root itself (Perception Studio's) gives way to the host folder.
     assert!(run(&["build", "--host", "capifile"])
         .unwrap()

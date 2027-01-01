@@ -151,10 +151,10 @@ fn touches(name: &str, canvas: i64, i: usize) -> Vec<Touch> {
 #[ignore = "a measurement, run by scripts/make/daw-profile.sh"]
 fn profile() {
     let folder = std::env::temp_dir().join(format!("osprey-daw-profile-{}", std::process::id()));
-    let song = folder.join("song.json");
+    let song = folder.join("song.pcp");
     std::fs::create_dir_all(&folder).expect("folder");
     let project =
-        std::env::var("PROBE_SONG").unwrap_or_else(|_| repo("studio/tracks/codex-version.json"));
+        std::env::var("PROBE_SONG").unwrap_or_else(|_| repo("studio/tracks/codex-version.pcp"));
     std::fs::copy(project, &song).expect("copy");
     let arguments = song_arguments(&song);
     let started = Instant::now();

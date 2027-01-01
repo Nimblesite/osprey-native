@@ -2,7 +2,7 @@
 // Runs the exact same request table (including `style`, `stateStyles` and `styleWith`) across
 // Native Osprey, the compiled C library, and standalone wasm32 (under Node WASI and the web shim),
 // failing on any byte difference.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const [ospreyBin, batchDir, capiExe, wasmScript, wasmFile] = process.argv.slice(2);
 if (!ospreyBin || !batchDir || !capiExe || !wasmScript || !wasmFile) {
@@ -17,6 +17,24 @@ function runLines(cmd, args, input) {
     process.exit(1);
   }
   return res.stdout.trimEnd().split("\n");
+}
+
+function runLinesAsync(cmd, args, input) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { stdio: ["pipe", "pipe", "pipe"] });
+    const out = [];
+    const err = [];
+    child.stdout.on("data", (chunk) => out.push(chunk));
+    child.stderr.on("data", (chunk) => err.push(chunk));
+    child.on("close", (status) => {
+      if (status !== 0) {
+        console.error(`FAIL: ${cmd} ${args.join(" ")} exited ${status}\n${Buffer.concat(err).toString("utf8")}`);
+        process.exit(1);
+      }
+      resolve(Buffer.concat(out).toString("utf8").trimEnd().split("\n"));
+    });
+    child.stdin.end(input);
+  });
 }
 
 function propCombos(props) {
@@ -146,9 +164,11 @@ for (const comp of meta.ok) {
 }
 
 const payload = `${requests.join("\n")}\n`;
-const nativeOut = runLines(ospreyBin, [batchDir, "--run", "--quiet", "--no-warnings", "--memory=arc"], payload);
-const capiOut = runLines(capiExe, ["--batch"], payload);
-const wasmOut = runLines("node", [wasmScript, wasmFile, "--batch"], payload);
+const [nativeOut, capiOut, wasmOut] = await Promise.all([
+  runLinesAsync(ospreyBin, [batchDir, "--run", "--quiet", "--no-warnings", "--memory=arc"], payload),
+  runLinesAsync(capiExe, ["--batch"], payload),
+  runLinesAsync("node", [wasmScript, wasmFile, "--batch"], payload),
+]);
 
 if (nativeOut.length !== requests.length || capiOut.length !== requests.length || wasmOut.length !== requests.length) {
   console.error(`FAIL: line count mismatch: requests=${requests.length} native=${nativeOut.length} capi=${capiOut.length} wasm=${wasmOut.length}`);

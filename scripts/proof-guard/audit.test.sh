@@ -106,12 +106,23 @@ EOF
 export LEAN_PATH=$work
 compile() { lean -o "$1.olean" "$1.lean" > "$1.log" 2>&1 || { cat "$1.log"; echo "audit.test: $1.lean does not compile"; exit 1; }; }
 compile Shipped
-for module in Honest Fakes Unchecked Smuggled Unimported Model ModelFakes NoTable Empty OneOnly Tool; do compile "$module"; done
-# One process for each job, as in proof-guard.sh. Fails when any of them does.
+pids=()
+for module in Honest Fakes Unchecked Smuggled Unimported Model ModelFakes NoTable Empty OneOnly Tool; do
+  compile "$module" &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+# One process for each job, as in proof-guard.sh, run in parallel. Fails when any of them does.
 audit() {
-  local job failed=0
+  local job i=0 failed=0 pids=()
+  for job in "$@"; do
+    i=$((i + 1))
+    lean --run "$here/Audit.lean" "$job" > "out.$i" 2>&1 &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
   : > out
-  for job in "$@"; do lean --run "$here/Audit.lean" "$job" >> out 2>&1 || failed=1; done
+  for j in $(seq 1 "$i"); do cat "out.$j" >> out; rm -f "out.$j"; done
   return "$failed"
 }
 
@@ -121,13 +132,18 @@ for words in 'Honest: 3 theorems about [Shipped], 1 lemmas under them' 'theorems
   cases=$((cases + 1)); grep -qF -- "$words" out || { bad "no '$words'"; cat out; }
 done
 
-cases=$((cases + 1))
-if audit proves:Fakes:Shipped; then bad "the fakes passed"; fi
-cp out fakes
-for job in proves:Unchecked:Shipped proves:Smuggled:Shipped proves:Unimported:Shipped replays:ModelFakes: replays:NoTable: proves:Empty:Shipped covers:Shipped:OneOnly tool:Tool: proves:Honest:; do
+fake_jobs=(proves:Fakes:Shipped proves:Unchecked:Shipped proves:Smuggled:Shipped proves:Unimported:Shipped replays:ModelFakes: replays:NoTable: proves:Empty:Shipped covers:Shipped:OneOnly tool:Tool: proves:Honest:)
+pids=()
+for idx in "${!fake_jobs[@]}"; do
+  lean --run "$here/Audit.lean" "${fake_jobs[$idx]}" > "fake.$idx" 2>&1 &
+  pids+=("$!")
+done
+: > fakes
+for idx in "${!fake_jobs[@]}"; do
   cases=$((cases + 1))
-  if audit "$job"; then bad "$job passed"; fi
-  cat out >> fakes
+  if wait "${pids[$idx]}"; then bad "${fake_jobs[$idx]} passed"; fi
+  cat "fake.$idx" >> fakes
+  rm -f "fake.$idx"
 done
 mv fakes out
 # refused REASON NAME…: each theorem is refused for that reason.

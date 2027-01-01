@@ -196,22 +196,24 @@ case "$cmd" in
         ;;
     test)
         target=$(host_target)
-        build_target "$target"
-        verify_header "$target"
-        link_and_run_c "$target"
+        targets=("$target")
         if [ "$target" = "macos" ]; then
-            others=(ios ios-sim)
+            targets+=(ios ios-sim)
             ws=${OSPREY_WORKSPACE:-"$HOME/.cache/osprey-native/workspace"}
             ndk=${ANDROID_NDK_HOME:-$(ls -d "$HOME/Library/Android/sdk/ndk"/* 2>/dev/null | sort | tail -n 1 || true)}
             if [ -n "$ndk" ] && { [ -f "$repo/src/toolchain/compiler/bin/libosprey_runtime_android_arm64_arc.a" ] || [ -f "$ws/src/toolchain/compiler/bin/libosprey_runtime_android_arm64_arc.a" ]; }; then
                 export ANDROID_NDK_HOME="$ndk"
-                others+=(android-arm64 android-x64)
+                targets+=(android-arm64 android-x64)
             fi
-            for other in "${others[@]}"; do
-                build_target "$other"
-                verify_header "$other"
-            done
         fi
+        pids=()
+        for one in "${targets[@]}"; do
+            build_target "$one" &
+            pids+=("$!")
+        done
+        for pid in "${pids[@]}"; do wait "$pid"; done
+        for one in "${targets[@]}"; do verify_header "$one"; done
+        link_and_run_c "$target"
         ;;
     header)
         target=$(host_target)
@@ -228,10 +230,14 @@ case "$cmd" in
         ;;
     parity)
         target=$(host_target)
-        build_target "$target"
-        link_and_run_c "$target"
         mkdir -p "$out_dir/wasm"
-        "$bin" build "$wasm_dir" --target=wasm32 -o "$out_dir/wasm/shadcn.wasm"
+        build_target "$target" &
+        pid_native=$!
+        "$bin" build "$wasm_dir" --target=wasm32 -o "$out_dir/wasm/shadcn.wasm" &
+        pid_wasm=$!
+        wait "$pid_native"
+        wait "$pid_wasm"
+        link_and_run_c "$target"
         node "$capi_dir/parity.mjs" "$bin" "$capi_dir/batch" "$out_dir/$target/test_shadcn_capi" "$wasm_dir/test.mjs" "$out_dir/wasm/shadcn.wasm"
         ;;
     package)

@@ -5,14 +5,13 @@ use std::sync::Arc;
 
 use crate::cabi;
 use crate::cabi::path::Part;
-use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::{Outline, Paint, Shape, Step, Tint};
 use crate::surface;
 use crate::surface_draw::path_bounds;
 use crate::surface_path::{figures, kept, outlined, rounded_box, RoundedBox, KEPT, UNMOVED};
 
-use super::surface_render::adopt_single_scene;
+use super::surface_render::{adopt_single_scene, attach_headless_window};
 use super::{headless_render_window, on_ui_thread};
 
 #[test]
@@ -164,9 +163,7 @@ fn one_outline_paints_at_each_place_and_size_a_scene_gives_it() {
 }
 
 fn painted_window(shapes: Vec<Shape>) -> (usize, Vec<[u8; 4]>) {
-    let window = cabi::create("Window").expect("headless window");
-    let host = Host::new();
-    host.attach(window).expect("attach window");
+    let (window, host) = attach_headless_window();
     let _ = host.listen();
     adopt_single_scene(&host, Scene { shapes, ..Scene::default() }, 1);
     let (width, _, pixels) = headless_render_window(window, 200.0, 100.0).expect("render headless window");

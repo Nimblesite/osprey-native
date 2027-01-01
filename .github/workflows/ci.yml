@@ -147,6 +147,13 @@ jobs:
       - name: CI is three phases, every test job within its 15 minutes ([CI-PHASES])
         if: matrix.shard == '4/4'
         run: CI_WORKFLOW=.split/.github/workflows/ci.yml target/release/osprey .split/scripts/ci-phases.py --run | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
+      # The compiler keeps each project's findings under a hash of its sources, lints and version, a few kilobytes each.
+      - name: Findings on projects that did not change [CI-SPEED]
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/osprey-cache/warnings
+          key: analysis-${{ matrix.shard }}-${{ hashFiles('.split/scripts/osprey-version') }}-${{ hashFiles('.split/src/**/*.ospml', '.split/src/**/*.osp', '.split/src/**/osprey.toml') }}
+          restore-keys: analysis-${{ matrix.shard }}-${{ hashFiles('.split/scripts/osprey-version') }}-
       - name: One Osprey warning anywhere fails the build; info findings pass ([NATIVE-LINTS])
         env:
           LINT_SHARD: ${{ matrix.shard }}
@@ -239,7 +246,11 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - &compiler-and-rust
+        name: The released compiler, and Rust for the hosts
+        uses: ./.split/.github/actions/released-osprey
+        with:
+          rust: "true"
       - *node
       - &wasi_cache
         name: Cache WASI sysroot
@@ -269,7 +280,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
-          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**') }}
+          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', '!src/toolchain/hosts/ferroui/**/*_tests.rs', '!src/toolchain/hosts/ferroui/**/*.md', '!src/toolchain/hosts/ferroui/tests/**', '!src/toolchain/hosts/ferroui/probe/**', '!src/toolchain/hosts/ferroui/capi/**') }}
       - name: Restore FerroUI browser tools (emsdk, wasm-bindgen)
         if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
         id: ferroui-page-tools
@@ -357,7 +368,7 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - *compiler-and-rust
       - name: Storage, the mobile Inbox domain, Talon Bank and UI suites, with line coverage
         run: make -f scripts/make/osprey-native.mk app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/apps
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -489,7 +500,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16", "16/16"]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -497,9 +508,7 @@ jobs:
       - *workspace
       - *compiler
       - name: "@osprey/shadcn and gallery documentation examples (shard ${{ matrix.shard }})"
-        env:
-          OSPREY_DOCTEST_SHARD: ${{ matrix.shard }}
-        run: make -f scripts/make/osprey-native.mk shadcn-doctests OSPREY_PREBUILT=1
+        run: make -f scripts/make/osprey-native.mk shadcn-doctests DOCTEST_SHARD=${{ matrix.shard }} OSPREY_PREBUILT=1
 
   # The launcher a developer installs, and what only a Mac proves outside a host.
   native-tools:
@@ -514,7 +523,7 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - *compiler-and-rust
       - &llvm-cov
         name: Install cargo-llvm-cov
         uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
@@ -551,7 +560,7 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - *compiler-and-rust
       - &window-libraries
         name: Window system libraries
         if: runner.os == 'Linux'
@@ -616,7 +625,7 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - *compiler-and-rust
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -645,7 +654,7 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - *compiler-and-rust
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -688,7 +697,7 @@ jobs:
             macOS-swift-all-
             macOS-swift-tally-
       - name: SwiftUI host suites (tally, painting, workbench), with line coverage
-        run: make -f scripts/make/osprey-native.mk swift-host-tally swift-host-linked-painting swift-host-linked-workbench OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift
+        run: make -j3 -f scripts/make/osprey-native.mk swift-host-tally swift-host-linked-painting swift-host-linked-workbench OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift
       - name: Save SwiftUI build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -863,7 +872,7 @@ jobs:
       - name: Build C runtime archives (MinGW)
         shell: msys2 {0}
         run: make _runtime CC=gcc AR=ar
-      - *compiler
+      - *compiler-and-rust
       - name: Compile probe DLL for FerroUI kit-mode unit tests
         shell: msys2 {0}
         run: |
@@ -921,7 +930,7 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - *compiler
+      - *compiler-and-rust
       - name: Restore the verified FerroUI C library and header
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

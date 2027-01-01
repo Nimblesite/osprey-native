@@ -21,7 +21,8 @@ module GalleryDriver
         ui::Scene _ tall _ _ _ _ access _ => [Sheet(tall = tall, access = access)]
         _ => []
 
-    sheets d = match gallery::App::scene (Drive::holding d)
+    (** The page's canvases, from the top: a window that does not scroll is one canvas. *)
+    export sheets d = match gallery::App::scene (Drive::holding d)
         ui::Framed _ (ui::Stack _ tiles) => foldList (tiles, [], \(all, one) => listConcat all (sheeted one))
         other => sheeted other
 
@@ -43,20 +44,18 @@ module GalleryDriver
     (** Whether `label` is announced in the rendered accessibility tree. *)
     export offered (d, label) = Semantics::offered (d.drivenSeen.renderedAccess, label)
 
+    middleX (one : ui::Accessible) = one.accessLeft + one.accessWidth / 2.0
+    middleY (one : ui::Accessible) = one.accessTop + one.accessHeight / 2.0
+
     (** Clicks the center of accessible control `label`. *)
     export tap (d, label) =
         one = at (d, label)
-        tile = canvasOf (d, label)
-        x = one.accessLeft + one.accessWidth / 2.0
-        y = one.accessTop + one.accessHeight / 2.0
-        down = Drive::pointer (aimed (d, tile), x, y, true)
-        Drive::pointer (aimed (down, tile), x, y, false)
+        clickAt (d, canvasOf (d, label), middleX one, middleY one)
 
     (** Moves pointer to the center of accessible control `label` without pressing. *)
     export hover (d, label) =
         one = at (d, label)
-        tile = canvasOf (d, label)
-        Drive::pointer (aimed (d, tile), one.accessLeft + one.accessWidth / 2.0, one.accessTop + one.accessHeight / 2.0, false)
+        moveTo (d, canvasOf (d, label), middleX one, middleY one)
 
     (** Moves pointer to `(x, y)` on canvas `tile` without pressing. *)
     export moveTo (d, tile, x, y) = Drive::pointer (aimed (d, tile), x, y, false)
@@ -127,3 +126,21 @@ module GalleryDriver
 
     (** Asserts whether example `demo`'s rendered words contain `word`. *)
     export expectWords (d, tag, demo, word, want) = expectBool (tag, contains (wordsOf (d, demo), word), want)
+
+    (** Clicks `control`, then asserts whether `label` is offered; the gallery after the click. *)
+    export tapOffered (d, control, tag, label, want) =
+        next = tap (d, control)
+        expectOffered (next, tag, label, want)
+        next
+
+    (** Clicks `control`, then asserts whether `label` is selected; the gallery after the click. *)
+    export tapSelected (d, control, tag, label, want) =
+        next = tap (d, control)
+        expectSelected (next, tag, label, want)
+        next
+
+    (** Clicks `control`, then asserts whether example `demo` shows `word`; the gallery after the click. *)
+    export tapWords (d, control, tag, demo, word, want) =
+        next = tap (d, control)
+        expectWords (next, tag, demo, word, want)
+        next

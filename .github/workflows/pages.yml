@@ -33,6 +33,8 @@ jobs:
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
+        with:
+          rust: "true"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -62,7 +64,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
-          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**') }}
+          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', '!src/toolchain/hosts/ferroui/**/*_tests.rs', '!src/toolchain/hosts/ferroui/**/*.md', '!src/toolchain/hosts/ferroui/tests/**', '!src/toolchain/hosts/ferroui/probe/**', '!src/toolchain/hosts/ferroui/capi/**') }}
       - name: Restore FerroUI browser tools (emsdk, wasm-bindgen)
         if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
         id: ferroui-page-tools

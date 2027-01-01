@@ -3,7 +3,6 @@
 use std::path::PathBuf;
 
 use crate::cabi;
-use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::Shape;
 
@@ -42,9 +41,7 @@ fn sprite(atlas: usize, x: f32, angle: f32, tint: u32) -> Shape {
 
 /// Draws `shapes` over black and answers the picture and what the host was told went wrong.
 fn drawn(atlas: Vec<String>, shapes: Vec<Shape>) -> (Vec<[u8; 4]>, Vec<String>) {
-    let window = cabi::create("Window").expect("headless window");
-    let host = Host::new();
-    host.attach(window).expect("attach window");
+    let (window, host) = attach_headless_window();
     let mut all = vec![Shape::Rect { x: 120.0, y: 40.0, w: 240.0, h: 80.0, angle: 0.0, colour: 0x0000_00FF, depth: 0.0 }];
     all.extend(shapes);
     adopt_single_scene(&host, Scene { atlas, shapes: all, ..Scene::default() }, 1);

@@ -15,7 +15,7 @@ Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 00
 Issues: [#73](https://github.com/Nimblesite/osprey-native/issues/73), [#74](https://github.com/Nimblesite/osprey-native/issues/74), [#149](https://github.com/Nimblesite/osprey-native/issues/149). Missing today: Flock, Painting and Storage outside WinUI, most apps on SwiftUI and Android, and every browser app but Talon.
 
 - [ ] [NATIVE-GOLDENS-ENV-LINUX] One pinned Linux dev container (image by digest, fonts, Mesa/llvmpipe, browser)
-      that `make` and CI both use for FerroUI headless, GPUI and browser goldens
+      that `make` and CI both use for FerroUI headless and browser goldens
 - [ ] [NATIVE-GOLDENS-ENV-PLATFORM] Pin every vendor-bound runner: explicit `macos-NN` and `windows-NNNN`
       instead of `-latest`, exact Xcode and simulator runtime, exact Android system image and emulator
 - [ ] [NATIVE-GOLDENS-KEY] One golden layout `goldens/<host>/<environment>/<scale>/<screen>.png`;
@@ -42,8 +42,12 @@ Over budget: 36.8 minutes in run 52668609317 (28 minutes previously, [#105](http
 - [x] [CI-SPEED-LFS] Only the website's own tests download its videos, 297 of Git LFS's 389 MB
 - [x] [CI-SPEED-MAC-LLVM] Mac jobs install no Homebrew LLVM (1.9 GB): Xcode's clang builds everything. Needs a green CI run
 - [x] [CI-SPEED-ORACLE-PAR] `shadcn-oracle`: parallelize Chromium runs in waves (`Chromium::toldAll`/`shotAll`, per-component `data-<title>.js`) and batch iframe queries (`batch = 8` in `gallery.js`) without changing a pixel (52/52 pass, 139.5 s at `ORACLE_JOBS=4` under contention vs 486 s in run 52668609317)
-- [x] [CI-SPEED-SWIFT-PAR] `swift-host`: support per-app `OSPREY_APP_ARCHIVE` + atomic header copies in `view.sh` for parallel tally/painting/workbench runs (all 3 ran concurrently in 152.9 s locally vs 580 s serial in CI) and fast-path empty text/scenes + capacity reservation in `SharedRows.swift` (workbench soak 86.3 s + 18.2 s locally); wire `OSPREY_APP_ARCHIVE` + `make -j3` in `osprey-native.mk`/`ci.yml` once `hosts/gpui` deletion lands
-- [ ] (in progress) [CI-SPEED-WORKFLOW] `ci.yml` & `released-osprey`: split `ferroui-capi-build` by OS, cache `target/osprey-cache` for `Analyze`, gate PR cache saves so `ferroui-page` is never evicted, narrow `ferroui-page` hash inputs, skip `lfs: true` and `rust-toolchain` on jobs that don't use them, balance `Build`/`Analyze` shards, parallelize `ui-doctests`, `ferroui-app-self-test`, `android-host` JVM builds, and `swift-host` (`make -j3`)
+- [x] [CI-SPEED-SWIFT-PAR] `swift-host`: support per-app `OSPREY_APP_ARCHIVE` + atomic header copies in `view.sh` for parallel tally/painting/workbench runs (all 3 ran concurrently in 152.9 s locally vs 580 s serial in CI) and fast-path empty text/scenes + capacity reservation in `SharedRows.swift` (workbench soak 86.3 s + 18.2 s locally); CI runs the three with `make -j3`, each with its own archive folder
+- [x] [CI-SPEED-ANALYSE-CACHE] `Analyze` keeps the compiler's findings on unchanged projects (4 KB each, hashed on sources, lints and version); a planted warning still fails warm
+- [x] [CI-SPEED-DOCTEST-PAR] Four doctest runs at once on each machine (`scripts/doctests.sh`): 4 shadcn shards instead of 16
+- [x] [CI-SPEED-RUST] Only jobs that run cargo install Rust (about 10 s each)
+- [x] [CI-SPEED-PAGE-KEY] The browser renderer's cache ignores the host's tests, docs, probe and C ABI program, and a PR saves only the 6 MB module
+- [ ] (in progress) [CI-SPEED-WORKFLOW] Measure the cuts in [PR 161](https://github.com/Nimblesite/osprey-native/pull/161), then: split `ferroui-capi-build` by OS, skip `lfs: true` where no picture is read, balance `Build` shards, parallelize `ferroui-app-self-test` and `android-host`
 - [x] [CI-SPEED-SCRIPTS-PAR] Parallelize CI test scripts: `workbench-goal-fault.sh` (gc+arc 7.6 s), `prove_tags.py` (gc+arc Z3 3.1 s), `shadcn-capi.sh` (macos/ios/ios-sim + native/wasm builds 9.2 s), `parity.mjs` (3 runtimes in `Promise.all`), `proof-guard/audit.test.sh` (11 Lean compiles + 13 audits 16.8 s, 40/40 pass), `shadcn-upstream.spec.mjs` (pipelined golden checks), and freed 3.1 GB of dead PR/branch GH caches
 - [ ] [CI-SPEED-PERCEPTION-NOISE] Pin the Perception checkout to a SHA bumped by PR (done in `ci.yml`), and fix the release-save cost upstream (perception#23)
 - [ ] [CI-SPEED-BUDGET] Record each job's wall time on `main` here, with a warm browser cache, and fail CI when the critical path exceeds 10 minutes

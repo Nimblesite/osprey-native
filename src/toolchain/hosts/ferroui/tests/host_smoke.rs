@@ -7,32 +7,17 @@ use std::rc::Rc;
 
 use serde_json::json;
 
+use crate::adapters::tests::{ask as request, field as argument};
 use crate::adapters::picker;
 use crate::cabi;
 use crate::events::Touch;
 use crate::host::{Command, Host, Menu};
-use crate::rows::{Ask, Field, DIAGNOSTIC, SLICE_WRITE};
+use crate::rows::{DIAGNOSTIC, SLICE_WRITE};
 use crate::theme::{hex, role_bold, role_size, role_tone, Look};
 use crate::tree::{Theme, Token};
 
 use super::capabilities::FakePicker;
 use super::{collect_handles, handles_of, on_ui_thread, release_all, shown_from_json, texts_of, with_root};
-
-pub(super) fn argument(field: i64, number: i64, text: &str) -> Field {
-    Field {
-        field,
-        number,
-        text: text.to_owned(),
-    }
-}
-
-pub(super) fn request(code: i64, ticket: &str, fields: Vec<Field>) -> Ask {
-    Ask {
-        code,
-        ticket: ticket.to_owned(),
-        fields,
-    }
-}
 
 fn count_clock(host: &Rc<Host>, hits: &Rc<Cell<usize>>) {
     let hits = hits.clone();

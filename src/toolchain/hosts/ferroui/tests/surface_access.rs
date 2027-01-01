@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use serde_json::json;
 
+use super::surface_render::attach_headless_window;
 use super::{collect_handles, headless_close_window, headless_layout_window, on_ui_thread, release_all, shown_from_json};
 use crate::cabi::access as peer;
 use crate::cabi::{self, FerroHandle, FerroStatus, FERRO_OK};
@@ -116,9 +117,7 @@ fn clicked(x: f64, y: f64) -> Vec<Touch> {
 fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() {
     let _serial = crate::ffi::test_support::serial();
     on_ui_thread(|| {
-        let window = cabi::create("Window").expect("headless window");
-        let host = Host::new();
-        host.attach(window).expect("attach headless window");
+        let (window, host) = attach_headless_window();
         let _ = host.listen();
         for _ in 0..2 {
             // The second frame knows the size the first was drawn at.
@@ -286,9 +285,7 @@ fn select(trigger: &str, open: bool, chosen: Option<&str>) -> Scene {
 fn a_list_opened_from_the_keyboard_is_walked_by_the_arrows_and_gives_the_focus_back() {
     let _serial = crate::ffi::test_support::serial();
     on_ui_thread(|| {
-        let window = cabi::create("Window").expect("headless window");
-        let host = Host::new();
-        host.attach(window).expect("attach headless window");
+        let (window, host) = attach_headless_window();
         let _ = host.listen();
         let show = |scene: Scene| {
             adopt(&host, scene);
@@ -376,9 +373,7 @@ fn wheeled(window: FerroHandle, host: &std::rc::Rc<Host>, (x, y): (f64, f64), (l
 fn a_scrolling_scene_hears_the_wheel_and_a_plain_scene_lets_it_go() {
     let _serial = crate::ffi::test_support::serial();
     on_ui_thread(|| {
-        let window = cabi::create("Window").expect("headless window");
-        let host = Host::new();
-        host.attach(window).expect("attach headless window");
+        let (window, host) = attach_headless_window();
         let node = json!({"kind": "stack", "axis": "horizontal", "children": [
             {"kind": "scene", "sceneRow": 0, "event": SCENE, "scrolls": true},
             {"kind": "scene", "sceneRow": 1, "event": 9}

@@ -14,7 +14,7 @@ use crate::ffi;
 use crate::store;
 use crate::view;
 
-use super::host_smoke::{argument, request};
+use crate::adapters::tests::{ask as request, field as argument};
 use super::{collect_handles, handles_of, release_all, shown_from_json, texts_of, with_root};
 
 fn fixture_path() -> PathBuf {

@@ -8,58 +8,44 @@ module WorkingComponentsJourney
         demo = "toast-demo"
         created = "Event created"
         closeBtn = "Close toast"
-        d1 = GalleryDriver::tap (d0, "Show Toast")
-        GalleryDriver::expectBool ("toast-demo open words", contains (GalleryDriver::wordsOf (d1, demo), created), true)
-        GalleryDriver::expectBool ("toast-demo close offered", GalleryDriver::offered (d1, closeBtn), true)
-        d2 = GalleryDriver::tap (d1, closeBtn)
-        GalleryDriver::expectBool ("toast-demo closed via X", contains (GalleryDriver::wordsOf (d2, demo), created), false)
-        d3Open = GalleryDriver::tap (d2, "Show Toast")
-        GalleryDriver::expectBool ("toast-demo reopen for Undo", GalleryDriver::offered (d3Open, "Undo"), true)
-        d3 = GalleryDriver::tap (d3Open, "Undo")
-        GalleryDriver::expectBool ("toast-demo closed via Undo", contains (GalleryDriver::wordsOf (d3, demo), created), false)
-        d4 = GalleryDriver::tap (GalleryDriver::tap (d3, "Default"), "Info")
-        GalleryDriver::expectBool ("toast-types info", contains (GalleryDriver::wordsOf (d4, "toast-types"), "Arrive 10 minutes before the event."), true)
-        d5 = GalleryDriver::tap (d4, "Create Event")
-        GalleryDriver::expectBool ("toast-promise loading", contains (GalleryDriver::wordsOf (d5, "toast-promise"), "Creating event…"), true)
+        d1 = GalleryDriver::tapWords (d0, "Show Toast", "toast-demo open words", demo, created, true)
+        GalleryDriver::expectOffered (d1, "toast-demo close offered", closeBtn, true)
+        d2 = GalleryDriver::tapWords (d1, closeBtn, "toast-demo closed via X", demo, created, false)
+        d3Open = GalleryDriver::tapOffered (d2, "Show Toast", "toast-demo reopen for Undo", "Undo", true)
+        d3 = GalleryDriver::tapWords (d3Open, "Undo", "toast-demo closed via Undo", demo, created, false)
+        d4 = GalleryDriver::tapWords (GalleryDriver::tap (d3, "Default"), "Info", "toast-types info", "toast-types", "Arrive 10 minutes before the event.", true)
+        GalleryDriver::tapWords (d4, "Create Event", "toast-promise loading", "toast-promise", "Creating event…", true)
 
     checkAlertDialog () =
         d0 = GalleryDriver::openPage "alert-dialog"
         cont = "Continue"
-        d1 = GalleryDriver::tap (d0, "Show Dialog")
-        GalleryDriver::expectBool ("alert open", GalleryDriver::offered (d1, cont), true)
+        d1 = GalleryDriver::tapOffered (d0, "Show Dialog", "alert open", cont, true)
         dOut = GalleryDriver::clickAt (d1, 0, 10.0, 100.0)
-        GalleryDriver::expectBool ("alert stays on outside", GalleryDriver::offered (dOut, cont), true)
+        GalleryDriver::expectOffered (dOut, "alert stays on outside", cont, true)
         dEsc = GalleryDriver::key (dOut, "escape")
-        GalleryDriver::expectBool ("alert stays on escape", GalleryDriver::offered (dEsc, cont), true)
-        dDone = GalleryDriver::tap (dEsc, cont)
-        GalleryDriver::expectBool ("alert closes on action", GalleryDriver::offered (dDone, cont), false)
+        GalleryDriver::expectOffered (dEsc, "alert stays on escape", cont, true)
+        GalleryDriver::tapOffered (dEsc, cont, "alert closes on action", cont, false)
 
     checkNavigationMenu () =
         d0 = GalleryDriver::openPage "navigation-menu"
         demo = "navigation-menu-demo"
         d1 = GalleryDriver::hover (d0, "Getting started")
-        GalleryDriver::expectBool ("nav hover started", contains (GalleryDriver::wordsOf (d1, demo), "Introduction"), true)
+        GalleryDriver::expectWords (d1, "nav hover started", demo, "Introduction", true)
         d2 = GalleryDriver::hover (d1, "Components")
-        GalleryDriver::expectBool ("nav hover components", contains (GalleryDriver::wordsOf (d2, demo), "Alert Dialog"), true)
-        GalleryDriver::expectBool ("nav started gone", contains (GalleryDriver::wordsOf (d2, demo), "Introduction"), false)
+        GalleryDriver::expectWords (d2, "nav hover components", demo, "Alert Dialog", true)
+        GalleryDriver::expectWords (d2, "nav started gone", demo, "Introduction", false)
         d3 = GalleryDriver::moveTo (d2, 0, 5.0, 5.0)
-        GalleryDriver::expectBool ("nav left closed", contains (GalleryDriver::wordsOf (d3, demo), "Alert Dialog"), false)
-        d4 = GalleryDriver::tap (d3, "With Icon")
-        GalleryDriver::expectBool ("nav click icon", contains (GalleryDriver::wordsOf (d4, demo), "Backlog"), true)
-        d5 = GalleryDriver::tap (d4, "With Icon")
-        GalleryDriver::expectBool ("nav click icon closes", contains (GalleryDriver::wordsOf (d5, demo), "Backlog"), false)
+        GalleryDriver::expectWords (d3, "nav left closed", demo, "Alert Dialog", false)
+        d4 = GalleryDriver::tapWords (d3, "With Icon", "nav click icon", demo, "Backlog", true)
+        GalleryDriver::tapWords (d4, "With Icon", "nav click icon closes", demo, "Backlog", false)
 
     checkNativeSelect () =
         d0 = GalleryDriver::openPage "native-select"
-        d1 = GalleryDriver::tap (d0, "Select status")
-        GalleryDriver::expectBool ("native-select open", GalleryDriver::offered (d1, "In Progress"), true)
-        d2 = GalleryDriver::tap (d1, "In Progress")
-        GalleryDriver::expectBool ("native-select picked", GalleryDriver::offered (d2, "In Progress"), true)
-        GalleryDriver::expectBool ("native-select closed", GalleryDriver::offered (d2, "Todo"), false)
-        d3 = GalleryDriver::tap (d2, "Disabled, disabled")
-        GalleryDriver::expectBool ("native-select disabled stays closed", GalleryDriver::offered (d3, "Apple"), false)
-        d4 = GalleryDriver::tap (GalleryDriver::tap (d3, "اختر الحالة"), "منجز")
-        GalleryDriver::expectBool ("native-select rtl picked", GalleryDriver::offered (d4, "منجز"), true)
+        d1 = GalleryDriver::tapOffered (d0, "Select status", "native-select open", "In Progress", true)
+        d2 = GalleryDriver::tapOffered (d1, "In Progress", "native-select picked", "In Progress", true)
+        GalleryDriver::expectOffered (d2, "native-select closed", "Todo", false)
+        d3 = GalleryDriver::tapOffered (d2, "Disabled, disabled", "native-select disabled stays closed", "Apple", false)
+        GalleryDriver::tapOffered (GalleryDriver::tap (d3, "اختر الحالة"), "منجز", "native-select rtl picked", "منجز", true)
 
     checkSlider () =
         d0 = GalleryDriver::openPage "slider"
@@ -162,10 +148,10 @@ module WorkingComponentsJourney
 
     (** Runs deep interactive checks across all eight components. *)
     export run () =
-        checkToast ()
-        checkAlertDialog ()
-        checkNavigationMenu ()
-        checkNativeSelect ()
+        _ = checkToast ()
+        _ = checkAlertDialog ()
+        _ = checkNavigationMenu ()
+        _ = checkNativeSelect ()
         checkSlider ()
         checkPagination ()
         checkResizable ()

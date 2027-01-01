@@ -225,6 +225,8 @@ jobs:
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
+        with:
+          rust: "true"
       - name: Window system libraries
         if: runner.os == 'Linux' && contains(steps.plan.outputs.build, 'ferroui')
         run: |
@@ -354,6 +356,8 @@ jobs:
         run: make _runtime CC=gcc AR=ar
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
+        with:
+          rust: "true"
       - name: Pin the MinGW clang and llvm-ar
         shell: msys2 {0}
         run: |

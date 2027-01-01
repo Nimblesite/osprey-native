@@ -222,11 +222,11 @@ swift-host-linked-%:
 ##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.
 swift-host: swift-host-tally swift-host-linked
 
-# One of SWIFT_LINKED's runs, given its three words.
+# One of SWIFT_LINKED's runs, given its three words: its archive has its own folder, so runs go side by side [CI-SPEED-SWIFT-PAR].
 define swift-linked
-	OSPREY_SWIFT_APP=$(word 2,$(1)) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
-	swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build-$(word 1,$(1)) --enable-code-coverage --filter $(word 3,$(1))
-	$(call swift-lcov,$(SWIFT_HOST)/.build-$(word 1,$(1)),$(COVERAGE_OUT)/swift-$(word 1,$(1)).lcov)
+	OSPREY_APP_ARCHIVE=build/$(word 1,$(1)) OSPREY_SWIFT_APP=$(word 2,$(1)) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(SWIFT_HOST)/view.sh --prepare
+	OSPREY_APP_ARCHIVE=build/$(word 1,$(1)) swift test --package-path $(SWIFT_HOST) --scratch-path $(SWIFT_HOST)/.build-$(word 1,$(1)) --enable-code-coverage --filter $(word 3,$(1))
+	export OSPREY_APP_ARCHIVE=build/$(word 1,$(1)); $(call swift-lcov,$(SWIFT_HOST)/.build-$(word 1,$(1)),$(COVERAGE_OUT)/swift-$(word 1,$(1)).lcov)
 
 endef
 
@@ -325,9 +325,7 @@ ui-suites:
 
 ## ui-doctests: The documentation examples of the packages ui-suites tests [DOC-DOCTEST-HARNESS], its own parallel job in CI [CI-PHASES].
 ui-doctests:
-	for package in uitest signal_flow graphics vscode markup workbench; do \
-	  $(BIN) src/osprey/packages/$$package --doctests || exit 1; \
-	done
+	bash .split/scripts/doctests.sh $(BIN) 1/1 $(addprefix src/osprey/packages/,workbench uitest signal_flow graphics vscode markup)
 
 ## design-suites: @osprey/design, @osprey/shadcn, Material M3, generic Conformance across all 25 shadcn components,
 ##                C ABI request/JSON suites, design doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
@@ -342,10 +340,11 @@ design-suites: shadcn-gallery-content
 	done
 	mkdir -p target && $(BIN) src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out
 
-## shadcn-doctests: @osprey/shadcn's and the shadcn gallery's documentation examples (sharded in CI with OSPREY_DOCTEST_SHARD) [DOC-DOCTEST-HARNESS].
+## shadcn-doctests: @osprey/shadcn's and the shadcn gallery's documentation examples [DOC-DOCTEST-HARNESS]. CI shares them
+##                  over machines: DOCTEST_SHARD=<i>/<n>.
+DOCTEST_SHARD ?= 1/1
 shadcn-doctests:
-	$(BIN) src/osprey/packages/shadcn --doctests
-	$(BIN) src/osprey/examples/shadcn_gallery --doctests
+	bash .split/scripts/doctests.sh $(BIN) $(DOCTEST_SHARD) src/osprey/packages/shadcn src/osprey/examples/shadcn_gallery
 
 ## shadcn-gallery-content: [SHADCN-GALLERY-WHOLE] Every component page of shadcn's, held to upstream at the pin byte for byte and
 ##                read with no word or preview lost. UPDATE=1 brings the pages over again.

@@ -47,6 +47,14 @@ jobs:
       - &compiler
         name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
+      # The compiler keeps each project's findings under a hash of its sources, lints and version. Finding them takes
+      # 95% of a large project's compile (shadcn: 112 s cold, 5 s warm), and a kept finding still fails the build.
+      - name: Findings on projects that did not change [CI-SPEED]
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/osprey-cache/warnings
+          key: build-findings-${{ matrix.shard }}-${{ hashFiles('.split/scripts/osprey-version') }}-${{ hashFiles('.split/src/**/*.ospml', '.split/src/**/*.osp', '.split/src/**/osprey.toml') }}
+          restore-keys: build-findings-${{ matrix.shard }}-${{ hashFiles('.split/scripts/osprey-version') }}-
       # Every program this repository tracks compiles, with no red ([CI-PROGRAMS-COMPILE]). The
       # workspace's index is narrowed to this repository's files and to ospreylang's apps built on
       # them, then snake-packed across shards by [project] directory; standalone files outside

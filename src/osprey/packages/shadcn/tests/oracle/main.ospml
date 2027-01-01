@@ -39,7 +39,7 @@ named () = match drawn ()
 test ("there is a component to draw", \() => expect (named (), ""))
 
 test ("the pinned shadcn release bundles into one page", \() =>
-    match Stage::built ("${here ()}/page", work ())
+    match Steps::after (Stage::built ("${here ()}/page", work ()), \_ => Gallery::prepare (run (), drawn ()))
         Error why => expect (why, "")
         Success folder => expect (folder, work ()))
 

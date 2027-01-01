@@ -2,20 +2,20 @@
 
 A native player that casts a local MP3 to a Chromecast or Google TV. Its whole interface is data: [player.machine.json](player.machine.json) holds the inputs, state machines, view and skins ([UI-MACHINE](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/platforms/UiMachines.md)), and `ui::Machines` in [@osprey/native](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md) plays it on any host. The only code is a small adapter, [src/link.ospml](src/link.ospml). It answers the document's requests (`cast.discover`, `cast.start`, `cast.pause` and so on) with the Python-flavor [@osprey/chromecast](../../packages/chromecast/README.md) port and feeds what the TV reports back in as inputs. The designs are in [designs/](designs/design.md).
 
-**iOS and Android are unfinished.** Both draw through the shared GPUI host, but their journeys, goldens, coverage and physical-device runs are not done and CI does not run them. See [casting-mobile](../../../../docs/plans/casting-mobile.md) and [mobile.md](mobile.md).
+**iOS and Android are unfinished.** Neither app builds until it draws through [FerroUI](../../../../docs/plans/ferroui.md). See [apps](../../../../docs/plans/apps.md) and [mobile.md](mobile.md).
 
 ## Run
 
 ```sh
-make -C src/toolchain/targets/macos casting          # builds what it needs and opens the player in the GPUI host
+make _ferroui-run APP_DIR=src/osprey/examples/casting   # macOS and Linux: opens the player in the FerroUI host
 make -C src/toolchain/targets/windows casting        # Windows: the same player in its sandbox, on the WinUI host
 ```
 
-On macOS `run.sh` compiles the app to a C archive and links it, with the TLS and media-server runtime and OpenSSL, into the GPUI host, then runs it from `build/Casting.app` so the Dock shows its name and icon. `bundle.sh` also makes that bundle the default MP3 application. On Windows, `src/toolchain/hosts/winui/app.ps1` builds the app as a DLL with the same runtime and OpenSSL linked in, and packages it with `windows/cast-browse.c`, a DnsServiceBrowse helper that prints the lines `dns-sd` would. The host runs `dns-sd`, or the helper `--browse` names, to find TVs and opens the file picker, so the window never waits on the network. Each frame polls the TV for at most a millisecond.
+On macOS and Linux the app is compiled to a C archive and linked, with the TLS and media-server runtime and OpenSSL that [link.sh](link.sh) names, into the FerroUI host. On Windows, `src/toolchain/hosts/winui/app.ps1` builds the app as a DLL with the same runtime and OpenSSL linked in, and packages it with `windows/cast-browse.c`, a DnsServiceBrowse helper that prints the lines `dns-sd` would. The host runs `dns-sd`, or the helper `--browse` names, to find TVs and opens the file picker, so the window never waits on the network. Each frame polls the TV for at most a millisecond.
 
 ## Mobile
 
-The iPhone and Android apps are this same GPUI host: `src/toolchain/hosts/gpui` draws the player on both, through `gpui_ios` and through its own Android backend in `src/toolchain/hosts/gpui/android`. Native code answers only what the platform alone can do. On iOS that is discovery, the document picker and TLS (`src/toolchain/targets/ios/`). On Android it is discovery and the document picker (`android/src/main/java`), with TLS and media serving from the same C runtime as desktop. `make -C src/toolchain/targets/android casting-build` builds the APK.
+The phone apps wait for FerroUI on iOS and Android ([mobile.md](mobile.md)). Native code answers only what the platform alone can do. On iOS that is discovery, the document picker and TLS (`src/toolchain/targets/ios/`). On Android it is discovery and the document picker (`android/src/main/java`), with TLS and media serving from the same C runtime as desktop.
 
 ## How it fits together
 

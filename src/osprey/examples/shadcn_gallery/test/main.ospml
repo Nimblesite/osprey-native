@@ -50,37 +50,12 @@ expectOpen (triggers, expected) = expect (open triggers, expected)
 launchHost platform = step (\d => Drive::launched (d, platform, []))
 launchWeb () = launchHost "web"
 
-sheeted one = match one
-    ui::Framed _ inner => sheeted inner
-    ui::Scene _ tall _ _ _ _ access _ => [Sheet(tall = tall, access = access)]
-    _ => []
-
 // The page's canvases, from the top. A window that does not scroll is one canvas.
-sheets () = match scene ()
-    ui::Framed _ (ui::Stack _ tiles) => foldList (tiles, [], \(all, one) => listConcat all (sheeted one))
-    other => sheeted other
+sheets () = GalleryDriver::sheets driven
 
-holds (one : Sheet, label) = Semantics::offered (one.access, label)
+canvasOf label = GalleryDriver::canvasOf (driven, label)
 
-// Which canvas holds `label`, as a host finds it: the pointer belongs to the canvas it is over.
-passed label = \(all : Passed, one : Sheet) => if
-    all.found || holds (one, label) => all(found = true)
-    else => all(before = listAppend all.before one.tall)
-
-canvasOf label =
-    above = foldList (sheets (), Passed(before = [], found = false), passed label)
-    listLength above.before
-
-aimed (d, n) =
-    seen = d.drivenSeen
-    d(drivenSeen = seen(renderedOrdinal = listGet seen.renderedScenes n ?: 0 - 1))
-
-tap label =
-    one = at label
-    tile = canvasOf label
-    x = one.accessLeft + one.accessWidth / 2.0
-    y = one.accessTop + one.accessHeight / 2.0
-    forEachList [true, false] (\down => step (\d => Drive::pointer (aimed (d, tile), x, y, down)))
+tap label = step (\d => GalleryDriver::tap (d, label))
 
 preview () =
     launchWeb ()
@@ -672,8 +647,8 @@ test ("an isolated ?example= preview opens collapsible-settings and context-menu
     expect ((at toggle).accessSelected, false)
     opens "/shadcn/components/?example=context-menu-demo"
     trigger = at "Right click here"
-    step (\d => Drive::secondary (aimed (d, 0), trigger.accessLeft + trigger.accessWidth / 2.0, trigger.accessTop + trigger.accessHeight / 2.0))
+    step (\d => Drive::secondary (GalleryDriver::aimed (d, 0), trigger.accessLeft + trigger.accessWidth / 2.0, trigger.accessTop + trigger.accessHeight / 2.0))
     offered ("Back⌘[", true)
-    step (\d => Drive::key (aimed (d, 0), "escape", true))
-    step (\d => Drive::key (aimed (d, 0), "escape", false))
+    step (\d => Drive::key (GalleryDriver::aimed (d, 0), "escape", true))
+    step (\d => Drive::key (GalleryDriver::aimed (d, 0), "escape", false))
     offered ("Back⌘[", false)))

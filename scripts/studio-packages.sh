@@ -7,10 +7,12 @@
 # osprey-pkg solves Studio against the registry first, so a package here that already names another's next epoch would
 # conflict with a Studio that asks for the one before. Each staged copy therefore asks for the epochs Studio asks for:
 # the compiler, not the number, then says whether Studio still builds against this checkout.
-#   scripts/studio-packages.sh <osprey-pkg> [osprey]
+# osprey-pkg then compiles Studio, once, with the compiler flags given.
+#   scripts/studio-packages.sh <osprey-pkg> <osprey> <compiler flags>...
 set -euo pipefail
 pkg=$1
-compiler=${2:-$(command -v osprey)}
+compiler=$2
+shift 2
 staged=src/osprey-staged
 packages="native graphics json signal_flow"
 # The epoch of @osprey/$1 that the manifest $2 depends on, or nothing: `"@osprey/x" = { epoch = N }`,
@@ -63,4 +65,4 @@ done
 cd src/studio
 "$pkg" update
 "$pkg" fetch
-"$pkg" build --compiler "$compiler"
+"$pkg" build --compiler "$compiler" -- "$@"

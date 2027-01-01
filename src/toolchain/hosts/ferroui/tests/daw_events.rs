@@ -32,7 +32,7 @@ const WARM_UP: usize = 3;
 const TIMELINE_SHAPES: usize = 300;
 /// The shapes the Mix page draws for the song, at least, and the middle of its header tab.
 const MIX_SHAPES: usize = 200;
-const MIX_TAB: (f64, f64) = (560.0, 29.0);
+const MIX_TAB: (f64, f64) = (450.0, 29.0);
 
 /// The saved project is exactly the one expected, or the test fails saying `why` it should be.
 fn unchanged(saved: &serde_json::Value, expected: &serde_json::Value, why: &str) {
@@ -238,14 +238,15 @@ fn menu_bar(regions: &mut Regions) {
     let sizes: Vec<usize> = menus.iter().map(|menu| menu.commands.len()).collect();
     assert_eq!(
         sizes,
-        [4, 2, 10, 8, 4],
-        "the commands of each menu ([DAW-GRAPH-OUTPUT]: no Keyboard, Play Patch or Audition)"
+        [4, 12, 15, 11, 4],
+        "the commands of each menu ([DAW-GRAPH-OUTPUT]: no Keyboard, Play Patch or Audition; Perception v0.10.0 StudioCommands)"
     );
     let view: Vec<_> = menus[2].commands.iter().map(|command| command.label.as_str()).collect();
     assert_eq!(
         view,
-        ["Timeline", "Track Patch", "Bus Routing", "Modules", "Patch Controls",
-         "Instrument Mode", "Zoom In", "Zoom Out", "Zoom to Fit", "Command Palette…"]
+        ["Timeline", "Track Patch", "Bus Routing", "History", "Modules", "Patch Controls",
+         "Instrument Mode", "Zoom In", "Zoom Out", "Zoom to Fit", "Command Palette…",
+         "Prompt…", "Talk", "Sing…", "Errors…"]
     );
     for (keymap, routing, play, zoom) in [
         ("Logic Style", "X", "Space", ["Cmd+Right", "Cmd+Left", "Z"]),
@@ -635,7 +636,7 @@ fn output_routing(regions: &mut Regions, mix: &Shown, canvas: i64, song: &std::p
     );
 }
 
-// The selected key's scene text needs space for the system typeface below its em height.
+// Drawn piano-roll note labels need space for the system typeface below their em height.
 fn pitch_label_fits(shown: &Shown) {
     use ferroui_osprey_native::scene::Shape;
     let shapes = shown.scenes.values().flat_map(|scene| &scene.shapes);
@@ -644,10 +645,10 @@ fn pitch_label_fits(shown: &Shown) {
         .find_map(|shape| match shape {
             Shape::Lettering {
                 text, x, y, size, ..
-            } if text == "G♯5" && (*x - 209.25).abs() < 1.0 => Some((*x, *y, *size)),
+            } if text == "F2" && (*x - 208.0).abs() < 1.0 => Some((*x, *y, *size)),
             _ => None,
         })
-        .expect("the selected G-sharp has a pitch label");
+        .expect("the bar-8 bass F2 note has a pitch label");
     assert!(
         shapes.clone().any(|shape| matches!(shape,
             Shape::Rect { x, y, w, h, depth, .. } if *depth == 7.0 && *w > 15.0 &&
@@ -663,12 +664,25 @@ fn drag_piano_note(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
     let read = || read_json(song);
     let mut expected = read();
     let original = expected.clone();
-    let index = expected["tracks"][5]["notes"]
+    // [DAW-CLIPS-STORE] Perception v0.10.0 stores track notes in `clips` referenced by `placements`.
+    let placement = &expected["tracks"][5]["placements"][0];
+    let placed_clip = placement["placedClip"].as_i64().expect("keysL placed clip id");
+    let placed_at = placement["placedAt"].as_f64().unwrap_or(0.0);
+    let clip_idx = expected["clips"]
         .as_array()
-        .expect("keysL notes")
+        .expect("song clips")
         .iter()
-        .position(|n| n["start"] == 33.0 && n["pitch"] == 80)
+        .position(|c| c["clipId"].as_i64() == Some(placed_clip))
+        .expect("keysL clip");
+    let index = expected["clips"][clip_idx]["clipNotes"]
+        .as_array()
+        .expect("keysL clipNotes")
+        .iter()
+        .position(|n| n["start"].as_f64() == Some(33.0 - placed_at) && n["pitch"] == 80)
         .expect("G-sharp at beat 33");
+    point(canvas, (380.0, 360.0), true);
+    let bass = point(canvas, (380.0, 360.0), false).0;
+    pitch_label_fits(&bass);
     point(canvas, (380.0, 391.0), true);
     point(canvas, (380.0, 391.0), false);
     let preview_drag = |pts: &[(f64, f64)], labels: &[&str], current: &serde_json::Value, provisional: &str| {
@@ -684,29 +698,28 @@ fn drag_piano_note(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
         point(canvas, *pts.last().expect("release point"), false);
         held
     };
-    let stem = preview_drag(
-        &[(206.0, 862.0), (242.0, 870.0), (255.0, 883.25)],
+    let _stem = preview_drag(
+        &[(318.0, 810.0), (342.0, 840.0), (355.0, 864.0)],
         &["25%"],
         &expected,
         "drag previews never save the project mid-gesture",
     );
-    pitch_label_fits(&stem);
-    expected["tracks"][5]["notes"][index]["velocity"] = 0.25.into();
+    expected["clips"][clip_idx]["clipNotes"][index]["velocity"] = 0.25.into();
     unchanged(&read(), &expected, "releasing the stem changes only the grabbed G-sharp to 25%");
     let softer = expected.clone();
     let _ = preview_drag(
-        &[(218.0, 606.0), (247.0, 597.0), (282.625, 582.363636)],
+        &[(330.0, 587.75), (358.0, 579.0), (386.625, 571.113636)],
         &["MIDI 82", "33.50"],
         &expected,
         "the note move is committed only on release",
     );
-    expected["tracks"][5]["notes"][index]["start"] = 33.5.into();
-    expected["tracks"][5]["notes"][index]["pitch"] = 82.into();
+    expected["clips"][clip_idx]["clipNotes"][index]["start"] = (33.5 - placed_at).into();
+    expected["clips"][clip_idx]["clipNotes"][index]["pitch"] = 82.into();
     unchanged(&read(), &expected, "the same note moves half a beat and two semitones, retaining duration and velocity");
-    point(canvas, (282.625, 582.363636), true);
-    point(canvas, (346.0, 570.0), true);
+    point(canvas, (386.625, 571.113636), true);
+    point(canvas, (446.0, 560.0), true);
     Library::event(0, &Touch::key(canvas, "escape", true)).expect("cancel drag");
-    point(canvas, (346.0, 570.0), false);
+    point(canvas, (446.0, 560.0), false);
     unchanged(&read(), &expected, "Escape releases the captured note and discards the draft");
     choose_menu(regions, "Transport", "Next Track");
     choose_menu(regions, "View", "Track Patch");
@@ -753,8 +766,8 @@ fn drag_piano_note(regions: &mut Regions, canvas: i64, song: &std::path::Path) {
 
 /// [DAW-INSPECTOR] Read and change a spectral mode by name in the track patch.
 fn spectral_picker(regions: &mut Regions, song: &std::path::Path) {
-    let copy = song.with_file_name("spectral.json");
-    std::fs::copy(repo("studio/tracks/silt-relay.json"), &copy).expect("copy the spectral project");
+    let copy = song.with_file_name("spectral.pcp");
+    std::fs::copy(repo("studio/tracks/silt-relay.pcp"), &copy).expect("copy the spectral project");
     let loaded = open_song(regions, &copy);
     regions.adopt(&loaded).expect("load timeline");
     let read = || read_json(&copy);
@@ -842,7 +855,7 @@ fn tablepad_card(regions: &mut Regions) -> (i64, (f64, f64), (f64, f64)) {
 
 /// [STUDIO-ROUTING-CABLES] A single LFO fans out to all four distinct wavetable inputs.
 fn modulation_sockets(regions: &mut Regions, song: &std::path::Path) {
-    let copy = song.with_file_name("modulation.json");
+    let copy = song.with_file_name("modulation.pcp");
     let mut project = read_json(song);
     let track = &mut project["tracks"][1];
     let nodes = track["instrument"]["routing"]["nodes"]
@@ -1079,7 +1092,7 @@ fn position_on_release(regions: &mut Regions, song: &std::path::Path) {
         normalized(saved) == normalized(expected),
         "release persists exactly one layout edit"
     );
-    let reopened = song.with_extension("reload.json");
+    let reopened = song.with_extension("reload.pcp");
     std::fs::copy(song, &reopened).expect("separate path for a fresh load");
     let loaded = open_song(regions, &reopened);
     regions.adopt(&loaded).expect("fresh project");
@@ -1178,9 +1191,22 @@ fn dense_timeline_drag(
     song: &std::path::Path,
     mut project: serde_json::Value,
 ) {
-    // Eight offscreen parts each play sixteenths over a 128-bar arrangement.
-    for track in &mut project["tracks"].as_array_mut().expect("tracks")[TRACKS - 8..] {
-        let notes = track["notes"].as_array_mut().expect("part notes");
+    // Eight offscreen parts each play sixteenths over a 128-bar arrangement ([DAW-CLIPS-STORE]).
+    let offscreen_clips: std::collections::HashSet<i64> = project["tracks"]
+        .as_array()
+        .expect("tracks")[TRACKS - 8..]
+        .iter()
+        .filter_map(|track| track["placements"][0]["placedClip"].as_i64())
+        .collect();
+    assert_eq!(offscreen_clips.len(), 8, "eight offscreen clips");
+    for clip in project["clips"].as_array_mut().expect("song clips") {
+        if !clip["clipId"]
+            .as_i64()
+            .is_some_and(|id| offscreen_clips.contains(&id))
+        {
+            continue;
+        }
+        let notes = clip["clipNotes"].as_array_mut().expect("clip notes");
         let base = notes[0].clone();
         *notes = (0..2048)
             .map(|index| {
@@ -1189,8 +1215,9 @@ fn dense_timeline_drag(
                 note
             })
             .collect();
+        clip["clipBeats"] = serde_json::json!(512.0);
     }
-    let dense = song.with_file_name("dense.json");
+    let dense = song.with_file_name("dense.pcp");
     std::fs::write(
         &dense,
         serde_json::to_vec(&project).expect("encode dense song"),
@@ -1231,13 +1258,13 @@ fn dense_timeline_drag(
 fn tapping_timeline_lanes_answers_every_tap_within_one_display_frame() {
     // A copy: a Mix edit saves into the project it opened, and the tracked song must stay as it is.
     let folder = std::env::temp_dir().join(format!("osprey-daw-events-{}", std::process::id()));
-    let song = folder.join("song.json");
+    let song = folder.join("song.pcp");
     assert!(
         std::fs::create_dir_all(&folder).is_ok(),
         "the test keeps its song in {}",
         folder.display()
     );
-    let copied = std::fs::copy(repo("studio/tracks/codex-version.json"), &song);
+    let copied = std::fs::copy(repo("studio/tracks/codex-version.pcp"), &song);
     assert!(copied.is_ok(), "the song is copied: {copied:?}");
     let arguments = song_arguments(&song);
     let (_, mut regions, canvas) = open_session("the daw", &arguments, "/tmp", TIMELINE_SHAPES);

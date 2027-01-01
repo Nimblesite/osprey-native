@@ -14,7 +14,7 @@ fn goldens(words: &[&str]) -> Result<String, String> {
 
 #[test]
 fn new_screenshots_are_held_to_saved_ones_within_the_percentage_asked_for() {
-    let saved = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gpui/probe/goldens/ferroui/macos");
+    let saved = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ferroui/probe/goldens/ferroui/macos");
     let root = std::env::temp_dir().join(format!("osprey-native-goldens-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (shots, kept) = (root.join("shots"), root.join("kept"));

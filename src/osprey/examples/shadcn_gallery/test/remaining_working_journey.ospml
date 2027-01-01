@@ -12,107 +12,79 @@ module RemainingWorkingJourney
         dis = "Enable notifications, disabled"
         GalleryDriver::expectSelected (d0, "cb terms init", terms, false)
         GalleryDriver::expectSelected (d0, "cb agree init", agree, true)
-        d1 = GalleryDriver::tap (d0, terms)
-        GalleryDriver::expectSelected (d1, "cb terms on", terms, true)
-        d2 = GalleryDriver::tap (d1, agree)
-        GalleryDriver::expectSelected (d2, "cb agree off", agree, false)
-        d3 = GalleryDriver::tap (d2, dis)
-        GalleryDriver::expectSelected (d3, "cb disabled", dis, false)
+        d1 = GalleryDriver::tapSelected (d0, terms, "cb terms on", terms, true)
+        d2 = GalleryDriver::tapSelected (d1, agree, "cb agree off", agree, false)
+        d3 = GalleryDriver::tapSelected (d2, dis, "cb disabled", dis, false)
         GalleryDriver::expectSelected (d3, "cb sarah init", "Select Sarah Chen", true)
         GalleryDriver::expectSelected (d3, "cb marcus init", "Select Marcus Rodriguez", false)
-        d4 = GalleryDriver::tap (d3, "Select all rows")
-        GalleryDriver::expectSelected (d4, "cb all marcus", "Select Marcus Rodriguez", true)
+        d4 = GalleryDriver::tapSelected (d3, "Select all rows", "cb all marcus", "Select Marcus Rodriguez", true)
         GalleryDriver::expectSelected (d4, "cb all david", "Select David Kim", true)
-        d5 = GalleryDriver::tap (d4, "Select all rows")
-        GalleryDriver::expectSelected (d5, "cb none sarah", "Select Sarah Chen", false)
+        d5 = GalleryDriver::tapSelected (d4, "Select all rows", "cb none sarah", "Select Sarah Chen", false)
         GalleryDriver::expectSelected (d5, "cb none david", "Select David Kim", false)
 
     checkSwitch () =
         d0 = GalleryDriver::openPage "switch"
         mode = "Airplane Mode"
         GalleryDriver::expectSelected (d0, "sw mode init", mode, false)
-        d1 = GalleryDriver::tap (d0, mode)
-        GalleryDriver::expectSelected (d1, "sw mode on", mode, true)
-        d2 = GalleryDriver::tap (d1, mode)
-        GalleryDriver::expectSelected (d2, "sw mode off", mode, false)
-        d3 = GalleryDriver::tap (d2, disabledLabel ())
-        GalleryDriver::expectSelected (d3, "sw disabled", disabledLabel (), false)
+        d1 = GalleryDriver::tapSelected (d0, mode, "sw mode on", mode, true)
+        d2 = GalleryDriver::tapSelected (d1, mode, "sw mode off", mode, false)
+        d3 = GalleryDriver::tapSelected (d2, disabledLabel (), "sw disabled", disabledLabel (), false)
         share = "Share across devicesFocus is shared across devices, and turns off when you leave the app."
         GalleryDriver::expectSelected (d3, "sw card init", share, false)
-        d4 = GalleryDriver::tap (d3, share)
-        GalleryDriver::expectSelected (d4, "sw card on", share, true)
+        GalleryDriver::tapSelected (d3, share, "sw card on", share, true)
 
     checkRadioGroup () =
         d0 = GalleryDriver::openPage "radio-group"
         GalleryDriver::expectOffered (d0, "rg comf init", "Comfortable, selected", true)
         GalleryDriver::expectOffered (d0, "rg compact init", "Compact", true)
-        d1 = GalleryDriver::tap (d0, "Compact")
-        GalleryDriver::expectOffered (d1, "rg compact on", "Compact, selected", true)
+        d1 = GalleryDriver::tapOffered (d0, "Compact", "rg compact on", "Compact, selected", true)
         GalleryDriver::expectOffered (d1, "rg comf off", "Comfortable", true)
-        d2 = GalleryDriver::tap (d1, "Default")
-        GalleryDriver::expectOffered (d2, "rg default on", "Default, selected", true)
-        d3 = GalleryDriver::tap (d2, disabledLabel ())
-        GalleryDriver::expectOffered (d3, "rg disabled keeps opt2", "Option 2, selected", true)
+        d2 = GalleryDriver::tapOffered (d1, "Default", "rg default on", "Default, selected", true)
+        GalleryDriver::tapOffered (d2, disabledLabel (), "rg disabled keeps opt2", "Option 2, selected", true)
 
     checkTabs () =
         d0 = GalleryDriver::openPage "tabs"
         demo = "tabs-demo"
         GalleryDriver::expectOffered (d0, "tabs overview init", "Overview, selected", true)
         GalleryDriver::expectWords (d0, "tabs overview words", demo, "12 active projects", true)
-        d1 = GalleryDriver::tap (d0, "Analytics")
-        GalleryDriver::expectOffered (d1, "tabs analytics on", "Analytics, selected", true)
+        d1 = GalleryDriver::tapOffered (d0, "Analytics", "tabs analytics on", "Analytics, selected", true)
         GalleryDriver::expectWords (d1, "tabs analytics words", demo, "Page views are up 25%", true)
-        d2 = GalleryDriver::tap (d1, "Reports")
-        GalleryDriver::expectOffered (d2, "tabs reports on", "Reports, selected", true)
+        d2 = GalleryDriver::tapOffered (d1, "Reports", "tabs reports on", "Reports, selected", true)
         GalleryDriver::expectWords (d2, "tabs reports words", demo, "5 reports ready", true)
-        d3 = GalleryDriver::tap (d2, disabledLabel ())
-        GalleryDriver::expectOffered (d3, "tabs disabled keeps home", "Home, selected", true)
+        GalleryDriver::tapOffered (d2, disabledLabel (), "tabs disabled keeps home", "Home, selected", true)
 
     checkToggleAndGroup () =
         t0 = GalleryDriver::openPage "toggle"
         bm = "Toggle bookmark"
         GalleryDriver::expectSelected (t0, "tog bm init", bm, false)
-        t1 = GalleryDriver::tap (t0, bm)
-        GalleryDriver::expectSelected (t1, "tog bm on", bm, true)
-        t2 = GalleryDriver::tap (t1, bm)
-        GalleryDriver::expectSelected (t2, "tog bm off", bm, false)
-        t3 = GalleryDriver::tap (t2, "Toggle disabled, disabled")
-        GalleryDriver::expectSelected (t3, "tog disabled", "Toggle disabled, disabled", false)
+        t1 = GalleryDriver::tapSelected (t0, bm, "tog bm on", bm, true)
+        t2 = GalleryDriver::tapSelected (t1, bm, "tog bm off", bm, false)
+        _ = GalleryDriver::tapSelected (t2, "Toggle disabled, disabled", "tog disabled", "Toggle disabled, disabled", false)
         g0 = GalleryDriver::openPage "toggle-group"
         bold = "Toggle bold"
         italic = "Toggle italic"
-        g1 = GalleryDriver::tap (GalleryDriver::tap (g0, bold), italic)
-        GalleryDriver::expectSelected (g1, "tg bold on", bold, true)
+        g1 = GalleryDriver::tapSelected (GalleryDriver::tap (g0, bold), italic, "tg bold on", bold, true)
         GalleryDriver::expectSelected (g1, "tg italic on", italic, true)
-        g2 = GalleryDriver::tap (g1, bold)
-        GalleryDriver::expectSelected (g2, "tg bold off", bold, false)
+        g2 = GalleryDriver::tapSelected (g1, bold, "tg bold off", bold, false)
         GalleryDriver::expectSelected (g2, "tg italic kept", italic, true)
         fw = "toggle-group-font-weight-selector"
         GalleryDriver::expectWords (g2, "tg fw init", fw, "font- normal", true)
-        g3 = GalleryDriver::tap (g2, "Bold")
-        GalleryDriver::expectWords (g3, "tg fw bold", fw, "font- bold", true)
+        GalleryDriver::tapWords (g2, "Bold", "tg fw bold", fw, "font- bold", true)
 
     checkDialogAndSheet () =
         d0 = GalleryDriver::openPage "dialog"
-        d1 = GalleryDriver::tap (d0, "Share")
-        GalleryDriver::expectOffered (d1, "dlg share close", "Close", true)
-        d2 = GalleryDriver::tap (d1, "Close")
-        GalleryDriver::expectOffered (d2, "dlg share closed", "Close", false)
-        d3 = GalleryDriver::tap (d2, "No Close Button")
-        GalleryDriver::expectWords (d3, "dlg bare open", "dialog-no-close-button", "doesn't have a close button", true)
+        d1 = GalleryDriver::tapOffered (d0, "Share", "dlg share close", "Close", true)
+        d2 = GalleryDriver::tapOffered (d1, "Close", "dlg share closed", "Close", false)
+        d3 = GalleryDriver::tapWords (d2, "No Close Button", "dlg bare open", "dialog-no-close-button", "doesn't have a close button", true)
         d4 = GalleryDriver::key (d3, "escape")
         GalleryDriver::expectWords (d4, "dlg bare esc", "dialog-no-close-button", "doesn't have a close button", false)
         s0 = GalleryDriver::openPage "sheet"
-        s1 = GalleryDriver::tap (s0, "Open")
-        GalleryDriver::expectOffered (s1, "sheet open", "Save changes", true)
-        s2 = GalleryDriver::tap (s1, "Close")
-        GalleryDriver::expectOffered (s2, "sheet closed", "Save changes", false)
-        s3 = GalleryDriver::tap (s2, "top")
-        GalleryDriver::expectOffered (s3, "sheet side open", "Cancel", true)
+        s1 = GalleryDriver::tapOffered (s0, "Open", "sheet open", "Save changes", true)
+        s2 = GalleryDriver::tapOffered (s1, "Close", "sheet closed", "Save changes", false)
+        s3 = GalleryDriver::tapOffered (s2, "top", "sheet side open", "Cancel", true)
         s4 = GalleryDriver::key (s3, "escape")
         GalleryDriver::expectOffered (s4, "sheet side esc", "Cancel", false)
-        s5 = GalleryDriver::tap (s4, "Open Sheet")
-        GalleryDriver::expectWords (s5, "sheet bare open", "sheet-no-close-button", "Click outside to close.", true)
+        s5 = GalleryDriver::tapWords (s4, "Open Sheet", "sheet bare open", "sheet-no-close-button", "Click outside to close.", true)
         s6 = GalleryDriver::clickAt (s5, 0, 10.0, 100.0)
         GalleryDriver::expectWords (s6, "sheet bare outside", "sheet-no-close-button", "Click outside to close.", false)
 
@@ -121,35 +93,27 @@ module RemainingWorkingJourney
         removeNext = "Remove Next.js"
         usa = "United States"
         GalleryDriver::expectOffered (c0, "combo chip init", removeNext, true)
-        c1 = GalleryDriver::tap (c0, removeNext)
-        GalleryDriver::expectOffered (c1, "combo chip removed", removeNext, false)
-        c2 = GalleryDriver::tap (c1, "Select country")
-        GalleryDriver::expectOffered (c2, "combo popup open", "Argentina", true)
+        c1 = GalleryDriver::tapOffered (c0, removeNext, "combo chip removed", removeNext, false)
+        c2 = GalleryDriver::tapOffered (c1, "Select country", "combo popup open", "Argentina", true)
         c3 = GalleryDriver::write (GalleryDriver::tap (c2, "Search"), "United")
         GalleryDriver::expectOffered (c3, "combo popup filtered", usa, true)
-        c4 = GalleryDriver::tap (c3, usa)
-        GalleryDriver::expectOffered (c4, "combo popup picked", usa, true)
+        c4 = GalleryDriver::tapOffered (c3, usa, "combo popup picked", usa, true)
         GalleryDriver::expectOffered (c4, "combo popup closed", "Argentina", false)
 
     checkInteractiveContainers () =
         card0 = GalleryDriver::openPage "card"
         card1 = GalleryDriver::write (GalleryDriver::tap (card0, "Email"), "ada@osprey.dev")
         GalleryDriver::expectOffered (card1, "card email typed", "Email, ada@osprey.dev", true)
-        card2 = GalleryDriver::tap (card1, "32px")
-        GalleryDriver::expectSelected (card2, "card spacing 32px", "32px", true)
+        _ = GalleryDriver::tapSelected (card1, "32px", "card spacing 32px", "32px", true)
         t0 = GalleryDriver::openPage "table"
-        t1 = GalleryDriver::tap (t0, "Open menu")
-        GalleryDriver::expectOffered (t1, "table menu open", "Duplicate", true)
-        t2 = GalleryDriver::tap (t1, "Duplicate")
-        GalleryDriver::expectOffered (t2, "table menu closed", "Duplicate", false)
+        t1 = GalleryDriver::tapOffered (t0, "Open menu", "table menu open", "Duplicate", true)
+        _ = GalleryDriver::tapOffered (t1, "Duplicate", "table menu closed", "Duplicate", false)
         a0 = GalleryDriver::openPage "avatar"
-        a1 = GalleryDriver::tap (a0, "CN")
-        GalleryDriver::expectOffered (a1, "avatar menu open", "Billing", true)
+        a1 = GalleryDriver::tapOffered (a0, "CN", "avatar menu open", "Billing", true)
         a2 = GalleryDriver::key (a1, "escape")
         GalleryDriver::expectOffered (a2, "avatar menu closed", "Billing", false)
         i0 = GalleryDriver::openPage "item"
-        i1 = GalleryDriver::tap (i0, "Select")
-        GalleryDriver::expectWords (i1, "item menu open", "item-dropdown", "shadcn@vercel.com", true)
+        i1 = GalleryDriver::tapWords (i0, "Select", "item menu open", "item-dropdown", "shadcn@vercel.com", true)
         i2 = GalleryDriver::key (i1, "escape")
         GalleryDriver::expectWords (i2, "item menu closed", "item-dropdown", "shadcn@vercel.com", false)
         k0 = GalleryDriver::openPage "kbd"
@@ -180,10 +144,10 @@ module RemainingWorkingJourney
     (** Runs deep interactive and rendering checks across all remaining Working and Finished components. *)
     export run () =
         checkCheckbox ()
-        checkSwitch ()
-        checkRadioGroup ()
-        checkTabs ()
-        checkToggleAndGroup ()
+        _ = checkSwitch ()
+        _ = checkRadioGroup ()
+        _ = checkTabs ()
+        _ = checkToggleAndGroup ()
         checkDialogAndSheet ()
         checkComboboxExtras ()
         checkInteractiveContainers ()

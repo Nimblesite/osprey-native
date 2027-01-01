@@ -1,6 +1,6 @@
 # WinUI host
 
-`OspreyHost.exe <app.dll> [arguments]` opens one window and draws the [Osprey Native](../../../osprey/packages/native/README.md) application compiled into `app.dll` with WinUI, the native UI framework of the Windows App SDK. It uses Mica and Segoe Fluent Icons, with no XAML anywhere. The host is generic: every application decision, word and screen is Osprey. The contract is [spec 0048](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/platforms/0048-WinUiHost.md) [WINUI-HOST]; delivery is [winui-host](https://github.com/Nimblesite/osprey-native/blob/main/docs/plans/winui-host.md). Coverage: [WinUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
+`OspreyHost.exe <app.dll> [arguments]` opens one window and draws the [Osprey Native](../../../osprey/packages/native/README.md) application compiled into `app.dll` with WinUI, the native UI framework of the Windows App SDK. It uses Mica and Segoe Fluent Icons, with no XAML anywhere. The host is generic: every application decision, word and screen is Osprey. The contract is [spec 0048](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/platforms/0048-WinUiHost.md) [WINUI-HOST]; delivery is [platform-hosts](https://github.com/Nimblesite/osprey-native/blob/main/docs/plans/platform-hosts.md). Coverage: [WinUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
 
 There is one host path: the shared-memory bridge and its typed frame — each call's four sealed runs, committed, leased whole and read in place ([spec 0053](https://github.com/Nimblesite/osprey-native/blob/main/docs/specs/applications/0053-NativeSharedViews.md) explains the mechanism end to end). The application tells its component tree into that frame as typed rows [NATIVE-SHM-NODES], and the host draws it with main's WinUI renderer.
 
@@ -16,10 +16,10 @@ From the repository root on Windows, with MSYS2 UCRT64's clang and llvm-ar as `O
 
 ```sh
 ./target/release/osprey build src/osprey/examples/storage --target=windows-x64 -o src/osprey/examples/storage/build/storage.dll
-./target/release/osprey build src/osprey/examples/gpui/flock --target=windows-x64 -o src/osprey/examples/gpui/flock/build/flock.dll
-./target/release/osprey build src/osprey/examples/gpui/painting --target=windows-x64 -o src/osprey/examples/gpui/painting/build/painting.dll
+./target/release/osprey build src/osprey/examples/flock --target=windows-x64 -o src/osprey/examples/flock/build/flock.dll
+./target/release/osprey build src/osprey/examples/painting --target=windows-x64 -o src/osprey/examples/painting/build/painting.dll
 ./target/release/osprey build src/osprey/examples/tally --target=windows-x64 -o src/osprey/examples/tally/build/tally.dll
-dotnet run --project src/toolchain/hosts/winui/OspreyHost -c Release -- src/osprey/examples/gpui/flock/build/flock.dll
+dotnet run --project src/toolchain/hosts/winui/OspreyHost -c Release -- src/osprey/examples/flock/build/flock.dll
 ```
 
 ## The one host
@@ -59,7 +59,7 @@ From PowerShell in `src/toolchain/hosts/winui`, after building the DLLs as above
 dotnet test --project OspreyHost.Tests     # the row readers, scenes, asks, events, capabilities, walk, store, guards and boundary
 dotnet publish OspreyHost -c Release       # Native AOT; trim and AOT warnings fail the build
 ./self-test.ps1 -Exe OspreyHost/bin/Release/net10.0-windows10.0.26100.0/win-x64/publish/OspreyHost.exe `
-    -Dll ../../../osprey/examples/gpui/flock/build/flock.dll -Script ../../../osprey/examples/gpui/flock/self-test.json -Shots shots
+    -Dll ../../../osprey/examples/flock/build/flock.dll -Script ../../../osprey/examples/flock/self-test.json -Shots shots
 ```
 
 The Core and test projects also build and run on macOS (`dotnet test OspreyHost.Tests`); only the WinUI app project needs Windows. Native AOT links with Visual Studio's C++ tools, so `vswhere.exe` must be on `PATH`: add `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer`. Run the tests from PowerShell, not Git Bash. Git Bash's runtime enables the backup privilege, which reads folders their ACLs deny, so under Git Bash the denied-folder test is skipped and says why.

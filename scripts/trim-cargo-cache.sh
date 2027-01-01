@@ -24,8 +24,6 @@ for dir in "$@"; do
         find "$dir/$profile/deps" -maxdepth 1 \( \
             -name 'ferroui_osprey_native*' -o \
             -name 'libferroui_osprey_native*' -o \
-            -name 'osprey_gpui*' -o \
-            -name 'libosprey_gpui*' -o \
             -name 'osprey_native*' -o \
             -name 'daw_events*' -o \
             -name 'studio_events*' -o \

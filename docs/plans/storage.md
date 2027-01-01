@@ -1,13 +1,51 @@
-# Plan: Storage [UI-EFFECTS-MEASURE] [UI-COMPONENTS-SHORTCUT] [NATIVE-HOSTS-NEUTRAL]
+# Plan: Storage [STORAGE-PLAN]
 
-Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0048](../specs/platforms/0048-WinUiHost.md). Index: [plans](README.md).
+Contract: [the Storage specs](../specs/applications/storage/README.md). Index: [plans](README.md).
 
-- [ ] Run Storage on the FerroUI host, whose view already draws `split` and `context-menu`. Check: `make -C src/toolchain/targets/macos storage` opens it with no diagnostics.
-- [ ] Add the FerroUI `MeasureFolders` adapter in `src/toolchain/hosts/ferroui/adapters/`: Rust on `std::fs`, `st_blocks` and `(st_dev, st_ino)` on Unix, the Windows rules from spec 0048's folder walk; tests on a temporary tree cover a hidden file, a symbolic link, a hard link counted once, an unreadable folder, deadline and cancel. Check: `cargo test --manifest-path src/toolchain/hosts/ferroui/Cargo.toml measure`.
-- [ ] Windows folder walk in both adapters (Rust and C#): capacity from `GetDiskFreeSpaceExW`, one `GetFileInformationByHandleEx(FileIdExtdDirectoryInfo)` batch per directory, hidden is `FILE_ATTRIBUTE_HIDDEN`, only `IO_REPARSE_TAG_SYMLINK` and `IO_REPARSE_TAG_MOUNT_POINT` are links, `WOF` files count allocated bytes and `APPEXECLINK` 0, cloud placeholders are never opened, hard links once by volume serial + 128-bit file id, `ERROR_ACCESS_DENIED` adds one unreadable. Check: both adapters produce the same JSON on a shared fixture tree.
-- [ ] Add `Shortcut`/`Chord` to `src/osprey/packages/native/src/node.ospml`: a `Button` may carry a typed `Chord`; `Primary` is Command on Apple systems and Control elsewhere; the host shows the chord in its menu or tooltip; Osprey picks the chords per platform (Alt+Up, F5, Ctrl+O on Windows; Command+Up, Command+R, Command+O on the Mac).
-- [ ] Elevation on Windows: a `windows`-namespace `HostCall` "restart as administrator", answered by the WinUI host with `ShellExecuteExW`/`runas` and `--elevated`, offered only on Windows when the walk hit unreadable folders and the process is not elevated. Check: a Storage self-test drives it.
-- [ ] Move Storage's Apple-only requests to `HostCall`s only the SwiftUI host answers: Photos summary `HostCall "photos" "summary"` and Full Disk Access `HostCall "macos" "privacy-settings"`.
-- [x] Storage acceptance: `osprey test src/osprey/examples/storage/test` is green under ARC and GC (21/21), `osprey src/osprey/examples/storage --check --no-warnings` is clean, and no host source names Storage.
-- [ ] Retire `src/osprey/examples/macos` once Storage runs on FerroUI, WinUI and SwiftUI; move every link to `src/osprey/examples/storage` and keep a website redirect.
-- [ ] Record a full `C:` drive measurement (walk time, peak memory, gap vs used capacity) in `src/osprey/examples/storage/README.md`.
+Work from the top: each step is finished before the next starts. Today's folder view on every host is in [platform hosts](platform-hosts.md#storages-folder-view-ui-effects-measure).
+
+## 1. Read-only, P0 [STORAGE-READ-ONLY]
+
+The guarantee and its proof come before any code that touches a disk.
+
+- [ ] Take `@osprey/bounded` from the registry and add the `Access` module with `@bound writes in 0..0`. Check: each refused call in the spec's table is a program that must not compile, with its exact message.
+- [ ] [STORAGE-READ-ONLY-REQUESTS] Add the closed `Look` type and the one module that turns it into a host request, and move today's four requests to it. Check: lint refuses a planted use of the host's request type in any other module.
+- [ ] [STORAGE-READ-ONLY-DATABASE] Add the `Database` module, the only one that writes. Check: MCP's connection refuses a write.
+- [ ] Write `mayWrite` in Lean, compile it into the app with `osprey math`, and prove `only_database_written`, `look_never_writes` and `mcp_never_writes`. Check: the axiom audit passes, and a planted `mayWrite` that allows one other path makes a proof fail.
+- [ ] Open files read-only in each host, and ask for read access only where the system offers it. Check: a planted write outside the database is refused by the system on macOS.
+- [ ] Run every question, button, command and tool over a set of files. Check: content, names and modified times are the same afterwards, and only the database was written.
+- [ ] [STORAGE-PRIVACY] Only the owner can read the index, "Clear index" empties it, and nothing opens a network connection. Check: a test for each.
+
+## 2. Index and background job, P0 [STORAGE-INDEX] [STORAGE-JOB]
+
+- [ ] Bind SQLite, declare the models in typeDiagram and build the index from a full walk. Check: folder totals equal `MeasureFolders` on a fixture tree.
+- [ ] [STORAGE-INDEX-READERS] [STORAGE-INDEX-REBUILD] Read while the job writes, and rebuild. Check: a reader never sees half of a change, and a damaged index is rebuilt.
+- [ ] macOS, then Windows: read the change log and carry on from where it stopped. Check: a changed, renamed and deleted file each reach the index without a full walk; an unchanged file is never hashed twice; a gap in the log walks only the affected folders.
+- [ ] [STORAGE-JOB-START] Answer from the saved index at once. Check: after a restart the first answer arrives before the job has caught up, and says how old it is.
+- [ ] [STORAGE-JOB-QUIET] [STORAGE-JOB-SINGLE] Priority, battery, pause and one job per person. Check: a second job stops at once, and a paused job reads nothing.
+
+## 3. Questions, P0 [STORAGE-ASK]
+
+- [ ] `usage`, `largest`, `find` and `status` as one module that reads the index; `duplicates` comes with [step 5](#5-duplicates-p1-storage-duplicates). Check: exact answers on a fixture index.
+- [ ] [STORAGE-ASK-HONEST] [STORAGE-ASK-LIMITS] Age, gaps and limits in every answer. Check: an unfinished index, an unreadable folder and a cut list each say so.
+- [ ] Meet the time limits with one million files. Check: a test measures them and fails when one is missed.
+
+## 4. UI, CLI and MCP, P1 [STORAGE-INTERFACES]
+
+- [ ] Open on the last answer, update in place, and add Largest files, on macOS and Windows. Check: self-tests drive every view, Show in Finder or File Explorer and the empty states by accessible label, with goldens.
+- [ ] `osprey-storage` with every question, `--json` and `job`. Check: its JSON equals the UI's answers.
+- [ ] `osprey-storage mcp`. Check: a real client asks every question and gets the same information as the UI and CLI, and a file name that contains instructions comes back as plain data.
+
+## 5. Duplicates, P1 [STORAGE-DUPLICATES]
+
+- [ ] Bind BLAKE3's official C code and hash candidates in the job. Check: BLAKE3's published test vectors pass.
+- [ ] [STORAGE-DUPLICATES-CANDIDATES] [STORAGE-DUPLICATES-EXCLUDED] [STORAGE-DUPLICATES-SHARED] [STORAGE-DUPLICATES-FRESH] Group them. Check: same size with different content, hard links, clones, cloud placeholders, left-out folders and a file changed after hashing each give the specified answer.
+- [ ] The `duplicates` question in the UI, CLI and MCP. Check: all three give the same groups.
+
+## 6. Phones, P2 [STORAGE-SHARED]
+
+- [ ] The same index, questions and views, within what each system lets the app read; no CLI or MCP yet. Check: the shared suite passes on both, and no platform has its own copy of a rule.
+
+## 7. What grew, P3 [STORAGE-GREW]
+
+- [ ] Daily folder totals, the `grew` question and its view. Check: a folder that grows, shrinks, appears and disappears between two dates each gives the exact difference.

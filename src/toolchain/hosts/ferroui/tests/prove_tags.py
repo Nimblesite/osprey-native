@@ -1,4 +1,5 @@
 """Prove the tag arithmetic feeding Ferro::on and list bounds checks in the host's emitted LLVM."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import subprocess
@@ -84,5 +85,6 @@ def prove_backend(memory):
 
 
 if __name__ == "__main__":
-    for backend in ("gc", "arc"):
-        prove_backend(backend)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for future in [pool.submit(prove_backend, backend) for backend in ("gc", "arc")]:
+            future.result()

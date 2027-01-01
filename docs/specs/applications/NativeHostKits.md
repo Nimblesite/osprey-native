@@ -1,8 +1,8 @@
 # Host kits [NATIVE-KIT]
 
-**Status:** released from this repository (`osprey-native` on Homebrew, Scoop and GitHub Releases). The GPUI, FerroUI, SwiftUI, WinUI and browser kits are built and verified by the release workflow. See [Verification](#verification-native-kit-e2e).
+**Status:** released from this repository (`osprey-native` on Homebrew, Scoop and GitHub Releases). The FerroUI, SwiftUI, WinUI and browser kits are built and verified by the release workflow. See [Verification](#verification-native-kit-e2e).
 
-A developer builds an Osprey Native app with two commands on their machine: the `osprey` compiler and the `osprey-native` launcher. Nobody clones this repository and nobody builds a host. This spec says how each host reaches a developer, for every host: [GPUI](../platforms/0046-GpuiDesktopHost.md), FerroUI, [WinUI](../platforms/0048-WinUiHost.md), SwiftUI, Android and the browser ([hosts](0047-OspreyNativeHosts.md)).
+A developer builds an Osprey Native app with two commands on their machine: the `osprey` compiler and the `osprey-native` launcher. Nobody clones this repository and nobody builds a host. This spec says how each host reaches a developer, for every host: [FerroUI](../platforms/FerroUiHost.md), [WinUI](../platforms/0048-WinUiHost.md), SwiftUI, Android and the browser ([hosts](0047-OspreyNativeHosts.md)).
 
 ```sh
 brew install nimblesite/tap/osprey-native     # brings the osprey compiler with it
@@ -22,7 +22,6 @@ There are two kinds of kit. Which one a host gets is decided by one question: ca
 
 | Host | Kit | What the archive holds | What a developer also needs |
 | --- | --- | --- | --- |
-| GPUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS | a C compiler on macOS and Linux, to link the app's library |
 | FerroUI | prebuilt | the host binary, the import shim, the Mac ARC runtime on macOS, and `libferroui_capi` built from FerroUI's source at the pin ospreylang's tag in `scripts/osprey-version` holds ([FERROUI-RAW], tracking Osprey rather than FerroUI directly; any fault in that chain gets an issue in the repo that owns it) | a C compiler on macOS and Linux, to link the app's library |
 | FerroUI C ABI (`ferroui-capi`) | prebuilt | `libferroui_capi` built from FerroUI's source at the pin ospreylang's tag in `scripts/osprey-version` holds, with `@osprey/ferroui` (ospreylang) and `@osprey/ferroui-native` from the registry ([NATIVE-DISTRIBUTION]) | a C compiler on macOS and Linux |
 | WinUI | prebuilt | the published Native AOT host | nothing more |
@@ -40,7 +39,7 @@ A prebuilt host links no app. It loads the app's shared library when it starts, 
 - The library is `app.dll` on Windows ([WINUI-HOST-DLL]), `libOspreyApp.dylib` on macOS and `libOspreyApp.so` on Linux. `OSPREY_NATIVE_APP` names it, and is made an absolute path so the system's loader never searches for it; otherwise the host looks beside its own executable.
 - The library carries its own Osprey runtime. The host reaches the bridge through the exported `osprey_native_bridge` table where the library has one (Windows), or through the `osp_native_*` exports by name (macOS, Linux). The bridge ABI is unchanged; only the linkage differs.
 - The host binds the one import it answers, `native_slice`, through `osprey_import_native_slice` before it calls `osprey_main` ([WINUI-HOST-IMPORTS]).
-- GPUI and FerroUI share one loader, [`app_loaded.rs`](../../../src/toolchain/hosts/gpui/src/app_loaded.rs). A build with `OSPREY_HOST_KIT=1` (and every Windows FerroUI build) uses it; any other build links the app's archive through `app.rs`, which mobile and the hosts' own suites still do.
+- FerroUI's loader is [`app/loaded.rs`](../../../src/toolchain/hosts/ferroui/app/loaded.rs). A build with `OSPREY_HOST_KIT=1` (and every Windows FerroUI build) uses it; any other build links the app's archive through `app/linked.rs`, as the host's own suites do.
 - A library that fails to load, or lacks an export, is a refusal with the missing name. Before the app has loaded, every entry answers -1 and calls nothing.
 
 ### The import shim [NATIVE-KIT-SHIM]
@@ -120,14 +119,14 @@ Each build runs `osprey-pkg fetch` and `osprey-pkg build --compiler <osprey>` in
 
 ## The desktop hosts' own flags [NATIVE-KIT-JOURNEY] [NATIVE-KIT-BUNDLE]
 
-The GPUI and FerroUI kits answer these after `osprey-native run --`; the host strips its own flags, so every other argument (`--machine`, `--vst-worker`) reaches the application untouched.
+The FerroUI kit answers these after `osprey-native run --`; the host strips its own flags, so every other argument (`--machine`, `--vst-worker`) reaches the application untouched.
 
 | Flags | Does |
 |---|---|
 | `--smoke` | Starts with no window, loads the app and taps its button; prints `smoke ok` |
 | `--smoke --journey <jsonl>` | Replays a recorded journey through the boundary; prints `smoke ok (N steps)` or `smoke failed: step N: …` |
-| `--self-test <script> <records> --headless [--goldens <dir> [--update-goldens]]` | Drives the app by accessible labels with no display ([UI-MACHINE-SELF-TEST]) and writes each shot's accessibility tree to `<records>/<shot>.access.txt`. GPUI plays it at the C boundary alone. FerroUI plays it in a real window on FerroUI's headless platform (`FERROUI_HEADLESS=1`: Skia on the CPU, the embedded Inter family) and also writes `<records>/<shot>.png`; `--goldens` holds each picture pixel for pixel to `<dir>/<shot>.png`, writing `<records>/<shot>-diff.png` (differing pixels red) when one differs, and `--update-goldens` writes the goldens. FerroUI refuses a windowed self-test by name |
-| `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist]` | FerroUI on macOS: `<out>/<Name>.app` holding the host, the app's library, an icon, `Info.plist` and the machine file in `Resources`, and a launcher baking every `OSPREY_FERROUI_*` variable that names only paths inside the bundle, so it runs wherever it is moved. At launch the host appends `Contents/MacOS/osprey-arguments.json` (a JSON array of strings, `${RESOURCES}` naming that folder) to its arguments, as the GPUI host does. Its last stdout line is the bundle's path. A name that could leave `<out>` is refused |
+| `--self-test <script> <records> --headless [--goldens <dir> [--update-goldens]]` | Drives the app by accessible labels with no display ([UI-MACHINE-SELF-TEST]) and writes each shot's accessibility tree to `<records>/<shot>.access.txt`. It plays in a real window on FerroUI's headless platform (`FERROUI_HEADLESS=1`: Skia on the CPU, the embedded Inter family) and also writes `<records>/<shot>.png`; `--goldens` holds each picture pixel for pixel to `<dir>/<shot>.png`, writing `<records>/<shot>-diff.png` (differing pixels red) when one differs, and `--update-goldens` writes the goldens. FerroUI refuses a windowed self-test by name |
+| `--bundle <out> <Name> <id> <icon.png> <machine.json> [plist]` | FerroUI on macOS: `<out>/<Name>.app` holding the host, the app's library, an icon, `Info.plist` and the machine file in `Resources`, and a launcher baking every `OSPREY_FERROUI_*` variable that names only paths inside the bundle, so it runs wherever it is moved. At launch the host appends `Contents/MacOS/osprey-arguments.json` (a JSON array of strings, `${RESOURCES}` naming that folder) to its arguments. Its last stdout line is the bundle's path. A name that could leave `<out>` is refused |
 
 ## Releasing [NATIVE-KIT-RELEASE]
 
@@ -141,19 +140,19 @@ A `v*` tag runs [`release.yml`](../../../.github/workflows/release.yml), followi
 
 Every action is pinned to a commit, and each job has only the permissions it uses.
 
-**Packages ([NATIVE-REGISTRY-RELEASE]).** Osprey packages ship only through the Osprey package registry ([NATIVE-DISTRIBUTION]). [`registry-release.yml`](../../../.github/workflows/registry-release.yml), dispatched on `main` with a package name (`design`, `native`, `shadcn`, `signal_flow`, `uitest`, `vscode` or `workbench`), releases `src/osprey/packages/<package>` at that commit through the registry's own action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment, which deploys only from `main`. `@osprey/ferroui` ships from `ospreylang` (`[FERROUI-RAW]`), not here. Each package's settings grant that workflow, environment and `refs/heads/main`. `@osprey/graphics` is the exception: its signed grant names [`release.yml`](../../../.github/workflows/release.yml), so a hand dispatch of that workflow on `main` releases it, in the same environment, and runs none of the tag release. The registry allocates the version and scans the commit; an `@osprey/*` release needs no approval. A dependency is released before the packages that use it, and `min_release` names the oldest release of it that still builds. A package whose public API broke is released with `-f breaking=true`, which opens its next compatibility epoch, whose releases count from 1 again; its dependents name that epoch with `min_release = 1` and are released after it, as breaking too when their own public API shows the changed types. The launcher's own host sources (`ferroui-capi`) build with every epoch a project may name.
+**Packages ([NATIVE-REGISTRY-RELEASE]).** Osprey packages ship only through the Osprey package registry ([NATIVE-DISTRIBUTION]). [`registry-release.yml`](../../../.github/workflows/registry-release.yml), dispatched on `main` with a package name (`design`, `native`, `shadcn`, `signal_flow`, `uitest`, `vscode` or `workbench`), releases `src/osprey/packages/<package>` at that commit through the registry's own action: GitHub Actions OIDC and a Sigstore-signed intent, in the `registry-release` environment, which deploys only from `main`. `@osprey/ferroui` ships from `ospreylang` (`[FERROUI-RAW]`), not here. Each package's settings grant that workflow, environment and `refs/heads/main`. `@osprey/graphics` is the exception: its signed grant names [`release.yml`](../../../.github/workflows/release.yml), so a hand dispatch of that workflow on `main` releases it, in the same environment, and runs none of the tag release. The run first resolves the package's own dependencies against the live registry (`scripts/resolve-package.sh`), and publishes nothing when one cannot be served. The registry allocates the version and scans the commit; an `@osprey/*` release needs no approval. A dependency is released before the packages that use it, and `min_release` names the oldest release of it that still builds. A package whose public API broke is released with `-f breaking=true`, which opens its next compatibility epoch, whose releases count from 1 again; its dependents name that epoch with `min_release = 1` and are released after it, as breaking too when their own public API shows the changed types. The launcher's own host sources (`ferroui-capi`) build with every epoch a project may name.
 
 ## Verification [NATIVE-KIT-E2E]
 
 | Check | Where | State |
 | --- | --- | --- |
 | The launcher's journey: list, new, build, run, serve, fetch over HTTP, every refusal | `tests/journey` in CI on Linux; gated at 99% of its lines | passing |
-| A kit host loads an app's library, binds its import and draws the first frame | `loaded_tests` in the GPUI host, macOS | passing |
-| `new`, then `run -- --smoke` with the GPUI kit | `e2e.sh`, macOS arm64 | passing |
+| A kit host loads an app's library, binds its import and draws the first frame | `loaded_tests` in the FerroUI host, macOS | passing |
+| `new`, then `run -- --smoke` with the FerroUI kit | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `build` with the SwiftUI kit: a signed `.app` | `e2e.sh`, macOS arm64 | passing |
 | `new`, then `run --host web`: the page opens in a browser, and tapping Add moves the count from 0 to 1 | by hand in Chromium, macOS arm64 | passing |
-| `new`, then `run -- --smoke` with the GPUI kit and a build with the browser kit, on Linux | `host-kits.yml` on a pull request | passing |
-| The same journey on Windows; a build with the FerroUI and WinUI kits | `ci.yml` (`ferroui-host (windows-latest)`, `gpui-host (windows-latest)`), `release.yml` builds and packages kits only | passing on macOS, Linux, and Windows |
+| `new`, then `run -- --smoke` with the FerroUI kit and a build with the browser kit, on Linux | `host-kits.yml` on a pull request | passing |
+| The same journey on Windows; a build with the FerroUI and WinUI kits | `ci.yml` (`ferroui-host (windows-latest)`), `release.yml` builds and packages kits only | passing on macOS, Linux, and Windows |
 | The Android and iOS source kits | `build-kit.sh` archives both; no end-to-end kit journey builds a project with them yet | not verified |
 
 Known gaps: Windows binaries are not Authenticode-signed and the macOS host binaries are not notarised, so the first launch of a downloaded host may need the operating system's approval.

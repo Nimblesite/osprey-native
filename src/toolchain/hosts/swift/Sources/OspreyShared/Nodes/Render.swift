@@ -29,7 +29,7 @@ public struct NodeView: View {
     public var body: some View {
         switch node.text("kind") {
         case "scene": ToldScene(node: node)
-        case "text", "rich-text", "label", "icon", "badge", "pair", "evidence", "link", "spacer", "divider", "progress", "meter", "empty", "segments", "swatch": LeafView(node: node)
+        case "text", "rich-text", "label", "icon", "badge", "pair", "link", "spacer", "divider", "progress", "meter", "empty", "segments", "swatch": LeafView(node: node)
         case "button", "field", "toggle", "picker", "disclosure", "alert": ControlView(node: node, drawing: drawing)
         case "rows": RowsView(node: node, drawing: drawing)
         case "math": MathLeaf(node: node)

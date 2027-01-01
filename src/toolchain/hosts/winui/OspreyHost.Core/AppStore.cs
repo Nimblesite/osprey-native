@@ -7,7 +7,7 @@ namespace Osprey.Host;
 
 /// <summary>
 /// The application's private store [WINUI-HOST-CAPABILITIES]: files under one folder per
-/// application, <c>%APPDATA%\Osprey\&lt;app&gt;</c> as the GPUI host keeps them, or the package's
+/// application, <c>%APPDATA%\Osprey\&lt;app&gt;</c> as the FerroUI host keeps them, or the package's
 /// LocalState in a packaged host, the one folder its sandbox may write [WINUI-HOST-SANDBOX]. Names are relative
 /// and never leave that folder; a read is bounded and UTF-8, and a write replaces its entry whole.
 /// </summary>

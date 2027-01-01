@@ -22,7 +22,7 @@ struct LeafView: View {
         case "label": labelled
         case "icon": NativeSymbol(name: node.text("symbol"), size: inherited.symbolSize > 0 ? inherited.symbolSize : FontRegistration.exactLines && inherited.size > 0 ? inherited.size : 14)
         case "badge": badge
-        case "pair", "evidence": pair
+        case "pair": pair
         case "link": link
         case "spacer": Spacer(minLength: 0)
         case "divider": Divider()

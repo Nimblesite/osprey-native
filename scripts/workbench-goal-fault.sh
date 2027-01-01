@@ -73,8 +73,15 @@ assert_failed() {
     [ "${out#*$'\n'}" = "$failed_tap" ] || fail "$memory: changed failed fixture's TAP: $out"
 }
 
+# Compile both memory backends in parallel, then exercise every fixture against each.
+pids=()
 for memory in gc arc; do
-    "$bin" "$stage" --compile --quiet --no-warnings "--memory=$memory" -o "$stage/fixture-$memory"
+    "$bin" "$stage" --compile --quiet --no-warnings "--memory=$memory" -o "$stage/fixture-$memory" &
+    pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+
+for memory in gc arc; do
     printf '%s' 'p ∧' > "$stage/formula.txt"; run "$memory"; assert_failed "$memory"
     case $out in *'goal formula p ∧'*'a proposition after'*) ;; *) fail "$memory: parser context lost: $out" ;; esac
     printf '%s' "$valid" > "$stage/formula.txt"; run "$memory"

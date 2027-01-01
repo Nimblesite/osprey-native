@@ -6,6 +6,7 @@ use serde_json::json;
 use crate::cabi;
 use crate::host::Host;
 
+use super::surface_render::attach_headless_window;
 use super::{collect_handles, handles_of, headless_layout_window, headless_render_window, on_ui_thread, shown_from_json};
 
 /// The least contrast a control's outline may have with what is around it.
@@ -40,9 +41,7 @@ fn draw(host: &std::rc::Rc<Host>, background: &str, text: &str, control: serde_j
 
 /// A window and its host in the light or dark appearance.
 fn open(dark: bool) -> (cabi::FerroHandle, std::rc::Rc<Host>) {
-    let window = cabi::create("Window").expect("headless window");
-    let host = Host::new();
-    host.attach(window).expect("attach window");
+    let (window, host) = attach_headless_window();
     cabi::set_str(window, "RequestedThemeVariant", if dark { "Dark" } else { "Light" }).expect("appearance");
     host.set_dark(dark);
     (window, host)

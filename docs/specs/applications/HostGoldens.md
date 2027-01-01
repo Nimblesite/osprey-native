@@ -2,13 +2,13 @@
 
 **Status:** partial. FerroUI (headless, Linux and macOS), WinUI (100 % and 150 %), SwiftUI (macOS 26, iOS),
 Android and the browser (Linux and macOS) already hold goldens for some apps. No host holds them for every app,
-and no golden yet records the environment it was rendered in. [host-goldens](../../plans/host-goldens.md)
+and no golden yet records the environment it was rendered in. [host-contract](../../plans/host-contract.md)
 delivers the rest.
 
 ## Aim [NATIVE-GOLDENS-AIM]
 
 Every host draws the same frame identically from one Osprey Native version to the next. Each app's self-test
-captures its screens on **every** host (FerroUI, GPUI while it lives, SwiftUI on macOS and iOS, Android, WinUI
+captures its screens on **every** host (FerroUI, SwiftUI on macOS and iOS, Android, WinUI
 and the browser), and CI holds every capture to a committed golden. More change than the suite allows is a
 regression until a reviewed golden update says otherwise.
 
@@ -19,7 +19,7 @@ therefore renders differently on macOS 15 and macOS 26 (Nimblesite/osprey#534, w
 likewise across SwiftUI, WinUI, Android system images and browser releases. A golden can only be pixel perfect
 for the environment that rendered it, so:
 
-- **[NATIVE-GOLDENS-ENV-LINUX]** Hosts that can render on Linux (FerroUI headless, GPUI, the browser) render
+- **[NATIVE-GOLDENS-ENV-LINUX]** Hosts that can render on Linux (FerroUI headless, the browser) render
   their goldens in one **pinned Linux dev container**: an image fixed by digest, with its fonts, Mesa/llvmpipe
   and browser fixed with it. Developers and CI run that same container, so its goldens are exact on any machine.
 - **[NATIVE-GOLDENS-ENV-PLATFORM]** Hosts bound to their vendor's OS (SwiftUI, iOS, WinUI, Android) render on

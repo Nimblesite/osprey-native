@@ -236,7 +236,7 @@ class SceneAccessTest {
         unscrolled.close()
     }
 
-    /** The cases the SwiftUI host's `PointerInputTests` and the GPUI host's `scene/access.rs` pin, so every host
+    /** The cases the SwiftUI host's `PointerInputTests` and the FerroUI host's `scene/access.rs` pin, so every host
      * presses an element at the same place. */
     @Test
     fun anElementPressesWhereAHandWould() {
@@ -271,7 +271,7 @@ class SceneAccessTest {
     }
 
     /** The provider over a scene held in hand, so every touch it sends is seen: an announce-only element (role 4)
-     * is read but takes no action, as on the SwiftUI and GPUI hosts. */
+     * is read but takes no action, as on the SwiftUI and FerroUI hosts. */
     @Test
     fun theProviderSendsExactlyThePressesAndAnAnnouncementTakesNoAction() {
         val elements = listOf(

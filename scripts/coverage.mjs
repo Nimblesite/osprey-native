@@ -5,9 +5,10 @@
 // as covered when any suite, on any system or memory backend, ran it. Every path this repository's
 // `paths` file owns is a project or holds one, or is exempt with its reason, so nothing it ships goes
 // ungated; a project with no reported line fails. Thresholds only ratchet up [COVERAGE-RATCHET]: given
-// --baseline <file> (main's thresholds), a lowered or removed threshold fails. Reads reports only.
+// --baseline <file> (main's thresholds), a lowered or removed threshold fails, unless the project's own
+// code is gone from the repository with it. Reads reports only.
 // usage: node scripts/coverage.mjs [--baseline <thresholds.json>] <workspace> <report...>
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -37,8 +38,9 @@ for (const [name, { threshold }] of Object.entries(projects)) {
 }
 
 if (baseline) {
-  for (const [name, { threshold }] of Object.entries(flat(baseline))) {
-    if (!(name in projects)) failures.push(`${name}: its ${threshold}% threshold was removed; thresholds only ratchet up`)
+  for (const [name, { path, threshold }] of Object.entries(flat(baseline))) {
+    if (!(name in projects) && !existsSync(join(here, path))) console.log(`${name}: ${path} was deleted, and its threshold with it`)
+    else if (!(name in projects)) failures.push(`${name}: its ${threshold}% threshold was removed; thresholds only ratchet up`)
     else if (projects[name].threshold < threshold) failures.push(`${name}: threshold ${projects[name].threshold}% is below main's ${threshold}%; thresholds only ratchet up`)
   }
 }

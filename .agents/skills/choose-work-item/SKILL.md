@@ -21,11 +21,15 @@ argument-hint: "easy | hard"
 
 ## 1. Gather candidates
 
+🗺️ Read the [plan index](../../../docs/plans/README.md) [PLAN-INDEX] first, in its order. `make _plan-index` must pass: a new issue gets its priority label and a row in the mesh whose cause it shares, before you choose.
+
+- **Plan:** the highest unclaimed one, worked until it is finished.
+- **Bugs:** a whole **mesh**, fixed at its shared cause, then each of its issues gets its own failing-then-passing test. ❌ Picking bugs off one by one. An issue that survives had another cause: say so on it and move its row.
+
 ```sh
 gh issue list --repo Nimblesite/osprey-native --state open --limit 200 \
   --json number,title,labels,author,createdAt,comments,reactionGroups,body
 grep -rc '^\s*- \[ \]' docs/plans    # open plan items
-grep -rc '^\s*- \[x\]' docs/plans    # done plan items
 ```
 
 Drop anything another agent has locked or named on Too Many Cooks (`status`).
@@ -41,16 +45,16 @@ Candidates also come from the [factory's quality goal](../factory/SKILL.md#-goal
 
 ## 3. Score
 
-**`easy`**, highest first: plans ≥80% ticked with ≤3 small items left; community issues (author not `MelbourneDeveloper` or a bot) with a clear repro and a local fix under ~200 lines; wrong or stale docs in the website or specs (`/spec-check`); one-file bugs. Tie-break: oldest community issue, then most 👍.
+**`easy`**, highest first: plan sections with ≤3 small items left; community issues (author not `MelbourneDeveloper` or a bot) with a clear repro and a local fix under ~200 lines; wrong or stale docs in the website or specs (`/spec-check`); one-file bugs. Tie-break: oldest community issue, then most 👍.
 
-**`hard`**, highest first: blockers other issues, plans, agents or users wait on (count `gh search issues "#<n>" --repo Nimblesite/osprey-native`, "blocked by" lines, TMC requests); fundamental work: behaviour that differs between hosts (FerroUI, GPUI, WinUI, SwiftUI, Android, web), host rebuilds, a lint not yet an error ([NATIVE-LINTS]). Tie-break: most items unblocked, then most 👍 and comments.
+**`hard`**, highest first: the top of the plan index, a mesh's cause before its issues; blockers other issues, plans, agents or users wait on (count `gh search issues "#<n>" --repo Nimblesite/osprey-native`, "blocked by" lines, TMC requests); fundamental work: behaviour that differs between hosts (FerroUI, WinUI, SwiftUI, Android, web), host rebuilds, a lint not yet an error ([NATIVE-LINTS]). Tie-break: most items unblocked, then most 👍 and comments.
 
 ## 4. Claim
 
-- Issue: `gh issue edit <n> --add-assignee @me` and comment "Working on this."
+- Issue: `gh issue edit <n> --add-assignee @me` and comment "Working on this." A mesh: every issue in it you will fix.
 - Plan item: append `(in progress)` and commit.
 - TMC: `lock` the files you expect to touch.
 
 ## 5. Report and start
 
-One line: the item, the mode, why it won. Bugs go through `/fix-bug`; the rest straight to work. Mid-item, run only its own test or repro; when done, run the tests for the touched code once. ❌ `make ci`, `make test` or whole-repo suites mid-item: they run in `/submit-pr`, alongside CI. Done = tested and committed; tick the plan item or comment the SHA on the issue. ❌ closing issues: only `verify-release` closes them.
+One line: the item, the mode, why it won. Bugs go through `/fix-bug`; the rest straight to work. Mid-item, run only its own test or repro; when done, run the tests for the touched code once. ❌ `make ci`, `make test` or whole-repo suites mid-item: they run in `/submit-pr`, alongside CI. Done = tested and committed; delete the plan item or comment the SHA on the issue. ❌ closing issues: only `verify-release` closes them.

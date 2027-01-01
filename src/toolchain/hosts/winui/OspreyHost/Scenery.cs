@@ -151,7 +151,7 @@ sealed partial class SceneView
     }
 
     // A scene's accessibility tree [UI-MACHINE-A11Y] as real, invisible controls at each element's
-    // bounds, so UI Automation sees what the GPUI host's AccessKit overlay announces. A pointer never
+    // bounds, so UI Automation sees what the FerroUI host's AccessKit overlay announces. A pointer never
     // lands on them; an assistive action lands as the pointer press and release a hand would send, so
     // the application cannot tell a screen reader or an agent from a hand.
     void Announce(IReadOnlyList<Accessible> access)
@@ -297,7 +297,7 @@ sealed partial class SceneView
         }
     }
 
-    // A scene without an atlas draws its sprites as tinted quads, as the GPUI host does.
+    // A scene without an atlas draws its sprites as tinted quads, as the FerroUI host does.
     static uint Sprite(SpriteShape sprite) => sprite.Tint != 0xFFFFFFFF ? sprite.Tint : sprite.Atlas switch
     {
         0 => 0x87CEEBFF,
@@ -399,7 +399,7 @@ sealed partial class SceneView
         Pointed(args, down: true);
     }
 
-    // Every drag movement is sent; a hover movement at most once a frame, as the GPUI host does.
+    // Every drag movement is sent; a hover movement at most once a frame, as the FerroUI host does.
     void Moved(PointerRoutedEventArgs args)
     {
         var down = args.GetCurrentPoint(canvas).Properties.IsLeftButtonPressed;

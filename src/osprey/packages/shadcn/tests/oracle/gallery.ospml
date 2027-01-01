@@ -7,19 +7,17 @@ import uitest::Goldens
 
 (** The golden pictures of one component. *)
 module Gallery
-    bit dark = match dark
-        true => "1"
-        false => "0"
+    bit dark = if dark => "1" else "0"
 
-    appearance dark = match dark
-        true => "dark"
-        false => "light"
+    appearance dark = if dark => "dark" else "light"
 
     titled (name, dark) = "${name}-${appearance dark}"
 
+    dataName (name, dark) = "data-${titled (name, dark)}.js"
+
     url (run, page, query) = "file://${run.work}/${page}.html?${query}"
 
-    drawing (run, name, dark, mode) = url (run, "gallery", "component=${name}&dark=${bit dark}&mode=${mode}")
+    drawing (run, name, dark, mode) = url (run, "gallery", "component=${name}&dark=${bit dark}&mode=${mode}&data=${dataName (name, dark)}")
 
     tagged (lines, tag) = mapList (filterList (lines, \line => startsWith (line, "${tag}\t")), \line => drop (line, 2))
 
@@ -30,16 +28,13 @@ module Gallery
     // One style as the pages read it: keyed by the request, as the page wrote it.
     answered request =
         reply = ShadcnRequest::dispatch request
-        match startsWith (reply, "{\"version\":1,\"ok\":")
-            true => Success(value = "s[JSON.stringify(${request})] = (${reply}).ok")
-            false => Error(message = "${request}: ${reply}")
+        if startsWith (reply, "{\"version\":1,\"ok\":") => Success(value = "s[JSON.stringify(${request})] = (${reply}).ok")
+        else Error(message = "${request}: ${reply}")
 
-    styled (run, found) =
+    styled (run, name, dark, found) =
         answers = mapList (found.requests, answered)
         lines = mapList (answers, \answer => answer ?: "")
-        Steps::after (Steps::settled (answers, 0), \_ => writeFile ("${run.work}/data.js", join (listConcat ["window.data = { views: ${found.views}, styles: {} }", "const s = window.data.styles"] lines) "\n"))
-
-    both (run, name, dark, height) = Steps::after (Chromium::shot (drawing (run, name, dark, "theirs"), "${run.work}/theirs/${titled (name, dark)}.png", height), \_ => Chromium::shot (drawing (run, name, dark, "ours"), "${run.work}/ours/${titled (name, dark)}.png", height))
+        Steps::after (Steps::settled (answers, 0), \_ => writeFile ("${run.work}/${dataName (name, dark)}", join (listConcat ["window.data = { views: ${found.views}, styles: {} }", "const s = window.data.styles"] lines) "\n"))
 
     // Osprey's pictures against those in `folder`, by the one golden framework ([NATIVE-GOLDENS]).
     shelf (run, folder) = Goldens::shelf ("${run.work}/ours", folder)
@@ -55,23 +50,133 @@ module Gallery
         saved = shelf (run, run.goldens)
         Goldens::held (saved(percent = 0.01, update = run.update), title)
 
-    told why = match why
-        "" => []
-        _ => [why]
+    told why = if why == "" => [] else [why]
 
     // Which fields part ways, so a fault names its cause.
     audited (run, name, dark) = match Chromium::told (drawing (run, name, dark, "audit"))
         Error why => [why]
         Success text => mapList (tagged (split text "\n" ?: [], "A"), \line => "${titled (name, dark)} ${replace line "\t" ": " ?: line}")
 
+    jobs () =
+        n = parseInt (env "ORACLE_JOBS" ?: "") ?: 4
+        if n > 0 => n else 4
+
+    statusPath (run, name, dark) = "${run.work}/status-${titled (name, dark)}.txt"
+
+    measurePath (run, name) = "${run.work}/measure-${name}.txt"
+
+    writeResult (path, body) = writeFile (path, body) ?: 0
+
+    partsUrls (run, names) = Steps::flat (mapList (names, \name => [drawing (run, name, false, "parts"), drawing (run, name, true, "parts")]))
+
+    measureUrls (run, names) = mapList (names, \name => url (run, "gallery", "component=${name}&mode=measure"))
+
+    saveMeasure (run, name, reply) = match reply
+        Error why => writeResult (measurePath (run, name), "ERR\n${why}")
+        Success text => writeResult (measurePath (run, name), "OK\n${text}")
+
+    saveMeasures (run, names, replies) = match names
+        [] => 0
+        [name, ...rest] => match replies
+            [] => 0
+            [reply, ...more] =>
+                _wrote = saveMeasure (run, name, reply)
+                saveMeasures (run, rest, more)
+
+    // Prepares data-<title>.js for one (name, dark) and returns its shot height, or 0 after recording its error.
+    prepareOne (run, name, dark, reply) = match reply
+        Error why =>
+            _w = writeResult (statusPath (run, name, dark), "ERR\n${why}")
+            0
+        Success text =>
+            listed = listing text
+            match styled (run, name, dark, listed)
+                Error why =>
+                    _w = writeResult (statusPath (run, name, dark), "ERR\n${why}")
+                    0
+                Success _ => listed.height
+
+    prepareParts (run, names, replies) = match names
+        [] => []
+        [name, ...rest] => match replies
+            [light, dark, ...more] => listConcat [prepareOne (run, name, false, light), prepareOne (run, name, true, dark)] (prepareParts (run, rest, more))
+            _ => []
+
+    shotUrls (run, names, heights) = match names
+        [] => []
+        [name, ...rest] => match heights
+            [lh, dh, ...more] =>
+                l = if lh > 0 => [drawing (run, name, false, "theirs"), drawing (run, name, false, "ours")] else []
+                d = if dh > 0 => [drawing (run, name, true, "theirs"), drawing (run, name, true, "ours")] else []
+                listConcat (listConcat l d) (shotUrls (run, rest, more))
+            _ => []
+
+    shotFiles (run, names, heights) = match names
+        [] => []
+        [name, ...rest] => match heights
+            [lh, dh, ...more] =>
+                lt = titled (name, false)
+                dt = titled (name, true)
+                l = if lh > 0 => ["${run.work}/theirs/${lt}.png", "${run.work}/ours/${lt}.png"] else []
+                d = if dh > 0 => ["${run.work}/theirs/${dt}.png", "${run.work}/ours/${dt}.png"] else []
+                listConcat (listConcat l d) (shotFiles (run, rest, more))
+            _ => []
+
+    shotHeights heights = match heights
+        [] => []
+        [h, ...more] =>
+            pair = if h > 0 => [h, h] else []
+            listConcat pair (shotHeights more)
+
+    recordPair (run, name, dark, h, replies) =
+        if h <= 0 => replies
+        else match replies
+            [theirs, ours, ...more] =>
+                _w = match Steps::settled ([theirs, ours], 0)
+                    Error why => writeResult (statusPath (run, name, dark), "ERR\n${why}")
+                    Success _ => writeResult (statusPath (run, name, dark), "OK")
+                more
+            _ => []
+
+    recordShots (run, names, heights, replies) = match names
+        [] => 0
+        [name, ...rest] => match heights
+            [lh, dh, ...more] =>
+                afterLight = recordPair (run, name, false, lh, replies)
+                afterDark = recordPair (run, name, true, dh, afterLight)
+                recordShots (run, rest, more, afterDark)
+            _ => 0
+
+    // Runs all Chromium parts, measurements and screenshots for `names` in parallel waves.
+    export prepare (run, names) =
+        width = jobs ()
+        pUrls = partsUrls (run, names)
+        mUrls = measureUrls (run, names)
+        allDoms = Chromium::toldAll (listConcat pUrls mUrls, width)
+        pCount = listLength pUrls
+        heights = prepareParts (run, names, allDoms)
+        _m = saveMeasures (run, names, listDrop allDoms pCount)
+        sUrls = shotUrls (run, names, heights)
+        sFiles = shotFiles (run, names, heights)
+        sHeights = shotHeights heights
+        shots = Chromium::shotAll (sUrls, sFiles, sHeights, width)
+        _s = recordShots (run, names, heights, shots)
+        Success(value = run.work)
+
+    compare (run, name, dark) =
+        title = titled (name, dark)
+        match copied (run, title)
+            "" => told (held (run, title))
+            why => listConcat ["not shadcn's: ${why}"] (audited (run, name, dark))
+
     export drawn (run, name, dark) =
         title = titled (name, dark)
-        found = Steps::after (Chromium::told (drawing (run, name, dark, "parts")), \text => Success(value = listing text))
-        match Steps::after (found, \listed => Steps::after (styled (run, listed), \_ => both (run, name, dark, listed.height)))
-            Error why => ["${title}: ${why}"]
-            Success _ => match copied (run, title)
-                "" => told (held (run, title))
-                why => listConcat ["not shadcn's: ${why}"] (audited (run, name, dark))
+        status = readFile (statusPath (run, name, dark)) ?: "ERR\nnot rendered"
+        if status == "OK" => compare (run, name, dark)
+        else ["${title}: ${drop (status, 4)}"]
 
     // What the pinned shadcn resolves for every part of `name`, one line per distinct style, as the committed measurements hold it.
-    export measured (run, name) = Steps::after (Chromium::told (url (run, "gallery", "component=${name}&mode=measure")), \text => Success(value = tagged (split text "\n" ?: [], "M")))
+    export measured (run, name) =
+        saved = readFile (measurePath (run, name)) ?: "ERR\nnot measured"
+        if startsWith (saved, "OK\n") => Success(value = tagged (split (drop (saved, 3)) "\n" ?: [], "M"))
+        else Error(message = drop (saved, 4))

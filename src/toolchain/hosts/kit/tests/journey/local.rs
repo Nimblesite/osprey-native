@@ -196,7 +196,7 @@ pub(crate) fn starting(journey: &Journey) {
     );
     assert_eq!(
         std::fs::read_to_string(&log).unwrap(),
-        format!("lock --project {shown}\nfetch --project {shown}\nbuild --compiler {osprey} --project {shown}\n")
+        format!("lock --project {shown}\nfetch --project {shown}\nbuild --compiler {osprey} --project {shown} -- --check --quiet\n")
     );
 
     // Running starts the host with the application's own arguments after the kit's.

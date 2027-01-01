@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://nimblesite.github.io/osprey-native/"><img src="docs/assets/readme-hero.svg" alt="Osprey Native: one Osprey app, drawn natively by SwiftUI, WinUI, GPUI, FerroUI, Android views and the web" width="100%"></a>
+  <a href="https://nimblesite.github.io/osprey-native/"><img src="docs/assets/readme-hero.svg" alt="Osprey Native: one Osprey app, drawn natively by SwiftUI, WinUI, FerroUI, Android views and the web" width="100%"></a>
 </p>
 
 <p align="center">
@@ -7,13 +7,12 @@
   <a href="https://nimblesite.github.io/osprey-native/docs/first-app/">First app</a> ·
   <a href="https://nimblesite.github.io/osprey-native/docs/bridge/">Bridge</a> ·
   <a href="docs/specs/applications/0047-OspreyNativeHosts.md">Spec</a> ·
-  <a href="docs/specs/platforms/0046-GpuiDesktopHost.md">GPUI host spec</a> ·
   <a href="https://github.com/Nimblesite/osprey">Osprey language</a>
 </p>
 
 ## What this is
 
-**Build native apps for any device.** The application framework for [Osprey](https://www.ospreylang.dev/). An app is one `@osprey/native` program: its view is a value, its state changes through signals, and a host draws it with that platform's own controls or, through FerroUI and GPUI, on a GPU canvas. It moved out of ospreylang in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
+**Build native apps for any device.** The application framework for [Osprey](https://www.ospreylang.dev/). An app is one `@osprey/native` program: its view is a value, its state changes through signals, and a host draws it with that platform's own controls or, through FerroUI, on a GPU canvas. It moved out of ospreylang in the [repository split](https://github.com/Nimblesite/osprey/blob/main/docs/plans/repo-split.md).
 
 <table>
   <tr>
@@ -33,11 +32,11 @@
 | `src/osprey/packages/native` | `@osprey/native`: views, signals, the bridge's Osprey side |
 | `src/osprey/packages/ferroui_native` | `@osprey/ferroui-native`: Osprey Native host writing `Node<A>` trees onto ospreylang's `@osprey/ferroui` |
 | `src/toolchain/hosts/ferroui` | FerroUI, the preferred desktop host (migrating to `ferroui-capi` over `libferroui_capi` built at ospreylang's FerroUI pin in `scripts/osprey-version`) |
-| `src/osprey/examples/gpui` | The desktop example apps: Flock, the herding game, and Painting, GPUI's painting example ported |
-| `src/toolchain/hosts/{swift,winui,gpui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), GPUI (Linux, macOS, Windows), Android views, the browser |
+| `src/osprey/examples` | The example apps, such as Flock, the herding game, Painting, Microgrid and Talon Bank |
+| `src/toolchain/hosts/{swift,winui,android,web}` | The hosts: SwiftUI (macOS, iOS), WinUI (Windows), Android views, the browser |
 | `src/toolchain/osprey-native-website` | The website, its media and its browser journeys |
 
-The bridge's ABI schema (`native.td`), the C runtime's side of the bridge, and the raw FerroUI wrapper (`@osprey/ferroui` on the registry, with its FerroUI pin, [FERROUI-RAW]) stay in ospreylang; this repository pulls and revendors them at `scripts/osprey-version`. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), [host kits](docs/specs/applications/NativeHostKits.md), the [GPUI host spec](docs/specs/platforms/0046-GpuiDesktopHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with the [plans](docs/plans/README.md) under `docs/plans`.
+The bridge's ABI schema (`native.td`), the C runtime's side of the bridge, and the raw FerroUI wrapper (`@osprey/ferroui` on the registry, with its FerroUI pin, [FERROUI-RAW]) stay in ospreylang; this repository pulls and revendors them at `scripts/osprey-version`. The specs live in `docs/specs`: the [hosts spec](docs/specs/applications/0047-OspreyNativeHosts.md), [host kits](docs/specs/applications/NativeHostKits.md), the [FerroUI host spec](docs/specs/platforms/FerroUiHost.md), the [WinUI host spec](docs/specs/platforms/0048-WinUiHost.md), [shared views](docs/specs/applications/0053-NativeSharedViews.md) and the [UI machines](docs/specs/platforms/UiMachines.md), with the [plans](docs/plans/README.md) under `docs/plans`.
 
 ## Build and test
 
@@ -48,16 +47,16 @@ Files keep their ospreylang paths. Every target first runs `scripts/workspace.sh
 | `make test` | The canary: the `@osprey/native` package suite |
 | `make ci` | The compiler, the canary, the Rust hosts (and the SwiftUI host on a Mac), the web host suites, then the website journeys |
 | `make website` | Builds the website into `src/toolchain/osprey-native-website/_site` |
-| `make _rust-hosts` | GPUI and FerroUI: strict clippy, then their suites with line coverage |
+| `make _ferroui-host-test` | The FerroUI host: strict clippy, its suites with line coverage, then every desktop app's self-test with no window |
 | `make _ferroui-studio PERCEPTION=<checkout>` | FerroUI with Perception Studio linked: every drag, tap and fader event within one display frame (Mac) |
 | `make _swift-host` | The SwiftUI host's suites (Swift 6, warnings as errors), with line coverage |
 | `make _android-host` | The Android host's Kotlin and Android lint, every warning an error |
 | `pwsh src/toolchain/hosts/winui/test.ps1 <out.xml>` | The WinUI core under every .NET analyzer, then its suites with Cobertura coverage |
 | `make _web-host` | The browser host's suites, failing under 95% line, branch or function coverage |
 | `make _website-test` | The website's Playwright journeys, with line coverage of its script |
-| `make _gpui-apps` | Every desktop app's archive for the GPUI host: the probe, Flock, Painting, Signal Flow, Casting |
-| `make _gpui-smoke`, `make _gpui-self-test` | Every desktop app in the GPUI host without a window: its smoke, then its scripted self-test (`GPUI_WINDOW=` opens real windows; `_gpui-app-self-test APP_DIR=<app> SCRIPT_DIR=<folder>` runs one app's) |
-| `make _gpui-suites` | Flock's and Painting's suites and Painting's comparison script, with line coverage |
+| `make _ferroui-run APP_DIR=<app>` | Opens one app on the FerroUI host; `ARGS=` passes it arguments |
+| `make _ferroui-app-self-test` | Every desktop app's recorded replay and self-test on FerroUI, held to its goldens on a Mac (`FERROUI_APPS=` narrows them) |
+| `make _desktop-app-suites` | The desktop apps' own suites, with line coverage |
 | `make help` | Every target |
 
 Work on it from any device: [the dev container](.devcontainer/README.md) is the Linux machine CI runs on, and [CLOUD-SETUP.md](CLOUD-SETUP.md) sets the repository up in Claude's cloud.

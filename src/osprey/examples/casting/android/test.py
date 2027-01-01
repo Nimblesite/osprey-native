@@ -24,7 +24,7 @@ ADB = [str(SDK / "platform-tools/adb"), "-s", SERIAL]
 PACKAGE = "org.ospreylang.casting"
 WINDOW_PATH = "/sdcard/casting-test-window.xml"
 APK_TARGETS = {"arm64-v8a": "android-arm64", "x86_64": "android-x64"}
-GPUI_LIBRARY = "libosprey_gpui.so"
+HOST_LIBRARY = "libosprey_casting.so"
 
 
 def adb(*arguments, binary=False):
@@ -48,8 +48,8 @@ def verify_installed_package():
     expected = APP / "build" / APK_TARGETS[abi] / "Casting.apk"
     assert installed == expected.read_bytes(), f"Installed {PACKAGE} is not the signed APK built at {expected}"
     with zipfile.ZipFile(io.BytesIO(installed)) as archive:
-        assert f"lib/{abi}/{GPUI_LIBRARY}" in archive.namelist(), f"Installed APK lacks the shared GPUI renderer lib/{abi}/{GPUI_LIBRARY}"
-    print(f"PASS: {PACKAGE} is the signed {APK_TARGETS[abi]} build with lib/{abi}/{GPUI_LIBRARY}", flush=True)
+        assert f"lib/{abi}/{HOST_LIBRARY}" in archive.namelist(), f"Installed APK lacks the shared FerroUI renderer lib/{abi}/{HOST_LIBRARY}"
+    print(f"PASS: {PACKAGE} is the signed {APK_TARGETS[abi]} build with lib/{abi}/{HOST_LIBRARY}", flush=True)
 
 
 def index_audio(path):
@@ -302,7 +302,7 @@ def main():
     wait_focus(); wait_accessible("Play", "Button")
     launch(); shot("restarted.png")
     android_appearance(adb, launch, scene_tap, scene_bounds, press, wait_accessible, PACKAGE)
-    print("PASS: Android GPUI player: two picker cancellations, MP3 import, Cast playback, rotation, restart")
+    print("PASS: Android FerroUI player: two picker cancellations, MP3 import, Cast playback, rotation, restart")
 
 
 class NativeReadContracts(unittest.TestCase):
@@ -423,11 +423,11 @@ class NativeReadContracts(unittest.TestCase):
         failure = subprocess.CalledProcessError(1, "cat", output="missing snapshot")
         with self.queries("dumped to: " + WINDOW_PATH, failure):
             with self.assertRaises(subprocess.CalledProcessError): window()
-    def apk(self, abi="arm64-v8a", gpui=True):
+    def apk(self, abi="arm64-v8a", host=True):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as archive:
             archive.writestr("assets/player.machine.json", "{}")
-            if gpui: archive.writestr(f"lib/{abi}/{GPUI_LIBRARY}", b"\x7fELF\x02\x01")
+            if host: archive.writestr(f"lib/{abi}/{HOST_LIBRARY}", b"\x7fELF\x02\x01")
         return stream.getvalue()
     def device(self, data, abi="arm64-v8a", paths="package:/data/app/~~x/base.apk\n", path="/data/app/~~x/base.apk"):
         def answer(*arguments, binary=False):
@@ -441,15 +441,15 @@ class NativeReadContracts(unittest.TestCase):
                 signed = self.apk(abi); expected = Path(directory) / "build" / target / "Casting.apk"
                 expected.parent.mkdir(parents=True, exist_ok=True); expected.write_bytes(signed)
                 with self.subTest(abi=abi), self.device(signed, abi): verify_installed_package()
-                self.assertIn(f"PASS: {PACKAGE} is the signed {target} build with lib/{abi}/{GPUI_LIBRARY}", printed.getvalue())
+                self.assertIn(f"PASS: {PACKAGE} is the signed {target} build with lib/{abi}/{HOST_LIBRARY}", printed.getvalue())
                 with self.subTest(abi=abi, stale=True), self.device(signed + b"stale", abi):
                     with self.assertRaisesRegex(AssertionError, "is not the signed APK built at"): verify_installed_package()
-    def test_installed_package_must_contain_the_shared_gpui_renderer(self):
+    def test_installed_package_must_contain_the_shared_renderer(self):
         with tempfile.TemporaryDirectory() as directory, mock.patch(__name__ + ".APP", Path(directory)):
-            unreceipted = self.apk(gpui=False); expected = Path(directory) / "build/android-arm64/Casting.apk"
+            unreceipted = self.apk(host=False); expected = Path(directory) / "build/android-arm64/Casting.apk"
             expected.parent.mkdir(parents=True); expected.write_bytes(unreceipted)
             with self.device(unreceipted):
-                with self.assertRaisesRegex(AssertionError, f"lacks the shared GPUI renderer lib/arm64-v8a/{GPUI_LIBRARY}"): verify_installed_package()
+                with self.assertRaisesRegex(AssertionError, f"lacks the shared FerroUI renderer lib/arm64-v8a/{HOST_LIBRARY}"): verify_installed_package()
     def test_installed_package_rejects_unsupported_device_abis(self):
         for abi in ("armeabi-v7a", "x86", "", "arm64-v8a\nx86_64"):
             with self.subTest(abi=abi), mock.patch(__name__ + ".adb", return_value=abi) as device:
@@ -473,7 +473,7 @@ class NativeReadContracts(unittest.TestCase):
 
 
 def failure_diagnostics():
-    """Live GPUI evidence; one dead artifact never replaces the failure it explains."""
+    """Live FerroUI evidence; one dead artifact never replaces the failure it explains."""
     def tail():
         return "\n".join((OUTPUT / "receiver.jsonl").read_text().splitlines()[-15:]) + "\n"
     steps = [("failed.png", lambda: adb("exec-out", "screencap", "-p", binary=True)), ("failed-logcat.txt", lambda: adb("logcat", "-d")), ("failed-receiver.jsonl", tail)]

@@ -17,7 +17,7 @@ You never have to bet on a single rendering strategy on day one. Every host read
 | Rendering model | Hosts | Best for |
 | --- | --- | --- |
 | **Native Platform Controls** | SwiftUI (macOS &amp; iOS), WinUI (Windows MSIX), Android Views | Authentic OS look-and-feel, native text input, IME, system scroll physics, and platform toolbars |
-| **GPU Canvas** | FerroUI (macOS, Linux, Windows), GPUI (retiring) | Pixel-identical custom UI: DAWs (Perception), vector tools, instruments, and skinnable UI machines |
+| **GPU Canvas** | FerroUI (macOS, Linux, Windows) | Pixel-identical custom UI: DAWs (Perception), vector tools, instruments, and skinnable UI machines |
 | **Web &amp; VS Code** | WebAssembly (`wasm32`) + DOM/Canvas host | Browser and VS Code webview targets reading the exact same row offsets via `DataView` |
 
 Mix native controls and GPU canvas scenes inside the same application whenever a screen calls for it — both share the same typed store, `Signal<T>` graph, and pure `update` loop.
@@ -52,5 +52,5 @@ Mix native controls and GPU canvas scenes inside the same application whenever a
 
 - [The Shared-Memory Bridge &rarr;](/docs/bridge/) — C-ABI exports, `native.td` row layouts, generation-checked leases, and host validation.
 - [Accessibility &amp; Automated Testing &rarr;](/docs/testing-and-accessibility/) — `AccessRole`, `Canvases::semantics`, AccessKit, and headless `@osprey/uitest` journeys.
-- [Hosts Overview &rarr;](/docs/hosts/) — deep-dives for [FerroUI &amp; GPUI](/docs/host-ferroui-gpui/), [SwiftUI](/docs/host-swiftui/), [WinUI](/docs/host-winui/), [Android](/docs/host-android/), [Web](/docs/host-web/), and [Self-tests &amp; Goldens](/docs/self-tests-and-goldens/).
+- [Hosts Overview &rarr;](/docs/hosts/) — deep-dives for [FerroUI](/docs/host-ferroui/), [SwiftUI](/docs/host-swiftui/), [WinUI](/docs/host-winui/), [Android](/docs/host-android/), [Web](/docs/host-web/), and [Self-tests &amp; Goldens](/docs/self-tests-and-goldens/).
 - [Osprey Language Docs &rarr;](https://www.ospreylang.dev/docs/) — language reference, Hindley-Milner types, algebraic effects, and compiler installation.

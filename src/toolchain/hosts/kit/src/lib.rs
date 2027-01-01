@@ -10,7 +10,7 @@ mod capi;
 mod doctor;
 mod files;
 mod goldens;
-#[path = "../../gpui/src/home.rs"]
+#[path = "../../ferroui/home.rs"]
 mod home;
 mod kit;
 mod project;

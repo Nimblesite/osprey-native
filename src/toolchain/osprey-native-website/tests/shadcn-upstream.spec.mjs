@@ -2,10 +2,13 @@
 // pin (apps/v4, `next dev`), this records each example's preview frame, light and dark, as the golden our FerroUI drawing is held to.
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { startServer } from "../scripts/serve.mjs";
+
+const execFileAsync = promisify(execFile);
 
 const content = fileURLToPath(new URL("../../../osprey/examples/shadcn_gallery/content/pages/", import.meta.url));
 export const upstreamGoldens = fileURLToPath(new URL("./goldens/upstream/", import.meta.url));
@@ -72,12 +75,8 @@ const listed = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").sp
 // Whether the shot of `name` is within the allowance of upstream's.
 function matches(shots, colorScheme, name) {
   const golden = path.join(upstreamGoldens, colorScheme, `${name}.png`);
-  try {
-    execFileSync(process.env.OSPREY_NATIVE ?? "osprey-native", ["goldens", path.join(shots, `${name}.png`), golden, ...allowance], { stdio: "pipe" });
-    return true;
-  } catch {
-    return false;
-  }
+  return execFileAsync(process.env.OSPREY_NATIVE ?? "osprey-native", ["goldens", path.join(shots, `${name}.png`), golden, ...allowance])
+    .then(() => true, () => false);
 }
 
 let serverHandle;
@@ -98,6 +97,8 @@ for (const colorScheme of comparing ? ["light", "dark"] : []) {
     expect(response?.status()).toBe(200);
     const canvas = page.getByRole("region", { name: "Component gallery" }).locator("canvas");
     const shots = testInfo.outputPath("shots");
+    const pending = [];
+    const inflight = new Set();
     for (const [index, name] of names.entries()) {
       if (index > 0) await page.evaluate((target) => { history.pushState(null, "", target); dispatchEvent(new PopStateEvent("popstate")); }, `?example=${name}`);
       // The app names the page after the example it moved to, then draws it in the next frames.
@@ -107,9 +108,15 @@ for (const colorScheme of comparing ? ["light", "dark"] : []) {
       const { width, height } = sized(path.join(upstreamGoldens, colorScheme, `${name}.png`));
       await page.screenshot({ path: path.join(shots, `${name}.png`), scale: "css", animations: "disabled",
         clip: { x: surface.x, y: surface.y, width, height } });
+      // Compare each captured PNG while Chromium renders the next preview, bounding concurrent processes.
+      if (inflight.size >= 4) await Promise.race(inflight);
+      const check = matches(shots, colorScheme, name).then((ok) => ({ name, ok }));
+      inflight.add(check);
+      check.finally(() => inflight.delete(check));
+      pending.push(check);
     }
     expect(await page.locator("#osprey-diagnostics").textContent()).toBe("");
-    const misses = names.filter((name) => !matches(shots, colorScheme, name));
+    const misses = (await Promise.all(pending)).filter((entry) => !entry.ok).map((entry) => entry.name);
     if (process.env.OSPREY_UPDATE_GOLDENS === "1") fs.writeFileSync(missesFile(colorScheme), misses.map((name) => `${name}\n`).join(""));
     const known = listed(missesFile(colorScheme));
     expect(misses.filter((name) => !known.includes(name)), "examples that drifted from upstream's pixels").toEqual([]);

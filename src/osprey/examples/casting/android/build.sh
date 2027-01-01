@@ -40,7 +40,6 @@ done
 rm -f "$output/libosprey_cast_net.a"
 "$tools/llvm-ar" rcs "$output/libosprey_cast_net.a" "$output/tls_client_runtime.o" "$output/file_server_runtime.o" "$output/media_render_runtime.o"
 
-python3 src/toolchain/hosts/gpui/dependencies.py
 linker_variable=CARGO_TARGET_$(echo "$rust_target" | tr 'a-z-' 'A-Z_')_LINKER
 env "$linker_variable=$tools/$clang_target-clang" OSPREY_GPUI_APP_DIR="$output" \
     OSPREY_GPUI_LINK_SEARCH="$output:$openssl/lib" OSPREY_GPUI_LINK_LIBS="static=osprey_cast_net,static=ssl,static=crypto" \

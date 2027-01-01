@@ -100,7 +100,7 @@ public final class RegionStore: ObservableObject {
     }
 }
 
-/// The standard adapters this host answers ([GPUI-HOST-CAPABILITIES] names the same kinds).
+/// The standard adapters this host answers ([NATIVE-HOST-CAPABILITIES] names the same kinds).
 @MainActor
 public enum Adapters {
     public static func standard(store: StoreAdapter) -> [any CapabilityAdapter] {

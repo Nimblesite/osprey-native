@@ -67,7 +67,7 @@ thread_local! {
 }
 
 /// Starts the application, opens its window and runs until the window closes; `--bundle` builds
-/// a macOS app, `--smoke` runs [`crate::smoke`] with no window, and `--journey` replays a recording.
+/// a macOS app, `--smoke` runs [`crate::replay`] with no window, over the recording `--journey` names.
 pub fn run(arguments: &[String]) -> i32 {
     let testing = crate::self_test::requested();
     match testing {
@@ -86,11 +86,8 @@ pub fn run(arguments: &[String]) -> i32 {
     if arguments.first().is_some_and(|argument| argument == "--bundle") {
         return bundle(arguments.get(1..).unwrap_or_default());
     }
-    if arguments.iter().any(|argument| argument == crate::smoke::FLAG) {
-        if arguments.iter().any(|argument| argument == "--journey") {
-            return crate::replay::run();
-        }
-        return crate::smoke::run(arguments);
+    if arguments.iter().any(|argument| argument == "--smoke") {
+        return crate::replay::run();
     }
     let started = crate::launch::arguments()
         .and_then(|launched| Library::init().and_then(|()| Library::arguments(&launched)));

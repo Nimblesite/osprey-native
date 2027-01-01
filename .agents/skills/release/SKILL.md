@@ -6,7 +6,7 @@ description: Drives the current branch to a live osprey-native release — one c
 # Release
 
 ```
-/submit-pr (captain, FREEZE, push, PR, race CI to green) → squash merge
+update every dependency → /submit-pr (captain, FREEZE, push, PR, race CI to green) → squash merge
    → release-review → regressions? → fix → back to /submit-pr
                     → clean?      → tag → verify-release
 ```
@@ -30,6 +30,15 @@ description: Drives the current branch to a live osprey-native release — one c
 3. **[CI-PHASES] first** ([CI rule](../../rules/ci.md)): a broken phase or a run over 20 minutes is fixed before anything else.
 4. **TMC sync:** follow [TMC-SYNC](../../../AGENTS.md): read TMC every 5 minutes in a loop; joining mid-way → read the captain's plan, claim an `open:` job, start now; plan shows your step, report each step to the captain, move only on its `GO`.
 
+## 0. Update every dependency ([DEPS-LATEST])
+
+🛑 **Every release, before the PR.** A release with an outdated dependency is illegal.
+
+1. **Move each to its latest release:** Osprey (`scripts/osprey-version`), `osprey-pkg` (`src/toolchain/hosts/kit/osprey-pkg-version`), Osprey packages (`osprey.toml`, `osprey.lock`), every crate, npm, NuGet, Gradle, Swift, the Rust, .NET and Lean toolchains, GitHub Actions (SHA and version comment).
+2. **FerroUI** is pinned by ospreylang: behind its latest release → open or bump the issue in Nimblesite/osprey and message its agent, then take the Osprey release that carries it.
+3. **Broken by an update → fix our code to the new API.** ❌ holding back, ❌ compatibility shims, ❌ vendored backports where upstream has the fix ([NO-LEGACY]). Delete whatever the update makes unneeded, audit exceptions included.
+4. **Check:** each ecosystem's outdated command lists nothing and the dependency audit is clean. The report lists old → new, and anything upstream blocks with its issue.
+
 ## 1. `/submit-pr`
 
 Captaincy, freeze, push, PR and local CI racing remote CI to green. The captain keeps `captain:osprey-native` through step 5.
@@ -45,7 +54,7 @@ Hostile review of `main` HEAD against the last tag: every changed file read, eve
 ## 4. Loop or tag
 
 - **Regressions:** branch off `main`, fix each with a pinning test, back to step 1.
-- **Clean on the exact HEAD, with every sign-off ([RELEASE-SIGN-OFF]) on it:** bump from `gh release view --json tagName -q .tagName` (minor for features, patch for fixes), `git tag vX.Y.Z && git push origin vX.Y.Z`. Watch `release.yml`; fix reds at the root as in `/submit-pr`.
+- **Clean on the exact HEAD, with every sign-off ([RELEASE-SIGN-OFF]) on it:** bump from `gh release view --json tagName -q .tagName` (minor for features, patch for fixes), `git tag vX.Y.Z && git push origin vX.Y.Z`. Where tags can't be pushed, such as a cloud session, start `release.yml` on `main` with the new tag instead ([RELEASE-DISPATCH]; the call is at the top of `scripts/tag-release.sh`). Watch `release.yml`; fix reds at the root as in `/submit-pr`.
 
 ## 5. Unlock
 
@@ -58,4 +67,4 @@ Release green → release `captain:osprey-native`; broadcast "RELEASE[<branch>] 
 - One branch, one worktree. Commit every step; only the captain pushes.
 - ❌ kill VS Code processes.
 - Pi: ALWAYS `zai/glm-5.4`. You launched it, you own its output: review every line and fix whatever it breaks.
-- Report: captain, PR, pushes (count, why), merge commit, review verdict, sign-offs (name, SHA), tag, release URL, issues verified.
+- Report: dependencies (old → new), captain, PR, pushes (count, why), merge commit, review verdict, sign-offs (name, SHA), tag, release URL, issues verified.

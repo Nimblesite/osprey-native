@@ -90,7 +90,7 @@ def android(_system, _machine):
             "steps": [SCRIPT], "launch": ["bash", "%kit%/run.sh", "%build%", "%name%"]}
 
 
-HOSTS = {"gpui": desktop("osprey-gpui"), "ferroui": desktop("ferroui-osprey-native"),
+HOSTS = {"ferroui": desktop("ferroui-osprey-native"),
          "ferroui-capi": capi, "winui": winui, "web": web,
          "swift": swift, "ios": ios, "android": android}
 

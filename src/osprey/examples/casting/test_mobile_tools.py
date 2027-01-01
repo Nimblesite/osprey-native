@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regressions for the unfinished iOS and Android casting tools. [CAST-MOBILE-GPUI]
+"""Regressions for the unfinished iOS and Android casting tools. [CAST-MOBILE-FERROUI]
 
 Mobile casting is not finished, so CI does not run these: `make -C src/toolchain/targets/tests casting-mobile-tools` does.
 """
@@ -45,7 +45,7 @@ class CastingGoldenVerdict(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_android_packager_uses_shared_ndk_selection(self):
-        # [CAST-MOBILE-GPUI] Exercise the real packaging entry point up to C compilation.
+        # [CAST-MOBILE-FERROUI] Exercise the real packaging entry point up to C compilation.
         with tempfile.TemporaryDirectory(prefix="casting sdk ") as directory:
             root = Path(directory)
             script = root / "src/osprey/examples/casting/android/build.sh"
@@ -89,11 +89,11 @@ class CastingGoldenVerdict(unittest.TestCase):
         manifest = ElementTree.parse(ROOT / "src/osprey/examples/casting/android/app/src/main/AndroidManifest.xml").getroot()
         android = "{http://schemas.android.com/apk/res/android}"
         self.assertGreaterEqual(int(manifest.get(android + "versionCode", "0")), 1,
-                                "The archived native renderer shipped versionCode=1; GPUI must install over it")
+                                "The archived native renderer shipped versionCode=1; FerroUI must install over it")
         self.assertTrue(manifest.get(android + "versionName"), "Android must publish its version")
         activity = manifest.find("application/activity")
         self.assertEqual(activity.get(android + "name"), ".CastingActivity")
-        self.assertEqual(activity.find("meta-data").get(android + "value"), "osprey_gpui")
+        self.assertEqual(activity.find("meta-data").get(android + "value"), "osprey_casting")
 
     def test_transport_cleanup_preserves_failure_and_reports_teardown_errors(self):
         source = (ROOT / "src/osprey/examples/casting/mobile-transport-test.sh").read_text()
@@ -156,7 +156,7 @@ class CastingGoldenVerdict(unittest.TestCase):
                  mock.patch.dict(os.environ, {"OSPREY_UPDATE_GOLDENS": "0"}):
                 with self.assertRaises(AssertionError): module.verify_pictures("android", root)
 
-    def test_appearance_seed_writes_exact_utf8_to_shared_gpui_file(self):
+    def test_appearance_seed_writes_exact_utf8_to_shared_file(self):
         import base64
         import shlex
         module = casting_tool("mobile_test")

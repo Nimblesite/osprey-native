@@ -1,12 +1,12 @@
 ---
 layout: layouts/docs.njk
 title: "Hosts: How an App Ships"
-lead: "Six hosts draw one compiled Osprey app: FerroUI and GPUI from Rust, SwiftUI on Apple, WinUI on Windows, Android views, and HTML over WebAssembly. What each one links, how to run it, and where each one stands."
+lead: "Five hosts draw one compiled Osprey app: FerroUI on the GPU, SwiftUI on Apple, WinUI on Windows, Android views, and HTML over WebAssembly. What each one links, how to run it, and where each one stands."
 section: "Hosts & Shipping"
 prevUrl: /docs/for-ai/
 prevTitle: "For AI Agents"
-nextUrl: /docs/host-ferroui-gpui/
-nextTitle: "FerroUI and GPUI: the Rust desktop hosts"
+nextUrl: /docs/host-ferroui/
+nextTitle: "FerroUI: the GPU desktop host"
 permalink: /docs/hosts/
 ---
 
@@ -17,7 +17,6 @@ An Osprey Native application never names a host, a product or an operating syste
 | Host | Runs on | Draws with | How it links the app | Status |
 | --- | --- | --- | --- | --- |
 | FerroUI | macOS, Windows, Linux | FerroUI controls and its GPU drawing context | Links `libOspreyApp.a` beside the ARC runtime on macOS and Linux; loads `app.dll` on Windows | The preferred GPU-canvas renderer. Measured on macOS only |
-| GPUI | macOS, Linux, Windows | Zed's GPUI through `gpui-kit`, Lucide icons | Links `libOspreyApp.a` through its `build.rs` | Retired for new work. Each app moves to FerroUI as it is touched |
 | SwiftUI | macOS 15+, iOS 18+ | SwiftUI, SF Symbols, STIX Two Math, AVKit | Links `build/app/libOspreyApp.a` through the `OspreyViewApp` C target | Shipping. A signed development bundle on the Mac, a simulator or device build on iOS |
 | WinUI | Windows 10 2004 and later | WinUI 3 controls, Mica, Segoe Fluent Icons, no XAML | Loads the self-contained `app.dll` (`windows-x64`) | Shipping. Each app is an MSIX package in an AppContainer |
 | Android | Android 11 (API 30) and later | The platform's own views, no Compose | Links `app.a` beside `bridge.c` into one `libosprey_host.so` per ABI | Shipping. Mathematics, video and boards are refused visibly |
@@ -25,7 +24,7 @@ An Osprey Native application never names a host, a product or an operating syste
 
 The VS Code webview panel is a seventh surface: it shares the web host's boundary calls, session loop and renderer, and lives in ospreylang's extension. This site covers the six hosts in this repository.
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app drawn six times in one picture: FerroUI and GPUI on macOS, SwiftUI on macOS and iOS, WinUI, Android views and the web host, same frame, same words</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app drawn on every host in one picture: FerroUI on macOS, SwiftUI on macOS and iOS, WinUI, Android views and the web host, same frame, same words</figcaption></figure>
 
 ## The three calls every host makes
 
@@ -55,7 +54,7 @@ open (now, offset, platform, home, dark) = hosted (\() => kept (Hosting::opened 
 event (now, kind, ordinal, words, detail, x, y, down, shift) = hosted (\() => kept (Hosting::touched (held, program (), now, kind, ordinal, words, detail, x, y, down, shift)))
 ```
 
-Your boundary file supplies what the entry calls. The GPUI probe's whole `main.ospml` is three functions and one effect handler:
+Your boundary file supplies what the entry calls. The probe's whole `main.ospml` is three functions and one effect handler:
 
 ```ospml
 namespace app
@@ -85,7 +84,7 @@ platform work =
 A host does not compile your application. You do, with `osprey`, into the form the host links or loads:
 
 ```sh
-# A static C-ABI archive: the FerroUI, GPUI and SwiftUI hosts link it
+# A static C-ABI archive: the FerroUI and SwiftUI hosts link it
 osprey . --compile --target=macos --memory=arc -o build/libOspreyApp.a
 osprey . --compile --target=ios-sim --memory=arc -o build/libOspreyApp.a
 
@@ -104,9 +103,6 @@ Static libraries for `macos`, `ios`, the `android-*` targets and `wasm32` defaul
 Run these from the repository root. Each launcher names its application folder with an environment variable and defaults to the bundled probe or Tally:
 
 ```sh
-# GPUI (macOS, Linux, Windows): compiles the archive, builds the crate, opens the window
-OSPREY_GPUI_APP=$PWD/my-app src/toolchain/hosts/gpui/run.sh
-
 # FerroUI (macOS): compile, then cargo with the archive, runtime and ABI header
 osprey my-app --compile --target=macos -o my-app/build/libOspreyApp.a
 cd src/toolchain/hosts/ferroui
@@ -139,7 +135,7 @@ Each following page takes one host in turn: its scripts, what it draws, what it 
     <track src="/assets/videos/osprey-rust-ui-framework-without-rust.en.vtt" kind="captions" srclang="en" label="English" default>
     <track src="/assets/videos/osprey-rust-ui-framework-without-rust.chapters.vtt" kind="chapters" srclang="en" label="Chapters">
   </video>
-  <figcaption><strong>Rust UI without Rust</strong><span>The Painting port reaches the GPUI host: the boundary, the store, the drawing rules and the view, then the tests with no window. The chapters jump to each piece.</span></figcaption>
+  <figcaption><strong>Rust UI without Rust</strong><span>The Painting port reaches its host: the boundary, the store, the drawing rules and the view, then the tests with no window. The chapters jump to each piece.</span></figcaption>
 </figure>
 
 ## Choosing a host
@@ -158,7 +154,6 @@ Each following page takes one host in turn: its scripts, what it draws, what it 
     <h3 class="prose-h3">GPU canvas</h3>
     <ul class="prose-list">
       <li><strong>FerroUI</strong>: the preferred renderer for scenes, DAWs, vector tools and skinnable UI machines. One compiled library, drawn on the GPU.</li>
-      <li><strong>GPUI</strong>: the first desktop host. Retired for new work; its apps move to FerroUI as they are touched.</li>
     </ul>
   </div>
 </div>
@@ -179,14 +174,13 @@ Both models come from the same view. A `Scene` is a list of primitives the host 
 
 | Host | Answers | Refuses |
 | --- | --- | --- |
-| FerroUI | `animate`, `choose-file`, `run`, `list-directories`, `read-texts`, `host-call`, `cancel`, the four store kinds | Every other capability, each with an "unsupported capability" error: `http`, `measure-folders`, `choose-folder`, `save-file`, `reveal`, the process kinds and the rest |
-| GPUI | `animate`, `run`, `list-directories`, `read-texts`, `cancel`, the four store kinds, `choose-file`, `choose-folder`, `save-file`, `reveal`, `host-call` | `http`, `measure-folders`, the process capabilities and the rest, each with an "unsupported capability" error |
+| FerroUI | `animate`, `run`, `list-directories`, `read-texts`, `cancel`, the four store kinds, `choose-file`, `choose-folder`, `save-file`, `reveal`, `host-call` | `http`, `measure-folders`, the process capabilities and the rest, each with an "unsupported capability" error |
 | SwiftUI | `run` and the process kinds, `http`, the store kinds, the three pickers, `measure-folders`, `animate`, `cancel` | Any other capability, with an error naming it. On iOS, process execution, folder choosing, saving, property-list reads, fingerprints and text recognition are compiled out |
 | WinUI | `measure-folders`, `reveal`, the pickers, `save-file`, `run`, `cancel`, the store kinds, `http`, `host-call` in its `process` namespace, the process kinds | Every other capability completes with an error naming it |
 | Android | The store kinds, `http`, `read-texts`, `measure-folders`, `choose-file`, `cancel`, `animate`, and the `android` namespace of `host-call` (`open-url`, `clipboard`) | `run` and the process kinds, `list-directories`, the pickers for folders and saving, `reveal`, `open-settings`, `recognise` |
 | Web | `http`, `choose-file` and the four store kinds | Everything else, with an error naming it |
 
-## One app, drawn six ways
+## One app, drawn five ways
 
 These are real applications from the Osprey repository, each one Osprey compiled to a library and drawn by its host. The store, the update and the view are the same on every one.
 
@@ -201,9 +195,9 @@ These are real applications from the Osprey repository, each one Osprey compiled
 <img src="/assets/images/web-bank.png" alt="Talon Bank running in Chromium via WebAssembly: an account list beside a transaction detail, drawn as HTML with Codicons" width="1440" height="960" loading="lazy">
 
 <div class="prose-callout">
-  <p><strong>FerroUI is the preferred GPU-canvas renderer.</strong> GPUI is retired for new work. Each GPUI application moves to FerroUI as it is touched, and both hosts read a frame identically because the bridge modules are compiled into FerroUI from the GPUI host's sources by path.</p>
+  <p><strong>FerroUI is the GPU-canvas renderer</strong> on macOS, Linux, Windows and the web.</p>
 </div>
 
-<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> one <code>Ui::split</code> screen leaving one compile, then the same archive opened by FerroUI, GPUI, SwiftUI, WinUI, Android views and the web host in turn</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> one <code>Ui::split</code> screen leaving one compile, then the same archive opened by FerroUI, SwiftUI, WinUI, Android views and the web host in turn</figcaption></figure>
 
-Next: [FerroUI and GPUI →](/docs/host-ferroui-gpui/)
+Next: [FerroUI →](/docs/host-ferroui/)

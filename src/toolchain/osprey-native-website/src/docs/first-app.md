@@ -12,7 +12,7 @@ nextTitle: "Install Osprey Native"
 
 Every Osprey Native application follows the same deterministic loop. A host event arrives, `@osprey/native` resolves the control's binding ordinal to your typed action, your pure `update` function produces the next store and any capability requests, and keyed regions rebuild only the parts of the view whose signal slices changed.
 
-Below is a complete walkthrough of the minimal two-slice app (`src/toolchain/hosts/gpui/probe/src/probe.ospml`) that runs on every host.
+Below is a complete walkthrough of the minimal two-slice app (`src/toolchain/hosts/ferroui/probe/src/probe.ospml`) that runs on every host.
 
 ## 1. Declare state slices and actions
 

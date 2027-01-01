@@ -1,0 +1,14 @@
+namespace app
+
+import ui::Views
+import painting::App
+import painting::Drawing
+
+(** Retains the application-specific surface between host calls. *)
+effect Keep
+    keep : ui::Surface<painting::Store, painting::Act> => Unit
+
+initial () = Drawing::initialStore ()
+program () = App::program ()
+
+platform work = Views::shared work

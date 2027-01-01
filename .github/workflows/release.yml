@@ -11,13 +11,19 @@ name: Release
 #            release is that release's archive restamped, not built again (scripts/kits-changed.sh) [CI-SPEED-RELEASE-CARRY]
 #   publish  kits.json, SHA256SUMS signed with cosign, provenance attestations, the GitHub Release
 #   brew, scoop   the launcher's formula and manifest
-# Run by hand on main it does none of that: it releases @osprey/graphics to the package registry, because that package's
+# Run by hand on main with a new tag, it tags main's commit and starts itself on that tag ([RELEASE-DISPATCH], the `tag` job).
+# Run by hand on main with no tag it does none of that: it releases @osprey/graphics to the package registry, because that package's
 # passkey-signed grant names this workflow file [NATIVE-REGISTRY-RELEASE]. Every other package uses registry-release.yml.
 #   gh workflow run release.yml --ref main
 on:
   push:
     tags: ["v[0-9]*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: The new tag, such as v1.2.3, for the commit this run starts on. Leave it out to release @osprey/graphics
+        required: false
+        type: string
 
 # [SWR-SEC-TOKEN-PRIVILEGE] read-only by default; a job that needs more says so.
 permissions:
@@ -33,10 +39,31 @@ env:
   DESCRIPTION: "Build native apps for any device: starts an Osprey Native project, fetches its host and runs it"
 
 jobs:
+  # [RELEASE-DISPATCH] A manual start on main tags its commit, then starts this workflow on the tag, where every other
+  # job runs exactly as it does for a tag that somebody pushes. scripts/tag-release.sh says how, and what it refuses.
+  tag:
+    name: Tag the commit and start its release
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check, tag and start
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: bash scripts/tag-release.sh
+
   # The grant names no environment; this job still runs in `registry-release`, which deploys from main only.
   graphics:
     name: Release @osprey/graphics
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: registry-release
@@ -47,14 +74,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Nimblesite/osprey-packages/.github/actions/release@e5b7328108063035e5d7caa8ea55fb4e964f48e1 # v0.12.8
+      - uses: Nimblesite/osprey-packages/.github/actions/release@3cd5994b99704e7f59691e45a4c3e8a733b02923 # v0.17.2
         with:
-          osprey-pkg-version: v0.12.8
+          osprey-pkg-version: v0.17.2
           project: src/osprey/packages/graphics
 
   scope:
     name: Decide release scope
-    if: github.event_name == 'push'
+    if: github.ref_type == 'tag'
     uses: ./.github/workflows/release-change-detection.yml
     permissions:
       contents: read
@@ -64,7 +91,7 @@ jobs:
 
   version:
     name: Resolve version from tag
-    if: github.event_name == 'push'
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -99,7 +126,8 @@ jobs:
       matrix:
         include:
           - { platform: darwin-arm64, os: macos-15 }
-          - { platform: linux-x64, os: ubuntu-latest }
+          # Ubuntu 24.04: a binary needs at least the glibc it was built with, and Osprey promises 2.39.
+          - { platform: linux-x64, os: ubuntu-24.04 }
           - { platform: win32-x64, os: windows-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -129,9 +157,9 @@ jobs:
           ws=$GITHUB_WORKSPACE
           [ "$RUNNER_OS" != Windows ] || ws=$(cygpath -u "$ws")
           bash .split/scripts/workspace.sh "$ws"
-      - uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      - uses: dtolnay/rust-toolchain@4c1076c8ca0c844a9e464ff36e47574445b0b40a # 1.101.0
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
       # The tag's version reaches the binary through OSPREY_NATIVE_VERSION; no tracked file is rewritten.
       - name: Build
         env:
@@ -168,7 +196,7 @@ jobs:
       matrix:
         include:
           - { platform: darwin-arm64, os: macos-latest }
-          - { platform: linux-x64, os: ubuntu-latest, any: true }
+          - { platform: linux-x64, os: ubuntu-24.04, any: true }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     permissions:
@@ -192,25 +220,27 @@ jobs:
           persist-credentials: false
       - name: The kits that changed since the previous tag; the rest are carried over
         id: plan
-        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui ferroui-capi ${{ runner.os == 'macOS' && 'swift' || '' }} ${{ matrix.any && 'web android' || '' }} | xargs)" >> "$GITHUB_OUTPUT"
+        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" ferroui ferroui-capi ${{ runner.os == 'macOS' && 'swift' || '' }} ${{ matrix.any && 'web android' || '' }} | xargs)" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
-      - name: GPUI system libraries
-        if: runner.os == 'Linux' && (contains(steps.plan.outputs.build, 'gpui') || contains(steps.plan.outputs.build, 'ferroui'))
+        with:
+          rust: "true"
+      - name: Window system libraries
+        if: runner.os == 'Linux' && contains(steps.plan.outputs.build, 'ferroui')
         run: |
           bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
-      # CI on main saves this library under the same key; a tag restores it.
+      # CI on main saves the Mac library under the same key; a tag restores it. Linux builds its own on 24.04.
       - name: Restore or build pinned FerroUI C ABI library
         id: capi-cache
         if: contains(steps.plan.outputs.build, 'ferroui')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey/ferroui-capi
-          key: &release-capi-key ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('scripts/ferroui-capi-version', 'scripts/fetch-ferroui-capi.sh') }}
+          key: &release-capi-key ${{ runner.os }}-${{ runner.arch }}${{ matrix.any && '-24.04' || '' }}-ferroui-capi-${{ hashFiles('scripts/ferroui-capi-version', 'scripts/fetch-ferroui-capi.sh') }}
       - name: Build pinned FerroUI C ABI library on cache miss
         if: contains(steps.plan.outputs.build, 'ferroui') && steps.capi-cache.outputs.cache-hit != 'true'
         run: bash scripts/fetch-ferroui-capi.sh
@@ -301,12 +331,12 @@ jobs:
         id: plan
         shell: bash
         run: |
-          echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
+          echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
           echo "shadcn=$(bash .split/scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
-      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
           path-type: inherit
@@ -326,6 +356,8 @@ jobs:
         run: make _runtime CC=gcc AR=ar
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
+        with:
+          rust: "true"
       - name: Pin the MinGW clang and llvm-ar
         shell: msys2 {0}
         run: |
@@ -347,7 +379,7 @@ jobs:
         if: contains(steps.plan.outputs.build, 'ferroui')
         shell: bash
         run: echo "FERROUI_CAPI_PREFIX=$(cygpath -m "$(bash scripts/fetch-ferroui-capi.sh)")" >> "$GITHUB_ENV"
-      - name: This system's host kits (GPUI, FerroUI, WinUI)
+      - name: This system's host kits (FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
       - name: libshadcn C ABI binaries-only archive (Windows x64)
@@ -400,7 +432,7 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign SHA256SUMS (cosign keyless)
         run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: v${{ needs.version.outputs.version }}
           files: dist/*

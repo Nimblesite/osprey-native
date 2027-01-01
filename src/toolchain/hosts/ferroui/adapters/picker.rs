@@ -1,5 +1,5 @@
 //! Native file/folder/save pickers and file-manager reveal for the FerroUI C ABI host
-//! ([GPUI-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]). A cancelled panel returns an empty path.
+//! ([NATIVE-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]). A cancelled panel returns an empty path.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

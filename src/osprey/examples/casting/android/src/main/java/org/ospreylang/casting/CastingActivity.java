@@ -20,7 +20,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// [CAST-MOBILE-GPUI] No interface lives here: src/toolchain/hosts/gpui draws everything. This activity only
+// [CAST-MOBILE-FERROUI] No interface lives here: src/toolchain/hosts/ferroui draws everything. This activity only
 // answers what the platform alone can do, one JSON request in and one JSON answer out, on the
 // host's background thread: browsing for receivers and picking a document.
 public final class CastingActivity extends NativeActivity {
@@ -40,7 +40,7 @@ public final class CastingActivity extends NativeActivity {
     private AlertDialog noticeDialog;
 
     // Android draws edge to edge: margins on the content view move NativeActivity's content rect,
-    // which the GPUI backend reports as the safe area, so the shared layout clears the system bars.
+    // which the FerroUI backend reports as the safe area, so the shared layout clears the system bars.
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         // The player's backdrop is light, so the status bar's icons must be dark to be read.
@@ -53,7 +53,7 @@ public final class CastingActivity extends NativeActivity {
         });
     }
 
-    /** Called by the GPUI host, never on the main thread. Every failure is a typed answer. */
+    /** Called by the FerroUI host, never on the main thread. Every failure is a typed answer. */
     public String answer(String request) {
         try {
             JSONObject members = new JSONObject(request);

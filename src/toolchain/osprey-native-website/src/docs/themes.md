@@ -56,7 +56,7 @@ A tone is a semantic role, never a colour. `Text` carries one, and so do a badge
 | `Caution` | A warning badge, a mark worth a second look |
 | `Danger` | A destructive button, a failing mark, a negative amount |
 
-Name your ink token `text`. SwiftUI and Android draw the `Primary` tone with it and fall back to the system ink when it is absent. GPUI looks for a token named `primary` first and then `text`. A tone with no token of its own falls back to the platform's secondary ink.
+Name your ink token `text`. SwiftUI and Android draw the `Primary` tone with it and fall back to the system ink when it is absent. A tone with no token of its own falls back to the platform's secondary ink.
 
 ### The tokens hosts read
 
@@ -152,7 +152,7 @@ A `TextRole` names a place in the type scale; the host resolves it to its platfo
 | `Eyebrow` | 11, semibold, uppercased on Android | `CaptionTextBlockStyle` |
 | `Mono` | 12, the platform's monospaced face | Cascadia Mono or Consolas |
 
-GPUI keeps to its kit: a `Title` is extra large and semibold, a `Caption` small, and the rest the base size. A frame may also name a family, `serif`, `sans` or `mono`, and on Apple an application can bundle its own faces in a `fonts` folder.
+On FerroUI a `Title` is 20 points and semibold, a `Caption` 12, and body text 14. A frame may also name a family, `serif`, `sans` or `mono`, and on Apple an application can bundle its own faces in a `fonts` folder.
 
 <figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> every text role from <code>Display</code> to <code>Mono</code> on one page, side by side on macOS and Windows</figcaption></figure>
 
@@ -166,7 +166,7 @@ GPUI keeps to its kit: a `Title` is extra large and semibold, a `Caption` small,
 
 Both appearances travel in one frame, so the application never tracks which one is showing. Each token carries its light and its dark value, and a host picks by the current system appearance:
 
-- GPUI reads the window's appearance, `Dark` or `VibrantDark`.
+- FerroUI follows the window's appearance, and draws its own controls dark when the theme's `background` is dark.
 - SwiftUI reads the environment's `colorScheme`.
 - Android reads the configuration and sends an appearance event when it changes.
 - The web host writes each token as a CSS `light-dark()` colour.
@@ -190,7 +190,7 @@ An application may still keep an appearance flag in its store, as Tally's `Resty
 
 | Host | Maps a token to |
 | --- | --- |
-| GPUI | An `Rgba` looked up by name in the current appearance; a missing token falls back to the kit theme's colours |
+| FerroUI | A colour looked up by name in the current appearance; a missing token falls back to FerroUI's own |
 | SwiftUI | A `Color` from the token's `#RRGGBB`; tones map to tokens as above, and a destructive button reads `danger`, a prominent one `onAccent` |
 | WinUI | A tone maps to a system theme resource: `Secondary` to `TextFillColorSecondaryBrush`, `Accent` to `AccentTextFillColorPrimaryBrush`, `Good` to `SystemFillColorSuccessBrush`, `Caution` to `SystemFillColorCautionBrush`, `Danger` to `SystemFillColorCriticalBrush`; a themed subtree reads its `background` and `text` tokens |
 | Android views | An `Int` colour looked up by name; the page canvas is `background`, else `canvas`, else the system background |
@@ -219,4 +219,4 @@ It carries no binding, like every other piece of static content.
   <figcaption><strong>Every colour decided in Osprey</strong><span>The bridge film shows a frame of rows in which every colour, size, space and flag is already decided, and each host applying them while holding no style of its own. The chapters jump to the rows being written and to each host reading them.</span></figcaption>
 </figure>
 
-<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> one theme edited in Osprey, a token renamed, a dark value changed and a spacing step widened, then the same page redrawn on SwiftUI, WinUI, GPUI, Android views and the web</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> one theme edited in Osprey, a token renamed, a dark value changed and a spacing step widened, then the same page redrawn on SwiftUI, WinUI, FerroUI, Android views and the web</figcaption></figure>

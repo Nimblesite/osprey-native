@@ -76,7 +76,6 @@ final class NodeGalleryTests: RenderingTestCase {
             ("icon", node("icon", ["symbol": words("folder")])),
             ("badge", node("badge", ["label": words("Proved"), "tone": words("good"), "symbol": words("check")])),
             ("pair", node("pair", ["label": words("Lines"), "value": words("42")])),
-            ("evidence", node("evidence", ["label": words("Checked by"), "value": words("the kernel")])),
             ("https link", node("link", ["label": words("Osprey"), "url": words("https://www.ospreylang.dev/")])),
             ("refused link", node("link", ["label": words("Plain"), "url": words("http://example.com/")])),
             ("progress", node("progress", ["label": words("Checking"), "detail": words("3 of 9")])),

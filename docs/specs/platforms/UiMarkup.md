@@ -2,7 +2,7 @@
 
 Spec · 6 December 2026 · [UI-MARKUP] · [UI-MACHINE]
 
-Research basis: [Osprey markup for native screens](../../reports/declarative-ui-markup-research.md) ([UI-MARKUP-RESEARCH]). Implementation plan: [ui-markup](../../plans/ui-markup.md).
+Research basis: [Osprey markup for native screens](../../reports/declarative-ui-markup-research.md) ([UI-MARKUP-RESEARCH]). Implementation plan: [developer-tools](../../plans/developer-tools.md).
 
 An Osprey Native interface is **declarative data, not glue code** ([UI-MARKUP-SEPARATE]): one `.screen` markup file holds the typed contract, Rive-style state machines, responsive layout, canvas skins, tokens and accessibility. The `osprey-markup` compiler checks every name, type, token, statechart and accessibility invariant at build time and emits typed `@osprey/native` machine records (`Value`, `Condition`, `MachineLayer`, `Template`, `Stamp`, `Area`, `Skin`) and versioned `tdbin` screen packs.
 
@@ -191,7 +191,7 @@ Free-positioned artboards (such as Perception's audio deck or Casting's turntabl
 Accessibility is enforced at compile time against W3C WAI-ARIA 1.2, ARIA APG and WCAG 2.2, and preserved end-to-end at run time:
 
 - **Compile-time rules:** Every interactive control and canvas `area`/`slider` declares a closed WAI-ARIA 1.2 role (`button`, `switch`, `combobox`, `slider`, `tab`, `menuitem`, `dialog`, `alert`, `textbox`, `link`, or `none` solely for redundant backdrop dismiss hit areas) and a statically non-empty, disambiguated `label` (`Semantics::unclear` is always empty). Status indicators (`badge`, `meter`, `alert`) always pair colour with text or a symbol (WCAG 2.2 SC 1.4.1). Fixed-size controls and canvas hit areas must meet WCAG 2.2 SC 2.5.8 minimum target size (≥24×24 pt) and have no unguarded overlap on the same canvas plane.
-- **Runtime semantics & assistive tech projection (`[UI-MACHINE-A11Y]`):** `Canvases::semantics` builds the typed `Accessible` tree in hit order for all live non-`none` listeners (`accessRole`, `accessLabel`, bounds, slider `accessValue`, `movable` flag for draggable elements), and `Canvases::act (machine, label, fraction)` drives it identically to a screen reader or agent. `Ui::described` attaches the tree to the scene as accessible-element rows (code 22). FerroUI/GPUI projects them through AccessKit (`NSAccessibility` on macOS, UI Automation on Windows, AT-SPI on Linux); WinUI overlays invisible `Button`/`Slider` elements with automation names (`Scenery.cs`); SwiftUI, Android and Web project native semantics directly. Assistive `Click` and `SetValue`/`Increment`/`Decrement` (1/20th range per step, clamped) route through the exact same pointer/input pipeline so an app cannot distinguish a screen reader or agent from a hand. Drags (`movable`) are exposed via `Semantics` and `drag` self-test steps where platform a11y APIs lack drag actions.
+- **Runtime semantics & assistive tech projection (`[UI-MACHINE-A11Y]`):** `Canvases::semantics` builds the typed `Accessible` tree in hit order for all live non-`none` listeners (`accessRole`, `accessLabel`, bounds, slider `accessValue`, `movable` flag for draggable elements), and `Canvases::act (machine, label, fraction)` drives it identically to a screen reader or agent. `Ui::described` attaches the tree to the scene as accessible-element rows (code 22). FerroUI lays one focusable control per entry over the scene; WinUI overlays invisible `Button`/`Slider` elements with automation names (`Scenery.cs`); SwiftUI, Android and Web project native semantics directly. Assistive `Click` and `SetValue`/`Increment`/`Decrement` (1/20th range per step, clamped) route through the exact same pointer/input pipeline so an app cannot distinguish a screen reader or agent from a hand. Drags (`movable`) are exposed via `Semantics` and `drag` self-test steps where platform a11y APIs lack drag actions.
 
 ## Code generation and wire format [UI-MARKUP-CODEGEN] [UI-MARKUP-WIRE]
 
@@ -216,7 +216,7 @@ A file the OS asks the application to open (Finder, document association) arrive
 
 ## Static checks [UI-MARKUP-VERIFY]
 
-Nothing here is formally proved. The checker (`Checks::run`) runs the checks below on each `.screen` document it is given, and codegen refuses a document that fails one. The package's tests run every check on fixed passing and failing documents in CI. A proof that any of these holds for every document is open work ([plan](../../plans/ui-markup.md)).
+Nothing here is formally proved. The checker (`Checks::run`) runs the checks below on each `.screen` document it is given, and codegen refuses a document that fails one. The package's tests run every check on fixed passing and failing documents in CI. A proof that any of these holds for every document is open work ([plan](../../plans/developer-tools.md)).
 
 1. **Names and types:** every data field, command, formatter, token and state reference resolves to its exact type.
 2. **Accessibility and layout (Cassius/VizAssert-inspired):** every live control/area has a valid role and unique non-empty label; canvas hit areas meet ≥24×24 pt target size and have no unguarded overlap; responsive box containers never create circular `fill`-inside-`hug` sizing.

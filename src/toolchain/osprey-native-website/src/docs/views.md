@@ -221,7 +221,7 @@ Media::video ("reel.mp4", "reel.png", "en", "A demo reel", 12)
 - **Mathematics.** `Maths::typeset (tree, spoken)` sends a structured `Math` tree and accessible Unicode text. The Apple host lays it out with bundled STIX Two Math and web hosts render it as MathML.
 - **Media.** An image requires alt text. A video shows its poster until the person starts it, never autoplays, turns captions on by default and reports its length on the poster. Neither carries a binding.
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> a <code>Boards::board</code> with three strokes and a lasso around two of them, GPUI host, macOS</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> a <code>Boards::board</code> with three strokes and a lasso around two of them, SwiftUI host, macOS</figcaption></figure>
 
 ## Scenes
 
@@ -243,7 +243,7 @@ Ui::button ("Add", Symbols::name ui::Add, Add)     // "add"
 Ui::label ("Recent", Symbols::name ui::Clock)      // "clock"
 ```
 
-`NoSymbol` becomes the empty string. Each host maps the names to its own icon set: Lucide on GPUI, Codicons on the web and VS Code, SF Symbols (or registered artwork) on Apple, Segoe Fluent Icons on WinUI, and Android's own monochrome vector drawables. A symbol a host cannot draw is a visible placeholder, never a guess.
+`NoSymbol` becomes the empty string. Each host maps the names to its own icon set: the system font's glyphs on FerroUI, Codicons on the web and VS Code, SF Symbols (or registered artwork) on Apple, Segoe Fluent Icons on WinUI, and Android's own monochrome vector drawables. A symbol a host cannot draw is a visible placeholder, never a guess.
 
 <div class="prose-callout">
   <p><strong>Bundled artwork on Apple.</strong> The Apple host reads an optional <code>symbols.json</code> from the bundled resource root, such as <code>{"moon":"icons/moon.svg"}</code>. Buttons and icons use the registered SVG as template artwork that inherits the surrounding ink. Bundle the artwork's licence with its files.</p>
@@ -262,7 +262,6 @@ The [state and update](/docs/state-and-update/) page shows how a number comes ba
 
 | Host | Draws | Does not draw |
 | --- | --- | --- |
-| GPUI | Every component kind, one mapping per kind, every colour and space from the theme | Refuses an unknown kind with a visible diagnostic |
 | SwiftUI | Every kind, with SF Symbols, STIX Two Math and WebVTT captions | A missing maths font refuses startup |
 | WinUI | Every kind, drawn or refused by name, on the system's theme resources | Nothing is guessed: an undrawn kind is a visible diagnostic |
 | Android views | text, rich-text, label, icon, badge, pair, link, spacer, divider, progress, meter, segments, swatch, empty, image, scene, button, field, toggle, picker, disclosure, alert, editor, stack, framed, themed, slot, layer, section, screen, split, aside, tabs, dialog, context-menu, rows | math, video and board, each refused visibly |
@@ -277,6 +276,6 @@ The [state and update](/docs/state-and-update/) page shows how a number comes ba
 
 <img src="/assets/images/web-bank.png" alt="Talon Bank running in Chromium via WebAssembly: an account list beside a transaction detail, drawn as HTML with Codicons" width="1440" height="960" loading="lazy">
 
-<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> one <code>Ui::split</code> screen with a sidebar, a toolbar, a picker and an alert, drawn in turn by SwiftUI, WinUI, GPUI, Android views and the web host</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> one <code>Ui::split</code> screen with a sidebar, a toolbar, a picker and an alert, drawn in turn by SwiftUI, WinUI, FerroUI, Android views and the web host</figcaption></figure>
 
 Next: [State and update →](/docs/state-and-update/)

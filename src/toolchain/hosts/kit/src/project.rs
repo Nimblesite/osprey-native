@@ -15,8 +15,8 @@ const MANIFEST: &str = include_str!("../template/project.toml");
 /// The hosts live beside `osprey.toml`, which osprey-pkg owns and refuses any other table in.
 const HOSTS: &str = include_str!("../template/native.toml");
 const IGNORE: &str = include_str!("../template/gitignore");
-const BOUNDARY: &str = include_str!("../../gpui/probe/main.ospml");
-const APPLICATION: &str = include_str!("../../gpui/probe/src/probe.ospml");
+const BOUNDARY: &str = include_str!("../../ferroui/probe/main.ospml");
+const APPLICATION: &str = include_str!("../../ferroui/probe/src/probe.ospml");
 /// The host's side of the application: its entry and the slice reads it answers.
 const ENTRY: &str = include_str!("../app/entry.ospml");
 const SLICES: &str = include_str!("../app/slices.ospml");
@@ -76,7 +76,7 @@ fn written(
     if host == "none" {
         return Ok(());
     }
-    packages(context, folder, &["lock"])?;
+    packages(context, folder, &["lock"], &[])?;
     ensure(context, host, out).map(|_| ())
 }
 
@@ -125,21 +125,33 @@ pub(crate) fn listed_host(manifest: &str) -> Option<String> {
     (!first.is_empty()).then(|| first.to_owned())
 }
 
-/// Runs `osprey-pkg <command> --project <project>` ([NATIVE-DISTRIBUTION]).
-fn packages(context: &Context, project: &Path, command: &[&str]) -> Result<(), String> {
+/// Runs `osprey-pkg <command> --project <project> [tail...]` ([NATIVE-DISTRIBUTION]).
+fn packages(
+    context: &Context,
+    project: &Path,
+    command: &[&str],
+    tail: &[&str],
+) -> Result<(), String> {
     let mut words: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
     words.extend([
         "--project".to_owned(),
         project.to_string_lossy().into_owned(),
     ]);
+    words.extend(tail.iter().map(|&word| word.to_owned()));
     let mut client = Command::new(&context.pkg);
     let _ = client.args(&words).current_dir(project);
     finish(&mut client, &format!("osprey-pkg {}", words.join(" ")))
 }
 
-/// Fetches the project's locked packages and derives the project the compiler builds.
+/// Fetches the project's locked packages and derives the project the compiler builds, type-checking
+/// without emitting a throwaway executable that the host kit's own compile step would discard.
 pub(crate) fn fetch(context: &Context, project: &Path) -> Result<(), String> {
     files::unlinked(&project.join(".osprey"))?;
-    packages(context, project, &["fetch"])?;
-    packages(context, project, &["build", "--compiler", &context.osprey])
+    packages(context, project, &["fetch"], &[])?;
+    packages(
+        context,
+        project,
+        &["build", "--compiler", &context.osprey],
+        &["--", "--check", "--quiet"],
+    )
 }

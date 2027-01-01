@@ -14,9 +14,12 @@ name=${OSPREY_ANDROID_NAME:-Tally}
 
 cd "$repo"
 source scripts/mobile/android-env.sh
-make _runtime_android_arm64_arc _runtime_android_x64_arc
 compiler=${OSPREY_BIN:-$repo/target/release/osprey}
 if [[ ! -x "$compiler" ]]; then cargo build --manifest-path src/toolchain/Cargo.toml --release -p osprey-cli; fi
+# The compiler links only a runtime of its own version.
+OSPREY_VERSION=$("$compiler" --version | sed -n '1s/^osprey //p')
+export OSPREY_VERSION
+make _runtime_android_arm64_arc _runtime_android_x64_arc
 
 for slice in arm64 x64; do
     if [[ "$slice" == arm64 ]]; then abi=arm64-v8a; triple=aarch64-linux-android26; else abi=x86_64; triple=x86_64-linux-android26; fi

@@ -1,5 +1,5 @@
 //! Tests for FerroUI C ABI host's `choose-folder`, `save-file`, `reveal`, and process capabilities
-//! ([GPUI-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]).
+//! ([NATIVE-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -12,7 +12,7 @@ use crate::cabi;
 use crate::ffi;
 use crate::host::Host;
 
-use super::host_smoke::{argument, request};
+use crate::adapters::tests::{ask as request, field as argument};
 use super::{on_ui_thread, shown_from_json};
 
 pub(super) struct FakePicker {

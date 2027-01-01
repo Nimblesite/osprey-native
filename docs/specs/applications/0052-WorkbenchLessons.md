@@ -1,7 +1,7 @@
 # Workbench Lessons
 
 
-**Status:** rewritten for `.lean`; delivery under [the proof plan](../../plans/proof-kernel-lean-bridge-and-mathlib.md#proof-workbench-and-lessons-workbench-aim). Lessons are a mode of the [proof workbench](0051-ProofWorkbench.md): the same application, the same store, the same checking services. They add one extension format, two framework components (`Image` and `Video`) and three regions.
+**Status:** rewritten for `.lean`; delivery under [the proof plan](https://github.com/Nimblesite/osprey/blob/main/docs/plans/proofs/proof-kernel-lean-bridge-and-mathlib.md#proof-workbench-and-lessons-workbench-aim). Lessons are a mode of the [proof workbench](0051-ProofWorkbench.md): the same application, the same store, the same checking services. They add one extension format, two framework components (`Image` and `Video`) and three regions.
 
 ## Aim [LESSONS-AIM]
 

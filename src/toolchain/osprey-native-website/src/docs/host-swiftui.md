@@ -3,8 +3,8 @@ layout: layouts/docs.njk
 title: "SwiftUI: macOS and iOS"
 lead: "One Swift package links an application's C-ABI archive, leases each frame, checks every row and draws it with SwiftUI and SF Symbols on the Mac, and with the same library on an iPhone or iPad."
 section: "Hosts & Shipping"
-prevUrl: /docs/host-ferroui-gpui/
-prevTitle: "FerroUI and GPUI: the Rust desktop hosts"
+prevUrl: /docs/host-ferroui/
+prevTitle: "FerroUI: the GPU desktop host"
 nextUrl: /docs/host-winui/
 nextTitle: "WinUI: Windows"
 permalink: /docs/host-swiftui/
@@ -153,7 +153,7 @@ int64 osprey_app_event(int64 now, int64 kind, int64 ordinal, const char *words, 
                        double x, double y, bool down, bool shift);
 ```
 
-Every call, including a refused event that answers 1, writes a whole frame, and the host always commits it and shows it. A frame is one branch chunk with four sealed leaf runs, which `SharedBridge` leases and `SharedRows` checks exactly as the GPUI host's `rows.rs` does: every kind, code, parent, count, colour, extent and text range must be known and in bounds, every float finite, every text UTF-8. A frame that fails any check is refused whole, the last good view stays, and the reason goes on the host's diagnostic strip.
+Every call, including a refused event that answers 1, writes a whole frame, and the host always commits it and shows it. A frame is one branch chunk with four sealed leaf runs, which `SharedBridge` leases and `SharedRows` checks exactly as the FerroUI host's `rows.rs` does: every kind, code, parent, count, colour, extent and text range must be known and in bounds, every float finite, every text UTF-8. A frame that fails any check is refused whole, the last good view stays, and the reason goes on the host's diagnostic strip.
 
 | Run | Rows | Drawn by |
 | --- | --- | --- |

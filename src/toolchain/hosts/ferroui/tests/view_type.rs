@@ -6,18 +6,24 @@ use serde_json::{json, Value};
 use crate::cabi;
 use crate::host::Host;
 
+use super::surface_render::attach_headless_window;
 use super::{collect_handles, handles_of, headless_layout_window, on_ui_thread, release_all, shown_from_json};
 
 const SAMPLE: &str = "Typography will fill this";
+
+/// Draws `root`, which the host must accept.
+fn draw(host: &std::rc::Rc<Host>, root: Value) {
+    host.adopt_for_test(shown_from_json(&[("root", root)], None, std::collections::HashMap::new(), vec![]));
+    host.redraw();
+    assert!(host.diagnostics().is_empty(), "{:?}", host.diagnostics());
+}
 
 /// The laid-out width and height of the sample's words inside a frame styled `style`, and of the words after the frame.
 fn measured(window: cabi::FerroHandle, host: &std::rc::Rc<Host>, style: Value) -> ((f64, f64), (f64, f64)) {
     let words = |text: &str| json!({"kind": "text", "text": text});
     let framed = json!({"kind": "framed", "style": style, "body": words(SAMPLE)});
     let node = json!({"kind": "stack", "axis": "vertical", "children": [{"kind": "framed", "style": {"hug": true}, "body": framed}, {"kind": "framed", "style": {"hug": true}, "body": words("After")}]});
-    host.adopt_for_test(shown_from_json(&[("root", node)], None, std::collections::HashMap::new(), vec![]));
-    host.redraw();
-    assert!(host.diagnostics().is_empty(), "{:?}", host.diagnostics());
+    draw(host, node);
     headless_layout_window(window, 900.0, 400.0).expect("lay the window out");
     let handles = collect_handles(window);
     let block = |text: &str| {
@@ -33,9 +39,7 @@ fn measured(window: cabi::FerroHandle, host: &std::rc::Rc<Host>, style: Value) -
 fn a_frames_typeface_line_height_and_tracking_reach_its_words_and_end_with_it() {
     let _serial = crate::ffi::test_support::serial();
     on_ui_thread(|| {
-        let window = cabi::create("Window").expect("headless window");
-        let host = Host::new();
-        host.attach(window).expect("attach window");
+        let (window, host) = attach_headless_window();
         let (plain, after) = measured(window, &host, json!({}));
         assert!(plain.0 > 0.0 && plain.1 > 0.0, "the words are laid out: {plain:?}");
         let letters = SAMPLE.chars().count() as f64;
@@ -89,9 +93,7 @@ fn a_frames_font_names_the_faces_ferroui_tries() {
 
 /// Draws `node` and answers every handle of the window.
 fn drawn(window: cabi::FerroHandle, host: &std::rc::Rc<Host>, node: Value) -> Vec<cabi::FerroHandle> {
-    host.adopt_for_test(shown_from_json(&[("root", node)], None, std::collections::HashMap::new(), vec![]));
-    host.redraw();
-    assert!(host.diagnostics().is_empty(), "{:?}", host.diagnostics());
+    draw(host, node);
     headless_layout_window(window, 900.0, 400.0).expect("lay the window out");
     collect_handles(window)
 }
@@ -109,9 +111,7 @@ fn words(handles: &[cabi::FerroHandle]) -> Vec<String> {
 fn a_frame_styles_the_controls_it_holds_and_only_those() {
     let _serial = crate::ffi::test_support::serial();
     on_ui_thread(|| {
-        let window = cabi::create("Window").expect("headless window");
-        let host = Host::new();
-        host.attach(window).expect("attach window");
+        let (window, host) = attach_headless_window();
         let glyph = crate::symbols::glyph("check").expect("the check symbol").to_owned();
         let held = json!({"kind": "stack", "axis": "vertical", "children": [
             button("Save", "", "plain", 1), button("Add", "check", "plain", 2), button("Go", "", "prominent", 3),
@@ -181,5 +181,30 @@ fn a_frame_styles_the_controls_it_holds_and_only_those() {
         release_all(handles);
         cabi::frame_clear(window);
         cabi::release(window);
+    });
+}
+
+/// A frame lines its words up at the edge it names, and its italic reaches them.
+#[test]
+fn a_frames_alignment_and_italic_reach_what_it_holds() {
+    let _serial = crate::ffi::test_support::serial();
+    super::with_root(|root, host| {
+        for (style, across, down, slant) in [
+            (json!({"cross": "start", "align": "center"}), "Left", "Center", "Normal"),
+            (json!({"cross": "center", "align": "end"}), "Center", "Bottom", "Normal"),
+            (json!({"cross": "end", "italic": true}), "Right", "Stretch", "Italic"),
+            (json!({}), "Stretch", "Stretch", "Normal"),
+        ] {
+            let framed = json!({"kind": "framed", "style": style, "body": {"kind": "text", "text": SAMPLE}});
+            draw(host, framed);
+            let handles = collect_handles(root);
+            let set = |handle: &cabi::FerroHandle| {
+                cabi::get_str(*handle, "HorizontalContentAlignment") == across && cabi::get_str(*handle, "VerticalContentAlignment") == down
+            };
+            assert!(handles.iter().any(set), "{style}: nothing is aligned {across}, {down}");
+            let words = handles_of(&handles, "TextBlock").into_iter().next().expect("the words");
+            assert_eq!(cabi::get_str(words, "FontStyle"), slant, "{style}");
+            release_all(handles);
+        }
     });
 }

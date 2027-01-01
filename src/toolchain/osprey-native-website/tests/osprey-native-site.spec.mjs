@@ -119,7 +119,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
     "https://nimblesite.github.io/osprey-native/",
     "https://nimblesite.github.io/osprey-native/docs/",
     "https://nimblesite.github.io/osprey-native/docs/host-kits/",
-    "https://nimblesite.github.io/osprey-native/docs/host-ferroui-gpui/",
+    "https://nimblesite.github.io/osprey-native/docs/host-ferroui/",
     "https://nimblesite.github.io/osprey-native/blog/",
   ]) {
     expect(sitemapText, expectedLoc).toContain(`<loc>${expectedLoc}</loc>`);
@@ -170,8 +170,7 @@ test("Osprey Native website renders cleanly with flagship media, logo/favicon, a
     await expect(videos.nth(i).locator('track[kind="captions"]')).toHaveCount(1);
   }
 
-  // 4. Dual-engine rendering mode switcher (Native Platform Controls <-> Custom Canvas) & no GPUI/FerroUI jargon on front page
-  await expect(page.locator("main")).not.toContainText("GPUI");
+  // 4. Dual-engine rendering mode switcher (Native Platform Controls <-> Custom Canvas) & no FerroUI jargon on front page
   await expect(page.locator("main")).not.toContainText("FerroUI");
   const modeNative = page.getByRole("tab", { name: "Native Platform Controls" });
   const modeCanvas = page.getByRole("tab", { name: "Custom Canvas" });
@@ -312,14 +311,14 @@ test("The docs open from the phone menu and the sidebar, play the bridge film an
   await expect(kits.locator("pre").first()).toContainText("osprey-native new my-app");
   await expect(kits.locator("pre").first()).toContainText("osprey-native run");
   await expect(kits.locator("pre").first()).toContainText("brew install nimblesite/tap/osprey-native");
-  for (const host of ["ferroui", "ferroui-capi", "winui", "gpui", "swift", "android", "web"]) {
+  for (const host of ["ferroui", "ferroui-capi", "winui", "swift", "android", "web"]) {
     await expect(kits.locator("table").first().locator("td code", { hasText: new RegExp(`^${host}$`) }), host).toHaveCount(1);
   }
-  await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(7);
+  await expect(kits.locator("table").first().locator("tbody tr")).toHaveCount(6);
   await expect(kits.locator("table").first().locator("tbody tr").first()).toContainText("macOS, Linux, Windows");
   await expect(kits.locator("table").nth(1).locator("tbody tr")).toHaveCount(7);
   await expect(kits.locator("table").nth(2).locator("tbody tr")).toHaveCount(4);
-  await expect(kits.locator("table").nth(2).locator("tbody tr").first()).toContainText("Windows (WinUI, FerroUI, GPUI)");
+  await expect(kits.locator("table").nth(2).locator("tbody tr").first()).toContainText("Windows (WinUI, FerroUI)");
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^How a host reaches your machine:/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://nimblesite.github.io/osprey-native/docs/host-kits/");
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Get a Host | Osprey Native");
@@ -395,7 +394,7 @@ test("The blog leads from the home page to its posts, and every docs page matche
   for (const [docPath, heading] of [
     ["/docs/first-app/", "Build Your First App"],
     ["/docs/testing-and-accessibility/", "Accessibility & Automated Testing"],
-    ["/docs/host-ferroui-gpui/", "FerroUI and GPUI: the Rust desktop hosts"],
+    ["/docs/host-ferroui/", "FerroUI: the GPU desktop host"],
   ]) {
     await coverage.checkpoint(page);
     await page.goto(`${serverHandle.url}${docPath}`, { waitUntil: "networkidle" });
@@ -426,7 +425,7 @@ test("AI agents get llms.txt, which lists every docs page, and a page whose link
   await page.locator('.docs-nav-list a[href="/docs/for-ai/"]').click();
   await expect(page.locator("article h1")).toHaveText("For AI Agents");
   await expect(page.locator('.docs-nav-list a[aria-current="page"]')).toHaveText("For AI Agents");
-  for (const name of ["FERROUI_CAPI_PREFIX", "OSPREY_NATIVE_ABI", "osprey_app_event", "ferro_class_register", "make _rust-hosts"]) {
+  for (const name of ["FERROUI_CAPI_PREFIX", "OSPREY_NATIVE_ABI", "osprey_app_event", "ferro_class_register", "make _ferroui-host-test"]) {
     await expect(page.locator("article")).toContainText(name);
   }
   const links = await page.locator("article a").evaluateAll((all) => all.map((link) => link.getAttribute("href")));

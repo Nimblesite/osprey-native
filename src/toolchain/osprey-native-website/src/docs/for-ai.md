@@ -38,7 +38,7 @@ In a clone of [Nimblesite/osprey-native](https://github.com/Nimblesite/osprey-na
 ```sh
 make help           # every target
 make test           # the @osprey/native suite
-make _rust-hosts    # the FerroUI and GPUI hosts: lint and suites
+make _ferroui-host-test    # the FerroUI host: lint, suite and every app's self-test
 ```
 
 ## Where things are

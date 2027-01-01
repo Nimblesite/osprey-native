@@ -28,7 +28,6 @@ xcrun --sdk "$sdk" swiftc -swift-version 5 -warnings-as-errors -parse-as-library
     -o "$output/libosprey_cast_services.a"
 swift_search=$(xcrun --sdk "$sdk" swiftc -print-target-info -target "$triple" -sdk "$sdk_path" | \
     python3 -c 'import json,sys; print(":".join(json.load(sys.stdin)["paths"]["runtimeLibraryPaths"]))')
-python3 src/toolchain/hosts/gpui/dependencies.py
 OSPREY_GPUI_APP_DIR="$output" OSPREY_GPUI_LINK_SEARCH="$output:$swift_search" \
 OSPREY_GPUI_LINK_LIBS="static=osprey_cast_services,framework=Network,framework=Security,framework=Foundation" \
     CARGO_TARGET_DIR=src/toolchain/hosts/gpui/target cargo build --manifest-path src/toolchain/hosts/gpui/Cargo.toml --target "$rust_target" --locked

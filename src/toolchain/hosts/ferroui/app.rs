@@ -2,16 +2,14 @@
 //!
 //! A kit build, and every Windows build, loads the application's shared library when the host
 //! starts ([NATIVE-KIT-LOAD], [WINUI-HOST-DLL]). Any other build links the application's static
-//! archive ([NATIVE-SHM-OWNERSHIP]). Both are the GPUI host's own modules.
+//! archive ([NATIVE-SHM-OWNERSHIP]).
 
 #[cfg(not(app_dll))]
-#[path = "../gpui/src/app.rs"]
 mod linked;
 #[cfg(not(app_dll))]
 pub(crate) use linked::*;
 
 #[cfg(app_dll)]
-#[path = "../gpui/src/app_loaded.rs"]
 mod loaded;
 #[cfg(app_dll)]
 pub(crate) use loaded::*;

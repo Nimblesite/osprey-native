@@ -1,7 +1,7 @@
 import Foundation
 import OspreyViewApp
 
-// Implements [NATIVE-SHM-VIEW] and [NATIVE-SHM-ASK] checking, as the GPUI host's `rows.rs` does:
+// Implements [NATIVE-SHM-VIEW] and [NATIVE-SHM-ASK] checking, as the FerroUI host's `rows.rs` does:
 // nothing from the application is trusted. Every kind and code must be known, every parent must
 // be an earlier row, every text range must lie inside the text run on UTF-8 boundaries, every
 // float must be finite and every count must stay inside the rows that follow it. A frame that
@@ -184,7 +184,10 @@ public enum SharedRows {
         guard start <= run.count, count <= run.count - start else {
             throw SharedRefusal("a text range outside the frame")
         }
-        guard let text = String(bytes: UnsafeRawBufferPointer(rebasing: run[start..<start + count]), encoding: .utf8) else {
+        if count == 0 { return "" }
+        guard let base = run.baseAddress else { throw SharedRefusal("a text range outside the frame") }
+        let bytes = UnsafeBufferPointer(start: base.assumingMemoryBound(to: UInt8.self).advanced(by: start), count: count)
+        guard let text = String(validating: bytes, as: UTF8.self) else {
             throw SharedRefusal("text that is not UTF-8")
         }
         return text
@@ -247,6 +250,7 @@ public enum SharedRows {
     /// The controls, each child listed under its parent, and the rows with no parent.
     private static func controls(_ rows: UnsafeBufferPointer<OspNativeView>, _ run: UnsafeRawBufferPointer) throws -> ([RowControl], [Int]) {
         var all: [RowControl] = []
+        all.reserveCapacity(rows.count)
         var roots: [Int] = []
         for index in rows.indices {
             let row = rows[index]
@@ -290,9 +294,11 @@ public enum SharedRows {
                             text run: UnsafeRawBufferPointer,
                             asks asked: UnsafeBufferPointer<OspNativeAsk>) throws -> Shown {
         let (controls, roots) = try controls(views, run)
-        let canvases = controls.indices.filter { controls[$0].kind == .canvas || controls[$0].kind == .record }
+        let readScenes: [Int: SharedScene] = shapes.isEmpty
+            ? [:]
+            : try scenes(shapes, run, controls.indices.filter { controls[$0].kind == .canvas || controls[$0].kind == .record })
         return Shown(controls: controls, roots: roots,
-                     scenes: try scenes(shapes, run, canvases),
+                     scenes: readScenes,
                      asks: try asks(asked, run))
     }
 

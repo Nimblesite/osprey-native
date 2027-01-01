@@ -1,6 +1,6 @@
 # WinUI Host [WINUI-HOST]
 
-**Status:** `src/toolchain/hosts/winui` draws the view row kinds its renderer has WinUI controls for, the scene rows its painter draws, shows a visible diagnostic for anything refused, answers the folder walk, the pickers, `run`, the store and the frame clock, and publishes with Native AOT. Its tests run with no window and cover the row readers, scenes, asks, events, capabilities, the walk, the store, the guards and the boundary; `--self-test` then drives each app in a real window on a desktop session. The Core and test projects also build and run on macOS; only the WinUI app project needs Windows. Delivery is tracked by [winui-host](../../plans/winui-host.md).
+**Status:** `src/toolchain/hosts/winui` draws the view row kinds its renderer has WinUI controls for, the scene rows its painter draws, shows a visible diagnostic for anything refused, answers the folder walk, the pickers, `run`, the store and the frame clock, and publishes with Native AOT. Its tests run with no window and cover the row readers, scenes, asks, events, capabilities, the walk, the store, the guards and the boundary; `--self-test` then drives each app in a real window on a desktop session. The Core and test projects also build and run on macOS; only the WinUI app project needs Windows. Delivery is tracked by [platform-hosts](../../plans/platform-hosts.md).
 
 The WinUI host renders an [Osprey Native](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md) application with WinUI, the UI framework of the Windows App SDK. It is a host in the [Osprey Native host family](../applications/0047-OspreyNativeHosts.md) and the native Windows one: the controls are the ones Windows draws its own apps with, on Mica, with Segoe Fluent Icons.
 
@@ -85,7 +85,7 @@ Adapters run off the UI thread and complete on it. They do what Osprey asked wit
 | `run` | One bounded, cancellable executable run ([`Processes.cs`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/winui/OspreyHost.Core/Processes.cs)) |
 | `host-call` in the `process` namespace | Bounded line-framed child sessions for the Windows audio device |
 | `cancel` | Cancels the walk running under the target ticket; that walk completes with the error `cancelled` |
-| `store-read`, `store-write`, `store-list`, `store-delete` | Files under `%APPDATA%\Osprey\<app>`, as the GPUI host keeps them: names relative to that folder, reads bounded and UTF-8, writes atomic |
+| `store-read`, `store-write`, `store-list`, `store-delete` | Files under `%APPDATA%\Osprey\<app>`, as the FerroUI host keeps them: names relative to that folder, reads bounded and UTF-8, writes atomic |
 | `animate` | The frame clock ([WINUI-HOST-FRAME]); completes at once |
 
 An unanswered capability or namespace completes with an error. Windows process sessions use the `session-open`, `session-exchange` and `session-close` operations from [SYNTH-HOST-STREAM-SESSION-DESKTOP]. Exchange carries its line in `stdinText` and returns the response in the receipt's `output` field so audio blocks stay out of the host's retained slice storage.
@@ -104,7 +104,7 @@ A `HostCall` in the `windows` namespace, "restart as administrator", is answered
 
 ## Deployment [WINUI-HOST-DEPLOY]
 
-The host is unpackaged and self-contained: the Windows App SDK runtime ships beside the executable, so nothing is installed first. `EnableMsixTooling` publishes the resource index, `OspreyHost.pri`, that holds WinUI's theme dictionaries; without it the published host cannot load its controls' styles. Before WinUI starts, the host checks that its window station is visible and, in a Windows service's session, says it needs a desktop instead of ending with WinUI's `E_ACCESSDENIED`. `dotnet publish OspreyHost -c Release` compiles it with Native AOT, with trim and AOT warnings as errors. MSIX packaging and its AppContainer sandbox follow below ([WINUI-HOST-SANDBOX]); ARM64 is [winui-host](../../plans/winui-host.md).
+The host is unpackaged and self-contained: the Windows App SDK runtime ships beside the executable, so nothing is installed first. `EnableMsixTooling` publishes the resource index, `OspreyHost.pri`, that holds WinUI's theme dictionaries; without it the published host cannot load its controls' styles. Before WinUI starts, the host checks that its window station is visible and, in a Windows service's session, says it needs a desktop instead of ending with WinUI's `E_ACCESSDENIED`. `dotnet publish OspreyHost -c Release` compiles it with Native AOT, with trim and AOT warnings as errors. MSIX packaging and its AppContainer sandbox follow below ([WINUI-HOST-SANDBOX]); ARM64 is [platform-hosts](../../plans/platform-hosts.md).
 
 ## The AppContainer sandbox [WINUI-HOST-SANDBOX]
 

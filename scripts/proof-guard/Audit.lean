@@ -173,7 +173,7 @@ def axiomFaults (env : Environment) (module : Name) (infos : List ConstantInfo) 
   let mut faults := []
   for info in infos do
     let own := (← core env (collectAxioms info.name)).toList.filter (!trusted.contains ·)
-    unless own.isEmpty || !written env info do
+    unless own.isEmpty do
       faults := faults ++ [s!"{module}: {shown info.name} rests on {own.map shown}, not only on Lean's own axioms"]
   return faults
 
@@ -290,4 +290,4 @@ def main (jobs : List String) : IO UInt32 := do
     for fault in answer.faults do
       failed := true
       IO.eprintln s!"proof-guard: {fault}"
-  return if failed then 1 else 0
+  IO.Process.exit (if failed then 1 else 0)

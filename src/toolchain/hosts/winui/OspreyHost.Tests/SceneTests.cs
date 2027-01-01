@@ -145,6 +145,17 @@ public sealed class SceneTests
         ], scene.Shapes, ShapeComparer.Instance);
     }
 
+    /// <summary>A sprite's picture takes its tint's opacity, whatever the tint's colour is.</summary>
+    [Fact]
+    public void ASpritesPictureTakesItsTintsOpacity()
+    {
+        foreach (var (tint, opacity) in new[] { (0xFFFFFFFFu, 1.0), (0xFFFFFF00u, 0.0), (0x000000FFu, 1.0), (0x12345633u, 0.2) })
+        {
+            var scene = Decode([Row(20, x: 100, y: 50, width: 1), Row(3, x: 8, y: 9, width: 10, height: 11, colour: tint)]);
+            Assert.Equal(opacity, Assert.IsType<SpriteShape>(Assert.Single(scene.Shapes)).Opacity, 12);
+        }
+    }
+
     /// <summary>Every primitive decodes; two scenes keep their own.</summary>
     [Fact]
     public void EveryPrimitiveDecodesAndEqualDepthsKeepTheirOrderExtraTwoScenesKeepTheirOwn()

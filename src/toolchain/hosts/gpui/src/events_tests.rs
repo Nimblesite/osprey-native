@@ -47,6 +47,27 @@ fn constructors_fill_every_field_of_the_typed_host_event() {
     assert_eq!(kind::APPEARANCE, 11);
     assert_eq!(kind::SECONDARY, 12);
     assert_eq!(kind::WRITTEN, 13);
+    assert_eq!(kind::SCROLLED, 14);
+}
+
+/// A scroll carries the pointer's place, both distances as decimal text and the Shift key ([UI-SCENE-SCROLL]).
+#[test]
+fn a_scroll_names_its_place_its_distances_and_shift() {
+    for (place, by, shift, words, detail) in [
+        ((12.5, 3.0), (30.5, -4.0), false, "30.5", "-4"),
+        ((0.0, 0.0), (0.0, 0.0), true, "0", "0"),
+        ((0.0, 0.0), (-0.0, -0.0), false, "0", "0"),
+        ((-2.0, 900.0), (-0.25, 100.0), true, "-0.25", "100"),
+        ((1.0, 2.0), (1e-3, -1e6), false, "0.001", "-1000000"),
+        ((0.0, 0.0), (f64::NAN, f64::INFINITY), false, "NaN", "inf"),
+        ((0.0, 0.0), (f64::NEG_INFINITY, 0.0), false, "-inf", "0"),
+    ] {
+        let sent = Touch::scrolled(7, place, by, shift);
+        assert_eq!((sent.kind, sent.ordinal), (kind::SCROLLED, 7));
+        assert_eq!((sent.x, sent.y), place, "the pointer's place");
+        assert_eq!((sent.words.as_str(), sent.detail.as_str()), (words, detail), "the distances of {by:?}");
+        assert_eq!((sent.shift, sent.down), (shift, false), "Shift, and no press");
+    }
 }
 
 /// URL escapes are decoded bytewise, malformed escapes stay literal, and invalid UTF-8 is lossy.
@@ -72,5 +93,21 @@ fn url_unescaping_covers_valid_partial_invalid_and_non_utf8_sequences() {
         ("%F0%9F%A6%80", "🦀"),
     ] {
         assert_eq!(unescaped(input), expected, "unescaping {input:?}");
+    }
+}
+
+/// [UI-SCENE-SCROLL] Page Down and Page Up scroll one whole view from its centre, across with Shift, and carry no Shift.
+#[test]
+fn a_page_key_scrolls_one_view_down_up_or_across() {
+    for (viewed, down, across, by) in [
+        ((200.0, 100.0), true, false, (0.0, 100.0)),
+        ((200.0, 100.0), false, false, (0.0, -100.0)),
+        ((200.0, 100.0), true, true, (200.0, 0.0)),
+        ((200.0, 100.0), false, true, (-200.0, 0.0)),
+        ((0.5, 3.25), true, false, (0.0, 3.25)),
+    ] {
+        let sent = Touch::paged(4, viewed, down, across);
+        assert_eq!(sent, Touch::scrolled(4, (viewed.0 / 2.0, viewed.1 / 2.0), by, false), "{viewed:?} {down} {across}");
+        assert!(!sent.shift && !sent.down);
     }
 }

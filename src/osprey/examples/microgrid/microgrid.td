@@ -68,7 +68,7 @@ type GridState {
     tickCount: Int
 }
 
-# Active soft-coded .screen markup, DTCG style sheet, and live edit/certification state.
+# Active soft-coded .screen markup, DTCG style sheet, and live edit and static-check state.
 type MarkupState {
     layoutKey: String
     styleKey: String
@@ -82,7 +82,7 @@ type MarkupState {
     lastError: String
     packBytes: Int
     templateCount: Int
-    certified: Bool
+    checksPassed: Bool
     opsPhase: String
     activePack: ScreenPack
     activeTokens: TokenSet

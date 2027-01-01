@@ -231,6 +231,21 @@ class KitScriptsTests(unittest.TestCase):
         ):
             self.assertNotRegex(non_kit_path, pattern, f"non-kit path should skip kits-build: {non_kit_path}")
 
+    def test_a_registry_release_can_open_a_new_epoch_and_never_does_unasked(self) -> None:
+        # A package whose public types broke ships only under a breaking claim ([NATIVE-REGISTRY-RELEASE]).
+        root = KIT.parents[3]
+        path = Path(".github") / "workflows" / "registry-release.yml"
+        workflow = next(at / path for at in (root / ".split", root) if (at / path).exists()).read_text(encoding="utf-8")
+        inputs, jobs = workflow.split("\njobs:\n")
+        asked = re.search(r"(?m)^      breaking:\n((?:        .+\n)+)", inputs)
+        self.assertIsNotNone(asked, "the workflow takes a `breaking` input")
+        for line in ("required: false", "default: false", "type: boolean"):
+            self.assertIn(f"        {line}\n", asked.group(1))
+        steps = re.findall(r"(?m)^      - uses: Nimblesite/osprey-packages/\.github/actions/release@.+\n        with:\n((?:          .+\n?)+)", jobs)
+        self.assertEqual(len(steps), 1, "one step releases")
+        self.assertIn("          breaking: ${{ inputs.breaking }}\n", steps[0])
+        self.assertIn("    if: github.ref == 'refs/heads/main'\n", jobs)
+
     def test_release_carry_scripts_guard_archive_name_and_empty_tag(self) -> None:
         build_kit = (KIT / "build-kit.sh").read_text(encoding="utf-8")
         # `archive` is set once to osprey-host-<host>-<platform>.tar.gz and must never be overwritten later (e.g. android).

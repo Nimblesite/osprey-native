@@ -8,7 +8,7 @@ use serde_json::json;
 use super::{collect_handles, headless_close_window, headless_layout_window, on_ui_thread, release_all, shown_from_json};
 use crate::cabi::access as peer;
 use crate::cabi::{self, FerroHandle, FerroStatus, FERRO_OK};
-use crate::events::{kind, Touch};
+use crate::events::{kind, Touch, WHEEL_LINE};
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::scene::{Access, Role, Shape};
@@ -17,6 +17,7 @@ use crate::surface_access::{automation, queried};
 extern "C" {
     fn ferro_headless_key(window: FerroHandle, action: i32, key: i64, physical: i64, modifiers: i64, device: i64) -> FerroStatus;
     fn ferro_headless_pointer(window: FerroHandle, action: i32, x: f64, y: f64, button: i64, modifiers: i64) -> FerroStatus;
+    fn ferro_headless_wheel(window: FerroHandle, x: f64, y: f64, delta_x: f64, delta_y: f64, modifiers: i64) -> FerroStatus;
     fn ferro_headless_text(window: FerroHandle, text: *const std::ffi::c_char, length: i64) -> FerroStatus;
 }
 
@@ -25,8 +26,14 @@ const TAB: i64 = 3;
 const ENTER: i64 = 6;
 const ESCAPE: i64 = 13;
 const SPACE: i64 = 18;
+const PAGE_UP: i64 = 19;
+const PAGE_DOWN: i64 = 20;
 const LEFT: i64 = 23;
 const RIGHT: i64 = 25;
+const UP: i64 = 24;
+const DOWN: i64 = 26;
+const END: i64 = 21;
+const HOME: i64 = 22;
 const KEY_A: i64 = 44;
 const SCENE: i64 = 7;
 
@@ -259,5 +266,174 @@ fn a_scenes_controls_are_named_focused_in_order_and_pressed_from_the_keyboard() 
         cabi::frame_clear(window);
         headless_close_window(window);
         cabi::release(window);
+    });
+}
+
+/// A Select over two scene columns: its trigger, then, when `open`, its options with `chosen` selected and an item of
+/// another menu beside them.
+fn select(trigger: &str, open: bool, chosen: Option<&str>) -> Scene {
+    let mut access = vec![control(Role::Button, trigger, 0.0, 0.0)];
+    if open {
+        for (label, y) in [("Apple", 20.0), ("Banana", 40.0), ("Cherry", 60.0)] {
+            access.push(Access { selected: chosen == Some(label), ..control(Role::MenuItem, label, y, 0.0) });
+        }
+        access.push(Access { x: 120.0, w: 40.0, ..control(Role::MenuItem, "Elsewhere", 80.0, 0.0) });
+    }
+    Scene { access, ..described(5.5, false) }
+}
+
+#[test]
+fn a_list_opened_from_the_keyboard_is_walked_by_the_arrows_and_gives_the_focus_back() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        let window = cabi::create("Window").expect("headless window");
+        let host = Host::new();
+        host.attach(window).expect("attach headless window");
+        let _ = host.listen();
+        let show = |scene: Scene| {
+            adopt(&host, scene);
+            headless_layout_window(window, 808.0, 200.0).expect("lay the select out");
+        };
+        let focus = || {
+            let handles = collect_handles(window);
+            let found = focused(&handles);
+            release_all(handles);
+            found.unwrap_or_default()
+        };
+        let walk = |keys: &[(i64, &str)]| {
+            for (key, lands) in keys {
+                assert_eq!(strike(window, &host, *key), [], "the list keeps the key that lands on {lands}");
+                assert_eq!(focus(), *lands);
+            }
+        };
+
+        // The second frame knows the size the first was drawn at.
+        show(select("Select a fruit", false, None));
+        show(select("Select a fruit", false, None));
+        let _ = strike(window, &host, TAB);
+        assert_eq!(focus(), "Select a fruit");
+        assert_eq!(strike(window, &host, ENTER), clicked(60.0, 10.0));
+        show(select("Select a fruit", false, None));
+        assert_eq!(focus(), "Select a fruit", "a frame before the list opens moves nothing");
+        show(select("Select a fruit", true, None));
+        assert_eq!(focus(), "Apple", "the first option takes the focus");
+        walk(&[(DOWN, "Banana"), (DOWN, "Cherry"), (UP, "Banana"), (HOME, "Apple"), (UP, "Apple"), (END, "Cherry"), (DOWN, "Cherry")]);
+        show(select("Select a fruit", true, None));
+        assert_eq!(focus(), "Cherry", "a frame with the same options moves nothing");
+        assert_eq!(strike(window, &host, ENTER), clicked(60.0, 70.0));
+        show(select("Cherry pie", false, None));
+        assert_eq!(focus(), "Cherry pie", "a choice that renames the trigger still returns to it");
+
+        let _ = strike(window, &host, SPACE);
+        show(select("Cherry pie", true, Some("Banana")));
+        assert_eq!(focus(), "Banana", "the chosen option takes the focus");
+        assert_eq!(strike(window, &host, ESCAPE), [true, false].map(|down| Touch::key(SCENE, "escape", down)));
+        show(select("Cherry pie", false, None));
+        assert_eq!(focus(), "Cherry pie", "Escape returns to the trigger");
+
+        // A list that narrows as a person types loses the item with the focus, and the field hears what is typed next.
+        let _ = strike(window, &host, ENTER);
+        show(select("Cherry pie", true, Some("Banana")));
+        let mut narrowed = select("Cherry pie", true, None);
+        narrowed.access.retain(|one| one.label != "Banana");
+        show(narrowed);
+        assert_eq!(focus(), "Cherry pie", "the opener takes the focus back from an item that went");
+        assert_eq!(typed(window, &host, "a"), [Touch::written(SCENE, "a")]);
+        show(select("Cherry pie", false, None));
+
+        // A list that opens after another key was pressed is not the pressed control's.
+        let _ = strike(window, &host, ENTER);
+        let _ = strike(window, &host, KEY_A);
+        show(select("Cherry pie", true, None));
+        assert_eq!(focus(), "Cherry pie", "typing opens a list without losing the field");
+        show(select("Cherry pie", false, None));
+
+        let _ = click(window, &host, 120.0, 20.0);
+        show(select("Cherry pie", true, Some("Banana")));
+        assert_eq!(focus(), "Cherry pie", "a list the pointer opened leaves the focus alone");
+        show(select("Cherry pie", false, None));
+        cabi::frame_clear(window);
+        headless_close_window(window);
+        cabi::release(window);
+    });
+}
+
+/// Moves the pointer to (`x`, `y`) in the window and turns the wheel there: what the application was sent, but for the move.
+fn wheeled(window: FerroHandle, host: &std::rc::Rc<Host>, (x, y): (f64, f64), (left, up): (f64, f64), modifiers: i64) -> Vec<Touch> {
+    let _ = host.listen();
+    // SAFETY: a live headless window on its UI thread.
+    let moved = unsafe { ferro_headless_pointer(window, 2, x, y, 0, modifiers) };
+    // SAFETY: the same window.
+    let turned = unsafe { ferro_headless_wheel(window, x, y, left, up, modifiers) };
+    assert_eq!((moved, turned), (FERRO_OK, FERRO_OK), "{}", cabi::last_error());
+    cabi::run_jobs().expect("run what the move and the wheel posted");
+    host.listen().into_iter().filter(|sent| sent.kind != kind::POINTER).collect()
+}
+
+/// [UI-SCENE-SCROLL] A scene that takes scrolls hears the wheel in scene units, toward what lies right and below, with
+/// Shift; a scene that never asked hears nothing, so the page under it scrolls.
+#[test]
+fn a_scrolling_scene_hears_the_wheel_and_a_plain_scene_lets_it_go() {
+    let _serial = crate::ffi::test_support::serial();
+    on_ui_thread(|| {
+        let window = cabi::create("Window").expect("headless window");
+        let host = Host::new();
+        host.attach(window).expect("attach headless window");
+        let node = json!({"kind": "stack", "axis": "horizontal", "children": [
+            {"kind": "scene", "sceneRow": 0, "event": SCENE, "scrolls": true},
+            {"kind": "scene", "sceneRow": 1, "event": 9}
+        ]});
+        let plain = Scene { access: vec![], ..described(5.0, false) };
+        let frame = || {
+            let scenes = HashMap::from([(0, described(5.0, false)), (1, plain.clone())]);
+            host.adopt_for_test(shown_from_json(&[("root", node.clone())], None, scenes, vec![]));
+            host.redraw();
+        };
+        for _ in 0..2 {
+            // The second frame knows the size the first was drawn at.
+            frame();
+            headless_layout_window(window, 808.0, 200.0).expect("lay the window out");
+        }
+        frame();
+        assert!(host.diagnostics().is_empty(), "unexpected diagnostics: {:?}", host.diagnostics());
+        let first: Vec<_> = click(window, &host, 120.0, 140.0).iter().map(|sent| (sent.kind, sent.ordinal)).collect();
+        assert_eq!(first, [(kind::VIEWED, SCENE), (kind::VIEWED, 9), (kind::POINTER, SCENE), (kind::POINTER, SCENE)], "both scenes say their size before the first press");
+        let notch = WHEEL_LINE / 2.0;
+        for (at, turned, modifiers, place, by, shift) in [
+            ((120.0, 20.0), (0.0, -1.0), 0, (60.0, 10.0), (0.0, notch), false),
+            ((120.0, 20.0), (0.0, 3.0), 0, (60.0, 10.0), (0.0, -3.0 * notch), false),
+            ((300.0, 150.0), (-2.0, 0.0), 4, (150.0, 75.0), (2.0 * notch, 0.0), true),
+            ((40.0, 100.0), (0.5, -0.25), 4, (20.0, 50.0), (-0.5 * notch, 0.25 * notch), true),
+        ] {
+            let heard = wheeled(window, &host, at, turned, modifiers);
+            assert_eq!(heard, [Touch::scrolled(SCENE, place, by, shift)], "the wheel turned {turned:?} at {at:?}");
+            assert_eq!(heard[0].kind, kind::SCROLLED);
+        }
+        // Over a control of the scene the wheel still scrolls the scene: the control takes no pointer.
+        assert_eq!(wheeled(window, &host, (120.0, 120.0), (0.0, -1.0), 0), [Touch::scrolled(SCENE, (60.0, 60.0), (0.0, notch), false)]);
+        for at in [(600.0, 20.0), (700.0, 150.0)] {
+            assert_eq!(wheeled(window, &host, at, (0.0, -1.0), 0), [], "a scene that never asked hears no wheel at {at:?}");
+        }
+        // WCAG 2.1.1: the focused scene scrolls a whole view from the keyboard, across with Shift, once a press.
+        let paged = |key, modifiers| {
+            let _ = host.listen();
+            for action in [1, 3] {
+                // SAFETY: a live headless window on its UI thread.
+                assert_eq!(unsafe { ferro_headless_key(window, action, key, 0, modifiers, 0) }, FERRO_OK, "{}", cabi::last_error());
+            }
+            cabi::run_jobs().expect("run what the key posted");
+            host.listen()
+        };
+        for (key, modifiers, down, across) in [(PAGE_DOWN, 0, true, false), (PAGE_UP, 0, false, false), (PAGE_DOWN, 4, true, true), (PAGE_UP, 4, false, true)] {
+            assert_eq!(paged(key, modifiers), [Touch::paged(SCENE, (200.0, 100.0), down, across)], "key {key} with {modifiers}");
+        }
+        assert_eq!(paged(LEFT, 0), [true, false].map(|down| Touch::key(SCENE, "left", down)), "every other key is still a key");
+        // The next press is still answered, and a frame that stops asking stops the scrolls.
+        assert_eq!(click(window, &host, 120.0, 140.0), clicked(60.0, 70.0));
+        adopt(&host, described(5.0, false));
+        assert_eq!(wheeled(window, &host, (120.0, 20.0), (0.0, -1.0), 0), [], "the scene no longer asks");
+        let _ = click(window, &host, 120.0, 140.0);
+        assert_eq!(strike(window, &host, PAGE_DOWN), [], "a scene that takes no scrolls hears no page key");
+        headless_close_window(window);
     });
 }

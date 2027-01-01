@@ -6,8 +6,8 @@ section: "Architecture & Quality"
 prevUrl: /docs/bridge/
 prevTitle: "Shared-Memory Bridge"
 permalink: /docs/testing-and-accessibility/
-nextUrl: /docs/hosts/
-nextTitle: "Hosts Overview"
+nextUrl: /docs/for-ai/
+nextTitle: "For AI Agents"
 ---
 
 Accessibility is usually treated as a late audit: sprinkle ARIA attributes or optional semantics modifiers onto finished screens and hope nothing drifts on the next refactor. That fails screen reader users — and forces AI agents into brittle screenshot-clicking loops.

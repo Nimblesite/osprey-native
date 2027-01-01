@@ -47,6 +47,27 @@ final class ParagraphLayoutTests: RenderingTestCase {
         }
     }
 
+    /// The first layout itself shows the authored caret: no pass of the run loop is needed, so a busy machine can't miss it.
+    @MainActor
+    func testTheFirstLayoutShowsTheAuthoredCaret() throws {
+        let source = String(repeating: "Previous proof line.\n", count: 40) + "pq"
+        for height in [100.0, 160.0, 400.0] {
+            let host = NSHostingView(rootView: editor(source, cursor: source.utf8.count))
+            let window = UnclampedTestWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: height), styleMask: .titled, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let text = try XCTUnwrap(descendant(host, NSTextView.self))
+            let manager = try XCTUnwrap(text.layoutManager), container = try XCTUnwrap(text.textContainer)
+            let last = NSRange(location: source.utf16.count - 1, length: 1)
+            let end = manager.boundingRect(forGlyphRange: last, in: container).maxY + text.textContainerInset.height
+            XCTAssertEqual(text.selectedRange().location, source.utf16.count)
+            XCTAssertGreaterThan(end, height, "The text must be taller than the editor, or nothing needs to scroll")
+            XCTAssertGreaterThanOrEqual(text.visibleRect.maxY, end, "The first layout must show the authored caret")
+        }
+    }
+
     /// An authored caret lands after the implication symbol, in UTF-8 as in UTF-16.
     @MainActor
     func testAuthoredUtf8CaretLandsAfterTheImplicationSymbol() throws {

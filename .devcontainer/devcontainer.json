@@ -1,0 +1,48 @@
+{
+  "name": "Osprey Native (shared Osprey Linux image)",
+  "image": "ghcr.io/nimblesite/osprey-devcontainer:amd64",
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+  },
+  "remoteUser": "vscode",
+  "init": true,
+  "capAdd": ["SYS_PTRACE"],
+  "securityOpt": ["seccomp=unconfined"],
+  "runArgs": ["--platform=linux/amd64", "--shm-size=2g"],
+  "hostRequirements": { "cpus": 4, "memory": "12gb", "storage": "64gb" },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace",
+  "mounts": [
+    "source=osprey-native-target-${devcontainerId},target=/workspace/target,type=volume",
+    "source=osprey-native-gpui-target-${devcontainerId},target=/workspace/src/toolchain/hosts/gpui/target,type=volume",
+    "source=osprey-native-ferroui-target-${devcontainerId},target=/workspace/src/toolchain/hosts/ferroui/target,type=volume",
+    "source=osprey-native-kit-target-${devcontainerId},target=/workspace/src/toolchain/hosts/kit/target,type=volume",
+    "source=osprey-native-web-modules-${devcontainerId},target=/workspace/src/toolchain/hosts/web/node_modules,type=volume",
+    "source=osprey-native-website-modules-${devcontainerId},target=/workspace/src/toolchain/osprey-native-website/node_modules,type=volume",
+    "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume"
+  ],
+  "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/vscode/.claude" },
+  "remoteEnv": { "GH_TOKEN": "${localEnv:GH_TOKEN}", "GITHUB_TOKEN": "${localEnv:GH_TOKEN}" },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Osprey Native Website", "onAutoForward": "notify" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-vscode.cpptools", "rust-lang.rust-analyzer", "ms-vscode.makefile-tools"],
+      "settings": {
+        "editor.formatOnSave": true,
+        "C_Cpp.default.cStandard": "c11",
+        "C_Cpp.default.compilerPath": "/usr/bin/clang",
+        "workbench.colorCustomizations": {
+          "titleBar.activeBackground": "#2E7D32",
+          "titleBar.activeForeground": "#FFFFFF",
+          "titleBar.inactiveBackground": "#1B5E20",
+          "titleBar.inactiveForeground": "#CCCCCC",
+          "activityBar.background": "#2E7D32",
+          "activityBar.foreground": "#FFFFFF"
+        }
+      }
+    }
+  }
+}

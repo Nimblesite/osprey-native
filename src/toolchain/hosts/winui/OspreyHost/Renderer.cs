@@ -78,7 +78,7 @@ sealed partial class Renderer
         {
             if (!shownScenes.Contains(key) && sceneNodes.TryGetValue(key, out var node) && SceneOf(node) is { } scene)
             {
-                view.Show(scene, node.Number("event"), send);
+                view.Show(scene, node.Number("event"), node.Flag("scrolls"), send);
             }
         }
     }
@@ -102,7 +102,7 @@ sealed partial class Renderer
         sceneNodes[key] = node;
         _ = shownScenes.Add(key);
         Detach(view.Element);
-        view.Show(scene, node.Number("event"), send);
+        view.Show(scene, node.Number("event"), node.Flag("scrolls"), send);
         return view.Element;
     }
 

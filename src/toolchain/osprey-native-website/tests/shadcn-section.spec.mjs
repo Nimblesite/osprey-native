@@ -188,6 +188,14 @@ async function canvasCorner(page, canvas) {
   }, pixel.toString("base64"));
 }
 
+/** The label of the menu item or option the keyboard is on, or "" when it is on something else. */
+function activeItem(gallery) {
+  return gallery.getByRole("application").evaluate((host) => {
+    const active = host.querySelector(`#${CSS.escape(host.getAttribute("aria-activedescendant") ?? "none")}`);
+    return active?.getAttribute("role") === "menuitem" ? active.getAttribute("aria-label") ?? "" : "";
+  });
+}
+
 async function focusGalleryButton(page, gallery, button) {
   const application = gallery.getByRole("application");
   const id = await button.getAttribute("id");
@@ -735,10 +743,11 @@ test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected v
   if (!site) return;
   const gallery = galleryOf(page);
 
-  for (const [component, triggerName, actionName, hiddenName, afterName] of [
-    ["dropdown-menu", /^Open$/, /^Profile/, /^Profile/, /^Open$/],
+  // The last two: what a key that opens the popup moves to, and where the down arrow goes from there (#98).
+  for (const [component, triggerName, actionName, hiddenName, afterName, landsOn, thenOn] of [
+    ["dropdown-menu", /^Open$/, /^Profile/, /^Profile/, /^Open$/, /^Profile/, /^Billing/],
     ["dialog", /^Open Dialog$/, /^Cancel$/, /^Save changes$/, /^Open Dialog$/],
-    ["select", /^Select a fruit/, /^Blueberry$/, /^Pineapple$/, /^Blueberry/],
+    ["select", /^Select a fruit/, /^Blueberry$/, /^Pineapple$/, /^Blueberry/, /^Blueberry/, /^Grapes/],
   ]) {
     const response = await page.goto(new URL(`shadcn/components/base/${component}/`, site).href);
     expect(response?.status()).toBe(200);
@@ -760,6 +769,13 @@ test("FerroUI WASM paints popup controls, dismisses them, and keeps a selected v
     await expect(updated).toBeVisible();
     await pressGalleryButton(page, gallery, updated);
     await expect(gallery.getByLabel(hiddenName)).toBeVisible();
+    if (landsOn) {
+      await expect.poll(() => activeItem(gallery)).toMatch(landsOn);
+      await page.keyboard.press("ArrowDown");
+      await expect.poll(() => activeItem(gallery)).toMatch(thenOn);
+      await page.keyboard.press("ArrowUp");
+      await expect.poll(() => activeItem(gallery)).toMatch(landsOn);
+    }
     await page.keyboard.press("Escape");
     await expect(gallery.getByLabel(hiddenName)).toHaveCount(0);
     await expect(gallery.getByRole("application")).toHaveAttribute("aria-activedescendant", await updated.getAttribute("id"));

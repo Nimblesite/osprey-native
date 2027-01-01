@@ -182,18 +182,21 @@ module WorkViews
     (** [WORKBENCH-REGIONS] The checked library, the prelude's rules, which the kernel itself checked, and the symbol abbreviations, read only.
     # Examples
     ```osprey
-    drawn = \() =>
-        handle static Signal<ImportedState>
-            read => (Benches::fresh ()).imports
-        handle ui::Slices
-            fetch _ => ""
-        handle proof::CatalogueQuery
-            catalogue _ => Error(message = "loading")
-        WorkViews::library ()
-    headings = match drawn ()
-        ui::Stack _ [_, ui::Section first _ _, ui::Section second _ _, ui::Section third _ _] => first + ", " + second + ", " + third
-        _ => ""
-    print "${headings}"
+    headed () =
+        drawn = \() =>
+            handle static Signal<ImportedState>
+                read => (Benches::fresh ()).imports
+            handle ui::Slices
+                fetch _ => ""
+            proof::CachedImports::run (\() => WorkViews::library ())
+        headings = match drawn ()
+            ui::Stack _ [_, ui::Section first _ _, ui::Section second _ _, ui::Section third _ _] => first + ", " + second + ", " + third
+            _ => ""
+        headings
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (headed ())))
     ```
     ```output
     Rules, Typing symbols, Built with Osprey

@@ -316,6 +316,19 @@ fn drag_presses_moves_and_releases() {
     assert!(!sent[2].down);
 }
 
+/// [UI-SCENE-SCROLL] A scroll lands over the middle of the element it names, by the distance given, as a wheel's does.
+#[test]
+fn scroll_sends_one_scroll_over_the_middle_of_its_element() {
+    for (words, by) in [(["Play", "0", "120"], (0., 120.)), (["Play", "-12.5", "0"], (-12.5, 0.)), (["Volume", "3", "-4"], (3., -4.))] {
+        let sent = values(step("scroll", &words));
+        let place = if words[0] == "Play" { (60., 40.) } else { (200., 5.) };
+        assert_eq!(sent, vec![Touch::scrolled(5, place, by, false)], "{words:?}");
+    }
+    assert_eq!(step("scroll", &["Nope", "1", "2"]), Ok(Attempt::Waiting("nothing to scroll over called \"Nope\"".to_owned())));
+    assert!(step("scroll", &["Play", "far", "2"]).unwrap_err().contains("number"));
+    assert!(step("scroll", &["Play", "1"]).unwrap_err().contains("needs 3"));
+}
+
 /// Switches flip, fields take their words, pickers choose by what a row shows and scenes take keys.
 #[test]
 fn toggle_type_choose_and_key_send_what_the_control_takes() {

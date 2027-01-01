@@ -1,5 +1,5 @@
 // Implements [UI-MARKUP-STATES], [UI-MACHINE-LAYERS] and [UI-MARKUP-VERIFY]:
-// bounded RTC statechart extraction, reachability & guardless-cycle static verification,
+// bounded RTC statechart extraction, reachability & guardless-cycle static checks (checks, not proofs),
 // Rive-style `ease @motion.<token>` transitions & numeric `blend` interpolation honoring reduced-motion,
 // and an executable `settle` oracle matching `Machines::settle` (32-round bound).
 namespace markup
@@ -31,6 +31,12 @@ type SettleState =
     ssCurrents : List<string>
     ssCommands : List<string>
     ssFault : string
+
+// What settling sees besides the layers: the triggers fired this round and, when guards are read, the screen's values.
+type SettleSight =
+    fired : List<string>
+    values : List<BoundValue>
+    readsGuards : bool
 
 (** Bounded RTC statechart static verifier, settle oracle and Rive blend evaluator ([UI-MARKUP-STATES]). *)
 module States
@@ -112,7 +118,17 @@ module States
 
     addUnique (xs, s) = ListOps::pick (s == "" || s == "*" || ListOps::contains (xs, s), xs, listAppend xs s)
 
-    allStatesOf layer =
+    (** Every state `layer` names: its initial state, its declared states and the ends of its state changes ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { states door { initial shut\n shut -> open on knock } stack #r {} }"
+    print "${mapList (States::extractLayers p.parsedGreen, States::allStatesOf)}"
+    ```
+    ```output
+    [["shut", "open"]]
+    ```
+    *)
+    export allStatesOf layer =
         s0 = addUnique ([], layer.plInitial)
         s1 = foldList (layer.plPhases, s0, \(acc, p) => addUnique (acc, p.ppName))
         foldList (layer.plMoves, s1, \(acc, m) => addUnique (addUnique (acc, m.pmFrom), m.pmTo))
@@ -158,7 +174,7 @@ module States
         blendErrs = ListOps::flatten (mapList (layer.plBlends, \b => checkBlend (contract, b)))
         listConcat (listConcat (listConcat initErr unreach) (listConcat selfLoops cycles)) blendErrs
 
-    (** Statically verify every `states` layer: initial state, reachability, dead self-loops, guardless microstep cycles and Rive blends ([UI-MARKUP-STATES], [UI-MARKUP-VERIFY]).
+    (** Statically check every `states` layer: initial state, reachability, dead self-loops, guardless microstep cycles and Rive blends ([UI-MARKUP-STATES], [UI-MARKUP-VERIFY]).
     # Examples
     ```osprey
     p = Parser::parse "screen S { states loop { initial a\n a -> b\n b -> a } stack #r {} }"
@@ -178,32 +194,41 @@ module States
         Error _ => []
         Success ph => ListOps::pick (isEnter, ph.ppEnter, ph.ppExit)
 
-    moveEligible (curState, firedTriggers, m) =
-        fromOk = m.pmFrom == curState || m.pmFrom == "*"
-        diffTarget = m.pmTo != curState
-        trigOk = m.pmTrigger == "" || ListOps::contains (firedTriggers, m.pmTrigger)
-        fromOk && diffTarget && trigOk && m.pmGuard == ""
+    layerStates (layers, currents) = mapList (toList (range (0, length layers)), \i => LayerState(lsName = listGet (mapList (layers, \l => l.plName)) i ?: "", lsState = listGet currents i ?: ""))
 
-    settleRound (layers, currents, firedTriggers, cmds, idx, moved) = match listGet layers idx
+    firedValue name = BoundValue(bvName = name, bvValue = Flag(payload = FlagBox(valueFlag = true)))
+
+    // What a move is checked against: with `readsGuards` off, one that has a guard is never taken, and a named trigger must be fired.
+    moveHolds (seen, layers, currents, m) = if
+        m.pmGuard != "" && seen.readsGuards == false => false
+        m.pmTrigger != "" && ListOps::contains (seen.fired, m.pmTrigger) == false => false
+        else =>
+            // Lowered as the compiled pack holds it, so the source and the pack agree.
+            move = Conditions::lowerMove (m.pmTrigger, m.pmGuard, [Always])
+            Conditions::eval (move.lcConds, move.lcIndex, listConcat (mapList (seen.fired, firedValue)) seen.values, layerStates (layers, currents))
+
+    moveEligible (seen, layers, currents, curState, m) = (m.pmFrom == curState || m.pmFrom == "*") && m.pmTo != curState && moveHolds (seen, layers, currents, m)
+
+    settleRound (layers, currents, seen, cmds, idx, moved) = match listGet layers idx
         Error _ => { currents = currents, cmds = cmds, moved = moved }
         Success layer =>
             cur = listGet currents idx ?: layer.plInitial
-            match ListOps::find (layer.plMoves, \m => moveEligible (cur, firedTriggers, m))
-                Error _ => settleRound (layers, currents, firedTriggers, cmds, satAdd idx 1, moved)
+            match ListOps::find (layer.plMoves, \m => moveEligible (seen, layers, currents, cur, m))
+                Error _ => settleRound (layers, currents, seen, cmds, satAdd idx 1, moved)
                 Success mv =>
                     nextCurr = mapList (toList (range (0, length currents)), \i => ListOps::pick (i == idx, mv.pmTo, listGet currents i ?: ""))
                     nextCmds = listConcat (listConcat cmds (phaseCmds (layer, cur, false))) (phaseCmds (layer, mv.pmTo, true))
-                    settleRound (layers, nextCurr, firedTriggers, nextCmds, satAdd idx 1, true)
+                    settleRound (layers, nextCurr, seen, nextCmds, satAdd idx 1, true)
 
-    settleLoop (layers, currents, firedTriggers, cmds, left) = match left <= 0
+    settleLoop (layers, currents, seen, cmds, left) = match left <= 0
         true => SettleState(ssCurrents = currents, ssCommands = cmds, ssFault = "machine exceeded ${maxRounds ()} settle rounds")
         false =>
-            step = settleRound (layers, currents, firedTriggers, cmds, 0, false)
+            step = settleRound (layers, currents, seen, cmds, 0, false)
             match step.moved
                 false => SettleState(ssCurrents = step.currents, ssCommands = step.cmds, ssFault = "")
-                true => settleLoop (layers, step.currents, [], step.cmds, satSub left 1)
+                true => settleLoop (layers, step.currents, seen(fired = []), step.cmds, satSub left 1)
 
-    (** Run bounded run-to-completion settlement matching `Machines::settle` (triggers clear after microstep 1; 32-round termination bound; deterministic `exit` then `enter` command order) ([UI-MARKUP-STATES]).
+    (** Settle layers whose state changes name no guard, matching `Machines::settle` (triggers clear after microstep 1; 32-round termination bound; deterministic `exit` then `enter` command order). A guarded change needs the screen's values, so it is not taken here: use `settleWith` ([UI-MARKUP-STATES]).
     # Examples
     ```osprey
     p = Parser::parse "screen S { states door { initial shut\n state open { enter chime }\n shut -> open on knock } stack #r {} }"
@@ -215,7 +240,21 @@ module States
     ["open"] ["chime"]
     ```
     *)
-    export settle (layers, currents, firedTriggers) = settleLoop (layers, currents, firedTriggers, [], maxRounds ())
+    export settle (layers, currents, firedTriggers) = settleLoop (layers, currents, SettleSight(fired = firedTriggers, values = [], readsGuards = false), [], maxRounds ())
+
+    (** Settle layers as `settle` does, taking a guarded state change when its guard holds for the screen's `values` and its layers' states ([UI-MARKUP-STATES], [UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    p = Parser::parse "screen S { data { key: optional text } states door { initial shut\n shut -> open on knock when key is some } stack #r {} }"
+    ls = States::extractLayers p.parsedGreen
+    held = [BoundValue(bvName = "key", bvValue = Words(payload = WordsBox(valueWords = "brass")))]
+    print "${(States::settleWith (ls, ["shut"], ["knock"], [])).ssCurrents} ${(States::settleWith (ls, ["shut"], ["knock"], held)).ssCurrents}"
+    ```
+    ```output
+    ["shut"] ["open"]
+    ```
+    *)
+    export settleWith (layers, currents, firedTriggers, values) = settleLoop (layers, currents, SettleSight(fired = firedTriggers, values = values, readsGuards = true), [], maxRounds ())
 
     (** Compute effective transition duration in milliseconds, snapping to `0.0` when `reducedMotion` is enabled ([UI-MARKUP-STATES]).
     # Examples
@@ -226,7 +265,15 @@ module States
     240.0 0.0
     ```
     *)
-    export effectiveDuration (durationMs, reducedMotion) = ProofMath::motionDuration (durationMs, reducedMotion)
+    export effectiveDuration (durationMs, reducedMotion) = if reducedMotion || durationMs < 0.0 => 0.0 else durationMs
+
+    // Linear interpolation from `a` to `b`, with `t` clamped to 0..1.
+    blendLerp (a, b, t) =
+        c = if
+            t < 0.0 => 0.0
+            t > 1.0 => 1.0
+            else => t
+        a + (b - a) * c
 
     interpSegment (poses, idx, x) = match listGet poses (satAdd idx 1)
         Error _ => (listGet poses idx ?: BlendPose(poseAt = 0.0, poseProperty = "", poseValue = 0.0)).poseValue
@@ -238,7 +285,7 @@ module States
                     t = match span <= 0.0
                         true => 0.0
                         false => (try ((x - p0.poseAt) / span)) ?: 0.0
-                    ProofMath::blendLerp (p0.poseValue, p1.poseValue, t)
+                    blendLerp (p0.poseValue, p1.poseValue, t)
                 false => interpSegment (poses, satAdd idx 1, x)
 
     (** Deterministically interpolate a Rive-style numeric `BlendSpec` at input `x` (clamped to 0..1) ([UI-MARKUP-STATES]).
@@ -253,4 +300,4 @@ module States
     *)
     export evalBlend (blend, x) = match length blend.blendPoses == 0
         true => 0.0
-        false => interpSegment (blend.blendPoses, 0, ProofMath::blendLerp (0.0, 1.0, x))
+        false => interpSegment (blend.blendPoses, 0, blendLerp (0.0, 1.0, x))

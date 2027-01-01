@@ -196,8 +196,18 @@ module Semantics
     [] [twice: "Play"|twice: "Play"] [unnamed: ""]
     ```
     *)
-    export unclear elements =
-        named = mapList (elements, \e => e.accessLabel)
+    export unclear elements = confusing (mapList (elements, \e => e.accessLabel))
+
+    (** Why names could not tell the things they name apart: each empty one, one cut short by an empty value, and one given twice.
+    # Examples
+    ```osprey
+    print "[${Semantics::confusing ["Save", "Open"]}] [${Semantics::confusing ["Save", "", "Note: ", "Save"]}]"
+    ```
+    ```output
+    [] [unnamed: ""|unnamed: "Note: "|twice: "Save"|twice: "Save"]
+    ```
+    *)
+    export confusing named =
         blank = mapList (filterList (named, \l => l == "" || endsWith l ": "), \l => "unnamed: \"${l}\"")
-        twice = filterList (named, \l => length (filterList (named, \m => m == l)) > 1)
-        join (listConcat blank (mapList (twice, \(l : string) => "twice: \"${l}\""))) "|"
+        twice = filterList (named, \l => l != "" && length (filterList (named, \m => m == l)) > 1)
+        join (listConcat blank (mapList (twice, \l => "twice: \"${l}\""))) "|"

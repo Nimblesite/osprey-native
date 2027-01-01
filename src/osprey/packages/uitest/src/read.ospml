@@ -104,8 +104,13 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    print "${length trees} ${mapList (trees, \t => Read::name t)}"
+    shown () =
+        trees = Read::trees walk
+        "${length trees} ${mapList (trees, \t => Read::name t)}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     1 ["region"]
@@ -119,9 +124,14 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
-    print "${mapList (Read::inside region, \t => Read::name t)}"
+    shown () =
+        trees = Read::trees walk
+        region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
+        "${mapList (Read::inside region, \t => Read::name t)}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     ["key", "node"]
@@ -134,10 +144,15 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
-    key = listGet (Read::inside region) 0 ?: ui::ToldRecord(recordName = "", members = [])
-    print "${Read::name region} ${Read::name key} [${Read::name (ui::ToldRecord(recordName = "", members = []))}]"
+    shown () =
+        trees = Read::trees walk
+        region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
+        key = listGet (Read::inside region) 0 ?: ui::ToldRecord(recordName = "", members = [])
+        "${Read::name region} ${Read::name key} [${Read::name (ui::ToldRecord(recordName = "", members = []))}]"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     region key []
@@ -154,10 +169,15 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
-    field = Read::kinded (trees, "field", \_ => true)
-    print "${Read::words (Read::inside region, "key")} ${Read::words (Read::inside field, "value")} [${Read::words (Read::inside region, "absent")}]"
+    shown () =
+        trees = Read::trees walk
+        region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
+        field = Read::kinded (trees, "field", \_ => true)
+        "${Read::words (Read::inside region, "key")} ${Read::words (Read::inside field, "value")} [${Read::words (Read::inside region, "absent")}]"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     root Zoë []
@@ -175,11 +195,16 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
-    node = Read::member (Read::inside region, "node")
-    absent = Read::member (Read::inside region, "absent")
-    print "${Read::name node} ${length (Read::inside node)} [${Read::name absent}] ${length (Read::inside absent)}"
+    shown () =
+        trees = Read::trees walk
+        region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
+        node = Read::member (Read::inside region, "node")
+        absent = Read::member (Read::inside region, "absent")
+        "${Read::name node} ${length (Read::inside node)} [${Read::name absent}] ${length (Read::inside absent)}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     node 3 [] 0
@@ -196,9 +221,14 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    button = Read::kinded (trees, "button", \_ => true)
-    print "${Read::whole (Read::inside button, "event", 0 - 1)} ${Read::whole (Read::inside button, "missing", 0 - 1)}"
+    shown () =
+        trees = Read::trees walk
+        button = Read::kinded (trees, "button", \_ => true)
+        "${Read::whole (Read::inside button, "event", 0 - 1)} ${Read::whole (Read::inside button, "missing", 0 - 1)}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     1 -1
@@ -225,10 +255,15 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
-    column = Read::member (Read::inside region, "node")
-    print "${length (Read::entries (column, "children"))} ${length (Read::entries (column, "missing"))}"
+    shown () =
+        trees = Read::trees walk
+        region = listGet trees 0 ?: ui::ToldRecord(recordName = "", members = [])
+        column = Read::member (Read::inside region, "node")
+        "${length (Read::entries (column, "children"))} ${length (Read::entries (column, "missing"))}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     4 0
@@ -241,9 +276,14 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    button = Read::kinded (trees, "button", \_ => true)
-    print "${mapList (Read::under button, \t => Read::name t)}"
+    shown () =
+        trees = Read::trees walk
+        button = Read::kinded (trees, "button", \_ => true)
+        "${mapList (Read::under button, \t => Read::name t)}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     ["", "kind", "label", "symbol", "role", "enabled", "event"]
@@ -256,10 +296,15 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    trees = Read::trees walk
-    button = Read::kinded (trees, "button", \_ => true)
-    none = Read::kinded (trees, "widget", \_ => true)
-    print "${Read::words (Read::inside button, "label")} ${length (Read::inside none)} [${Read::name none}]"
+    shown () =
+        trees = Read::trees walk
+        button = Read::kinded (trees, "button", \_ => true)
+        none = Read::kinded (trees, "widget", \_ => true)
+        "${Read::words (Read::inside button, "label")} ${length (Read::inside none)} [${Read::name none}]"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     Add 0 []
@@ -323,9 +368,14 @@ module Read
     ```osprey
     view = ui::Ui::column [ui::Ui::text "Hello", ui::Ui::scene (40.0, 20.0, [], [ui::Scenes::lettering ("Hello", 1.0, 2.0, 10.0, 0, 0, 400.0, 0)], 1), ui::Ui::button ("Add", "", 1), ui::Field(label = "Note", value = "Zoë", prompt = "Type here", secure = false, multiline = false, commit = ui::OnEdit, bind = 1)]
     walk = ui::Tellings::alone view
-    asked = ( Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))]))
-    plain = ( Read::seen (walk, []))
-    print "${Views::texts plain} ${join asked.renderedRequests ","} ${asked.renderedOrdinal} ${length asked.renderedLetters}"
+    shown () =
+        asked = Read::seen (walk, [ui::Requests::ask ("run:1", ui::Run(executable = "/bin/ps", arguments = [], timeout = 10, outputLimit = 64, plist = false, runSlice = ""))])
+        plain = Read::seen (walk, [])
+        "${Views::texts plain} ${join asked.renderedRequests ","} ${asked.renderedOrdinal} ${length asked.renderedLetters}"
+    told attempt = match attempt
+        Success words => words
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     Hello|Add|Note run 0 1

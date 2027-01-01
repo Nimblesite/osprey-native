@@ -124,7 +124,7 @@ The reading view lays the file out as a page: each declaration's statement as di
 | Browser | the same renderer as a standalone page, on the browser host extracted from the webview host (not started yet); the `Lean` capability is a local service or Unavailable |
 | macOS and iPadOS | the SwiftUI host under [`src/toolchain/hosts/swift`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/swift/README.md), `--target=macos`, `ios`, `ios-sim`; the toolchain bundled with the macOS app, Unavailable on iPadOS until stage 2 |
 
-One application, three hosts, proved by the same fixture-driven `update` tests; a host adds adapters and a renderer, never a decision.
+One application, three hosts, held by the same fixture-driven `update` tests; a host adds adapters and a renderer, never a decision.
 
 ### VSIX adapter [WORKBENCH-VSIX]
 

@@ -182,6 +182,7 @@ impl Host {
 
     fn commit_root_frame(self: &Rc<Self>, root: FerroHandle, look: &Look) -> Result<(), String> {
         cabi::frame_begin()?;
+        crate::view::open_appearance(look)?;
         cabi::frame_open("Border", 0)?;
         if let Some(background) = look.colour("background") {
             cabi::frame_str("Background", &background.to_hex())?;
@@ -197,6 +198,7 @@ impl Host {
         if !messages.is_empty() {
             emit_diagnostics(&messages, look)?;
         }
+        cabi::frame_close()?;
         cabi::frame_close()?;
         cabi::frame_close()?;
         cabi::frame_commit(root)?;
@@ -223,8 +225,10 @@ impl Host {
         self.patching.set(true);
         let result = (|| {
             cabi::frame_begin()?;
+            crate::view::open_appearance(&self.look())?;
             cabi::frame_open("Border", 0)?;
             let emitted = crate::view::emit_region(self, self.look(), key)?;
+            cabi::frame_close()?;
             cabi::frame_close()?;
             cabi::frame_commit(window)?;
             crate::view::sync_selections(window, &emitted.selections)

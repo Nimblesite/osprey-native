@@ -1,5 +1,5 @@
 // Soft-coded UI & style runtime for Helios Microgrid ([UI-MARKUP], [UI-MARKUP-LENS], [UI-MARKUP-WIRE]):
-// compiles `.screen` + W3C DTCG 2025.10 `.tokens.json` through `@osprey/markup`'s 4-tier proof kernel,
+// compiles `.screen` + W3C DTCG 2025.10 `.tokens.json` through `@osprey/markup`'s static checks (4 groups, checks not proofs),
 // round-trips through canonical `tdbin` bytes (`PackEncode`/`PackDecode`), evaluates `ConditionNode`s,
 // applies retentive lens (`Lens::put`) tweaks, and renders the decoded `ScreenPack` into native controls.
 namespace microgrid
@@ -8,7 +8,7 @@ import ui::Ui
 import ui::Frames
 import ui::Editors
 import markup::Tokens
-import markup::Proofs
+import markup::Checks
 import markup::Codegen
 import markup::PackDecode
 import markup::Parser
@@ -38,18 +38,18 @@ module MarkupEngine
 
     hydratePack (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase, tokSet, out) =
         markup::Res::map (PackDecode::decode out.outPackBytes, \pack =>
-            MarkupState(layoutKey = layoutKey, styleKey = styleKey, screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "4/4 proof tiers · ${length out.outPackBytes} B tdbin · ${length pack.templates} nodes", lastError = "", packBytes = length out.outPackBytes, templateCount = length pack.templates, certified = true, opsPhase = settleOps (screenSrc, gridPhase), activePack = pack, activeTokens = tokSet))
+            MarkupState(layoutKey = layoutKey, styleKey = styleKey, screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "4/4 check groups · ${length out.outPackBytes} B tdbin · ${length pack.templates} nodes", lastError = "", packBytes = length out.outPackBytes, templateCount = length pack.templates, checksPassed = true, opsPhase = settleOps (screenSrc, gridPhase), activePack = pack, activeTokens = tokSet))
 
-    (** Compile, 4-tier certify, and canonical-`tdbin`-decode a `.screen` layout + DTCG `.tokens.json` sheet.
+    (** Run the static checks, compile, and canonical-`tdbin`-decode a `.screen` layout + DTCG `.tokens.json` sheet.
     Returns `Error` with the exact diagnostic when invalid so the live app refuses bad swaps safely. *)
     export compile (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase) =
         tokSet = Tokens::load (tokenSrc, [])
         if
             length tokSet.tokenDiags > 0 => Error(message = diagSummary tokSet.tokenDiags)
             else =>
-                cert = Proofs::certify (screenSrc, tokSet, "")
+                report = Checks::run (screenSrc, tokSet, "")
                 if
-                    cert.certAllProved == false => Error(message = diagSummary cert.certDiags)
+                    report.reportAllPassed == false => Error(message = diagSummary report.reportDiags)
                     else => markup::Res::bind (Codegen::compile (screenSrc, tokSet, ""), \out => hydratePack (baseDir, layoutKey, styleKey, screenSrc, tokenSrc, gridPhase, tokSet, out))
 
     defaultLayout () = "control_room"
@@ -66,7 +66,7 @@ module MarkupEngine
         phase = Simulation::opsPhase grid
         match compile (baseDir, defaultLayout (), defaultStyle (), screenSrc, tokenSrc, phase)
             Success ms => ms
-            Error msg => MarkupState(layoutKey = defaultLayout (), styleKey = defaultStyle (), screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "Fallback", lastError = msg, packBytes = 0, templateCount = 0, certified = false, opsPhase = phase, activePack = emptyPack (), activeTokens = Tokens::load ("{}", []))
+            Error msg => MarkupState(layoutKey = defaultLayout (), styleKey = defaultStyle (), screenSource = screenSrc, tokenSource = tokenSrc, draftScreen = screenSrc, draftTokens = tokenSrc, inspectOpen = false, baseDir = baseDir, statusNote = "Fallback", lastError = msg, packBytes = 0, templateCount = 0, checksPassed = false, opsPhase = phase, activePack = emptyPack (), activeTokens = Tokens::load ("{}", []))
 
     (** Swap either the `.screen` layout or `.tokens.json` style sheet live while preserving inspector state and falling back cleanly on error. *)
     export swap (cur, nextLayout, nextStyle, screenSrc, tokenSrc, grid) = match compile (cur.baseDir, nextLayout, nextStyle, screenSrc, tokenSrc, Simulation::opsPhase grid)
@@ -300,7 +300,7 @@ module MarkupEngine
         Ui::framed (style, Ui::spaced (10, listConcat [
             Ui::spacedRow (10, [
                 Ui::styled ("Live Markup & Style Swap Inspector", ui::Heading, ui::Primary),
-                Ui::badge (m.statusNote, if m.certified => "check" else "warning", if m.certified => ui::Good else ui::Danger),
+                Ui::badge (m.statusNote, if m.checksPassed => "check" else "warning", if m.checksPassed => ui::Good else ui::Danger),
                 Ui::button ("Close Inspector", "dismiss", Command(cmdName = "closeInspector", cmdArg = ""))
             ]),
             Ui::spacedRow (8, [

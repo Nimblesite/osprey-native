@@ -66,6 +66,20 @@ public sealed class TouchTests
         Assert.False(Touch.Appearance(false).Down);
     }
 
+    /// <summary>Text typed over a scene carries its ordinal and the text as it was made, and nothing else.</summary>
+    [Fact]
+    public void TextWrittenOverASceneCarriesItsOrdinalAndTheTextAsItWasMade()
+    {
+        // Typed text is the layout's or the input method's, so it travels whole: accents, a pair of surrogates, a space.
+        foreach (var (ordinal, text) in new[] { (4L, "É!"), (5L, "Ada, É!"), (0L, "a"), (9L, "Ñ"), (2L, "😀"), (3L, " "), (-7L, "日本語") })
+        {
+            var touch = Touch.Written(ordinal, text);
+            Assert.Equal((TouchKind.Written, ordinal, text, "", 0.0, 0.0, false, false), (touch.Kind, touch.Ordinal, touch.Words, touch.Detail, touch.X, touch.Y, touch.Down, touch.Shift));
+            Assert.Equal(touch, Touch.Written(ordinal, text));
+        }
+        Assert.NotEqual(Touch.Written(4, "a"), Touch.Key(4, "a", false));
+    }
+
     /// <summary>Every kind the application declares has its number.</summary>
     [Fact]
     public void EveryKindTheApplicationDeclaresHasItsNumber()
@@ -82,6 +96,9 @@ public sealed class TouchTests
         Assert.Equal(9, TouchKind.Phase);
         Assert.Equal(10, TouchKind.Frame);
         Assert.Equal(11, TouchKind.Appearance);
+        Assert.Equal(12, TouchKind.Secondary);
+        Assert.Equal(13, TouchKind.Written);
+        Assert.Equal(14, TouchKind.Scrolled);
     }
 
     /// <summary>A slice write keeps its key and text, and a diagnostic its reason.</summary>

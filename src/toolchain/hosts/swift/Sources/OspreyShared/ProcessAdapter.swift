@@ -95,6 +95,9 @@ final class Launch: @unchecked Sendable {
 
     func stop() { end(.cancelled) }
 
+    /// Whether the child was ever started.
+    var launched: Bool { process.processIdentifier != 0 }
+
     /// Keeps at most one byte past the limit; the rest is read and discarded so the child never blocks on a full pipe.
     private func drain(_ pipe: Pipe, into slot: Int) {
         let handle = pipe.fileHandleForReading

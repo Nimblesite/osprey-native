@@ -24,6 +24,9 @@ module Runner
         else
             appendOp (chunks, line)
 
+    // Steps `stepInteract` and `resizeLabels` run; a letter in neither list is a typo in the catalog and fails.
+    interactSteps () = ["G", "D", "V", "P", "F", "O", "A", "R"]
+
     ignoreLayer _ = expect (true, true)
 
     checkStatic (d, line) =
@@ -43,7 +46,7 @@ module Runner
             "T" => Bench::checkTrigger (d, a, b, c)
             "K" => Bench::checkKept (d, a, b, c)
             "L" => ignoreLayer (Bench::checkLayer (d, a, b, c))
-            _ => expect (true, true)
+            other => expect ("${other} is a known step: ${toString (listContains (interactSteps ()) other)}", "${other} is a known step: true")
 
     stepInteract (d, line) =
         fields = parts line

@@ -18,6 +18,22 @@ refused() {
     if "$@" 2> refused.err; then echo "e2e: $what passed" >&2; exit 1; fi
     grep -Eq "$pattern" refused.err || { echo "e2e: $what: $(cat refused.err)" >&2; exit 1; }
 }
+# stays_open <app> <command>...: the command builds and starts the app, a path in the project's folder, which
+# still runs five seconds after it started. The app is known by the program it runs, so neither the launcher nor
+# the compiler that names it as its output is taken for it, and an app slow to build is waited for, not missed.
+stays_open() {
+    local app=$1 started running=""
+    shift
+    "$@" > ran.log 2>&1 &
+    started=$!
+    until running=$(pgrep -f "^[^ ]*/${PWD##*/}/$app( |\$)"); do
+        kill -0 "$started" 2>/dev/null || { echo "e2e: $app never started: $(cat ran.log)" >&2; exit 1; }
+        sleep 0.2
+    done
+    sleep 5
+    kill "$running" 2>/dev/null || { echo "e2e: $app stopped: $(cat ran.log)" >&2; exit 1; }
+    wait "$started" || true
+}
 # retry_registry <command>...: retries transient registry transport errors (http.transport) up to 4 times.
 retry_registry() {
     local attempt=1 log="$work/registry.log"
@@ -137,12 +153,7 @@ JOURNEY
                 "$launcher" build
                 [ -x "build/native/ferroui-capi/$name" ] || { echo "e2e: $host built no $name" >&2; exit 1; }
                 for source in host nodes ferro; do [ -s ".osprey/ferroui-capi/$source.ospml" ] || { echo "e2e: $host laid no $source.ospml" >&2; exit 1; }; done
-                "$launcher" run > ran.log 2>&1 &
-                started=$!
-                sleep 5
-                kill -0 "$started" 2>/dev/null || { echo "e2e: $host stopped: $(cat ran.log)" >&2; exit 1; }
-                pkill -f "build/native/ferroui-capi/$name" || true
-                wait "$started" || true ;;
+                stays_open "build/native/ferroui-capi/$name" "$launcher" run ;;
             web)
                 "$launcher" build
                 site=build/native/web/site

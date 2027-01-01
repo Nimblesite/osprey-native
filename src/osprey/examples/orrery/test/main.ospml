@@ -26,9 +26,12 @@ bench work =
         drive next => driven := next
     ui::Views::quiet (\() => work ())
 
-step move = bench (\() =>
-    next = move driven
-    perform Bench.drive next)
+// Drives one step. Whatever it shows, every control must keep a label of its own ([UI-MACHINE-A11Y]).
+step move =
+    bench (\() =>
+        next = move driven
+        perform Bench.drive next)
+    expect (Views::unclear driven.drivenSeen, "")
 
 started () = step (\d => Drive::launched (d, "macos", []))
 tap label = step (\d => Drive::press (d, label))

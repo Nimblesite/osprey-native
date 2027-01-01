@@ -12,6 +12,7 @@ use crate::events::Touch;
 use crate::host::Host;
 use crate::rows::Scene;
 use crate::surface_access;
+use crate::surface_scroll;
 use crate::surface_draw::draw_shape;
 use crate::surface_scene::{Placement, Prepared, measure_scene};
 
@@ -111,33 +112,33 @@ pub fn begin_frame(described: bool) {
 }
 
 /// Emits one scene into the open FerroUI frame: its surface and, over it, the controls it describes.
-pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<(), String> {
+pub fn emit_scene(host: &Rc<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> Result<(), String> {
     if scene.access.is_empty() {
-        return emit_surface(host, ordinal, scene).map(drop);
+        return emit_surface(host, ordinal, scene, scrolls).map(drop);
     }
     cabi::frame_open("Grid", 0)?;
-    let prepared = emit_surface(host, ordinal, scene)?;
+    let prepared = emit_surface(host, ordinal, scene, scrolls)?;
     let (width, height) = SIZES.with(|sizes| sizes.borrow().get(&ordinal).copied()).unwrap_or_default();
     let scale = Placement::of(&prepared, width, height).scale;
     surface_access::emit(host, ordinal, &scene.access, scale)?;
     cabi::frame_close()
 }
 
-fn make_entry(host: Weak<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
+fn make_entry(host: Weak<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> SceneEntry {
     SceneEntry {
         told: scene.clone(),
         revision: REVISION.with(Cell::get),
-        prepared: Rc::new(Prepared::of(scene)),
+        prepared: Rc::new(Prepared::of(scene).scrolling(scrolls)),
         ordinal,
         host,
     }
 }
 
 /// This frame's entry for `scene`: the last frame's, when it repeats it.
-fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
+fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> SceneEntry {
     let repeated = REPEATABLE.with(|last| {
         let mut last = last.borrow_mut();
-        let found = last.iter().position(|entry| entry.ordinal == ordinal && entry.told == *scene)?;
+        let found = last.iter().position(|entry| entry.ordinal == ordinal && entry.told == *scene && entry.prepared.scrolls == scrolls)?;
         Some(last.swap_remove(found))
     });
     let host = Rc::downgrade(host);
@@ -145,13 +146,13 @@ fn entered(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> SceneEntry {
         return SceneEntry { host, ..entry };
     }
     REVISION.with(|rev| rev.set(rev.get().wrapping_add(1)));
-    make_entry(host, ordinal, scene)
+    make_entry(host, ordinal, scene, scrolls)
 }
 
 /// Emits one `OspreySceneSurface` element into the open FerroUI frame.
-fn emit_surface(host: &Rc<Host>, ordinal: i64, scene: &Scene) -> Result<Rc<Prepared>, String> {
+fn emit_surface(host: &Rc<Host>, ordinal: i64, scene: &Scene, scrolls: bool) -> Result<Rc<Prepared>, String> {
     ensure_registered()?;
-    let entry = entered(host, ordinal, scene);
+    let entry = entered(host, ordinal, scene, scrolls);
     let (revision, prepared) = (entry.revision, entry.prepared.clone());
     let slot = SCENES.with(|scenes| {
         let mut list = scenes.borrow_mut();
@@ -223,7 +224,7 @@ extern "C" fn on_measure(
 extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> FerroStatus {
     let started = std::time::Instant::now();
     attached(object);
-    if let Some((scene, ordinal, _)) = entry_for(object) {
+    if let Some((scene, ordinal, host)) = entry_for(object) {
         let (bw, bh) = cabi::layout_bounds(object);
         let placement = Placement::of(&scene, bw, bh);
         SIZES.with(|sizes| sizes.borrow_mut().insert(ordinal, (bw, bh)));
@@ -231,7 +232,10 @@ extern "C" fn on_render(_data: *mut c_void, object: FerroHandle, ctx: i64) -> Fe
         cabi::draw_push_transform(ctx, placement.scale, 0.0, 0.0, placement.scale, 0.0, 0.0);
         let pixels = cabi::path::screen_pixels(object).map(|scaling| scaling * placement.scale);
         for shape in &scene.shapes {
-            draw_shape(ctx, shape, pixels);
+            let drawn = draw_shape(ctx, shape, pixels, &scene.atlas);
+            if let (Err(problem), Some(host)) = (drawn, host.upgrade()) {
+                host.diagnose(problem);
+            }
         }
         cabi::draw_pop(ctx);
     }
@@ -276,7 +280,7 @@ fn tell_size(
 
 /// Bitmask for Shift/Control modifiers in FerroUI's `KeyModifiers` enum.
 const MOD_CONTROL: i64 = 2;
-const MOD_SHIFT: i64 = 4;
+pub(crate) const MOD_SHIFT: i64 = 4;
 
 extern "C" fn on_pointer(
     _data: *mut c_void,
@@ -362,9 +366,11 @@ extern "C" fn on_key(
     object: FerroHandle,
     kind: i32,
     _key_code: i64,
-    _modifiers: i64,
+    modifiers: i64,
 ) -> FerroStatus {
-    handle_key(object, kind, &cabi::event_key())
+    let raw = cabi::event_key();
+    let paged = entry_for(object).and_then(|(scene, ordinal, host)| surface_scroll::paged(object, &scene, ordinal, &host, (kind, &raw, modifiers)));
+    paged.unwrap_or_else(|| handle_key(object, kind, &raw))
 }
 
 fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
@@ -380,7 +386,10 @@ fn handle_key(object: FerroHandle, kind: i32, raw: &str) -> FerroStatus {
 }
 
 extern "C" fn on_input(_data: *mut c_void, object: FerroHandle, kind: i32) -> FerroStatus {
-    entry_for(object).map_or(cabi::FERRO_OK, |(_, ordinal, host)| surface_access::written(kind, &host, ordinal))
+    entry_for(object).map_or(cabi::FERRO_OK, |(scene, ordinal, host)| match kind {
+        cabi::FERRO_INPUT_WHEEL => surface_scroll::wheel(object, &scene, ordinal, &host),
+        _ => surface_access::written(kind, &host, ordinal),
+    })
 }
 
 #[cfg(all(test, not(app_dll)))]
@@ -389,7 +398,7 @@ pub(crate) fn exercise_callbacks_for_test(host: &Rc<Host>, object: FerroHandle, 
         SCENES.with(|scenes| {
             let mut list = scenes.borrow_mut();
             list.clear();
-            list.push(make_entry(Rc::downgrade(host), 7, scene));
+            list.push(make_entry(Rc::downgrade(host), 7, scene, false));
         });
         let _ = cabi::set_i64(object, PROP_SLOT, 0);
         let _ = cabi::set_i64(object, PROP_REVISION, REVISION.with(Cell::get));

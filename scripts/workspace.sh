@@ -41,9 +41,15 @@ while IFS=$' \t\r' read -r repo commit paths; do
             [ "$try" -lt 3 ] || exit 1
             sleep 2
         done
-        git -C "$clone" -c advice.detachedHead=false checkout --quiet --force FETCH_HEAD
+        # No path laid from here is in Git LFS, and its anonymous downloads get the same 401.
+        GIT_LFS_SKIP_SMUDGE=1 git -C "$clone" -c advice.detachedHead=false checkout --quiet --force FETCH_HEAD
     fi
     for path in $paths; do
+        pointers=$(git -C "$clone" grep --cached -l --all-match -e '^version https://git-lfs.github.com/spec/' -e '^oid sha256:' -- "$path" || true)
+        if [ -n "$pointers" ]; then
+            printf 'workspace: %s keeps these in Git LFS, which is not fetched here:\n%s\n' "$repo" "$pointers" >&2
+            exit 1
+        fi
         rm -rf "${workspace:?}/${path:?}"
         git -C "$clone" ls-files -z -- "$path" | tar -C "$clone" --null -T - -cf - | tar -C "$workspace" -xf -
     done

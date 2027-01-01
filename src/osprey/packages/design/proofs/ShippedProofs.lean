@@ -4,7 +4,7 @@ import ColourMath
 
 Every theorem here is about a function in `../src/ColourMath.lean` itself, the source `osprey math` compiles into
 `@osprey/design`, over the exact IEEE-754 doubles it runs on: rounding, signed zero, infinities and `NaN` included.
-`src/osprey/packages/uitest/tests/proofs/Axioms.lean` refuses a shipped function that no theorem names.
+`scripts/proof-guard/Audit.lean` refuses a shipped function that no theorem names.
 
 Lean cannot look inside `Float.floor` and `Float.pow`, so `roundHalfUp` is unproved and the transfer curves `linear`
 and `encoded` are proved only where they take no power. -/
@@ -20,9 +20,6 @@ def order (a b : Float) : Option Ordering := a.toModel.unpack.compare b.toModel.
 theorem lt_iff {a b : Float} : a < b ↔ order a b = some .lt := decide_eq_true_iff.trans beq_iff_eq
 
 theorem le_iff {a b : Float} : a ≤ b ↔ (order a b).any (·.isLE) = true := decide_eq_true_iff
-
-theorem sign_swap (s t : UnpackedFloat.Sign) : compare t s = (compare s t).swap := by
-  cases s <;> cases t <;> rfl
 
 theorem size_swap (e f : Int) (m n : Nat) :
     (compare f e).then (compare n m) = ((compare e f).then (compare m n)).swap := by

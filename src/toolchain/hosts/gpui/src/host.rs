@@ -128,6 +128,7 @@ impl HostView {
                     self.pending.extend(shown.requests().cloned());
                     self.shown = Arc::new(shown);
                     self.retain_inputs();
+                    self.retain_sprites(window);
                     self.sync_detached(cx);
                 }
             }
@@ -215,6 +216,15 @@ impl HostView {
         self.scene_transforms
             .retain(|key, _| canvases.contains(key));
         self.scene_hover.retain(|key| canvases.contains(key));
+    }
+
+    /// Releases the turned pictures that only a canvas the latest frame no longer draws was using.
+    fn retain_sprites(&mut self, window: &mut Window) {
+        let scenes = &self.shown.scenes;
+        for old in self.sprites.forget(|row| scenes.contains_key(&row)) {
+            // As in a canvas's prepaint: failing to leave GPUI's atlas is harmless.
+            let _released = window.drop_image(old);
+        }
     }
 
     /// The editor kept for control `ordinal` while its text still reads `value` or it holds the

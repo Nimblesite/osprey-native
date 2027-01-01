@@ -16,7 +16,7 @@ A **working answer** is a recommendation, not a decision, until the specs change
 
 The doc layers focus-visible over invalid, so focusing an invalid field would replace its red ring with the grey one. shadcn's [button source](https://github.com/shadcn-ui/ui/blob/main/apps/v4/registry/new-york-v4/ui/button.tsx) gives invalid controls their own border and ring colour (`aria-invalid:border-destructive`, `aria-invalid:ring-destructive/20`), which suggests red should survive focus.
 
-**Decided:** swapped in `DesignCore.md`, `Cascade`, and `DesignProofs.lean`: `focus-visible` layers before `invalid`, so invalid overrides border and ring colour while preserving focus ring width. Confirmed against pinned `shadcn@4.24.1` in Chromium.
+**Decided:** swapped in `DesignCore.md` and `Cascade`: `focus-visible` layers before `invalid`, so invalid overrides border and ring colour while preserving focus ring width. Confirmed against pinned `shadcn@4.24.1` in Chromium.
 
 ### Q-TREE-TYPE
 

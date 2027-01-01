@@ -23,9 +23,11 @@ type LoweredCond =
 module Conditions
     pushCond (conds, node) = LoweredCond(lcConds = listAppend conds node, lcIndex = length conds)
 
+    // A quoted literal is text whatever it spells: `code eq "5"` compares text, never a number.
     parseLiteral raw =
-        cleaned = Cst::unquote (trim raw)
+        cleaned = trim raw
         if
+            startsWith cleaned "\"" => Words(payload = WordsBox(valueWords = Cst::unquote cleaned))
             cleaned == "true" => Flag(payload = FlagBox(valueFlag = true))
             cleaned == "false" => Flag(payload = FlagBox(valueFlag = false))
             else => match parseFloat cleaned
@@ -37,39 +39,121 @@ module Conditions
         noL = if startsWith s "[" => substring s 1 (length s) ?: s else s
         if endsWith noL "]" => substring noL 0 (satSub (length noL) 1) ?: noL else noL
 
-    parseStateList raw = filterList (mapList (split (stripBrackets raw) "," ?: [], \p => Cst::unquote (trim p)), \p => p != "")
+    (** The state names in a bracketed list such as `[ready, paused]` ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    print "${Conditions::parseStateList "[ready, paused]"}"
+    ```
+    ```output
+    ["ready", "paused"]
+    ```
+    *)
+    export parseStateList raw = filterList (mapList (split (stripBrackets raw) "," ?: [], \p => Cst::unquote (trim p)), \p => p != "")
 
-    findWord (parts, word) = ListOps::indexWhere (parts, \p => p == word)
+    bareWords text = filterList (split text " " ?: [], \p => p != "")
+
+    // Splitting at each quote leaves the quoted runs at the odd places: each stays one word, quotes and all.
+    wordsOf expr = (foldList (split expr "\"" ?: [], { found = [], quoted = false }, \(acc, run) =>
+        { found = listConcat acc.found (if acc.quoted => ["\"${run}\""] else bareWords run), quoted = acc.quoted == false })).found
 
     joinSlice (parts, from, to) = join (ListOps::slice (parts, from, to)) " "
 
     lowerCompare (conds, name, op, rhs) = pushCond (conds, Compared(payload = ComparedBox(comparedInput = name, comparedBy = op, comparedWith = rhs)))
 
-    lowerAtom (expr, conds) =
-        parts = filterList (split (trim expr) " " ?: [], \p => p != "")
+    // An optional is absent when it is unset or holds "": present means it differs from both.
+    lowerPresent (conds, name) =
+        filled = lowerCompare (conds, name, Unequal, Words(payload = WordsBox(valueWords = "")))
+        held = lowerCompare (filled.lcConds, name, Unequal, Unset)
+        pushCond (held.lcConds, AllOf(payload = CondChildrenBox(childIndices = [filled.lcIndex, held.lcIndex])))
+
+    negate inner = pushCond (inner.lcConds, Negated(payload = CondNotBox(negatedIndex = inner.lcIndex)))
+
+    lowerAtom (parts, conds) =
         head = listGet parts 0 ?: ""
         op = listGet parts 1 ?: ""
         tail = joinSlice (parts, 2, length parts)
         if
             length parts == 0 => LoweredCond(lcConds = conds, lcIndex = 0)
-            head == "not" =>
-                sub = lower (joinSlice (parts, 1, length parts), conds)
-                pushCond (sub.lcConds, Negated(payload = CondNotBox(negatedIndex = sub.lcIndex)))
+            head == "not" => negate (lowerAtom (ListOps::slice (parts, 1, length parts), conds))
+            head == "on" => pushCond (conds, Fired(payload = FiredBox(firedName = op)))
             op == "in" => pushCond (conds, InState(payload = InStateBox(inLayer = head, inStates = parseStateList tail)))
-            op == "is" && tail == "some" => lowerCompare (conds, head, Unequal, Words(payload = WordsBox(valueWords = "")))
-            op == "is" && tail == "none" => lowerCompare (conds, head, Equal, Words(payload = WordsBox(valueWords = "")))
+            op == "is" && tail == "some" => lowerPresent (conds, head)
+            op == "is" && tail == "none" => negate (lowerPresent (conds, head))
             op == "eq" || op == "==" => lowerCompare (conds, head, Equal, parseLiteral tail)
             op == "ne" || op == "!=" => lowerCompare (conds, head, Unequal, parseLiteral tail)
             op == "lt" || op == "<" => lowerCompare (conds, head, Below, parseLiteral tail)
             op == "gt" || op == ">" => lowerCompare (conds, head, Above, parseLiteral tail)
-            else => lowerCompare (conds, head, Equal, Flag(payload = FlagBox(valueFlag = true)))
+            length parts == 1 => lowerCompare (conds, head, Equal, Flag(payload = FlagBox(valueFlag = true)))
+            else => pushCond (conds, AnyOf(payload = CondChildrenBox(childIndices = []))) // `fault` names it; it never holds.
 
-    lowerBinary (parts, idx, isAnd, conds) =
-        left = lower (joinSlice (parts, 0, idx), conds)
-        right = lower (joinSlice (parts, satAdd idx 1, length parts), left.lcConds)
-        box = CondChildrenBox(childIndices = [left.lcIndex, right.lcIndex])
-        node = if isAnd => AllOf(payload = box) else AnyOf(payload = box)
-        pushCond (right.lcConds, node)
+    stepSide (word, sides, part) = if
+        part == word => listAppend sides []
+        else => listAppend (ListOps::slice (sides, 0, satSub (length sides) 1)) (listAppend (listGet sides (satSub (length sides) 1) ?: []) part)
+
+    // The word lists between each `word`, so `a or b or c` is one node of three children however long it grows.
+    allSides (parts, word) = foldList (parts, [[]], \(sides, part) => stepSide (word, sides, part))
+
+    sidesOf (parts, word) = filterList (allSides (parts, word), \side => length side > 0)
+
+    (** The single tests `expr` joins with `and` / `or`, each as its words; quoted text stays one word ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    print "${Conditions::tests "armed and band eq \"rock and roll\" or level gt 5"}"
+    ```
+    ```output
+    [["armed"], ["band", "eq", "\"rock and roll\""], ["level", "gt", "5"]]
+    ```
+    *)
+    export tests expr = ListOps::flatten (mapList (allSides (wordsOf expr, "or"), \side => allSides (side, "and")))
+
+    comparisons () = ["eq", "==", "ne", "!=", "lt", "<", "gt", ">"]
+
+    isStateList raw = startsWith raw "[" && endsWith raw "]" && length (parseStateList raw) > 0
+
+    unless (holds, words) = if holds => "" else words
+
+    testFault parts =
+        head = listGet parts 0 ?: ""
+        op = listGet parts 1 ?: ""
+        tail = joinSlice (parts, 2, length parts)
+        if
+            length parts == 0 => "a condition is missing"
+            head == "not" => testFault (ListOps::slice (parts, 1, length parts))
+            head == "on" => unless (length parts == 2, "`on` takes one trigger name")
+            length parts == 1 => ""
+            op == "in" => unless (isStateList tail, "`in` takes a list of states, such as `[ready, paused]`")
+            op == "is" => unless (tail == "some" || tail == "none", "`is` takes `some` or `none`")
+            ListOps::contains (comparisons (), op) => unless (length parts == 3, "`${op}` compares with one value, and text goes in quotes")
+            else => "unknown operator `${op}`; use `eq`, `ne`, `lt`, `gt`, `in`, `is some` or `is none`"
+
+    // Splitting at `"` gives an odd number of pieces when every quote is closed, and even when one is left open.
+    unclosedQuote expr =
+        n = length (split expr "\"" ?: [])
+        satSub n (satMul ((try (intDiv n 2)) ?: 0) 2) == 0
+
+    (** What is wrong with the condition `expr`, or `""` when every test in it is one the language has ([UI-MACHINE-WHEN]).
+    # Examples
+    ```osprey
+    print "[${Conditions::fault "level gt 5 and armed"}] ${Conditions::fault "level gtt 5"}"
+    ```
+    ```output
+    [] unknown operator `gtt`; use `eq`, `ne`, `lt`, `gt`, `in`, `is some` or `is none`
+    ```
+    *)
+    export fault expr = if
+        trim expr == "" => ""
+        unclosedQuote expr => "unclosed quote"
+        else => foldList (mapList (tests expr, testFault), "", \(found, next) => if found == "" => next else found)
+
+    lowerSides (sides, conds, lowerSide, join_) =
+        done = foldList (sides, { pool = conds, idxs = [] }, \(acc, side) =>
+            next = lowerSide (side, acc.pool)
+            { pool = next.lcConds, idxs = listAppend acc.idxs next.lcIndex })
+        match done.idxs
+            [only] => LoweredCond(lcConds = done.pool, lcIndex = only)
+            _ => pushCond (done.pool, join_ (CondChildrenBox(childIndices = done.idxs)))
+
+    lowerAll (parts, conds) = lowerSides (sidesOf (parts, "and"), conds, lowerAtom, \box => AllOf(payload = box))
 
     (** Lower a `.screen` condition expression (`when` / `enabled`) into `conds`, returning the updated pool and root index ([UI-MACHINE-WHEN]).
     # Examples
@@ -82,15 +166,28 @@ module Conditions
     ```
     *)
     export lower (expr, conds) =
-        cleaned = trim expr
-        parts = filterList (split cleaned " " ?: [], \p => p != "")
-        orPos = findWord (parts, "or")
-        andPos = findWord (parts, "and")
+        parts = wordsOf expr
         if
-            cleaned == "" => LoweredCond(lcConds = conds, lcIndex = 0)
-            orPos > 0 => lowerBinary (parts, orPos, false, conds)
-            andPos > 0 => lowerBinary (parts, andPos, true, conds)
-            else => lowerAtom (cleaned, conds)
+            length parts == 0 => LoweredCond(lcConds = conds, lcIndex = 0)
+            else => lowerSides (sidesOf (parts, "or"), conds, lowerAll, \box => AnyOf(payload = box))
+
+    (** Lower a state change's `trigger` and `guard` into `conds`: it needs both, and holds always when it names neither ([UI-MARKUP-STATES]).
+    # Examples
+    ```osprey
+    res = Conditions::lowerMove ("play", "level gt 5 or armed", [Always])
+    print "${res.lcIndex} ${Conditions::eval (res.lcConds, res.lcIndex, [], [])}"
+    ```
+    ```output
+    5 false
+    ```
+    *)
+    export lowerMove (trigger, guard, conds) =
+        held = lower (guard, conds)
+        fired = pushCond (held.lcConds, Fired(payload = FiredBox(firedName = trigger)))
+        if
+            trigger == "" => held
+            trim guard == "" => fired
+            else => pushCond (fired.lcConds, AllOf(payload = CondChildrenBox(childIndices = [fired.lcIndex, held.lcIndex])))
 
     lookupVal (values, name) = match ListOps::find (values, \v => v.bvName == name)
         Success v => v.bvValue
@@ -117,8 +214,12 @@ module Conditions
     evalCompare (held, op, lit) = match op
         Equal => structuralEquals (held, lit)
         Unequal => structuralEquals (held, lit) == false
-        Below => asNumber held < asNumber lit
-        Above => asNumber held > asNumber lit
+        Below => match held
+            Unset => false
+            _ => asNumber held < asNumber lit
+        Above => match held
+            Unset => false
+            _ => asNumber held > asNumber lit
 
     evalNode (conds, node, values, layers, depth) = match node
         Always => true
@@ -152,7 +253,7 @@ module Conditions
     pad2 n = padStart (toString n) 2 "0" ?: toString n
 
     fmtClock secs =
-        total = floatToInt (floor secs) ?: 0
+        total = max 0 (floatToInt (floor secs) ?: 0)
         mins = (try (intDiv total 60)) ?: 0
         "${pad2 mins}:${pad2 (satSub total (satMul mins 60))}"
 
@@ -160,21 +261,50 @@ module Conditions
         whole = floatToInt x ?: 0
         if toFloat whole == x => toString whole else toString x
 
-    fmtFixed (x, digits) =
-        scale = foldList (toList (range (0, digits)), 1, \(acc, _) => satMul acc 10)
-        units = floatToInt (round (x * toFloat scale)) ?: 0
+    signedFixed (units, digits, scale) =
         whole = if units < 0 => satSub 0 units else units
         sign = if units < 0 => "-" else ""
         quot = (try (intDiv whole scale)) ?: 0
-        rem = satSub whole (satMul quot scale)
-        frac = padStart (toString rem) digits "0" ?: ""
+        frac = padStart (toString (satSub whole (satMul quot scale))) digits "0" ?: ""
         if digits <= 0 => "${sign}${toString whole}" else "${sign}${toString quot}.${frac}"
+
+    (** `x` with exactly `digits` decimals; a number too large to count in those units is written in full, never as zero ([UI-MACHINE-VIEW]).
+    # Examples
+    ```osprey
+    print "${Conditions::fixed (49.951, 2)} ${Conditions::fixed (0.0 - 0.5, 1)} ${Conditions::fixed (7.0, 0)}"
+    ```
+    ```output
+    49.95 -0.5 7
+    ```
+    *)
+    export fixed (x, digits) =
+        scale = foldList (toList (range (0, digits)), 1, \(acc, _) => satMul acc 10)
+        match floatToInt (round (x * toFloat scale))
+            Success units => signedFixed (units, digits, scale)
+            Error _ => toString x
 
     fmtFit (text, maxLen) = if
         maxLen <= 1 || length text <= maxLen => text
         else => "${substring text 0 (satSub maxLen 1) ?: text}…"
 
-    applyFormatter (val, fmtParts) =
+    // Word `i` of a formatter as a number, or `absent` when it is left out.
+    argumentOr (parts, i, absent) = match listGet parts i
+        Success word => parseFloat word ?: absent
+        Error _ => absent
+
+    // x × the factor at word `i` + the offset after it.
+    scaled (x, parts, i) = x * argumentOr (parts, i, 1.0) + argumentOr (parts, satAdd i 1, 0.0)
+
+    // x ÷ y, and zero when `y` is no measure to divide by.
+    quotient (x, y) = if y > 0.0 => (try (x / y)) ?: 0.0 else 0.0
+
+    // low × (high ÷ low)^x, as `ui::Templates` sweeps it.
+    swept (x, low, high) = low * pow (quotient (high, low), x)
+
+    // x ÷ total × span + offset, and the offset alone when there is no total to divide by.
+    ratioOf (x, total, parts) = scaled (quotient (x, total), parts, 2)
+
+    applyFormatter (val, fmtParts, values, layers) =
         name = listGet fmtParts 0 ?: ""
         arg = parseInt (listGet fmtParts 1 ?: "0") ?: 0
         match name
@@ -182,10 +312,13 @@ module Conditions
             "clock" => fmtClock (asNumber val)
             "percent" => "${floatToInt (round (asNumber val * 100.0)) ?: 0}%"
             "short" => fmtShort (asNumber val)
-            "fixed" => fmtFixed (asNumber val, arg)
+            "fixed" => fixed (scaled (asNumber val, fmtParts, 2), arg)
+            "expo" => fixed (swept (asNumber val, argumentOr (fmtParts, 2, 0.0), argumentOr (fmtParts, 3, 0.0)), arg)
+            "scale" => toString (scaled (asNumber val, fmtParts, 1))
+            "over" => toString (ratioOf (asNumber val, asNumber (resolveRef (listGet fmtParts 1 ?: "", values, layers)), fmtParts))
             "count" => match val
-                Choices b => toString (length b.valueChoices)
-                _ => "0"
+                Choices b => fmtShort (scaled (toFloat (length b.valueChoices), fmtParts, 1))
+                _ => fmtShort (argumentOr (fmtParts, 2, 0.0))
             _ => asText val
 
     resolveRef (refName, values, layers) =
@@ -213,7 +346,7 @@ module Conditions
         if
             cleaned == "" => ""
             startsWith cleaned "\"" => Cst::unquote cleaned
-            rhs != "" => applyFormatter (resolved, filterList (split rhs " " ?: [], \p => p != ""))
+            rhs != "" => applyFormatter (resolved, filterList (split rhs " " ?: [], \p => p != ""), values, layers)
             else => match resolved
                 Unset => cleaned
                 other => asText other

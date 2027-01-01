@@ -24,7 +24,7 @@ fn linear_paint(angle: f32, from: Tint, to: Tint) -> Paint {
     Paint::Linear { angle, from: (from, 0.0), to: (to, 1.0), oklab: false }
 }
 
-fn attach_headless_window() -> (cabi::FerroHandle, std::rc::Rc<Host>) {
+pub(super) fn attach_headless_window() -> (cabi::FerroHandle, std::rc::Rc<Host>) {
     let win = cabi::create("Window").expect("headless window");
     let host = Host::new();
     host.attach(win).expect("attach window");
@@ -256,13 +256,15 @@ fn scene_surface_registers_and_mounts_via_ferro_class_register() {
             .expect("OspreySceneSurface must be mounted in the frame tree");
         surface::exercise_callbacks_for_test(host, scene_handle, &scene);
         for (idx, tint, angle) in [(0, 0xFFFF_FFFF, 0.0), (1, 0xFFFF_FFFF, 0.0), (2, 0xFFFF_FFFF, 0.0), (3, 0xFFFF_FFFF, 0.0), (0, 0x1122_33FF, 0.5)] {
-            crate::surface_draw::draw_shape(
+            let drawn = crate::surface_draw::draw_shape(
                 0,
                 &Shape::Sprite { atlas: idx, x: 1.0, y: 2.0, w: 10.0, h: 10.0, angle, tint, depth: 0.0 },
                 None,
+                &[],
             );
+            assert_eq!(drawn, Ok(()), "a sprite past the atlas is a quad");
         }
-        crate::surface_draw::draw_shape(
+        let drawn = crate::surface_draw::draw_shape(
             0,
             &Shape::Path {
                 steps: vec![].into(),
@@ -272,7 +274,9 @@ fn scene_surface_registers_and_mounts_via_ferro_class_register() {
                 depth: 0.0,
             },
             None,
+            &[],
         );
+        assert_eq!(drawn, Ok(()), "a path without steps draws nothing");
         release_all(handles);
     });
 }
@@ -497,7 +501,7 @@ fn queued_scene_size_drops_when_removed_and_resolves_new_ordinal_when_moved() {
 }
 
 /// Milliseconds the surfaces spent painting while `window` draws once more.
-fn painting(window: cabi::FerroHandle) -> f64 {
+pub(super) fn painting(window: cabi::FerroHandle) -> f64 {
     surface::PAINT_MS.set(0.0);
     super::headless_layout_window(window, 200.0, 100.0).expect("render headless window");
     surface::PAINT_MS.get()
@@ -511,6 +515,8 @@ fn only_a_scene_that_changed_is_painted_again() {
         let (window, host) = attach_headless_window();
         let _told = host.listen();
         let mut scene = rich_scene(200.0, 100.0, 1.0);
+        // A picture that does not load is told of below the scene, which makes the scene smaller.
+        scene.atlas = super::surface_sprite::atlas();
         let revision = |scene: &Scene, ordinal: i64| {
             adopt_single_scene(&host, scene.clone(), ordinal);
             let surface = collect_handles(window)

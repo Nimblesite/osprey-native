@@ -166,7 +166,9 @@ class ToldGalleryTest {
         "items" to Tree.Arr(items.mapIndexed { at, (words, event) -> Tree.Obj(mapOf((if (at == 0) "label" else "title") to Tree.Str(words), "event" to num(event))) }))
 
     private fun hold(page: View): List<String> {
-        assertTrue("A long press opens the menu", views(page).filterIsInstance<TextView>().single { it.text.toString() == "Hold me" }.performLongClick())
+        val body = views(page).filterIsInstance<TextView>().single { it.text.toString() == "Hold me" }
+        assertTrue("A keyboard reaches the menu: its body takes focus, where holding Enter is the long press", body.isFocusable)
+        assertTrue("A long press opens the menu", body.performLongClick())
         val menu = ShadowPopupMenu.getLatestPopupMenu().menu
         return (0 until menu.size()).map { menu.getItem(it).title.toString() }
     }

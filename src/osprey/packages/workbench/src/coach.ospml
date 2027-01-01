@@ -238,12 +238,17 @@ module Completions
     (** The store after the host completed `ticket` with `outcome`.
     # Examples
     ```osprey
-    complete = \() =>
-        handle ui::Slices
-            fetch _ => ""
-        proof::CachedImports::run (\() => Completions::completed (Benches::fresh (), Shelves::savedKey, Error(message = "disk full")))
-    step = complete ()
-    print step.stepStore.shelf.shelfProblem
+    shown () =
+        complete = \() =>
+            handle ui::Slices
+                fetch _ => ""
+            proof::CachedImports::run (\() => Completions::completed (Benches::fresh (), Shelves::savedKey, Error(message = "disk full")))
+        step = complete ()
+        step.stepStore.shelf.shelfProblem
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     Your progress was not saved: disk full

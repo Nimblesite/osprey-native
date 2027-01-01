@@ -26,9 +26,12 @@ bench work =
         drive next => driven := next
     ui::Views::quiet (\() => work ())
 
-step move = bench (\() =>
-    next = move driven
-    perform Bench.drive next)
+// Drives one step. Whatever it shows, every control must keep a label of its own ([UI-MACHINE-A11Y]).
+step move =
+    bench (\() =>
+        next = move driven
+        perform Bench.drive next)
+    expect (Views::unclear driven.drivenSeen, "")
 
 startedWith args = step (\_ => Drive::launched (Drive::idle (App::program (), App::start ()), "macos", args))
 started () = startedWith []
@@ -47,6 +50,7 @@ appTitle = "Helios Microgrid"
 customTitle = "Helios Custom Swapped"
 ackLabel = "Acknowledge Alarm"
 controlLayout = "control_room"
+executiveLayout = "executive_brief"
 closeBtn = "Close Inspector"
 
 // Independent WCAG 2.2 relative luminance formula so tests never ask the app to mark its own work.
@@ -75,7 +79,7 @@ checkLegible (styleKey, theme, fg, bg, floor) =
 
 test ("swapping all three .screen markup layouts reshapes the UI while preserving live grid state", \() => ui::Runtime::checked (\() =>
     started ()
-    expect ((holding ()).markup.certified, true)
+    expect ((holding ()).markup.checksPassed, true)
     expect ((holding ()).markup.packBytes > 500, true)
     expect ((holding ()).markup.templateCount >= 20, true)
     expect (shown appTitle, true)
@@ -93,7 +97,7 @@ test ("swapping all three .screen markup layouts reshapes the UI while preservin
     // Swap to Compact Dispatch (.screen): sidebar and schematic disappear, compact strip appears, state intact:
     choose ("Layout", "compact_bar")
     expect ((holding ()).markup.layoutKey, "compact_bar")
-    expect ((holding ()).markup.certified, true)
+    expect ((holding ()).markup.checksPassed, true)
     expect (shown "Helios Compact Dispatch", true)
     expect (shown "24-Hour Telemetry Strip", true)
     expect (shown "Substation Bus & Power Flow", false)
@@ -106,8 +110,8 @@ test ("swapping all three .screen markup layouts reshapes the UI while preservin
     tap "Auto-Balance"
     expect (abs (Simulation::frequency (holding ()).grid - 50.0) < 0.05, true)
     // Swap to Executive Board (.screen): 4-column KPI board + side-by-side visuals:
-    choose ("Layout", "executive_brief")
-    expect ((holding ()).markup.layoutKey, "executive_brief")
+    choose ("Layout", executiveLayout)
+    expect ((holding ()).markup.layoutKey, executiveLayout)
     expect (shown "Helios Executive Board", true)
     expect (shown "BUS FREQUENCY", true)
     expect (shown "CLEAN MIX", true)
@@ -131,7 +135,7 @@ test ("all four W3C DTCG 2025.10 style sheets swap cleanly and pass independent 
     forEachList styles (\st =>
         choose ("Style", st.key)
         expect ((holding ()).markup.styleKey, st.key)
-        expect ((holding ()).markup.certified, true)
+        expect ((holding ()).markup.checksPassed, true)
         th = App::theme (holding ())
         check "${st.key} accent" st.accent (tokenHex (th, "accent"))
         check "${st.key} feedback ms" (toString st.snap) (toString th.feedback)
@@ -229,6 +233,31 @@ test ("live markup editor, retentive lens tweaks and adversarial invalid markup/
     expect ((holding ()).markup.lastError, "")
     expect (shown appTitle, true)))
 
+// The words "GENERATION & STORAGE" are lettered from 6 to 18 scene units down, at 10 points.
+headingBottom = 18.0
+unitTops () = mapList (filterList (tree (), \a => a.accessLabel == "Solar Array"), \a => a.accessTop)
+
+test ("the schematic's heading clears its first unit, and every layout says in words what the 24-hour chart draws", \() => ui::Runtime::checked (\() =>
+    started ()
+    morning = "At 10:00 UTC, demand is"
+    forEachList [controlLayout, "compact_bar", executiveLayout] (\layout =>
+        choose ("Layout", layout)
+        choose ("Scenario", "morning")
+        check "${layout} names the time" "true" (toString (contains (Views::texts driven.drivenSeen) morning))
+        grid = (holding ()).grid
+        said = GridScenes::curveWords grid
+        check "${layout} shows the summary" "true" (toString (shown said))
+        check "${layout} demand" "true" (toString (contains said "demand is ${Simulation::fixed (Simulation::totalDemand grid, 0)} MW"))
+        check "${layout} renewables" "true" (toString (contains said "renewables ${Simulation::fixed (Simulation::renewableGen grid, 0)} MW"))
+        check "${layout} peak" "true" (toString (contains said "demand peaks at 350 MW at 10:00"))
+        // The words follow the grid: an evening peak says another time.
+        choose ("Scenario", "evening")
+        check "${layout} follows the grid" "false" (toString (shown said))
+        check "${layout} shows the new summary" "true" (toString (shown (GridScenes::curveWords (holding ()).grid))))
+    choose ("Layout", controlLayout)
+    expect (length (unitTops ()), 1)
+    expect (length (filterList (unitTops (), \top => top < headingBottom + 4.0)), 0)))
+
 test ("grid physics, scenarios, alarms, scene picking, playback and CLI file overrides", \() => ui::Runtime::checked (\() =>
     started ()
     // Click every generation/storage unit on the substation scene by accessible name:
@@ -307,11 +336,11 @@ test ("grid physics, scenarios, alarms, scene picking, playback and CLI file ove
     expect (tokenHex (App::theme (holding ()), "accent"), "#38BDF8")
     // Offline fallback when disk directory does not exist still compiles and runs cleanly:
     startedWith ["--dir", "/nonexistent/microgrid/dir"]
-    expect ((holding ()).markup.certified, true)
+    expect ((holding ()).markup.checksPassed, true)
     expect (shown appTitle, true)
-    // Broken external file on initial load falls back cleanly with certified = false:
+    // Broken external file on initial load falls back cleanly with checksPassed = false:
     badInit = MarkupEngine::loadInitial (dir, "${dir}/README.md", "", (holding ()).grid)
-    expect (badInit.certified, false)
+    expect (badInit.checksPassed, false)
     // Lens errors (syntax error + developer-owned attr) & hitAsset out-of-bounds guards:
     brokenLens = MarkupEngine::applyLens ((holding ()).markup(screenSource = "screen { broken"), "gap", "@space.s", (holding ()).grid)
     expect (brokenLens.lastError != "", true)

@@ -188,7 +188,7 @@ module Surfaces
         PlaceInput action => Success(value = spanned (action, words))
         StrokeInput _ => mismatch "board"
         LassoInput _ => mismatch "lasso"
-        SceneInput _ => mismatch "scene"
+        SceneInput _ | ScrollInput _ => mismatch "scene"
 
     // The binding the control numbered `ordinal` delivers, or an error when the view drew no such control.
     bound<S, A> : (Surface<S, A>, int) -> Result<Binding<A>, string>
@@ -219,7 +219,7 @@ module Surfaces
 
     sceneMessage<A> : (Binding<A>, Input) -> Result<Message<A>, string>
     sceneMessage (binding, sceneEvent) = match binding
-        SceneInput action => Success(value = Controlled(control = action, sceneEvent = sceneEvent))
+        SceneInput action | ScrollInput action => Success(value = Controlled(control = action, sceneEvent = sceneEvent))
         _ => mismatch "non-scene"
 
     (** The message the scene numbered `ordinal` delivers for `sceneEvent`, its numbers in scene units; refused when that control is not a scene or a number is not finite.
@@ -242,8 +242,41 @@ module Surfaces
 
     writtenMessage<A> : (Binding<A>, string) -> Result<Message<A>, string>
     writtenMessage (binding, words) = match binding
-        SceneInput action => Success(value = Entered(entry = action, entered = words))
+        SceneInput action | ScrollInput action => Success(value = Entered(entry = action, entered = words))
         _ => mismatch "non-scene"
+
+    // A distance a host wrote as a decimal number. `parseFloat` takes no infinity or NaN, and text that is no number is refused, never read as no distance.
+    distance words = match parseFloat words
+        Success value => Success(value = value)
+        Error _ => Error(message = "A scroll's distance `${words}` is not a number")
+
+    scrollMessage<A> : (Binding<A>, float, float, float, float, bool) -> Result<Message<A>, string>
+    scrollMessage (binding, x, y, across, down, shift) = match binding
+        ScrollInput action => Success(value = Scrolled(scroller = action, scroll = Scroll(scrollX = x, scrollY = y, scrollAcross = across, scrollDown = down, scrollShift = shift)))
+        SceneInput _ => Error(message = "This scene does not take scrolls; make it with `Ui::scrolling`")
+        _ => mismatch "non-scene"
+
+    (** [UI-SCENE-SCROLL] The message the scene numbered `ordinal` delivers for a scroll with the pointer at `x`, `y`, whose distance across and down a host wrote as the decimal numbers `across` and `down`. Refused when that control is not a scene made with `Ui::scrolling`, or a distance is no number or the pointer's place is not finite.
+    # Examples
+    ```osprey
+    app = Surfaces::themed (\_ => Runtime::step 0, \(_, n, _) => Runtime::step n, \(_, _, _, _) => [Keyed::region ([], Surfaces::rootKey, [], \() => Ui::scrolling (Ui::scene (40.0, 20.0, [], [], "lane")))], Theme(tokens = [], spacing = [], feedback = 0, settle = 0))
+    held = Views::quiet (\() => Hosting::opened (Surfaces::idle 0, app, 1700000000, 0, "macos", "/Users/ada", false))
+    print "${Surfaces::scrolled (held, 0, 12.0, 8.0, "30.5", "-4", true)} ${Surfaces::scrolled (held, 0, 12.0, 8.0, "far", "0", false)}"
+    ```
+    ```output
+    Success(Scrolled { scroller: "lane", scroll: { scrollX: 12.0, scrollY: 8.0, scrollAcross: 30.5, scrollDown: -4.0, scrollShift: true } }) Error(A scroll's distance `far` is not a number)
+    ```
+    *)
+    export scrolled<S, A> : (Surface<S, A>, int, float, float, string, string, bool) -> Result<Message<A>, string>
+    scrolled (held, ordinal, x, y, across, down, shift) = match usable [x, y]
+        false => Error(message = "A scene was sent a number that is not finite")
+        true => match bound (held, ordinal)
+            Error problem => Error(message = problem)
+            Success binding => match distance across
+                Error problem => Error(message = problem)
+                Success wide => match distance down
+                    Error problem => Error(message = problem)
+                    Success tall => scrollMessage (binding, x, y, wide, tall, shift)
 
     (** The message the scene numbered `ordinal` delivers for `words` typed over it; refused when that control is not a scene.
     # Examples

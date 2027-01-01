@@ -53,6 +53,21 @@ public enum SelfTestPicture {
     }
 }
 
+/// When a window has come to rest: every picture for `still` seconds matches the first of them. Comparing with
+/// the first, not the one before, tells a slow move from stillness.
+struct SelfTestRest {
+    static let still: TimeInterval = 0.15
+    private var first: (picture: Data, at: TimeInterval)?
+
+    mutating func reached(_ picture: Data, at now: TimeInterval) -> Bool {
+        if let first, let moved = SelfTestPicture.difference(first.picture, picture), moved <= SelfTestPicture.tolerance {
+            return now - first.at >= Self.still
+        }
+        first = (picture, now)
+        return false
+    }
+}
+
 /// Plays a script against a live store, and keeps a picture and an outline of each `shot`.
 @MainActor
 public final class SelfTestRun {
@@ -91,10 +106,8 @@ public final class SelfTestRun {
         store.send(region: send.region, revision: cell.revision, ordinal: send.ordinal, value: send.value)
     }
 
-    private func settle() async {
-        try? await Task.sleep(for: .milliseconds(30))
-        window.contentView?.layoutSubtreeIfNeeded()
-    }
+    /// Time for a failure the last step set off to reach the store.
+    private static let lateFailures = Duration.milliseconds(300)
 
     /// Every text view the window's selection groups hold, in the tree's order.
     private func selectableTexts() -> [SelectableTextView] {
@@ -224,15 +237,17 @@ public final class SelfTestRun {
         return data
     }
 
-    /// The first picture no different from the one 30 ms before: a fixed wait can catch a layout mid-move on a loaded machine.
+    /// The picture of a window at rest: a fixed wait can catch a layout mid-move on a loaded machine.
     private func steadyPicture() async throws -> Data {
-        var earlier = try picture()
-        for _ in 0..<80 {
-            try await Task.sleep(for: .milliseconds(30))
+        var rest = SelfTestRest()
+        let started = ProcessInfo.processInfo.systemUptime
+        var now = started
+        while now - started < 5 {
             window.contentView?.layoutSubtreeIfNeeded()
-            let later = try picture()
-            if let moved = SelfTestPicture.difference(earlier, later), moved <= SelfTestPicture.tolerance { return later }
-            earlier = later
+            let shown = try picture()
+            now = ProcessInfo.processInfo.systemUptime
+            if rest.reached(shown, at: now) { return shown }
+            try await Task.sleep(for: .milliseconds(30))
         }
         throw SelfTestProblem("The window never came to rest")
     }
@@ -286,7 +301,6 @@ public final class SelfTestRun {
                 if let send { perform(send) }
                 return
             case let .recording(name):
-                await settle()
                 try await record(name)
                 return
             case let .sleeping(seconds):
@@ -353,7 +367,7 @@ public final class SelfTestRun {
                 try await play(step)
                 print("ok \(index + 1) \(step.verb) \(step.words.first.map { String($0.prefix(60)) } ?? "")")
             }
-            await settle()
+            try await Task.sleep(for: Self.lateFailures)
             if let failure = store.failure { throw SelfTestProblem(failure) }
             print("self-test passed: \(steps.count) steps")
             return true

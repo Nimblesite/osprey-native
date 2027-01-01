@@ -38,7 +38,7 @@ complete (ticket, ok, body) = step (\d => Drive::completed (d, ticket, ok, body)
 store () = Drive::holding driven
 scene () = App::scene (store ())
 sheet () = match scene ()
-    ui::Scene wide tall zoom _ _ _ _ => "${tenth wide} ${tenth tall} ${zoom}"
+    ui::Scene wide tall zoom _ _ _ _ _ => "${tenth wide} ${tenth tall} ${zoom}"
     _ => "not a scene"
 
 tree () = driven.drivenSeen.renderedAccess
@@ -52,7 +52,7 @@ launchWeb () = launchHost "web"
 
 sheeted one = match one
     ui::Framed _ inner => sheeted inner
-    ui::Scene _ tall _ _ _ _ access => [Sheet(tall = tall, access = access)]
+    ui::Scene _ tall _ _ _ _ access _ => [Sheet(tall = tall, access = access)]
     _ => []
 
 // The page's canvases, from the top. A window that does not scroll is one canvas.
@@ -360,7 +360,7 @@ test ("the canvas app follows the browser's initial address and history", \() =>
     expect (broken.page.problem, "Unknown base component")
     forEachList [broken, broken(navigation = gallery::Alone(name = "absent"))] (\failed =>
         match App::scene failed
-            ui::Scene wide tall _ _ shapes _ access =>
+            ui::Scene wide tall _ _ shapes _ access _ =>
                 expect (wide == cur.wide && tall == cur.tall && listLength shapes > 1 && isEmpty access, true)
             _ => expect ("scene", ""))))
 
@@ -608,7 +608,7 @@ test ("a page scrolls as canvases no taller than a browser allows, and each cont
 // What one canvas of the page sends the host, or nothing but its ground when it is away from the screen.
 sentBy one = match one
     ui::Framed _ inner => sentBy inner
-    ui::Scene _ _ _ _ shapes _ _ => foldList (shapes, 0, \(all, shape) => satAdd all (length (ui::Streams::etches shape)))
+    ui::Scene _ _ _ _ shapes _ _ _ => foldList (shapes, 0, \(all, shape) => satAdd all (length (ui::Streams::etches shape)))
     _ => 0
 
 sentRows () = match scene ()

@@ -15,7 +15,7 @@ flowchart LR
     S[player.screen] <--> CST
     T[DTCG 2025.10 Tokens] --> CHK
     TD[Contract in typeDiagram] --> CHK
-    CST --> CHK[Static Checker & Proof Kernel]
+    CST --> CHK[Static Checker]
     CHK --> OSP[Osprey Native Code: Typed Module]
     CHK --> BIN[Versioned tdbin Screen Pack]
     OSP --> M["ui::Machines::settle (Typed Records)"]
@@ -110,7 +110,7 @@ The **Osprey UI Designer** (our own native visual designer product and code edit
   - `Markup → Visual Edit`: editing `.screen` by hand or with AI reparses the CST and updates the Osprey UI Designer canvas, property inspector and state-machine graph immediately.
 - **Provenance via `#id`.** Every node in `DesignTree` carries its CST `#id` provenance link. Visual gestures target `#id` directly; the designer never re-serializes raw `.screen` text from scratch.
 - **Attribute ownership (complement lens).** Visual design properties (layout, sizing, spacing, tokens, copy, states, `@design.*` metadata) are writable through `put`. Developer-owned constructs (`data`, `commands`, `on` handlers, `enabled`/`when` data conditions) are displayed in the inspector and preserved verbatim across every visual edit.
-- **Mandatory lens laws.** Verified by property tests and proof obligations ([UI-MARKUP-VERIFY]):
+- **Mandatory lens laws.** The lens must keep these laws. They are not proved and there is no property test: the lens test checks them for a fixed list of edits on one screen, and the checker runs one round trip on each document ([UI-MARKUP-VERIFY]):
   1. **GetPut:** `put (get s) s == s` (byte-identical).
   2. **PutGet:** `get (put v s) == v` (every accepted visual edit reads back identically).
   3. **Retentiveness:** for every `#id` not targeted by an edit, its CST subtree, surrounding comments, attribute order and developer-owned attributes remain byte-identical.
@@ -141,7 +141,8 @@ Each `states <layer>` block compiles to a typed `MachineLayer` obeying bounded r
   1. For each layer in document order, the first transition whose `from` is the current state (or `*`, unless the target is already current) and whose `when` holds moves the layer to `to`, collecting the exited state's `exit` commands and entered state's `enter` commands in order.
   2. Triggers clear after microstep 1, so one trigger fires at most one transition per layer.
   3. Step 1 repeats until no transition fires. More than 32 rounds is reported as a fault rather than spun.
-- **Closed conditions (`[UI-MACHINE-WHEN]`):** `eq`, `ne`, `lt`, `gt` (`lt`/`gt` on numbers only), `is some` / `is none`, `on <trigger>` (trigger fired in this macrostep), `<layer> in [<states>]`, and boolean connectives `and`, `or`, `not`.
+  4. In `@osprey/markup`, `States::settleWith` settles a parsed screen this way from the application's values. `States::settle` takes no values, so it never takes a transition that has a `when`.
+- **Closed conditions (`[UI-MACHINE-WHEN]`):** `eq`, `ne`, `lt`, `gt` (`lt`/`gt` on numbers only; never true for an unset optional), `is some` / `is none`, `on <trigger>` (trigger fired in this macrostep), `<layer> in [<states>]`, and boolean connectives `and`, `or`, `not`. A quoted literal is always text, and an unclosed quote is `E-WHEN`. A condition is checked against the contract when the screen compiles: an unknown operator, connective, trigger form or state is `E-WHEN`, a name the contract does not declare is `E-CONTRACT-FIELD`, and a value of another type than its field, or `is some` / `is none` on a field that is not `optional`, is `E-CONTRACT-TYPE`. The trigger of `on <trigger>` must be a `trigger` field, a command or the trigger of one of the screen's state changes, else it is `E-CONTRACT-FIELD`. A state change's own trigger may be introduced without declaring it in `data`, unless a non-`trigger` data field already holds that name: a state change's trigger or a command sharing a name with a non-`trigger` data field is `E-CONTRACT-TYPE`.
 - **Interpolated transitions and numeric blend states (Rive parity):** A transition may declare `ease @motion.<token>` (referencing a DTCG duration + cubic-bezier / spring token) so hosts smoothly interpolate animated numeric/colour properties between state poses without application code; a `blend <name> by <number>` state interpolates linearly across keyed poses driven by a numeric input (e.g. hover, scroll, or audio level). All motion honours platform reduced-motion preferences by snapping duration to 0.
 - **Static statechart checks:** The checker rejects unreachable states, undefined state or layer names, dead transition branches, and statically detectable guardless microstep cycles.
 
@@ -152,7 +153,7 @@ Responsive screens use a single-pass compositional box layout model aligned to W
 - **Layout containers:**
   - `stack`: `direction: row | column`, `gap: @token`, `padding: @token`, `align: start | center | end | space-between`, `cross: stretch | start | center | end`, `width`/`height: hug | fill | <points>`.
   - `grid`: `columns: [fill | hug | <points>, ...]`, `gap: @token`, `padding: @token`, `align`, `cross`.
-- **Component vocabulary (`[UI-MACHINE-VIEW]`):** `stack`, `grid`, `text`, `label`, `badge`, `button`, `picker`, `toggle`, `meter`, `progress`, `image`, `spacer`, `divider`, `framed`, `scene`, `empty`, `screen`, `split`, `aside`, `tabs`, `disclosure`, `dialog`, `alert`, `rows`. Every node may carry `when: <condition>` (omitting the node and its subtree when false); controls carry `enabled: <condition>` and `on <event> -> <command>` (or `set` + `fire` levers on internal state inputs).
+- **Component vocabulary (`[UI-MACHINE-VIEW]`):** `stack`, `grid`, `text`, `label`, `badge`, `button`, `picker`, `toggle`, `meter`, `progress`, `image`, `spacer`, `divider`, `framed`, `scene`, `empty`, `screen`, `split`, `aside`, `tabs`, `disclosure`, `dialog`, `alert`, `rows`. Every node may carry `when: <condition>` (omitting the node and its subtree when false); controls carry `enabled: <condition>` and `on <event> -> <command>` (or `set` + `fire` levers on internal state inputs). A `button` is `variant: prominent` unless it names `plain`, `destructive` or `filled`. A bare word that `variant`, `tone` or `style` does not have is `E-ATTR-WORD`, never the default look.
 - **Keyed repetition:** Lists use `each <item> in <list> key <selector>` (e.g. `each r in receivers key .key`), compiling to keyed `Ui::rows` or repeated templates so native hosts preserve focus, selection and scroll offset while design tools edit one row prototype.
 - **Closed built-in formatters:** Typed replacements for legacy `{{x|filter}}` strings — `fit <n>` (truncate with ellipsis at `n` chars), `clock` (`mm:ss`), `percent` (whole percentage), `short` (number without trailing `.0`), `fixed <digits> [scale offset]`, `expo <digits> <min> <max>` (exponential frequency/parameter sweep), `count <step> <pad>` (list length × step + pad), `over <total> <span_> <offset>`, and `scale <factor> <offset>`.
 - **Bindings and regions:** Each control compiles to `@osprey/native`'s ordinary typed binding, preserving ordinals, staleness and kind checks ([UI-EVENTS]); top-level children remain keyed regions driven by `Signal<T>` slices so every host draws them unchanged ([UI-MARKUP-HOSTS]).
@@ -213,14 +214,14 @@ A file the OS asks the application to open (Finder, document association) arrive
 - **Signal Flow skins (`[UI-MACHINE-FLOW-SKINS]`):** Four canvas skins — Topology, Notation, Paper and Perception — generated into `.screen` markup from `src/osprey/packages/signal_flow/design/` by `scripts/packages/signal-flow-skins/build.py`. In Perception, nodes are draggable sprites over a tiled grid with `cable` connections following `<role>X`/`<role>Y` offsets, and skin switches preserve all inputs, states and undo history.
 - **Perception keyboard deck (`[UI-MACHINE-FLOW-SYNTH]`):** Two octaves (C3–B4) drawn under the graph when `keys == 1`, firing `strike` / `synth.strike` for Flow while [Perception](https://nimblesite.github.io/perception/) leaves the deck undrawn and routes live MIDI directly to track patches ([DAW-MIDI]).
 
-## Verification and proof kernel [UI-MARKUP-VERIFY]
+## Static checks [UI-MARKUP-VERIFY]
 
-Static guarantees are proved in staged order and enforced in CI:
+Nothing here is formally proved. The checker (`Checks::run`) runs the checks below on each `.screen` document it is given, and codegen refuses a document that fails one. The package's tests run every check on fixed passing and failing documents in CI. A proof that any of these holds for every document is open work ([plan](../../plans/ui-markup.md)).
 
-1. **Name & type soundness:** every data field, command, formatter, token and state reference resolves to its exact type.
-2. **Accessibility & layout invariants (Cassius/VizAssert-inspired):** every live control/area has a valid role and unique non-empty label; canvas hit areas meet ≥24×24 pt target size and have no unguarded overlap; responsive box containers never create circular `fill`-inside-`hug` sizing.
-3. **Statechart safety:** every state is reachable from `initial`; no guardless microstep cycle exists; settlement terminates within 32 rounds.
-4. **Retentive lens laws:** property tests and proof obligations verify GetPut, PutGet and Retentiveness across arbitrary edits, comments and unknown `@design.*` attributes.
+1. **Names and types:** every data field, command, formatter, token and state reference resolves to its exact type.
+2. **Accessibility and layout (Cassius/VizAssert-inspired):** every live control/area has a valid role and unique non-empty label; canvas hit areas meet ≥24×24 pt target size and have no unguarded overlap; responsive box containers never create circular `fill`-inside-`hug` sizing.
+3. **Statecharts:** every state is reachable from `initial`; no guardless microstep cycle exists. Settlement stops within 32 rounds because the settle loop counts its rounds, not because termination is proved.
+4. **One lens round trip:** on the document being checked, writing back no edits returns the source byte for byte, and setting then removing one scratch `@design.*` attribute on the first root reads back and leaves a source that prints as it parses. That is one round trip on one document: GetPut, PutGet and Retentiveness are not checked for arbitrary edits.
 
 ## Tooling and Osprey UI Designer [UI-MARKUP-TOOLING]
 

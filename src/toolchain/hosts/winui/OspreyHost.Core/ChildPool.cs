@@ -160,24 +160,49 @@ public sealed class ChildPool
         finally { _ = exchanging.TryRemove(key, out _); }
     }
 
-    static async Task<Completion> Exchange(Ask ask, string input, Child child, TimeSpan timeout, int limit)
+    // One line to the worker and its reply. A worker that ends is named by its exit status and what
+    // it wrote to its errors, whichever is noticed first: its input refusing the line, its output
+    // ending, or its process having exited. A line it wrote before it left is still its reply.
+    internal static async Task<Completion> Exchange(Ask ask, string input, Child child, TimeSpan timeout, int limit)
     {
         var clock = Stopwatch.StartNew();
-        _ = await child.Write(input + "\n").WaitAsync(timeout).ConfigureAwait(false);
+        var refusal = await Refused(child, input + "\n", timeout).ConfigureAwait(false);
         var output = new StringBuilder();
         var errors = new StringBuilder();
         var bytes = 0;
         while (clock.Elapsed < timeout)
         {
             var piece = await child.Read(Math.Min(limit + 1, BufferCap), timeout - clock.Elapsed).ConfigureAwait(false);
-            bytes += Encoding.UTF8.GetByteCount(piece.Output);
-            if (bytes > limit + 2) throw new HostException("Process session reply exceeds its limit");
-            _ = output.Append(piece.Output);
             if (errors.Length + piece.Errors.Length <= 65_536) _ = errors.Append(piece.Errors);
-            if (piece.Output.EndsWith('\n')) return Replied(ask, output.ToString(), errors.ToString(), limit);
+            if (Ends(output, piece.Output, ref bytes, limit)) return Replied(ask, output.ToString(), errors.ToString(), limit);
             if (piece.Exited) throw new HostException($"Process session exited with status {piece.Status}: {errors}");
         }
-        throw new HostException($"Process session timed out: {errors}");
+        // A worker that closed its input and lives on without answering is refused as its input refused the line.
+        throw refusal ?? new HostException($"Process session timed out: {errors}");
+    }
+
+    // Writes the line to the worker: null once it went, or why the worker's input would not take it.
+    // That refusal is not the exchange's answer yet: the reads that follow say whether the worker ended.
+    static async Task<HostException?> Refused(Child child, string line, TimeSpan timeout)
+    {
+        try
+        {
+            _ = await child.Write(line).WaitAsync(timeout).ConfigureAwait(false);
+            return null;
+        }
+        catch (HostException refusal)
+        {
+            return refusal;
+        }
+    }
+
+    // Adds what the worker wrote to its reply so far, within the reply's limit; true once its line has ended.
+    static bool Ends(StringBuilder reply, string piece, ref int bytes, int limit)
+    {
+        bytes += Encoding.UTF8.GetByteCount(piece);
+        if (bytes > limit + 2) throw new HostException("Process session reply exceeds its limit");
+        _ = reply.Append(piece);
+        return piece.EndsWith('\n');
     }
 
     static Completion Replied(Ask ask, string text, string errors, int limit)

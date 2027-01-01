@@ -3,8 +3,8 @@ layout: layouts/docs.njk
 title: "Hosts: How an App Ships"
 lead: "Six hosts draw one compiled Osprey app: FerroUI and GPUI from Rust, SwiftUI on Apple, WinUI on Windows, Android views, and HTML over WebAssembly. What each one links, how to run it, and where each one stands."
 section: "Hosts & Shipping"
-prevUrl: /docs/testing-and-accessibility/
-prevTitle: "Accessibility & Testing"
+prevUrl: /docs/for-ai/
+prevTitle: "For AI Agents"
 nextUrl: /docs/host-ferroui-gpui/
 nextTitle: "FerroUI and GPUI: the Rust desktop hosts"
 permalink: /docs/hosts/

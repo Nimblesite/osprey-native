@@ -73,6 +73,68 @@ public sealed class ProcessTests
         Assert.True(reply.Error.Contains("exited with status 3", StringComparison.Ordinal) || reply.Error.Contains("stopped reading", StringComparison.Ordinal), reply.Error);
     }
 
+    // A shell session whose worker runs `script`: cmd.exe on Windows, sh elsewhere.
+    static Task<string> Shell(Capabilities host, string windowsScript, string script) => OperatingSystem.IsWindows()
+        ? Session(host, Text(3, "executable"), Text(3, Path.Combine(Environment.SystemDirectory, "cmd.exe")), Text(3, "argv"), Text(3, "/d"), Text(3, "argv"), Text(3, "/c"), Text(3, "argv"), Text(3, windowsScript))
+        : Session(host, Text(3, "executable"), Text(3, "/bin/sh"), Text(3, "argv"), Text(3, "-c"), Text(3, "argv"), Text(3, script));
+
+    /// <summary>
+    /// A worker's end is named with its status and what it wrote to its errors, whichever the host
+    /// notices first: the worker gone before the line is written, or gone after taking it. A line the
+    /// worker wrote before it left is still its reply.
+    /// </summary>
+    [Fact]
+    public async Task AWorkerThatEndsIsNamedWithItsStatusAndErrorsWheneverItEnds()
+    {
+        var host = CapabilitiesTests.Host();
+        // Each worker decides its own case, never the clock: the deadline is far past any of them.
+        const long patient = 30_000;
+        var complained = await host.Answer(Exchange(await Shell(host, "echo broke>&2&exit 4", "echo broke >&2; exit 4"), "anyone there", timeout: patient));
+        Assert.False(complained.Ok);
+        Assert.StartsWith("Process session exited with status 4: broke", complained.Error, StringComparison.Ordinal);
+        var listened = await host.Answer(Exchange(await Shell(host, "set /p line=&exit 5", "read line; exit 5"), "take this", timeout: patient));
+        Assert.Equal((false, "Process session exited with status 5: "), (listened.Ok, listened.Error));
+        var early = await host.Answer(Exchange(await Shell(host, "echo early", "echo early"), "too late", timeout: patient));
+        Assert.True(early.Ok, early.Error);
+        Assert.Equal("early", Docs.Text(Receipt(early), "output"));
+        // A session that failed is gone: its key names nothing any more.
+        var key = await Shell(host, "exit 6", "exit 6");
+        var gone = await host.Answer(Exchange(key, "first", timeout: patient));
+        Assert.Equal((false, "Process session exited with status 6: "), (gone.Ok, gone.Error));
+        var after = await host.Answer(Exchange(key, "second", timeout: patient));
+        Assert.Equal((false, "Unknown process session"), (after.Ok, after.Error));
+    }
+
+    /// <summary>
+    /// The two orders no clock can arrange from outside, each set up by the worker itself: a worker the
+    /// host already knows has gone is named by its exit, not by its refused line, and a worker that
+    /// closed its input but lives on without answering is refused as its input refused the line.
+    /// </summary>
+    [Fact]
+    public async Task AWorkerGoneBeforeItsLineIsNamedByItsExitAndADeafOneByItsClosedInput()
+    {
+        var patient = TimeSpan.FromSeconds(30);
+        var ask = Process(11, "exchange");
+        var (shell, flag) = OperatingSystem.IsWindows() ? (Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c") : ("/bin/sh", "-c");
+        using var gone = Child.Start(shell, [flag, "exit 4"], [], ChildPool.BufferCap);
+        // The read answers once the worker has ended, so the exchange starts with its exit already known.
+        var ended = await gone.Read(16, patient);
+        Assert.Equal((true, 4, false), (ended.Exited, ended.Status, gone.Running));
+        var named = await Assert.ThrowsAsync<HostException>(() => ChildPool.Exchange(ask, "anyone there", gone, patient, 100));
+        Assert.Equal("Process session exited with status 4: ", named.Message);
+        if (OperatingSystem.IsWindows())
+        {
+            // cmd.exe cannot close its own input.
+            return;
+        }
+        using var deaf = Child.Start(shell, [flag, "exec 0<&-; echo deaf; sleep 30"], [], ChildPool.BufferCap);
+        // Its line arrives after it closed its input, so the write that follows is refused.
+        Assert.Equal(("deaf\n", false), ((await deaf.Read(16, patient)).Output, (await deaf.Read(16, TimeSpan.Zero)).Exited));
+        var refused = await Assert.ThrowsAsync<HostException>(() => ChildPool.Exchange(ask, "anyone there", deaf, TimeSpan.FromMilliseconds(250), 100));
+        Assert.StartsWith($"The process {deaf.Id} stopped reading: ", refused.Message, StringComparison.Ordinal);
+        Assert.True(deaf.Running);
+    }
+
     // Reads the child named `name` until `done` holds for all its output so far and whether it has exited.
     static async Task<(string Output, bool Exited, long Status)> ReadUntil(Capabilities host, string name, Func<string, bool, bool> done)
     {

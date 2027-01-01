@@ -104,7 +104,7 @@ object RenderControls {
                       theme: ThemeResolver, inherited: Inherited): Boolean {
         if (box.childCount == 0) {
             box.addView(TextView(box.context))
-            box.addView(EditText(box.context))
+            box.addView(fieldOf(box.context))
         }
         val words = box.getChildAt(0) as TextView
         words.text = tree.text("label")

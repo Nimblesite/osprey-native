@@ -1,5 +1,5 @@
 // Live native-controls preview of `.screen` markup files (`player.screen` & `signal_flow.screen`) [UI-MARKUP].
-// Parses, verifies (4 proof tiers), compiles to `ScreenPack` `tdbin`, and lowers `ScreenPack.templates`
+// Parses, runs the static checks (4 groups), compiles to `ScreenPack` `tdbin`, and lowers `ScreenPack.templates`
 // directly to `@osprey/native` semantic controls — zero canvas rendering.
 namespace preview
 
@@ -27,7 +27,7 @@ type Store =
     packBytes : int
     tplCount : int
     skinCount : int
-    proved : bool
+    checksPassed : bool
     errorText : string
     pack : markup::ScreenPack
     layers : List<markup::ParsedLayer>
@@ -46,7 +46,7 @@ module App
         markup::ScreenPack(header = hdr, knobs = [], commands = [], conditions = [markup::Always], layers = [], templates = [], rootTemplateIndex = 0, skins = [])
 
     (** Empty initial store before `initial` loads the `.screen` file. *)
-    export empty () = Store(examplesDir = defaultDir (), screenFile = playerFile (), screenName = "Player", phase = "ready", title = "Loading...", position = 42, duration = 210, level = 68, bypassed = false, chosen = "living-room", packBytes = 0, tplCount = 0, skinCount = 0, proved = false, errorText = "", pack = emptyPack (), layers = [])
+    export empty () = Store(examplesDir = defaultDir (), screenFile = playerFile (), screenName = "Player", phase = "ready", title = "Loading...", position = 42, duration = 210, level = 68, bypassed = false, chosen = "living-room", packBytes = 0, tplCount = 0, skinCount = 0, checksPassed = false, errorText = "", pack = emptyPack (), layers = [])
 
     readOr (path, fallback) = match readFile path
         Success text => text
@@ -73,7 +73,7 @@ module App
                 firstPhase = match listGet ls 0
                     Success l => l.plInitial
                     Error _ => "ready"
-                Store(examplesDir = dir, screenFile = fileName, screenName = out.outScreenName, phase = firstPhase, title = defs.title, position = 42, duration = 210, level = 68, bypassed = false, chosen = defs.chosen, packBytes = length out.outPackBytes, tplCount = length out.outPack.templates, skinCount = length out.outPack.skins, proved = out.outCert.certAllProved, errorText = "", pack = out.outPack, layers = ls)
+                Store(examplesDir = dir, screenFile = fileName, screenName = out.outScreenName, phase = firstPhase, title = defs.title, position = 42, duration = 210, level = 68, bypassed = false, chosen = defs.chosen, packBytes = length out.outPackBytes, tplCount = length out.outPack.templates, skinCount = length out.outPack.skins, checksPassed = out.outChecks.reportAllPassed, errorText = "", pack = out.outPack, layers = ls)
 
     mapTextRole role = match role
         markup::Headline => ui::Headline
@@ -146,9 +146,7 @@ module App
 
     storeSlice () = perform Signal<Store>.read ()
 
-    proofLabel store = match store.proved
-        true => "4/4 proof tiers passed"
-        false => "Failed: ${store.errorText}"
+    checksLabel store = if store.checksPassed => "4/4 check groups passed" else "Failed: ${store.errorText}"
 
     screenChoices () = [Ui::choice (playerFile (), playerFile ()), Ui::choice (signalFile (), signalFile ())]
 
@@ -172,8 +170,8 @@ module App
         nativeTree = renderAt (store, store.pack.rootTemplateIndex, 16)
         Ui::framed (pageStyle (), Ui::screen ("Osprey Markup Native Preview", "${store.screenName} · native SwiftUI controls (zero canvas)", toolbarOf store, [
             Ui::framed (cardStyle (), Ui::section ("Native Controls from ${store.screenFile}", "Lowered live from @osprey/markup ScreenPack.templates", [nativeTree])),
-            Ui::framed (cardStyle (), Ui::section ("Live .screen Verification & Statechart", "", [
-                Ui::pair ("Proof Kernel", proofLabel store),
+            Ui::framed (cardStyle (), Ui::section ("Live .screen Static Checks & Statechart", "", [
+                Ui::pair ("Static Checks", checksLabel store),
                 Ui::pair ("tdbin Wire Pack", "${store.packBytes} bytes · ${store.tplCount} templates · ${store.skinCount} skins"),
                 Ui::pair ("Active State", store.phase),
                 Ui::pair ("Selection", store.chosen),

@@ -1,5 +1,5 @@
 // Implements [UI-MARKUP-LAYOUT], [UI-MARKUP-CANVAS], [UI-MARKUP-A11Y] and [UI-MARKUP-VERIFY]:
-// static verification of unique `#id` handles, WAI-ARIA 1.2 roles, unique non-empty accessible labels,
+// static checks (checks, not proofs) of unique `#id` handles, WAI-ARIA 1.2 roles, unique non-empty accessible labels,
 // WCAG 2.2 SC 1.4.1 (no colour-only status), SC 2.5.8 (>=24x24 pt hit target size),
 // non-overlapping unguarded live canvas areas and acyclic `fill`-inside-`hug` box layout.
 namespace markup
@@ -89,11 +89,17 @@ module Verify
         yRes = parseFloat (attrOf (node, "y"))
         AreaRect(arId = id, arX = xRes ?: 0.0, arY = yRes ?: 0.0, arW = wRes ?: 0.0, arH = hRes ?: 0.0, arRole = role, arWhen = whenGuard, arHasCoords = Res::isOk wRes && Res::isOk hRes && Res::isOk xRes && Res::isOk yRes)
 
-    rectsOverlap (a, b) = ProofMath::disjointRects (a.arX, a.arY, a.arW, a.arH, b.arX, b.arY, b.arW, b.arH) == false
+    // WCAG 2.2 SC 2.5.8: a target is at least 24 by 24 pt.
+    wcagTargetOk (w, h) = w >= 24.0 && h >= 24.0
+
+    // Two axis-aligned rectangles that share no inner point.
+    disjointRects (a, b) = a.arX + a.arW <= b.arX || b.arX + b.arW <= a.arX || a.arY + a.arH <= b.arY || b.arY + b.arH <= a.arY
+
+    rectsOverlap (a, b) = disjointRects (a, b) == false
 
     checkAreaSize r = match r.arRole == "none"
         true => []
-        false => match r.arW > 0.0 && r.arH > 0.0 && ProofMath::wcagTargetOk (r.arW, r.arH) == false
+        false => match r.arW > 0.0 && r.arH > 0.0 && wcagTargetOk (r.arW, r.arH) == false
             true => [diag ("E-A11Y-TARGET-SIZE", "canvas area `#${r.arId}` (${r.arW}x${r.arH} pt) violates WCAG 2.2 SC 2.5.8 minimum 24x24 pt target size")]
             false => []
 
@@ -128,7 +134,7 @@ module Verify
         kidErrs = ListOps::flatten (mapList (Cst::childNodes node, \c => checkBoxLayout (c, nextWHug, nextHHug)))
         listConcat (listConcat wErr hErr) kidErrs
 
-    (** Run all layout, canvas and WCAG 2.2 / WAI-ARIA 1.2 static verification checks on a `.screen` CST ([UI-MARKUP-A11Y], [UI-MARKUP-LAYOUT], [UI-MARKUP-VERIFY]).
+    (** Run all layout, canvas and WCAG 2.2 / WAI-ARIA 1.2 static checks on a `.screen` CST ([UI-MARKUP-A11Y], [UI-MARKUP-LAYOUT], [UI-MARKUP-VERIFY]).
     # Examples
     ```osprey
     p = Parser::parse "screen S { stack #r (width: hug) { button #b (width: fill, label: \"Go\") {} } }"

@@ -449,6 +449,10 @@ module AdditionCases
         zoom = \factor => Ui::zoomed (factor, 100.0, 50.0, [], [], probe::Typed)
         toldAndDelivered (zoom 2.0, "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0}", [sceneOf probe::Typed])
         expect (memberReal (membersOf (zoom 0.0), "zoom", 1.0), 0.0)
+        // [UI-SCENE-SCROLL] Only a scene made with `Ui::scrolling` says it takes the wheel, and described or not it still does.
+        toldAndDelivered (Ui::scrolling (zoom 2.0), "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0,scrolls=?true}", [scrollOf probe::Typed])
+        toldAndDelivered (Ui::described (Ui::scrolling (zoom 2.0), []), "{scene 100.0x50.0x2.0,kind=\"scene\",width=~100.0,height=~50.0,zoom=~2.0,event=#0,scrolls=?true}", [scrollOf probe::Typed])
+        expectTold (Ui::scrolling (Ui::text "Words"), "{kind=\"text\",text=\"Words\",role=\"body\",tone=\"primary\"}")
 
     rowTexts cap = join (mapList (Requests::rows (Requests::ask ("t", cap)), \row => "${row.askedField}:${row.askedNumber}:${row.askedText}")) "|"
 

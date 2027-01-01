@@ -76,7 +76,7 @@ Be concrete and fair — never claim completeness where work is still in progres
 4. **Enforced accessibility trees designed for AI agents.** Instead of relying on developers remembering to add semantics modifiers, UI machines make roles and labels structural, driving both screen readers (AccessKit) and headless `@osprey/uitest` journeys by label — ready for AI agents to automate without squinting at screenshots.
 5. **Algebraic effects for deterministic headless testing.** Swapping the network, filesystem, or Chromecast wire in a test is a one-line effect handler — no DI container, no mocking framework, no simulator boot required.
 
-## Real apps to show (proven today)
+## Real apps to show (running today)
 
 Name only products that run today, and state which hosts run them:
 

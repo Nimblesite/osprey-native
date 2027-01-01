@@ -11,11 +11,12 @@ import markup::Parser
 import markup::Formatter
 import markup::Lens
 import markup::Tokens
+import markup::ConditionCheck
 import markup::Conditions
 import markup::Contract
 import markup::States
 import markup::Verify
-import markup::Proofs
+import markup::Checks
 import markup::Codegen
 import markup::Lsp
 
@@ -190,7 +191,7 @@ test ("lossless CST print(parse(s)) == s byte-for-byte across valid, commented, 
     fmtTwice = Formatter::format fmtOnce
     expectAll [exact, cleanMain, missingId, fmtOnce == fmtTwice, hasSub (fmtOnce, "// keep"), hasSub (fmtOnce, "@design.x: 10")])
 
-test ("retentive bidirectional lens satisfies GetPut, PutGet, Retentiveness and refuses developer-owned edits", \() =>
+test ("retentive bidirectional lens keeps GetPut, PutGet and Retentiveness for fixed edits on the Player screen and refuses developer-owned edits", \() =>
     src = playerScreen ()
     getPutOk = holds (Lens::put ([], src), \out => out == src)
     edits = [
@@ -305,11 +306,19 @@ test ("a11y and layout verifier catches WCAG target size, overlap, roles, labels
     ]
     expectAll [length cleanPlayer == 0, checkCases (negCases, \s => Verify::check (parsedGreen s))])
 
-test ("four-tier proof kernel certifies valid screens and refutes invalid ones with zero admitted axioms", \() =>
+test ("the static checks pass every group and the lens round trip on a valid screen and report an invalid one", \() =>
     ts = sampleTokens ()
-    certOk = Proofs::certify (playerScreen (), ts, "")
-    certBad = Proofs::certify ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
-    expectAll [certOk.certTier1Refs, certOk.certTier2A11yLayout, certOk.certTier3Statecharts, certOk.certTier4LensLaws, certOk.certAllProved, certBad.certAllProved == false])
+    reportOk = Checks::run (playerScreen (), ts, "")
+    reportBad = Checks::run ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
+    expectAll [reportOk.reportRefsPassed, reportOk.reportA11yLayoutPassed, reportOk.reportStatechartsPassed, reportOk.reportLensRoundTripPassed, reportOk.reportAllPassed, reportBad.reportAllPassed == false])
+
+test ("the static checks say which group failed, and a screen with no element has nothing for the lens to edit", \() =>
+    ts = sampleTokens ()
+    bad = Checks::run ("screen Bad { stack #r (width: hug, gap: @color.accent) { button #b (width: fill) {} } }", ts, "")
+    bare = Checks::run ("screen S { }", ts, "")
+    badGroups = bad.reportRefsPassed == false && bad.reportA11yLayoutPassed == false && bad.reportStatechartsPassed && bad.reportLensRoundTripPassed
+    bareGroups = bare.reportRefsPassed && bare.reportA11yLayoutPassed && bare.reportStatechartsPassed && bare.reportLensRoundTripPassed
+    expectAll [badGroups, bad.reportAllPassed == false, length bad.reportDiags == 3, bareGroups, bare.reportAllPassed, length bare.reportDiags == 0])
 
 test ("codegen emits typed Osprey Data/Command/Module and canonical tdbin screen pack that round-trips cleanly", \() =>
     ts = sampleTokens ()
@@ -321,7 +330,7 @@ test ("codegen emits typed Osprey Data/Command/Module and canonical tdbin screen
     hasSub (out.outOspreySource, "module Player"),
     hasSub (out.outOspreySource, "seek_to : float"),
     holds (PackDecode::decode out.outPackBytes, \p => structuralEquals (p, out.outPack)),
-    out.outCert.certAllProved
+    out.outChecks.reportAllPassed
     ], \b => b))
     refusedBad = isErr (Codegen::compile ("screen Bad { stack #r (width: hug) { button #b (width: fill) {} } }", ts, ""))
     expectAll [ok, refusedBad])
@@ -487,10 +496,10 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     ts = Tokens::load (sampleTokensJson (), ["{\"f\":{\"$type\":\"number\",\"v\":{\"$value\":1.5}}}"])
     allAttrsSrc = "screen T { stack #r (padding: @space.m, width: @space.l, height: @space.s, stroke: @space.s, dash: @space.s, colour: @color.canvas, ink: @color.accent, line: @color.canvas) {} }"
     allAttrsOk = length (Tokens::checkScreen (ts, parsedGreen allAttrsSrc)) == 0
-    // Cover multi-pose blend clamping, motionDuration negative ms, and Proofs::certify on broken syntax:
+    // Cover multi-pose blend clamping, effectiveDuration negative ms, and Checks::run on broken syntax:
     b3 = markup::BlendSpec(blendName = "b", blendInput = "x", blendPoses = [markup::BlendPose(poseAt = 0.0, poseProperty = "a", poseValue = 0.0), markup::BlendPose(poseAt = 0.5, poseProperty = "a", poseValue = 0.5), markup::BlendPose(poseAt = 1.0, poseProperty = "a", poseValue = 1.0)])
-    blendEdges = States::evalBlend (b3, 0.75) == 0.75 && States::evalBlend (b3, 1.5) == 1.0 && States::evalBlend (b3, 0.0 - 0.5) == 0.0 && markup::ProofMath::motionDuration (0.0 - 5.0, false) == 0.0
-    badProof = (Proofs::certify ("screen { broken", ts, "")).certAllProved == false
+    blendEdges = States::evalBlend (b3, 0.75) == 0.75 && States::evalBlend (b3, 1.5) == 1.0 && States::evalBlend (b3, 0.0 - 0.5) == 0.0 && States::effectiveDuration (0.0 - 5.0, false) == 0.0
+    brokenReported = (Checks::run ("screen { broken", ts, "")).reportAllPassed == false
     // Cover Cst::toRed, greenWidth, spanAt, Wire::getList overflow & bad envelope mismatch:
     red = Cst::toRed (parsedGreen "screen R {\n  stack #r {}\n}\n")
     sp = Cst::spanAt ("a\nb", 2, 3)
@@ -516,7 +525,7 @@ test ("coverage of remaining pack variants, token attributes, multi-pose blends,
     badCase ("screen S { data {} stack #r { picker #p (items: missing, label: \"P\") {} } }", contractField ()),
     badCase ("screen S { data { x: list of Item } stack #r { progress #p (value: x, label: \"P\") {} } }", contractType ())
     ], contractOf)
-    expectAll [extraOk, allAttrsOk, blendEdges, badProof, redOk, listOverflow, envMismatch, minOk, tokHelperOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])
+    expectAll [extraOk, allAttrsOk, blendEdges, brokenReported, redOk, listOverflow, envMismatch, minOk, tokHelperOk, rmFirst, noInit, badTokMiss, badAtomTag, badFloat, truncU32, fallbacks, badListRefs])
 
 evalCond (expr, vals, lays) =
     c = Conditions::lower (expr, [markup::Always])
@@ -548,7 +557,7 @@ test ("Conditions lowering/evaluation, DTCG theme/dimension/motion resolution an
     check "resolve short" "#1D4ED8" (Tokens::resolveColor (lightTs, "accent"))
     check "resolve full" "#1D4ED8" (Tokens::resolveColor (lightTs, "color.accent"))
     check "theme counts" "5 4 90 200" "${length th.tokens} ${length th.spacing} ${th.feedback} ${th.settle}"
-    check "theme fallback" "6" (toString (length (Tokens::toTheme (Tokens::load ("{}", []), Tokens::load ("{}", []))).spacing))
+    check "theme fallback" "[4, 8, 16, 24]" "${(Tokens::toTheme (Tokens::load ("{}", []), Tokens::load ("{}", []))).spacing}"
     // Conditions lower + eval + formatters:
     vals = [
         markup::BoundValue(bvName = "freq", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 49.95))),
@@ -627,3 +636,217 @@ test ("Conditions lowering/evaluation, DTCG theme/dimension/motion resolution an
         Error msg => msg
     check "condChecks" "true" (toString condChecks)
     check "richOk" "Success" richStatus)
+
+wordy v = markup::Words(payload = markup::WordsBox(valueWords = v))
+
+ticks () = join (mapList (toList (range (0, 40)), \_ => "tick")) " and "
+
+// Every condition form [UI-MACHINE-WHEN] lists, against present, absent and quoted values.
+test ("Conditions hold for absent optionals, quoted connectives, triggers and long chains", \() =>
+    vals = [
+        markup::BoundValue(bvName = "chosen", bvValue = markup::Unset),
+        markup::BoundValue(bvName = "band", bvValue = wordy "rock and roll"),
+        markup::BoundValue(bvName = "mode", bvValue = wordy "read or write"),
+        markup::BoundValue(bvName = "blank", bvValue = wordy ""),
+        markup::BoundValue(bvName = "code", bvValue = wordy "5"),
+        markup::BoundValue(bvName = "word", bvValue = wordy "true"),
+        markup::BoundValue(bvName = "tick", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))),
+        markup::BoundValue(bvName = "still", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
+        markup::BoundValue(bvName = "vast", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 1000000000000000000.0)))
+    ]
+    cases = [
+        { expr = "chosen is some", want = false },
+        { expr = "chosen is none", want = true },
+        { expr = "undeclared is some", want = false },
+        { expr = "undeclared is none", want = true },
+        { expr = "blank is none", want = true },
+        { expr = "band is some", want = true },
+        { expr = "band eq \"rock and roll\"", want = true },
+        { expr = "band ne \"rock and roll\"", want = false },
+        { expr = "mode eq \"read or write\" and tick", want = true },
+        { expr = "mode eq \"read or write\" and still", want = false },
+        { expr = "not still and tick", want = true },
+        { expr = "still and still or tick", want = true },
+        { expr = "on tick", want = true },
+        { expr = "on still", want = false },
+        { expr = "not on still", want = true },
+        { expr = "code eq \"5\"", want = true },
+        { expr = "code ne \"5\"", want = false },
+        { expr = "code eq 5", want = false },
+        { expr = "word eq \"true\"", want = true },
+        { expr = "word eq true", want = false },
+        { expr = "tick eq true", want = true },
+        { expr = "tick eq \"true\"", want = false },
+        { expr = ticks (), want = true },
+        { expr = "${ticks ()} and still", want = false }
+    ]
+    forEachList cases (\c => check c.expr (toString c.want) (toString (evalCond (c.expr, vals, []))))
+    check "fmt vast" (toString 1000000000000000000.0) (Conditions::formatText ("vast | fixed 2", vals, [])))
+
+// A screen with a button whose `enabled`, a text whose `when` and a state change whose guard are each `expr`.
+conditioned expr = [
+    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } commands { go } states ops { initial idle\n idle -> busy on go } stack #r { button #b (label: \"Go\", enabled: ${expr}) { on press -> go } } }",
+    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go } stack #r { text #t (when: ${expr}) { code } } }",
+    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go when ${expr} } stack #r {} }"
+]
+
+noTokens () = Tokens::load ("{}", [])
+
+compiles source = match Codegen::compile (source, noTokens (), "")
+    Success _ => true
+    Error _ => false
+
+// The codes of a screen's condition faults, in order.
+faultCodes source = "${mapList (ConditionCheck::check (parsedGreen source), \d => d.diagCode)}"
+
+// [UI-MACHINE-WHEN]: a condition the language lacks never compiles, wherever it stands.
+test ("a mistyped operator, name or value in a condition is a compile error in when, enabled and guards", \() =>
+    good = ["level gt 5", "level lt 5 and armed", "code eq \"5\"", "code ne \"a and b\"", "chosen is some", "chosen is none or not armed", "chosen eq \"x\"", "armed eq false", "ops in [idle, busy]", "on go", "level gt -2.5"]
+    bad = [
+        { code = "E-WHEN", exprs = ["level gtt 5", "level ge 5", "level >= 5", "armed and level le 5", "armed and", "or armed", "not", "chosen is set", "ops in idle", "level gt", "level eq 5 6", "on"] },
+        { code = "E-CONTRACT-FIELD", exprs = ["levle gt 5", "ops in [idle, bussy]", "modes in [idle]", "on goo", "not on level"] },
+        { code = "E-CONTRACT-TYPE", exprs = ["level is some", "armed is none", "code is some", "level eq \"5\"", "code eq 5", "code eq five", "code lt 5", "level"] }
+    ]
+    forEachList good (\expr => forEachList (conditioned expr) (\source => check "${expr} compiles" "true []" "${compiles source} ${faultCodes source}"))
+    forEachList bad (\row => forEachList row.exprs (\expr => forEachList (conditioned expr) (\source => check "${expr} is refused" "false ${[row.code]}" "${compiles source} ${faultCodes source}"))))
+
+// [UI-MACHINE-WHEN]: `on` takes a trigger the screen names: a `trigger` field, a command or a state change's own.
+test ("a condition may wait for a trigger field, a command or the trigger of a state change", \() =>
+    screen = \word => "screen T { data { strike: trigger } commands { play } states s { initial a\n a -> b on started } stack #r { text #t (when: on ${word}) { \"Now\" } } }"
+    forEachList ["strike", "play", "started"] (\word => check word "true []" "${compiles (screen word)} ${faultCodes (screen word)}")
+    forEachList ["strik", "s", "a"] (\word => check word "false [\"E-CONTRACT-FIELD\"]" "${compiles (screen word)} ${faultCodes (screen word)}"))
+
+// [UI-MACHINE-VIEW]: a mistyped look never compiles into the default one.
+test ("a mistyped button variant, tone or text style is a compile error", \() =>
+    screen = \(name, word) => "screen V { commands { go } stack #r { button #b (label: \"Go\", ${name}: ${word}) { on press -> go } } }"
+    good = [{ name = "variant", words = ["plain", "destructive", "filled", "prominent", "\"plain\""] }, { name = "tone", words = ["accent", "good", "caution", "danger", "secondary", "primary"] }, { name = "style", words = ["body", "headline", "mono"] }]
+    bad = [{ name = "variant", words = ["plian", "Plain", "\"\"", "primary"] }, { name = "tone", words = ["acent", "warning"] }, { name = "style", words = ["headlin"] }]
+    codes = \source => "${mapList (Contract::check (parsedGreen source, ""), \d => d.diagCode)}"
+    forEachList good (\row => forEachList row.words (\word => check "${row.name} ${word}" "true []" "${compiles (screen (row.name, word))} ${codes (screen (row.name, word))}"))
+    forEachList bad (\row => forEachList row.words (\word => check "${row.name} ${word}" "false [\"E-ATTR-WORD\"]" "${compiles (screen (row.name, word))} ${codes (screen (row.name, word))}")))
+
+// [UI-MARKUP-STATES]: a pack's state change needs its trigger and its guard; it used to hold always.
+test ("a compiled state change waits for its trigger and its guard", \() =>
+    source = "screen M { data { chosen: optional text } states play { initial ready\n ready -> busy on go when chosen is some\n busy -> ready on stop\n * -> lost when chosen eq \"gone\" } stack #r {} }"
+    text = \words => [markup::BoundValue(bvName = "chosen", bvValue = wordy words)]
+    fired = \(name, vals) => listAppend vals (markup::BoundValue(bvName = name, bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))))
+    match Codegen::compile (source, noTokens (), "")
+        Error why => check "compiles" "" why
+        Success out =>
+            pack = PackDecode::decode out.outPackBytes ?: out.outPack
+            moves = ListOps::flatten (mapList (pack.layers, \l => l.layerMoves))
+            moving = \vals => "${mapList (moves, \m => Conditions::eval (pack.conditions, m.moveWhen, vals, []))}"
+            forEachList ([[], text "tv", fired ("go", [])]) (\vals => check "nothing, a guard alone or a trigger alone" "[false, false, false]" (moving vals))
+            check "both" "[true, false, false]" (moving (fired ("go", text "tv")))
+            check "stop" "[false, true, false]" (moving (fired ("stop", [])))
+            check "guard without a trigger" "[false, false, true]" (moving (text "gone")))
+
+// [UI-MARKUP-STATES]: settling reads the screen's values and its other layers, and agrees with the compiled pack (#138).
+test ("a guarded state change is taken when its guard holds, and only then", \() =>
+    source = "screen G { data { chosen: optional text\n error: optional text\n level: number } commands { play\n chime } states play { initial ready\n state busy { enter chime }\n ready -> busy on play when chosen is some\n busy -> ready on stop when level gt 5 and on stop\n * -> lost when error is some } states lamp { initial off\n off -> lit when play in [busy]\n lit -> off when not play in [busy, lost] } stack #r {} }"
+    layers = States::extractLayers (parsedGreen source)
+    text = \(name, words) => markup::BoundValue(bvName = name, bvValue = wordy words)
+    level = \x => markup::BoundValue(bvName = "level", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = x)))
+    told = \(currents, fired, vals) =>
+        done = States::settleWith (layers, currents, fired, vals)
+        "${done.ssCurrents} ${done.ssCommands} ${done.ssFault}"
+    resting = ["ready", "off"]
+    running = ["busy", "lit"]
+    atRest = "${resting} [] "
+    cases = [
+        { name = "nothing chosen", at = resting, fired = ["play"], vals = [], want = atRest },
+        { name = "an empty choice", at = resting, fired = ["play"], vals = [text ("chosen", "")], want = atRest },
+        { name = "chosen, not fired", at = resting, fired = [], vals = [text ("chosen", "tv")], want = atRest },
+        { name = "chosen and fired", at = resting, fired = ["play"], vals = [text ("chosen", "tv")], want = "[\"busy\", \"lit\"] [\"chime\"] " },
+        { name = "another trigger", at = resting, fired = ["stop"], vals = [text ("chosen", "tv"), level 9.0], want = atRest },
+        { name = "too low to stop", at = running, fired = ["stop"], vals = [level 5.0], want = "[\"busy\", \"lit\"] [] " },
+        { name = "stopped", at = running, fired = ["stop"], vals = [level 5.5], want = atRest },
+        { name = "a guard alone, from any state", at = running, fired = [], vals = [text ("error", "gone")], want = "[\"lost\", \"lit\"] [] " },
+        { name = "an unguarded screen's settle", at = ["ready", "lit"], fired = [], vals = [], want = atRest }
+    ]
+    forEachList cases (\c => check c.name c.want (told (c.at, c.fired, c.vals)))
+    // A guard that swings a layer for ever is a fault, never a hang.
+    swinging = States::extractLayers (parsedGreen "screen W { data { level: number } states s { initial a\n a -> b when level gt 1\n b -> a when level gt 1 } stack #r {} }")
+    check "a cycle" "machine exceeded 32 settle rounds" (States::settleWith (swinging, ["a"], [], [level 2.0])).ssFault
+    check "and at rest" "[\"a\"]" "${(States::settleWith (swinging, ["a"], [], [level 1.0])).ssCurrents}")
+
+// A button is prominent and the spacing scale has four steps unless the screen or its tokens say otherwise.
+test ("the default button role and spacing scale hold for a screen that names neither", \() =>
+    source = "screen D { commands { go } stack #r { button #a (label: \"A\") { on press -> go } button #b (label: \"B\", variant: plain) { on press -> go } button #c (label: \"C\", variant: destructive) { on press -> go } button #d (label: \"D\", variant: filled) { on press -> go } } }"
+    match Codegen::compile (source, noTokens (), "")
+        Error why => check "compiles" "" why
+        Success out =>
+            buttons = filterList (out.outPack.templates, \t => t.tplId != "r")
+            check "roles" "[Prominent, Plain, Destructive, Filled]" "${mapList (buttons, \t => t.tplText.tplButtonRole)}"
+            check "spacing" "[[4, 8, 16, 24]]" "${mapList (out.outPack.skins, \s => s.skinTheme.spacing)}")
+
+// [UI-MARKUP-LAYOUT]: every formatter the contract accepts does what the spec says, with the native package's arithmetic.
+test ("the scaling formatters measure a number instead of passing it through", \() =>
+    amount = \(name, x) => markup::BoundValue(bvName = name, bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = x)))
+    choices = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "a", choiceLabel = "A"), markup::Choice(choiceKey = "b", choiceLabel = "B"), markup::Choice(choiceKey = "c", choiceLabel = "C")]))
+    vals = [amount ("half", 0.5), amount ("none", 0.0), amount ("full", 1.0), amount ("spot", 30.0), amount ("span", 120.0), amount ("neg", 0.0 - 2.0), markup::BoundValue(bvName = "rows", bvValue = choices)]
+    cases = [
+        { text = "half | fixed 1 10 2", want = "7.0" },
+        { text = "half | fixed 0 100", want = "50" },
+        { text = "neg | fixed 2 0.5 0.25", want = "-0.75" },
+        { text = "half | fixed 2", want = "0.50" },
+        { text = "none | expo 0 20 20000", want = "20" },
+        { text = "half | expo 0 20 20000", want = "632" },
+        { text = "full | expo 1 20 20000", want = "20000.0" },
+        { text = "half | scale 300 98.5", want = toString 248.5 },
+        { text = "neg | scale 1.25", want = toString (0.0 - 2.5) },
+        { text = "spot | over span 610 129", want = toString 281.5 },
+        { text = "spot | over none 610 129.5", want = toString 129.5 },
+        { text = "spot | over missing 610 129.5", want = toString 129.5 },
+        { text = "rows | count", want = "3" },
+        { text = "rows | count 24 8", want = "80" },
+        { text = "rows | count 2.5", want = "7.5" },
+        { text = "half | count 24 8", want = "8" }
+    ]
+    forEachList cases (\c => check c.text c.want (Conditions::formatText (c.text, vals, []))))
+
+// [UI-MARKUP-STATES] [UI-MACHINE-WHEN]: a trigger or command cannot share a name with a non-trigger data field (#140).
+test ("a non-trigger data field cannot share a name with a state-change trigger or command", \() =>
+    clashCode = "[\"E-CONTRACT-TYPE\"]"
+    checkClash = \(name, src, wantCode, wantNeedles) =>
+        diags = ConditionCheck::check (parsedGreen src)
+        codes = "${mapList (diags, \d => d.diagCode)}"
+        msgs = join (mapList (diags, \d => d.diagMessage)) " | "
+        check "${name} codes" wantCode codes
+        check "${name} compiles" (if wantCode == "[]" => "true" else "false") (toString (compiles src))
+        forEachList wantNeedles (\needle => check "${name} names ${needle}" "true" (toString (contains msgs needle)))
+    cases = [
+        { name = "bool vs unguarded trigger", src = "screen S { data { knock: bool } states door { initial shut\n shut -> open on knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
+        { name = "bool vs guarded trigger", src = "screen S { data { knock: bool\n armed: bool } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
+        { name = "optional vs trigger", src = "screen S { data { chosen: optional text } states door { initial shut\n shut -> open on chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "door"] },
+        { name = "number vs trigger", src = "screen S { data { level: number } states door { initial shut\n shut -> open on level when level gt 1 } stack #r {} }", code = clashCode, needles = ["level", "number", "door"] },
+        { name = "bool vs command", src = "screen S { data { knock: bool } commands { knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "command"] },
+        { name = "optional vs command", src = "screen S { data { chosen: optional text } commands { chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "command"] },
+        { name = "number vs command", src = "screen S { data { level: number } commands { level } stack #r {} }", code = clashCode, needles = ["level", "number", "command"] },
+        { name = "trigger field vs trigger and command", src = "screen S { data { knock: trigger\n armed: bool } commands { knock } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = "[]", needles = [] }
+    ]
+    forEachList cases (\c => checkClash (c.name, c.src, c.code, c.needles))
+    // Even without compile-time checking, a true data value named like a trigger never fires the state change.
+    layers = States::extractLayers (parsedGreen "screen S { data { knock: bool } states door { initial shut\n shut -> open on knock } stack #r {} }")
+    dataKnock = [markup::BoundValue(bvName = "knock", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true)))]
+    check "unfired data bool stays shut" "[\"shut\"]" "${(States::settleWith (layers, ["shut"], [], dataKnock)).ssCurrents}"
+    check "fired trigger opens" "[\"open\"]" "${(States::settleWith (layers, ["shut"], ["knock"], [])).ssCurrents}")
+
+// [UI-MACHINE-WHEN] [UI-MACHINE-VIEW]: unset optionals never satisfy lt/gt, unclosed quotes fault, and negative clocks clamp to 00:00.
+test ("unset optionals, unclosed condition quotes and negative clocks do not fabricate values", \() =>
+    unset = [markup::BoundValue(bvName = "temp", bvValue = markup::Unset)]
+    zero = [markup::BoundValue(bvName = "temp", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0)))]
+    forEachList ["temp lt 5", "temp gt -5", "temp lt 0", "temp gt 0"] (\expr => check "unset ${expr}" "false" (toString (evalCond (expr, unset, []))))
+    forEachList ["temp lt 5", "temp gt -5"] (\expr => check "zero ${expr}" "true" (toString (evalCond (expr, zero, []))))
+    unclosedMsg = "unclosed quote"
+    check "unclosed 1" unclosedMsg (Conditions::fault "band eq \"unclosed")
+    check "unclosed 2" unclosedMsg (Conditions::fault "band eq \"ok\" and mode eq \"open")
+    check "closed empty quote" "" (Conditions::fault "band eq \"\"")
+    negVals = [
+        markup::BoundValue(bvName = "neg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 5.0))),
+        markup::BoundValue(bvName = "deepNeg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 65.0))),
+        markup::BoundValue(bvName = "zero", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0)))
+    ]
+    zeroClock = "00:00"
+    forEachList ["neg | clock", "deepNeg | clock", "zero | clock"] (\expr => check expr zeroClock (Conditions::formatText (expr, negVals, []))))
+

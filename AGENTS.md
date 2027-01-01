@@ -48,13 +48,20 @@ Production: the whole Osprey ecosystem depends on it. Production broken → push
 - ⬆️ **Thresholds only rise ([COVERAGE-RATCHET]).** Coverage rose → raise the threshold in the same PR. ❌ lower, remove or exempt; CI fails any below `main`'s
 - 🆕 New project or `paths` entry → add its threshold in the same PR; the gate fails uncovered owned paths
 
+## 🧯 No fake proofs, no overfitting [PROOF-GUARD]
+- 📐 A proof covers shipped code or it is deleted. What is shown about a hand-written copy or model counts for nothing until a test replays the model's printed cases on the shipped function. ❌ relabel a fake ("a model", "a sketch"): delete it and every claim that rests on it
+- 🧪 ❌ a test that cannot fail: `assert(true)`, a swallowed error, an expected value computed by the code under test
+- 🥇 ❌ a golden recorded from our own output and presented as upstream truth: say where each expected value comes from
+- 🎯 ❌ behaviour keyed on a name, a literal or a test input to make a check pass: fix the rule, not the case
+- 🚦 CI fails on each: `scripts/proof-guard.sh` (a proof file nothing ties to shipped code, a document that claims a proof and names no proof file), `scripts/hollow-assertions.sh`, and `scripts/proof-guard/Audit.lean`, which asks Lean what each proof rests on and whether it would hold for any code at all. ❌ a line in `scripts/proof-guard/allow.txt` to keep a real claim. A fake got through → plant it in the guard's test first
+
 ## 📐 Scoped rules
 - Before editing, read the `.agents/rules/*.md` (CI, Osprey code, hosts, tests, website) whose `paths` match. `.claude/rules` and `.claude/skills` link into `.agents/`; 🪟 clone with `-c core.symlinks=true`
 
 ## 📈 Every session leaves the software better
 - 🧹 Leaner: delete dead and duplicated code, tighten static analysis a notch, match this file's rules, update tools and packages
 - ⚡ Faster, cheaper: profile hot paths, shorten CI, cut cloud, Supabase, GitHub and AI bills
-- 🧪 Proven: raise coverage, mutation score (more assertions, input permutations) and proof count
+- 🧪 Tested: raise coverage, mutation score (more assertions, input permutations) and proof count
 - 🚢 Finished: complete unfinished work, fix UI/UX defects, make specs, plans, tests, code and docs agree, answer user sentiment in GitHub issues
 - 🌐 Website: simpler docs, sharper messaging, SEO tuned to Google Trends, current page metadata
 

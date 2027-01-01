@@ -270,7 +270,7 @@ fn draw(ctx: &mut Ctx, index: usize) -> AnyElement {
                 ctx.window,
                 ctx.cx,
                 index,
-                control.action.unwrap_or(-1),
+                (control.action.unwrap_or(-1), false),
                 scene,
             ),
             None => fitted(div().flex_grow(1.), &control).into_any_element(),

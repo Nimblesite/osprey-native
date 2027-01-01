@@ -206,7 +206,7 @@ fn scene_node(cx: &mut Cx<'_>, node: &Tree) -> Result<(), String> {
     };
     let shown = cx.host.shown();
     match shown.scenes.get(&row) {
-        Some(scene) => crate::surface::emit_scene(cx.host, ordinal, scene),
+        Some(scene) => crate::surface::emit_scene(cx.host, ordinal, scene, node.get("scrolls").and_then(Tree::as_bool) == Some(true)),
         None => refused(cx, format!("the scene at row {row} streamed no scene")),
     }
 }
@@ -260,6 +260,9 @@ pub(crate) fn emit_symbol_tinted(cx: &mut Cx<'_>, name: &str, tone: Option<Color
             cabi::frame_open("TextBlock", 0)?;
             cabi::frame_str("Text", glyph)?;
             cabi::frame_str("VerticalAlignment", "Center")?;
+            if cx.look.controls.symbol > 0.0 {
+                cabi::frame_f64("FontSize", cx.look.controls.symbol)?;
+            }
             if let Some(ink) = tone {
                 cabi::frame_str("Foreground", &ink.to_hex())?;
             }
@@ -290,6 +293,13 @@ pub(crate) fn unbound(cx: &mut Cx<'_>, control: &str) -> Result<(), String> {
 /// The event ordinal `node` is bound to, or `None` once a `control` that has none is rejected.
 pub(crate) fn bound(cx: &mut Cx<'_>, node: &Tree, control: &str) -> Result<Option<i64>, String> {
     tree::ordinal(node).map_or_else(|| unbound(cx, control).map(|()| None), |event| Ok(Some(event)))
+}
+
+/// Opens the scope of a theme: what it holds, and every list and menu that opens from it, is drawn by FerroUI for the
+/// theme's background, whatever the window's own appearance (WCAG 2.2 SC 1.4.3 and 1.4.11).
+pub(crate) fn open_appearance(look: &Look) -> Result<(), String> {
+    cabi::frame_open("ThemeVariantScope", 0)?;
+    cabi::frame_str("RequestedThemeVariant", if look.dark_controls() { "Dark" } else { "Light" })
 }
 
 pub(crate) fn emit_colour(cx: &Cx<'_>, prop: &str, role: &str) -> Result<(), String> {

@@ -344,8 +344,11 @@ test("the page session runs each call in order, carries held slices once and rou
   session.appearance(true);
   const secondary = { type: "event", kind: 12, ordinal: 0, words: "", detail: "", x: 40, y: 20, down: false, shift: false };
   const written = { type: "event", kind: 13, ordinal: 1, words: "Ada, É!", detail: "ime", x: 0, y: 0, down: false, shift: false };
+  // [UI-SCENE-SCROLL] A scroll carries its distances across and down as text, and Shift.
+  const scrolledBy = { type: "event", kind: 14, ordinal: 2, words: "-12.5", detail: "40", x: 7.5, y: 3, down: false, shift: true };
   session.message(secondary);
   session.message(written);
+  session.message(scrolledBy);
   for (const ignored of [
     null,
     { type: "event", kind: 8, ordinal: 0, words: "", detail: "", x: 0, y: 0, down: false, shift: false },
@@ -353,22 +356,30 @@ test("the page session runs each call in order, carries held slices once and rou
     { type: "event", kind: 12, ordinal: 0, words: 7, detail: "", x: 0, y: 0, down: false, shift: false },
     { type: "event", kind: 12, ordinal: 0, words: "", detail: "", x: Number.NaN, y: 0, down: false, shift: false },
     { type: "event", kind: 13, ordinal: 0, words: "a", detail: "", x: 0, y: 0, down: "no", shift: false },
+    { type: "event", kind: 14, ordinal: 0, words: "1", detail: 2, x: 0, y: 0, down: false, shift: false },
+    { type: "event", kind: 14, ordinal: 0, words: "1", detail: "2", x: 0, y: Number.POSITIVE_INFINITY, down: false, shift: false },
+    { type: "event", kind: 15, ordinal: 0, words: "1", detail: "2", x: 0, y: 0, down: false, shift: false },
   ]) {
     session.message(ignored);
   }
-  assert.equal(relayed.length, 8);
+  assert.equal(relayed.length, 12);
   const bridgedSecondary = relayed[0] as Record<string, unknown>;
   const bridgedWritten = relayed[1] as Record<string, unknown>;
   assert.equal(bridgedSecondary.kind, 0);
+  const bridgedScroll = relayed[2] as Record<string, unknown>;
   assert.equal(bridgedWritten.kind, 0);
+  assert.equal(bridgedScroll.kind, 0);
+  assert.deepEqual(relayed.slice(3).map((raw) => (raw as { kind?: number } | null)?.kind), [undefined, 8, 12, 12, 12, 13, 14, 14, 15], "a malformed event is passed on unchanged");
   await extDeps!.runtime.event(bridgedSecondary);
   await extDeps!.runtime.event(bridgedWritten);
+  await extDeps!.runtime.event(bridgedScroll);
   await extDeps!.runtime.event({ kind: 0, ordinal: 0, words: "tap", detail: "plain", x: 0, y: 0, down: false, shift: false });
-  const lastThree = requests.slice(-3);
-  assert.deepEqual(lastThree.map(({ kind, ordinal, words, detail, x, y }) => ({ kind, ordinal, words, detail, x, y })), [
-    { kind: 12, ordinal: 0, words: "", detail: "", x: 40, y: 20 },
-    { kind: 13, ordinal: 1, words: "Ada, É!", detail: "ime", x: 0, y: 0 },
-    { kind: 0, ordinal: 0, words: "tap", detail: "plain", x: 0, y: 0 },
+  const lastFour = requests.slice(-4);
+  assert.deepEqual(lastFour.map(({ kind, ordinal, words, detail, x, y, shift }) => ({ kind, ordinal, words, detail, x, y, shift })), [
+    { kind: 12, ordinal: 0, words: "", detail: "", x: 40, y: 20, shift: false },
+    { kind: 13, ordinal: 1, words: "Ada, É!", detail: "ime", x: 0, y: 0, shift: false },
+    { kind: 14, ordinal: 2, words: "-12.5", detail: "40", x: 7.5, y: 3, shift: true },
+    { kind: 0, ordinal: 0, words: "tap", detail: "plain", x: 0, y: 0, shift: false },
   ]);
   session.dispose();
   assert.deepEqual(delegated, ["start", "appearance:true", "dispose"]);

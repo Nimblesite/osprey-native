@@ -46,7 +46,8 @@ All six items below are implemented and verified across native, C ABI, wasm32, t
 
 - [x] Static and form: Badge, Label, Separator, Card, Alert, Skeleton, Progress, Input, Textarea, Checkbox, Switch, Radio Group, Toggle, Tabs and Accordion. Check: every part, variant, size, reachable state and appearance is in the test table and equal in native, wasm32 and C.
 - [x] Overlay and table: Select, Dialog, Alert Dialog, Dropdown Menu, Context Menu, Popover, Tooltip, Toast and Table. Check: the same.
-- [x] Prove the blending, state-layering and colour-range maths with Lean 4 (`ColourMath.lean` generated via `[MATH-CODE]` + `DesignProofs.lean` audited by `Axioms.lean`). Check: the proofs run in CI with no admitted axiom.
+- [x] Prove the blending and colour-range maths with Lean 4: `ColourMath.lean` is the shipped source (`[MATH-CODE]`) and `ShippedProofs.lean` proves 9 of its 10 functions. Check: `make design-proofs` runs in CI and refuses an admitted axiom, a shipped function no theorem names and a theorem about anything else.
+- [ ] Prove state layering ([REVIEW-PROOFS-STATES]). Nothing proves `states.ospml` today: `osprey math` compiles only `Float` and `Bool`.
 
 ## 4. Ship it
 

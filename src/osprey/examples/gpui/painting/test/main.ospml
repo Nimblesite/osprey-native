@@ -17,10 +17,12 @@ effect PaintBench
 
 mut driven = Drive::idle (App::program (), Drawing::initialStore ())
 
+// Drives one step. Whatever it shows, every control must keep a label of its own ([UI-MACHINE-A11Y]).
 step move =
     handle PaintBench
         setDriven next => driven := next
     ui::Views::quiet (\() => perform PaintBench.setDriven (move driven))
+    expect (Views::unclear driven.drivenSeen, "")
 
 // ---- what the host is sent, read back as typed rows and scenes ----
 walked () = Surfaces::seen (driven.drivenSurface, driven.drivenProgram)

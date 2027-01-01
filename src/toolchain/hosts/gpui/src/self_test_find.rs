@@ -57,6 +57,11 @@ pub(super) fn dragged(access: &Access, number: i64, dx: f64, dy: f64) -> Attempt
     ])
 }
 
+/// One scroll over the middle of an element by `across` and `down` scene units, as a wheel sends it ([UI-SCENE-SCROLL]).
+pub(super) fn scrolled(access: &Access, number: i64, across: f64, down: f64) -> Attempt {
+    Attempt::Sending(vec![Touch::scrolled(number, middle(access), (across, down), false)])
+}
+
 /// The middle of an element, where a hand would press it.
 fn middle(access: &Access) -> (f64, f64) {
     (access.x + access.w / 2., access.y + access.h / 2.)

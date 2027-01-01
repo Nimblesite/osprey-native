@@ -408,6 +408,35 @@ test("The blog leads from the home page to its posts, and every docs page matche
   await endsClean(page, errors);
 });
 
+test("AI agents get llms.txt, which lists every docs page, and a page whose links all resolve", async ({ page, request }) => {
+  await coverage.watch(page);
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  const index = await served(request, "/llms.txt");
+  expect(index.startsWith("# Osprey Native\n\n> ")).toBe(true);
+  expect(index, "no unrendered template and no escaped words").not.toMatch(/\{[{%]|&(amp|quot|#39);/);
+  const site = "https://nimblesite.github.io/osprey-native";
+  const listed = [...index.matchAll(/^- \[[^\]]+\]\((\S+)\): \S.+$/gm)].map((line) => line[1]).filter((url) => url.startsWith(`${site}/docs/`));
+  const pages = fs.readdirSync(path.join(root, "src/docs")).filter((file) => file.endsWith(".md"));
+  expect(new Set(listed).size, "each docs page once").toBe(pages.length);
+  expect(listed).toHaveLength(pages.length);
+  for (const url of listed) await served(request, url.slice(site.length));
+
+  await page.goto(`${serverHandle.url}/docs/`, { waitUntil: "networkidle" });
+  await page.locator('.docs-nav-list a[href="/docs/for-ai/"]').click();
+  await expect(page.locator("article h1")).toHaveText("For AI Agents");
+  await expect(page.locator('.docs-nav-list a[aria-current="page"]')).toHaveText("For AI Agents");
+  for (const name of ["FERROUI_CAPI_PREFIX", "OSPREY_NATIVE_ABI", "osprey_app_event", "ferro_class_register", "make _rust-hosts"]) {
+    await expect(page.locator("article")).toContainText(name);
+  }
+  const links = await page.locator("article a").evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+  expect(links.length).toBeGreaterThan(15);
+  for (const link of new Set(links.filter((href) => href.startsWith("/")))) await served(request, link);
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no overflow on a phone").toBe(true);
+  await endsClean(page, errors);
+});
+
 test("Find-in-page reveals its tab, the theme follows other tabs and survives blocked storage, and menus close", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
   const page = await context.newPage();

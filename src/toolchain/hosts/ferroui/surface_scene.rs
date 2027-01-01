@@ -12,6 +12,8 @@ pub struct Prepared {
     pub atlas: Vec<String>,
     pub shapes: Vec<Shape>,
     controls: Vec<Access>,
+    /// The scene takes the wheel and trackpad scrolling ([UI-SCENE-SCROLL]).
+    pub scrolls: bool,
 }
 
 impl Prepared {
@@ -30,7 +32,13 @@ impl Prepared {
                 .filter(|area| area.role != Role::Label)
                 .cloned()
                 .collect(),
+            scrolls: false,
         }
+    }
+
+    /// This scene, taking the wheel and trackpad scrolling when `scrolls` ([UI-SCENE-SCROLL]).
+    pub fn scrolling(self, scrolls: bool) -> Self {
+        Self { scrolls, ..self }
     }
 
     pub fn control_at(&self, x: f64, y: f64) -> bool {

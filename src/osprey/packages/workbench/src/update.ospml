@@ -61,15 +61,20 @@ module Update
     (** The next store, requests and slice writes for `message` ([WORKBENCH-STORE]).
     # Examples
     ```osprey
-    bench = Benches::fresh ()
-    host = Runtime::host (1700000000, 0, "macos", "/Users/ada", [])
-    apply = \action =>
-        handle ui::Slices
-            fetch _ => ""
-        ( proof::CachedImports::run (\() => Update::apply (host, bench, ui::Act(act = action))))
-    themed = apply ToggleTheme
-    opened = apply OpenProofLibrary
-    print "${themed.stepStore.layout.slate} ${opened.stepStore.imports.libraryTicket} ${length opened.requests}"
+    shown () =
+        bench = Benches::fresh ()
+        host = Runtime::host (1700000000, 0, "macos", "/Users/ada", [])
+        apply = \action =>
+            handle ui::Slices
+                fetch _ => ""
+            ( proof::CachedImports::run (\() => Update::apply (host, bench, ui::Act(act = action))))
+        themed = apply ToggleTheme
+        opened = apply OpenProofLibrary
+        "${themed.stepStore.layout.slate} ${opened.stepStore.imports.libraryTicket} ${length opened.requests}"
+    told attempt = match attempt
+        Success text => text
+        Error fault => "arithmetic fault ${toString fault.kind}"
+    print (told (try (shown ())))
     ```
     ```output
     true proof:opened 1

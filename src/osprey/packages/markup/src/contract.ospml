@@ -192,6 +192,18 @@ module Contract
         Error _ => []
         Success al => ListOps::flatten (mapList (Cst::kidsOfKind (al, GkAttr), \a => checkOneAttr (contract, a)))
 
+    // The words an attribute that picks a look takes, so a mistyped one is never drawn as the default ([UI-MACHINE-VIEW]).
+    lookWords name = match name
+        "variant" => ["prominent", "plain", "destructive", "filled"]
+        "tone" => ["primary", "secondary", "accent", "good", "caution", "danger"]
+        "style" => ["body", "display", "large", "heading", "headline", "title", "lead", "callout", "caption", "eyebrow", "mono"]
+        _ => []
+
+    // A token reference is checked with the tokens, so only a bare word is checked here.
+    checkLook (name, val) =
+        words = lookWords name
+        unless (startsWith val "@" || ListOps::contains (words, Cst::unquote val), "E-ATTR-WORD", "`${name}` has no `${Cst::unquote val}`; use one of ${join words ", "}")
+
     checkOneAttr (contract, attrNode) =
         name = Cst::tokenAt (attrNode, 0)
         val = Cst::kindText (attrNode, GkExpr)
@@ -199,7 +211,7 @@ module Contract
             "items" => expectListField (contract, val, "unknown `items` list field `${val}`", \ty => "`items` requires a `list` field, got `${ty}`")
             "value" => checkNumericAttr (contract, name, val)
             "of" => checkNumericAttr (contract, name, val)
-            _ => []
+            _ => if length (lookWords name) == 0 => [] else checkLook (name, val)
 
     checkNumericAttr (contract, attrName, val) = match parseFloat val
         Success _ => []

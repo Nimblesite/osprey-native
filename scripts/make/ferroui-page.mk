@@ -5,7 +5,8 @@
 ##               FERROUI_PAGE_HOME. Builds nothing while its sources are the ones it was made from.
 .PHONY: ferroui-page _ferroui-page-source _ferroui-page-build
 FERROUI_PAGE_HOME ?= $(HOME)/.cache/osprey-native/ferroui-page
-FERROUI_PAGE_SRC := $(FERROUI_PAGE_HOME)/src
+# One folder for each pin: a new pin is new paths to Cargo, which then takes nothing of the old one for it.
+FERROUI_PAGE_SRC := $(FERROUI_PAGE_HOME)/pinned/$(shell cat scripts/ferroui-capi-version)
 FERROUI_PAGE_CRATE := $(FERROUI_PAGE_HOME)/crate
 FERROUI_PAGE_SITE := $(FERROUI_PAGE_CRATE)/target/browser/ferroui-osprey-page
 FERROUI_PAGE_HOST := $(CURDIR)/src/toolchain/hosts/ferroui
@@ -23,6 +24,9 @@ _ferroui-page-source:
 	git -C $(FERROUI_PAGE_SRC) submodule update --quiet --init --depth 1 third_party/ProGPU
 	# Only as a Rust dependency: Skia for the browser cannot be linked into the shared library the crate also names.
 	perl -pi -e 's/^crate-type = .*/crate-type = ["rlib"]/' $(FERROUI_PAGE_SRC)/src/FerroUI.CApi/Cargo.toml
+	# Cargo rebuilds what is newer than its last build, and a fresh checkout is newer than any restored build. This
+	# folder only ever holds the pinned commit, so its files wear one old date and the restored build stands.
+	find $(FERROUI_PAGE_SRC) -name .git -prune -o -type f -exec touch -t 200001010000 {} +
 
 _ferroui-page-build: _ferroui-page-source
 	bash $(FERROUI_PAGE_SRC)/scripts/browser/setup.sh $(FERROUI_PAGE_HOME)/tools

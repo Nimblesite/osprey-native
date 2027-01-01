@@ -107,7 +107,7 @@ struct CodeText: NSViewRepresentable {
         text.textContainerInset = NSSize(width: inline ? 0 : 16, height: inline ? 12 : 18)
         text.string = value
         text.setSelectedRange(NSRange(location: TextOffsets.convert(value, offset: cursor, sourceUTF8: true), length: 0))
-        DispatchQueue.main.async { [weak text] in if let text { text.scrollRangeToVisible(text.selectedRange()) } }
+        context.coordinator.revealCaret(of: text, onceSized: scroll.contentView)
         text.delegate = context.coordinator
         return scroll
     }
@@ -167,8 +167,26 @@ struct CodeText: NSViewRepresentable {
         var observedFocusEpoch: Int
         var pendingEdit: (String, Int, (String) -> Void, (Int) -> Void)?
         var selectionGeneration = 0
+        private weak var opening: NSTextView?
 
         init(_ parent: CodeText) { self.parent = parent; observedFocusEpoch = parent.focusEpoch }
+
+        /// Shows the authored caret as soon as layout gives the editor a size. A scroll queued for later
+        /// races that layout, and an editor sized after it would open away from its caret.
+        @MainActor func revealCaret(of text: NSTextView, onceSized clip: NSClipView) {
+            opening = text
+            clip.postsFrameChangedNotifications = true
+            NotificationCenter.default.addObserver(self, selector: #selector(sized), name: NSView.frameDidChangeNotification, object: clip)
+        }
+
+        @MainActor @objc private func sized(_ notification: Notification) {
+            guard let clip = notification.object as? NSClipView, let text = opening, !clip.frame.isEmpty else { return }
+            if let manager = text.layoutManager, let container = text.textContainer { manager.ensureLayout(for: container) }
+            text.scrollRangeToVisible(text.selectedRange())
+            guard text.window != nil else { return }
+            opening = nil
+            NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: clip)
+        }
 
         func requestsFocus(_ epoch: Int) -> Bool {
             let requested = epoch > observedFocusEpoch

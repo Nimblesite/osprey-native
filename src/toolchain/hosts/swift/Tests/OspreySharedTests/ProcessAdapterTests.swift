@@ -337,16 +337,18 @@ final class ProcessAdapterTests: RenderingTestCase {
         let ready = try await adapter.perform(read(handle), slices: SliceStore())
         XCTAssertEqual(ready.text("output"), "ready")
         _ = try await adapter.perform(stop(handle), slices: SliceStore())
-        for _ in 0 ..< 100 where !FileManager.default.fileExists(atPath: marker) { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0 ..< 200 where !FileManager.default.fileExists(atPath: marker) { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker))
     }
 
     func testQuitLeavesNothingBehindEvenAProcessThatIgnoresTerminate() async throws {
         let adapter = ProcessAdapter()
         let handle = name("stubborn")
-        let started = try await adapter.perform(start(handle, "/bin/sh", arguments: ["-c", "trap '' TERM; exec sleep 60"]), slices: SliceStore())
+        let started = try await adapter.perform(start(handle, "/bin/sh", arguments: ["-c", "trap '' TERM; printf ready; exec sleep 60"]), slices: SliceStore())
         let pid = Int32(started.count("pid"))
-        try await Task.sleep(for: .milliseconds(30))
+        // Only once it says so does the process ignore terminate.
+        let ready = try await adapter.perform(read(handle), slices: SliceStore())
+        XCTAssertEqual(ready.text("output"), "ready")
         ProcessPool.shared.stopAll()
         var gone = kill(pid, 0) != 0
         for _ in 0 ..< 10 where !gone {

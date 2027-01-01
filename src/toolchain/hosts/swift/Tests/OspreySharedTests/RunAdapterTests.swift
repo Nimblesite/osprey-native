@@ -60,17 +60,28 @@ final class RunAdapterTests: RenderingTestCase {
         XCTAssertEqual(members["status"], .number(0))
     }
 
+    /// A launched process has an identifier for good, so none proves nothing was launched, with no wait for a file to appear.
     func testCancellingBeforeLaunchRunsNothing() async throws {
-        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("osprey-run-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: marker) }
-        let touching = ask("touch '\(marker.path)'")
-        let task = Task {
+        let stopped = Launch(executable: "/bin/sh", arguments: ["-c", "exit 0"], timeout: 5000, limit: 64)
+        stopped.stop()
+        do {
+            _ = try await stopped.run()
+            XCTFail("a stopped launch ran")
+        } catch {
+            guard case .cancelled? = error as? CapabilityError else { return XCTFail("expected cancelled, got \(error)") }
+        }
+        XCTAssertFalse(stopped.launched)
+
+        let ran = Launch(executable: "/bin/sh", arguments: ["-c", "exit 0"], timeout: 5000, limit: 64)
+        _ = try await ran.run()
+        XCTAssertTrue(ran.launched, "The check above can tell a launch from none")
+
+        let touching = ask("exit 0")
+        let cancelled = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             return try await RunAdapter().perform(touching, slices: SliceStore())
         }
-        _ = try? await task.value
-        try await Task.sleep(for: .milliseconds(60))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        guard case let .failure(error) = await cancelled.result, case .cancelled? = error as? CapabilityError else { return XCTFail("a cancelled request ran") }
     }
 
     func testAPropertyListRequestIsRefusedRatherThanReturnedRaw() async {

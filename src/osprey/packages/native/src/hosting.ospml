@@ -173,6 +173,17 @@ module Hosting
     *)
     export written = 13
 
+    (** [UI-SCENE-SCROLL] The wheel or a trackpad scrolled over the scene `ordinal`: the pointer at `x`, `y` and, as decimal numbers, the distance across in `words` and down in `detail`, all in scene units; `shift` when Shift is held.
+    # Examples
+    ```osprey
+    print "${Hosting::scrolled}"
+    ```
+    ```output
+    14
+    ```
+    *)
+    export scrolled = 14
+
     (** The capability code of a diagnostic ask: its text says why an event was refused.
     # Examples
     ```osprey
@@ -203,6 +214,7 @@ module Hosting
         10 => Surfaces::framed touch.touchX
         12 => scene (held, touch, ContextClick(contextX = touch.touchX, contextY = touch.touchY))
         13 => Surfaces::written (held, touch.touchOrdinal, touch.touchWords)
+        14 => Surfaces::scrolled (held, touch.touchOrdinal, touch.touchX, touch.touchY, touch.touchWords, touch.touchDetail, touch.touchShift)
         other => Error(message = "Unknown event kind ${other}")
 
     // A refused event changes nothing, draws the same store and tells the host why.

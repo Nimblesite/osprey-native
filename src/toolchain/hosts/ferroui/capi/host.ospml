@@ -69,10 +69,9 @@ now () = time (ferroui::osprey_ffi_null ())
 begun _ = faultless (try (shown (stepped (\() => Hosting::opened (held, program (), now (), 0, "macos", getenv "HOME", false)), [])))
 
 // FerroUI's dispatcher only records the event: a C callback must terminate ([ERR-DEADLINE]) and an application's step
-// may not, so the host's loop answers it (`drained`). FerroUI owns the event's text until its next event, and
-// `Ferro::eventText` lends that buffer, so the queue keeps a copy.
+// may not, so the host's loop answers it (`drained`) from the queue's own copy of the event's text.
 delivered (tag, _sender, _value) =
-    queued (listConcat pending [Heard(heardTag = tag, heardText = Ferro::eventText () + "")])
+    queued (listConcat pending [Heard(heardTag = tag, heardText = Ferro::eventText ())])
     0
 
 // Replaces the events waiting for the loop with `events`.

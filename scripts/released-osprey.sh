@@ -25,4 +25,7 @@ tar -xzf "$scratch/$archive.tar.gz" -C "$scratch"
 mkdir -p target/release src/toolchain/compiler/lib
 cp -R "$scratch/$archive"/. target/release/
 find "$scratch/$archive" -maxdepth 1 -name '*.a' -exec cp {} src/toolchain/compiler/lib/ \;
+# The compiler keys the findings it keeps by its own path and time, so a fresh install would miss every one CI restored
+# (osprey#1048). One time for every install; the cache's name already holds the version.
+touch -t 202001010000 "target/release/osprey$exe"
 runs || { echo "target/release/osprey$exe is not osprey $version" >&2; exit 1; }

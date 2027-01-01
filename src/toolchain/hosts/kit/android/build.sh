@@ -12,9 +12,9 @@ host="$build/host"
 rm -rf "$host"
 mkdir -p "$host" "$build/work"
 cp -R "$kit/host" "$kit/build.gradle" "$kit/settings.gradle" "$kit/gradle.properties" "$host/"
-# The compiler finds a runtime archive in `bin` under the folder it runs in; the kit carries the
-# Android ones, built from the compiler release the kit is pinned to ([NATIVE-KIT-PIN]).
-ln -sfn "$kit/runtime" "$build/work/bin"
+# The kit carries the Android runtime of the one compiler release it is pinned to ([NATIVE-KIT-PIN]); the
+# compiler refuses any other release's.
+export OSPREY_RUNTIME_DIR="$kit/runtime"
 for slice in arm64 x64; do
     if [[ "$slice" == arm64 ]]; then abi=arm64-v8a; triple=aarch64-linux-android26; else abi=x86_64; triple=x86_64-linux-android26; fi
     output="$build/native/$abi"

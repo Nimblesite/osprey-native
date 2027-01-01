@@ -176,7 +176,7 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/osv-scanner"
           cd "${RUNNER_TEMP}/osv-scanner"
-          gh release download v2.7.1 --repo google/osv-scanner \
+          gh release download v2.8.1 --repo google/osv-scanner \
             --pattern osv-scanner_linux_amd64 --pattern osv-scanner_SHA256SUMS
           grep ' osv-scanner_linux_amd64$' osv-scanner_SHA256SUMS | sha256sum --check --strict
           chmod +x osv-scanner_linux_amd64
@@ -338,7 +338,7 @@ jobs:
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
       - &gpui-windows-msys2
-        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
           path-type: inherit
@@ -591,7 +591,7 @@ jobs:
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - &llvm-cov
         name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-llvm-cov
       - name: Restore GPUI unit and launcher build cache
@@ -982,7 +982,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
-      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
           path-type: inherit
@@ -1051,7 +1051,7 @@ jobs:
           path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
           fail-on-cache-miss: true
-      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
           path-type: inherit

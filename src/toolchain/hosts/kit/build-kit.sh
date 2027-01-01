@@ -139,7 +139,9 @@ case "$host" in
         cp "$here/android/build.sh" "$here/android/run.sh" "$root/scripts/mobile/gradlew" "$root/scripts/mobile/android-env.sh" "$stage/"
         mkdir -p "$stage/include" "$stage/runtime"
         cp "$runtime/native_bridge.h" "$runtime/native_abi.h" "$stage/include/"
-        # The Android runtime archives no compiler release ships yet, built from this workspace's runtime.
+        # The Android runtime archives no compiler release ships yet, built from this workspace's runtime and
+        # stamped with the version of the compiler that links them: it refuses any other.
+        export OSPREY_VERSION="$osprey"
         make -C "$root" _runtime_android_arm64_arc _runtime_android_x64_arc
         for slice in arm64 x64; do
             runtime_lib=$(find "$root/src/toolchain/compiler" -name "libosprey_runtime_android_${slice}_arc.a" -print -quit)

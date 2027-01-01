@@ -30,6 +30,9 @@ done
 
 # The runtime and the application archive: the same ARC runtime and ABI macOS links.
 cd "$repo"
+# The compiler links only a runtime of its own version.
+OSPREY_VERSION=$("$compiler" --version | sed -n '1s/^osprey //p')
+export OSPREY_VERSION
 nice make -s "$([[ $target == ios-sim ]] && echo _runtime_ios_sim_arc || echo _runtime_ios_arc)"
 archive="$here/build/$target/app"
 mkdir -p "$archive"

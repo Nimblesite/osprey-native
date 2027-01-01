@@ -35,9 +35,13 @@ Issues: [#73](https://github.com/Nimblesite/osprey-native/issues/73), [#74](http
 
 ## 5. CI speed [CI-SPEED]
 
-Over budget: 28 minutes when last measured ([#105](https://github.com/Nimblesite/osprey-native/issues/105)). GitHub runs five Mac jobs at once and phase 2 has six, so one waits ([CI-SPEED-MAC-QUEUE]).
+Over budget: 36.8 minutes in run 52668609317 (28 minutes previously, [#105](https://github.com/Nimblesite/osprey-native/issues/105)). GitHub runs five Mac jobs at once and phase 2 has seven, plus a cold 16.8m `ferroui-page` build evicted from cache ([CI-SPEED-MAC-QUEUE]).
 
-- [ ] [CI-SPEED-PERCEPTION-NOISE] Pin the Perception checkout to a SHA bumped by PR, so an app change can't
+- [ ] (in progress) [CI-SPEED-STUDIO-DOUBLE] `ferroui-studio`: pass `-- --compile --target=macos -o libOspreyApp.a` through `scripts/studio-packages.sh` so Studio compiles once instead of twice (saves 201s on macOS)
+- [ ] (in progress) [CI-SPEED-ORACLE-PAR] `shadcn-oracle`: parallelize Chromium runs and iframe layout without changing a pixel (saves ~6m on `macos-26`)
+- [ ] (in progress) [CI-SPEED-SWIFT-PAR] `swift-host`: run tally, painting and workbench concurrently in one macOS job via per-app `OSPREY_APP_ARCHIVE` and speed up `SharedRows.read` (saves ~5m on macOS)
+- [ ] (in progress) [CI-SPEED-WORKFLOW] `ci.yml` & `released-osprey`: split `ferroui-capi-build` by OS, cache `target/osprey-cache` for `Analyze`, gate PR cache saves so `ferroui-page` is never evicted, narrow `ferroui-page` hash inputs, skip `lfs: true` and `rust-toolchain` on jobs that don't use them, balance `Build`/`Analyze` shards, parallelize `ui-doctests` and `ferroui-app-self-test`, and run GPUI self-tests in kit mode ([CI-SPEED-GPUI-RELINK])
+- [ ] (in progress) [CI-SPEED-PERCEPTION-NOISE] Pin the Perception checkout to a SHA bumped by PR, so an app change can't
       turn an unrelated PR red, and fix the release-save cost upstream (perception#23)
 - [ ] [CI-SPEED-BUDGET] Record each job's wall time on `main` here, with a warm browser cache, and fail CI when the critical path exceeds 10 minutes
-- [ ] Phase 1 ends with `@osprey/shadcn`'s analysis, 3m50s in one compiler run: report it to Osprey
+- [ ] (in progress) Report unusually slow Osprey 0.52.1 paths from run 52668609317 to `Nimblesite/osprey`: cold `--check --analyse` (101.8s vs 2.5s `--check` on `@osprey/shadcn`), `--doctests` (75+ CPU-min across 16 shadcn shards + 8.8m ui-doctests), and `shadcn_gallery/journeys` (382s)

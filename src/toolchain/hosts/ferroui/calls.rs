@@ -1,4 +1,4 @@
-//! How a desktop host runs the application and answers its requests ([GPUI-HOST-CAPABILITIES],
+//! How a desktop host runs the application and answers its requests ([NATIVE-HOST-CAPABILITIES],
 //! [NATIVE-SHM-EVENT]): the linked library is called in this process, and files, processes, audio and
 //! pickers are this machine's own. The browser's are `browser/calls.rs`.
 
@@ -111,6 +111,10 @@ impl Host {
                 "animate" => self.animate(&ask),
                 "choose-file" | "choose-folder" | "save-file" => self.pick(ask),
                 "reveal" => self.send(Touch::completed(&ask.ticket, adapters::picker::reveal(&ask))),
+                #[cfg(feature = "desktop")]
+                "run" if crate::self_test::requested().is_some() && !crate::launch::live_processes() => {
+                    self.send(Touch::completed(&ask.ticket, Ok(crate::launch::QUIET_RUN.to_owned())));
+                }
                 "run" => self.run(ask),
                 "host-call" if adapters::process_input::is_cancellable_run(&ask) => self.run(ask),
                 "list-directories" | "read-texts" | "host-call" => background(ask),

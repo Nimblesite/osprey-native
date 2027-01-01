@@ -41,7 +41,7 @@ A script is a list of steps, and a step is one verb with its words:
 }
 ```
 
-That is the probe's whole script, `src/toolchain/hosts/gpui/probe/self-test.json`. It waits until the screen shows `Count 0` and a control named `Load`, takes a picture, presses `Add` twice and waits for the count to follow each time, types into the field named `Note`, takes a second picture, presses `Load`, waits, and takes a third. The probe asks for a store read on `Load`, so the last two shots show the note replaced by the read's outcome.
+That is the probe's whole script, `src/toolchain/hosts/ferroui/probe/self-test.json`. It waits until the screen shows `Count 0` and a control named `Load`, takes a picture, presses `Add` twice and waits for the count to follow each time, types into the field named `Note`, takes a second picture, presses `Load`, waits, and takes a third. The probe asks for a store read on `Load`, so the last two shots show the note replaced by the read's outcome.
 
 ### The steps
 
@@ -114,8 +114,8 @@ The same script runs two ways.
 
 ```sh
 # GPUI: the same script, both ways
-src/toolchain/hosts/gpui/run.sh --self-test src/toolchain/hosts/gpui/probe/self-test.json target/gpui-self-test
-src/toolchain/hosts/gpui/run.sh --self-test src/toolchain/hosts/gpui/probe/self-test.json target/gpui-self-test --headless
+src/toolchain/hosts/gpui/run.sh --self-test src/toolchain/hosts/ferroui/probe/self-test.json target/gpui-self-test
+src/toolchain/hosts/gpui/run.sh --self-test src/toolchain/hosts/ferroui/probe/self-test.json target/gpui-self-test --headless
 # self-test ok (12 steps, in a window)
 # self-test ok (12 steps, no window)
 
@@ -180,8 +180,8 @@ Current per-host sets live beside each application, per platform and, on Windows
 <app>/goldens/ios/<width>-ready.png         # the app opened and settled, for --golden
 <app>/goldens/android/<width>-ready.png     # Android, for run.sh --golden
 <app>/goldens/windows/<percent>/<shot>.png  # WinUI, per display scale
-src/toolchain/hosts/gpui/probe/goldens/windows/100/1-started.png
-src/toolchain/hosts/gpui/probe/goldens/windows/150/3-loaded.png
+src/toolchain/hosts/ferroui/probe/goldens/windows/100/1-started.png
+src/toolchain/hosts/ferroui/probe/goldens/windows/150/3-loaded.png
 ```
 
 The `--golden` comparisons take the screen without its system bars, so the picture is the application alone. The mobile comparison is ospreylang's `scripts/mobile/goldens.mjs`, which `ios.sh --journey` runs once per shot and `run.sh --golden` runs once for the settled screen.
@@ -191,13 +191,13 @@ The `--golden` comparisons take the screen without its system bars, so the pictu
 `goldens.ps1` compares each picture of the window's content with the golden of the same name, allowing any pixel to land one pixel over, because WinUI's rounding of layout can move text and edges by one pixel between runs. A pixel differs when any channel is off by more than the tolerance, 24. A picture fails when more than a fraction of its pixels, 0.002, differ, or when its size differs; a diff picture is then written beside it with each differing pixel painted red. A shot with no golden fails too.
 
 ```powershell
-./goldens.ps1 -Shots target/winui-shots/probe -Goldens src/toolchain/hosts/gpui/probe/goldens/windows
+./goldens.ps1 -Shots target/winui-shots/probe -Goldens src/toolchain/hosts/ferroui/probe/goldens/windows
 # 1-started: <n> of <total> pixels differ (<percent>)
 # 2-counted-and-typed: <n> of <total> pixels differ (<percent>)
 # 3-loaded: <n> of <total> pixels differ (<percent>)
 # PASS 3 goldens
 
-./goldens.ps1 -Shots target/winui-shots/probe -Goldens src/toolchain/hosts/gpui/probe/goldens/windows -Update
+./goldens.ps1 -Shots target/winui-shots/probe -Goldens src/toolchain/hosts/ferroui/probe/goldens/windows -Update
 # updated 3 goldens in <Goldens>\<percent>
 ```
 
@@ -217,7 +217,7 @@ osprey-native run -- --self-test self-test.json shots --headless --goldens golde
 # self-test ok (12 steps, headless FerroUI window)
 
 osprey-native run -- --self-test self-test.json shots --headless --goldens goldens/ferroui/macos --update-goldens
-make -f scripts/make/osprey-native.mk ferroui-self-test   # the probe, held to src/toolchain/hosts/gpui/probe/goldens/ferroui/<os>
+make -f scripts/make/osprey-native.mk ferroui-self-test   # the probe, held to src/toolchain/hosts/ferroui/probe/goldens/ferroui/<os>
 ```
 
 <div class="prose-callout">

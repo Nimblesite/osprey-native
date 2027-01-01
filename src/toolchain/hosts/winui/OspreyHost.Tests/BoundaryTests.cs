@@ -18,7 +18,7 @@ public sealed class BoundaryTests
 
     static string Built => Dll("storage", "storage");
 
-    static string Example(string name) => Dll("gpui", name);
+    static string Example(string name) => Dll(name, name);
 
     static string Tally => Dll("tally", "tally");
 

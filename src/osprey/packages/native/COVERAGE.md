@@ -6,76 +6,76 @@ Legend: `✓` drawn or answered by the host; `—` refused visibly or completed 
 
 ## Nodes
 
-| Kind | FerroUI | GPUI | SwiftUI | WinUI | Android | Web |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `text` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `rich-text` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `stack` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `section` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `screen` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `split` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `layer` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `framed` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `themed` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `dialog` | ✓ | — | ✓ | — | ✓ | ✓ |
-| `context-menu` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `aside` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `tabs` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `slot` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `pair` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `badge` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `label` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `icon` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `link` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `spacer` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `divider` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `segments` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `empty` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `progress` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `meter` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `swatch` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `rows` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `button` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `field` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `toggle` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `picker` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `disclosure` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `alert` | ✓ | — | ✓ | ✓ | ✓ | ✓ |
-| `math` | — | — | ✓ | — | — | ✓ |
-| `image` | — | ✓ | ✓ | — | ✓ | ✓ |
-| `video` | — | — | ✓ | — | — | ✓ |
-| `editor` | ✓ | — | ✓ | — | ✓ | ✓ |
-| `board` | — | — | ✓ | — | — | ✓ |
-| `scene` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Total** | **35/39** | **25/39** | **39/39** | **33/39** | **36/39** | **39/39** |
+| Kind | FerroUI | SwiftUI | WinUI | Android | Web |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| `text` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `rich-text` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `stack` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `section` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `screen` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `split` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `layer` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `framed` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `themed` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `dialog` | ✓ | ✓ | — | ✓ | ✓ |
+| `context-menu` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `aside` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `tabs` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `slot` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `pair` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `badge` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `label` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `icon` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `link` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `spacer` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `divider` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `segments` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `empty` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `progress` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `meter` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `swatch` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `rows` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `button` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `field` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `toggle` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `picker` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `disclosure` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `alert` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `math` | — | ✓ | — | — | ✓ |
+| `image` | — | ✓ | — | ✓ | ✓ |
+| `video` | — | ✓ | — | — | ✓ |
+| `editor` | ✓ | ✓ | — | ✓ | ✓ |
+| `board` | — | ✓ | — | — | ✓ |
+| `scene` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Total** | **35/39** | **39/39** | **33/39** | **36/39** | **39/39** |
 
 ## Capabilities
 
-| Kind | FerroUI | GPUI | SwiftUI | WinUI | Android | Web |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `run` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `list-directories` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `read-plists` | — | — | ✓ | — | — | — |
-| `read-texts` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `fingerprint` | — | — | ✓ | — | — | — |
-| `store-read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `store-write` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `store-list` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `store-delete` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `http` | — | — | ✓ | ✓ | ✓ | ✓ |
-| `host-call` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `running-applications` | — | — | — | — | — | — |
-| `choose-file` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `choose-folder` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `save-file` | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| `measure-folders` | — | — | ✓ | ✓ | ✓ | — |
-| `reveal` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `open-settings` | — | — | — | — | — | — |
-| `cancel` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `recognise` | — | — | ✓ | — | — | — |
-| `animate` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `process-start` | — | — | ✓ | ✓ | — | — |
-| `process-write` | — | — | ✓ | ✓ | — | — |
-| `process-read` | — | — | ✓ | ✓ | — | — |
-| `process-stop` | — | — | ✓ | ✓ | — | — |
-| **Total** | **14/25** | **14/25** | **23/25** | **20/25** | **11/25** | **9/25** |
+| Kind | FerroUI | SwiftUI | WinUI | Android | Web |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| `run` | ✓ | ✓ | ✓ | — | — |
+| `list-directories` | ✓ | ✓ | ✓ | — | — |
+| `read-plists` | — | ✓ | — | — | — |
+| `read-texts` | ✓ | ✓ | ✓ | ✓ | — |
+| `fingerprint` | — | ✓ | — | — | — |
+| `store-read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `store-write` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `store-list` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `store-delete` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `http` | — | ✓ | ✓ | ✓ | ✓ |
+| `host-call` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `running-applications` | — | — | — | — | — |
+| `choose-file` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `choose-folder` | ✓ | ✓ | ✓ | — | — |
+| `save-file` | ✓ | ✓ | ✓ | — | ✓ |
+| `measure-folders` | — | ✓ | ✓ | ✓ | — |
+| `reveal` | ✓ | ✓ | ✓ | — | — |
+| `open-settings` | — | — | — | — | — |
+| `cancel` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `recognise` | — | ✓ | — | — | — |
+| `animate` | ✓ | ✓ | ✓ | ✓ | — |
+| `process-start` | — | ✓ | ✓ | — | — |
+| `process-write` | — | ✓ | ✓ | — | — |
+| `process-read` | — | ✓ | ✓ | — | — |
+| `process-stop` | — | ✓ | ✓ | — | — |
+| **Total** | **14/25** | **23/25** | **20/25** | **11/25** | **9/25** |

@@ -79,7 +79,7 @@ class AppSelfTest: XCTestCase {
 
 final class LinkedPaintingTests: AppSelfTest {
     func testPaintingsOwnScriptPlaysToTheEndInTheRealWindow() async throws {
-        let script = Repo.src.appendingPathComponent("osprey/examples/gpui/painting/self-test.json").path
+        let script = Repo.src.appendingPathComponent("osprey/examples/painting/self-test.json").path
         let (passed, shots) = try await play(script: script)
         XCTAssertTrue(passed, "Every step of Painting's script holds")
         for shot in ["1-painting", "2-dashed-chosen"] {

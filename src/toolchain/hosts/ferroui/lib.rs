@@ -15,40 +15,28 @@ pub mod adapters;
 mod app;
 /// `--bundle`: a macOS application bundle of a kit's host, `libferroui_capi`, and the app library.
 #[cfg(all(app_dll, feature = "desktop"))]
-#[path = "../gpui/src/bundle.rs"]
 pub mod bundle;
 pub mod cabi;
-#[path = "../gpui/src/events.rs"]
 pub mod events;
 #[cfg(not(target_os = "emscripten"))]
-#[path = "../gpui/src/ffi.rs"]
 pub mod ffi;
 #[cfg_attr(target_os = "emscripten", path = "browser/frame.rs")]
-#[cfg_attr(not(target_os = "emscripten"), path = "../gpui/src/frame.rs")]
+#[cfg_attr(not(target_os = "emscripten"), path = "frame.rs")]
 pub mod frame;
 pub mod host;
 pub mod keys;
-#[path = "../gpui/src/regions.rs"]
 pub mod regions;
-#[path = "../gpui/src/rows.rs"]
 pub mod rows;
 pub mod scene;
-#[cfg(not(target_os = "emscripten"))]
-pub mod smoke;
 #[cfg(feature = "desktop")]
-#[path = "../gpui/src/smoke.rs"]
 pub mod replay;
 #[cfg(feature = "desktop")]
-#[path = "../gpui/src/launch.rs"]
 mod launch;
 #[cfg(feature = "desktop")]
-#[path = "../gpui/src/screen.rs"]
 mod screen;
 #[cfg(feature = "desktop")]
-#[path = "../gpui/src/self_test.rs"]
 mod self_test;
 #[cfg(not(target_os = "emscripten"))]
-#[path = "../gpui/src/store.rs"]
 pub mod store;
 pub mod surface;
 mod surface_access;
@@ -59,11 +47,9 @@ pub mod surface_scene;
 mod surface_scroll;
 mod surface_sprite;
 #[cfg(test)]
-#[path = "../gpui/src/symbol_names.rs"]
 mod symbol_names;
 pub mod symbols;
 pub mod theme;
-#[path = "../gpui/src/tree.rs"]
 pub mod tree;
 pub mod view;
 pub(crate) mod view_controls;
@@ -82,7 +68,6 @@ mod self_test_shots;
 mod tests;
 
 #[cfg(not(target_os = "emscripten"))]
-#[path = "../gpui/src/home.rs"]
 mod home;
 #[cfg(not(target_os = "emscripten"))]
 pub(crate) use home::home;

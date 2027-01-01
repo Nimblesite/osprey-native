@@ -92,7 +92,7 @@ impl Look {
     }
 
     /// The gap between the children of a container: the nearest frame's, else the scale's second
-    /// step, as the GPUI host uses it, else 8 points.
+    /// step, as the FerroUI host uses it, else 8 points.
     pub fn gap(&self) -> f64 {
         self.spaced.or_else(|| self.step(1)).unwrap_or(8.0)
     }

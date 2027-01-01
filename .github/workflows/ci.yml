@@ -18,6 +18,13 @@ on:
 permissions:
   contents: read
 
+# The website's videos are 297 of Git LFS's 389 MB, and only the website's own tests read them: every other job's
+# checkout leaves them as pointers [CI-SPEED].
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: lfs.fetchexclude
+  GIT_CONFIG_VALUE_0: src/toolchain/osprey-native-website/src/assets/videos
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -156,8 +163,7 @@ jobs:
           python3 .split/scripts/test-coverage-matrix.py
           python3 src/toolchain/hosts/kit/kit_scripts_test.py
 
-  # The hosts' dependency trees: GPUI's pinned, backported sources stage and verify, then every
-  # tree this repository owns is scanned. ospreylang's release audits only ospreylang.
+  # Every dependency tree this repository owns is scanned. ospreylang's release audits only ospreylang.
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
@@ -165,10 +171,6 @@ jobs:
     steps:
       - *checkout
       - *workspace
-      - name: GPUI's pinned dependency sources stage and verify
-        run: |
-          python3 src/toolchain/hosts/gpui/dependencies.py
-          python3 src/toolchain/hosts/gpui/dependencies_test.py
       - name: Install the pinned vulnerability scanner
         env:
           GH_TOKEN: ${{ github.token }}
@@ -267,7 +269,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
-          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**', 'src/toolchain/hosts/gpui/src/**') }}
+          key: &ferroui-page-key ferroui-page-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ferroui-capi-version') }}-${{ hashFiles('scripts/make/ferroui-page.mk', 'src/toolchain/compiler/runtime/native_abi.h', 'src/toolchain/hosts/ferroui/**') }}
       - name: Restore FerroUI browser tools (emsdk, wasm-bindgen)
         if: steps.ferroui-page-cache.outputs.cache-hit != 'true'
         id: ferroui-page-tools
@@ -292,7 +294,7 @@ jobs:
       - name: Website build with the embedded FerroUI WASM gallery
         run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
       - name: Save FerroUI browser tools
-        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-tools.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey-native/ferroui-page/tools
@@ -304,10 +306,10 @@ jobs:
           path: ~/.cache/osprey-native/ferroui-page/crate/target/browser/ferroui-osprey-page
           key: *ferroui-page-key
       - name: Trim and save FerroUI browser Cargo build cache
-        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-cargo.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-cargo.outputs.cache-hit != 'true'
         run: bash .split/scripts/trim-cargo-cache.sh ~/.cache/osprey-native/ferroui-page/crate/target
       - name: Save FerroUI browser Cargo build cache
-        if: steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-cargo.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey-native/ferroui-page/crate/target
@@ -317,84 +319,6 @@ jobs:
           name: website-gallery-bundle
           path: src/toolchain/hosts/web/build/shadcn/
           if-no-files-found: error
-
-  # The GPUI host's crates for Windows, compiled in phase 1 and cached, so the window tests keep their 15 minutes
-  # [CI-PHASES]: a new Cargo.lock or MSYS2 Rust builds cold, which alone takes most of that. Found in the cache, it
-  # builds nothing. The host is built with MSYS2's UCRT64 Rust, so its build scripts run as GNU programs.
-  gpui-windows-build:
-    name: Build the GPUI host (windows-latest)
-    runs-on: windows-latest
-    timeout-minutes: 45
-    env: &gpui-windows-env
-      # As on Linux and macOS: no debug info.
-      CARGO_PROFILE_RELEASE_DEBUG: "0"
-    steps:
-      - *checkout
-      # Git Bash lays the workspace; pwsh has none of the script's tools.
-      - &gpui-windows-workspace
-        name: Lay the Osprey workspace
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: bash .split/scripts/workspace.sh "$(cygpath -u "$GITHUB_WORKSPACE")"
-      - &gpui-windows-msys2
-        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
-        with:
-          msystem: UCRT64
-          path-type: inherit
-          update: true
-          install: >-
-            diffutils
-            make
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-clang
-            mingw-w64-ucrt-x86_64-llvm
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-openssl
-            mingw-w64-ucrt-x86_64-sqlite3
-            mingw-w64-ucrt-x86_64-rust
-      - &gpui-windows-pin
-        name: Pin the MinGW clang and llvm-ar
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          echo "OSPREY_CC=$(cygpath -m /ucrt64/bin/clang.exe)" >> "$GITHUB_ENV"
-          echo "OSPREY_AR=$(cygpath -m /ucrt64/bin/llvm-ar.exe)" >> "$GITHUB_ENV"
-          # MSYS2 updates its Rust with every run: the compiler that built the cache is part of its key, or a new
-          # rustc rebuilds every crate from a cache that matches and is never replaced.
-          echo "RUSTC_ID=$(/ucrt64/bin/rustc -V | tr -c '[:alnum:].\n' '-')" >> "$GITHUB_ENV"
-      # The key names the rustc: cargo rebuilds every crate of another one's build, after 20 seconds of unpacking it.
-      - name: Look up the compiled host
-        id: gpui-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: &gpui-windows-cache
-          path: src/toolchain/hosts/gpui/target
-          key: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
-          restore-keys: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-
-      - name: Build C runtime archives (MinGW)
-        if: steps.gpui-cache.outputs.cache-hit != 'true'
-        shell: msys2 {0}
-        run: make _runtime CC=gcc AR=ar
-      - name: The released compiler
-        if: steps.gpui-cache.outputs.cache-hit != 'true'
-        uses: ./.split/.github/actions/released-osprey
-      - name: Build the host over the probe's archive
-        if: steps.gpui-cache.outputs.cache-hit != 'true'
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          test "$(command -v cargo)" = /ucrt64/bin/cargo  # MSYS2's Rust, ahead of rustup's on PATH
-          OSPREY_BIN="$PWD/target/release/osprey.exe" bash src/toolchain/hosts/gpui/run.sh --build
-      - name: Trim the build before saving (#38)
-        if: steps.gpui-cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target
-      - name: Save the compiled host
-        if: steps.gpui-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: src/toolchain/hosts/gpui/target
-          key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
 
   # ── Phase 2: parallel tests on released compiler & cached builds ─────────────────────────────────────────────────
 
@@ -409,9 +333,8 @@ jobs:
       - *compiler
       - name: Canary (the @osprey/native suite), with line coverage
         run: make -f scripts/make/osprey-native.mk canary OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/canary-ubuntu-latest.json
-      # Flock's and Painting's suites [UI-MACHINE-TEST]: the GPUI part of the suites ospreylang's CI ran.
-      - name: GPUI suites (Flock, Painting and its comparison script), with line coverage
-        run: make -f scripts/make/osprey-native.mk gpui-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-ubuntu-latest
+      - name: The desktop apps' host-free suites [UI-MACHINE-TEST], with line coverage
+        run: make -f scripts/make/osprey-native.mk desktop-app-suites OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/canary-ubuntu-latest
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -449,6 +372,8 @@ jobs:
     needs: [build, lint, ferroui-page-build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      GIT_CONFIG_COUNT: "0" # Its site is whole, videos too.
     steps:
       - *checkout
       - *workspace
@@ -501,8 +426,9 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
-      - name: Cache Lean toolchains (elan)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Lean toolchains (elan)
+        id: elan-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
           key: Linux-elan-${{ hashFiles('src/osprey/packages/design/proofs/lean-toolchain', 'src/osprey/examples/shadcn_gallery/proofs/lean-toolchain', 'src/osprey/examples/microgrid/proofs/lean-toolchain') }}
@@ -521,6 +447,12 @@ jobs:
             cd "$GITHUB_WORKSPACE"
           fi
           PATH="$HOME/.elan/bin:$PATH" make -f scripts/make/osprey-native.mk design-proofs
+      - name: Save Lean toolchains (elan)
+        if: github.ref == 'refs/heads/main' && steps.elan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: ${{ steps.elan-cache.outputs.cache-primary-key }}
       - name: Restore the verified FerroUI C library and header
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -569,8 +501,9 @@ jobs:
           OSPREY_DOCTEST_SHARD: ${{ matrix.shard }}
         run: make -f scripts/make/osprey-native.mk shadcn-doctests OSPREY_PREBUILT=1
 
-  gpui-unit:
-    name: "GPUI unit suites (${{ matrix.os }})"
+  # The launcher a developer installs, and what only a Mac proves outside a host.
+  native-tools:
+    name: "Launcher and C ABI (${{ matrix.os }})"
     needs: [build, lint]
     strategy:
       fail-fast: false
@@ -582,56 +515,27 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
-      - &gpui-libraries
-        name: GPUI system libraries
-        if: runner.os == 'Linux'
-        run: |
-          bash scripts/ci/apt-update.sh
-          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
-            libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - &llvm-cov
         name: Install cargo-llvm-cov
         uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-llvm-cov
-      - name: Restore GPUI unit and launcher build cache
-        id: gpui-unit-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            src/toolchain/hosts/gpui/target
-            src/toolchain/hosts/kit/target
-          key: ${{ runner.os }}-gpui-unit-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/kit/Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: ${{ runner.os }}-gpui-unit-
-      - name: GPUI host, strict clippy, then its suites with line coverage
-        run: make -f scripts/make/osprey-native.mk gpui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
       # The launcher a developer installs [NATIVE-KIT-CLI]: its journey fetches, builds and serves from kits packed in the test.
       - name: osprey-native launcher, strict clippy, then its journey with line coverage
         if: runner.os == 'Linux'
-        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/gpui-unit-${{ matrix.os }}
+        run: make -f scripts/make/host-kits.mk kit-cli NATIVE_COVERAGE_DIR=target/coverage/native-tools-${{ matrix.os }}
       - name: Canary and libshadcn C ABI on macOS, with line coverage
         if: runner.os == 'macOS'
         run: |
-          make -j2 -f scripts/make/osprey-native.mk canary shadcn-capi-test OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/gpui-unit-macos-latest/canary-macos-latest.json
+          make -j2 -f scripts/make/osprey-native.mk canary shadcn-capi-test OSPREY_PREBUILT=1 NATIVE_COVERAGE=target/coverage/native-tools-macos-latest/canary-macos-latest.json
       - name: Mac archive and host string ownership
         if: runner.os == 'macOS'
         run: bash scripts/mobile/test-macos.sh
         env:
           OSPREY_BIN: ${{ github.workspace }}/target/release/osprey
-      - name: Trim GPUI unit and launcher cache before saving (#38)
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
-        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target src/toolchain/hosts/kit/target
-      - name: Save GPUI unit and launcher build cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gpui-unit-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            src/toolchain/hosts/gpui/target
-            src/toolchain/hosts/kit/target
-          key: ${{ steps.gpui-unit-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-gpui-unit-${{ matrix.os }}
+          name: coverage-native-tools-${{ matrix.os }}
           path: target/coverage/
           if-no-files-found: error
 
@@ -648,7 +552,13 @@ jobs:
       - *checkout
       - *workspace
       - *compiler
-      - *gpui-libraries
+      - &window-libraries
+        name: Window system libraries
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/ci/apt-update.sh
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
       - *llvm-cov
       - name: Restore the verified FerroUI C library and header
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -855,121 +765,7 @@ jobs:
           path: src/osprey/examples/talon/playwright-e2e-tests/test-results/
           if-no-files-found: ignore
 
-  # The GPUI host runs every desktop application [GPUI-HOST-VERIFICATION]: each archive is compiled once (gpui-apps)
-  # and the host built; then Linux starts every app without a window (its smoke, then its scripted self-test) and
-  # macOS runs every self-test in a real window. Every app is this repository's.
-  gpui:
-    name: "GPUI host (${{ matrix.os }})"
-    needs: [build, lint]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    env:
-      OSPREY_GPUI_COVERAGE_DIR: ${{ github.workspace }}/target/coverage/gpui-${{ matrix.os }}
-      # Coverage needs no debug info, and leaving it out keeps a build without a cache inside the job's limit.
-      CARGO_PROFILE_RELEASE_DEBUG: "0"
-    steps:
-      - *checkout
-      - *workspace
-      - *compiler
-      - *gpui-libraries
-      - *llvm-cov
-      - &gpui-cache-restore
-        name: Restore GPUI host
-        id: gpui-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: src/toolchain/hosts/gpui/target
-          key: ${{ runner.os }}-gpui-host-${{ env.CARGO_PROFILE_RELEASE_DEBUG }}-${{ env.RUSTC_ID }}-${{ hashFiles('src/toolchain/hosts/gpui/Cargo.lock', 'src/toolchain/hosts/gpui/rust-toolchain*') }}
-          restore-keys: ${{ runner.os }}-gpui-host-
-      - name: Every desktop app's archive, then the host
-        run: |
-          make -f scripts/make/osprey-native.mk gpui-apps OSPREY_PREBUILT=1
-          OSPREY_GPUI_PREBUILT=1 bash src/toolchain/hosts/gpui/run.sh --build
-      # Saved once the host is built, not in a post step: a cold build that used the job's budget lost its post-step
-      # save to the timeout, so every rerun started cold again.
-      - name: Trim GPUI host cache before saving (#38)
-        if: ${{ github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
-        run: bash .split/scripts/trim-cargo-cache.sh src/toolchain/hosts/gpui/target
-      - name: Save GPUI host
-        if: ${{ github.ref == 'refs/heads/main' && steps.gpui-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: src/toolchain/hosts/gpui/target
-          key: ${{ steps.gpui-cache.outputs.cache-primary-key }}
-      - name: Every desktop app's headless smoke and self-test (one relink per app)
-        if: runner.os == 'Linux'
-        run: make -f scripts/make/osprey-native.mk -o gpui-apps gpui-headless OSPREY_PREBUILT=1
-      - name: Every desktop app's self-test in a real window
-        if: runner.os == 'macOS'
-        run: make -f scripts/make/osprey-native.mk -o gpui-apps gpui-self-test OSPREY_PREBUILT=1 GPUI_WINDOW=
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-gpui-${{ matrix.os }}
-          path: target/coverage/
-          if-no-files-found: error
-
-  # Windows: the C runtime is built with MinGW and the host with MSYS2's UCRT64 Rust, so its build scripts run as GNU
-  # programs and the host, GPUI and the Osprey runtime all link one UCRT. The UCRT64 clang and llvm-ar build the
-  # windows-x64 app archive. The probe's smoke runs without a window, then Flock and Painting open in real windows on
-  # the runner's desktop, each linked into the host and pictured after it has drawn for a while.
-  gpui-windows:
-    name: GPUI host (windows-latest)
-    needs: [build, lint, gpui-windows-build]
-    runs-on: windows-latest
-    timeout-minutes: 15
-    env: *gpui-windows-env
-    steps:
-      - *checkout
-      - *gpui-windows-workspace
-      - *gpui-windows-msys2
-      - name: Build C runtime archives (MinGW)
-        shell: msys2 {0}
-        run: make _runtime CC=gcc AR=ar
-      - *compiler
-      - *gpui-windows-pin
-      - name: Restore the host that gpui-windows-build compiled
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: *gpui-windows-cache
-      - name: Probe smoke
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          test "$(command -v cargo)" = /ucrt64/bin/cargo  # MSYS2's Rust, ahead of rustup's on PATH
-          cargo --version
-          make -f scripts/make/osprey-native.mk gpui-smoke GPUI_APPS=src/toolchain/hosts/gpui BIN=target/release/osprey.exe
-      # PowerShell starts the host from MSYS2's environment, so it finds the UCRT64 libraries it was linked with.
-      - name: Flock and Painting in a real window
-        if: ${{ !cancelled() }}
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          export OSPREY_BIN="$PWD/target/release/osprey.exe"
-          host=src/toolchain/hosts/gpui/target/release/osprey-gpui.exe
-          shots="$RUNNER_TEMP/gpui"
-          bash src/osprey/examples/gpui/flock/run.sh --build
-          OSPREY_GPUI_APP_NAME=flock \
-            pwsh -NoProfile -File scripts/mobile/window-picture.ps1 -Exe "$host" -Picture "$shots/flock.png"
-          bash src/osprey/examples/gpui/painting/run.sh --build
-          OSPREY_GPUI_APP_NAME=painting OSPREY_GPUI_WINDOW=default \
-            pwsh -NoProfile -File scripts/mobile/window-picture.ps1 -Exe "$host" -Picture "$shots/painting.png"
-      # The host appends every panic to this log as well as stderr, so a window that died says why.
-      - name: The host's panic log
-        if: failure()
-        shell: pwsh
-        run: Get-Content "$env:LOCALAPPDATA\Osprey\Logs\gpui-panic.log" -ErrorAction SilentlyContinue
-      - name: Keep the windows' pictures
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gpui-windows
-          path: ${{ runner.temp }}/gpui
-          if-no-files-found: warn
-
-  # WinUI core boundary suites and Windows libshadcn C ABI DLL run in parallel with GPUI Windows.
+  # WinUI core boundary suites and Windows libshadcn C ABI DLL run on Windows.
   winui-windows:
     name: WinUI host & libshadcn (windows-latest)
     needs: [build, lint]
@@ -1011,7 +807,7 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          for app in src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting src/osprey/examples/tally src/osprey/examples/storage; do
+          for app in src/osprey/examples/flock src/osprey/examples/painting src/osprey/examples/tally src/osprey/examples/storage; do
             target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
           done
       - name: libshadcn C ABI DLL, 20,000-call flat memory check and cleanroom C guide example (Windows x64)
@@ -1074,7 +870,7 @@ jobs:
           set -euo pipefail
           export OSPREY_CC="$(cygpath -m /ucrt64/bin/clang.exe)"
           export OSPREY_AR="$(cygpath -m /ucrt64/bin/llvm-ar.exe)"
-          target/release/osprey.exe build src/toolchain/hosts/gpui/probe --target=windows-x64 --no-warnings -o "$(cygpath -m "$RUNNER_TEMP")/probe.dll"
+          target/release/osprey.exe build src/toolchain/hosts/ferroui/probe --target=windows-x64 --no-warnings -o "$(cygpath -m "$RUNNER_TEMP")/probe.dll"
           echo "MSYS2_UCRT64_BIN=$(cygpath -u /ucrt64/bin)" >> "$GITHUB_ENV"
       - name: Restore FerroUI Windows build cache
         id: ferroui-win-cache
@@ -1167,7 +963,7 @@ jobs:
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [canary, app-suites, website-test, shadcn-suites, design-suites, gpui-unit, ferroui-host, swift-host, android-host, gpui, winui-windows]
+    needs: [canary, app-suites, website-test, shadcn-suites, design-suites, native-tools, ferroui-host, swift-host, android-host, winui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1194,7 +990,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, gpui-windows-build, canary, app-suites, website-test, shadcn-suites, design-suites, ui-doctests, shadcn-doctests, gpui-unit, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, gpui, gpui-windows, winui-windows, coverage]
+    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, ui-doctests, shadcn-doctests, native-tools, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, winui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       # [CI-PHASES] budget: 15-20 minutes. Over 20 is a mandatory ci-speed investigation (release skill).
@@ -1217,7 +1013,6 @@ jobs:
           test "${{ needs.audit.result }}" = success && \
           test "${{ needs.ferroui-capi-build.result }}" = success && \
           test "${{ needs.ferroui-page-build.result }}" = success && \
-          test "${{ needs.gpui-windows-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
           test "${{ needs.app-suites.result }}" = success && \
           test "${{ needs.website-test.result }}" = success && \
@@ -1225,7 +1020,7 @@ jobs:
           test "${{ needs.design-suites.result }}" = success && \
           test "${{ needs.ui-doctests.result }}" = success && \
           test "${{ needs.shadcn-doctests.result }}" = success && \
-          test "${{ needs.gpui-unit.result }}" = success && \
+          test "${{ needs.native-tools.result }}" = success && \
           test "${{ needs.ferroui-host.result }}" = success && \
           test "${{ needs.ferroui-windows.result }}" = success && \
           test "${{ needs.ferroui-studio.result }}" = success && \
@@ -1234,7 +1029,5 @@ jobs:
           test "${{ needs.shadcn-gallery-goldens.result }}" = success && \
           test "${{ needs.android-host.result }}" = success && \
           test "${{ needs.talon-e2e.result }}" = success && \
-          test "${{ needs.gpui.result }}" = success && \
-          test "${{ needs.gpui-windows.result }}" = success && \
           test "${{ needs.winui-windows.result }}" = success && \
           test "${{ needs.coverage.result }}" = success

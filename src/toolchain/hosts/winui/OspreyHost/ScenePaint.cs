@@ -8,7 +8,7 @@ namespace Osprey.Host.WinUI;
 /// <summary>
 /// Scene colours and paints as WinUI brushes [WINUI-HOST-SCENE]: packed 0xRRGGBBAA colours, sRGB
 /// and HSL tints with the hue in turns, and two-stop linear gradients whose angle follows CSS,
-/// blended in Oklab when the scene asks, as the GPUI host draws them.
+/// blended in Oklab when the scene asks, as the FerroUI host draws them.
 /// </summary>
 static class Paints
 {

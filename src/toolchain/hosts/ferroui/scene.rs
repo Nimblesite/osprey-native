@@ -14,6 +14,5 @@ pub enum Role {
 /// One element of the session's accessibility tree, bounds in scene units.
 pub type Access = Accessible<Role>;
 
-#[path = "../gpui/src/scene/shapes.rs"]
 mod shapes;
 pub use shapes::*;

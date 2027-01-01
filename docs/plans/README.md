@@ -77,7 +77,7 @@ flowchart LR
 | [#159](https://github.com/Nimblesite/osprey-native/issues/159) No kit serves Osprey 0.52.1 | showstopper | 📦 On the branch. Needs a green CI | Waits for [#154](https://github.com/Nimblesite/osprey-native/issues/154). Releases every 📦 |
 | [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 📦 On the branch: kits built on `ubuntu-24.04` | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
 | [#154](https://github.com/Nimblesite/osprey-native/issues/154) Android kit and runtimes need two changes after 0.51.2 | critical | 📦 On the branch | Blocks [#159](https://github.com/Nimblesite/osprey-native/issues/159) |
-| [#105](https://github.com/Nimblesite/osprey-native/issues/105) CI takes longer than 20 minutes | high | 🔧 To do. 28 minutes when last measured; the macOS queue | Slows every row here. [#89](https://github.com/Nimblesite/osprey-native/issues/89) and the GPUI jobs go together |
+| [#105](https://github.com/Nimblesite/osprey-native/issues/105) CI takes longer than 20 minutes | high | 🔧 In progress. 36.7 minutes when last measured; [first cuts coded](host-contract.md#5-ci-speed-ci-speed) | Slows every row here. [#89](https://github.com/Nimblesite/osprey-native/issues/89) and the GPUI jobs go together |
 | [#41](https://github.com/Nimblesite/osprey-native/issues/41) Studio's event budget fails on a busy runner | normal | 🔍 Check the release: 20 passes in a row on `main` | [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
 | [#16](https://github.com/Nimblesite/osprey-native/issues/16) No linux-arm64 launcher or kits | normal | ⏳ Waits for another repository | [osprey#487](https://github.com/Nimblesite/osprey/issues/487) → [packages#125](https://github.com/Nimblesite/osprey-packages/issues/125) → this |
 
@@ -149,7 +149,7 @@ flowchart LR
 | [#44](https://github.com/Nimblesite/osprey-native/issues/44) Audio priority and error output of child processes | high | 🔍 Check the release. Windows and Linux priority unproven | [#152](https://github.com/Nimblesite/osprey-native/issues/152) |
 | [#52](https://github.com/Nimblesite/osprey-native/issues/52) The C ABI host lacks what Studio needs | high | 🔧 To do. The build failure is fixed | [The plan](ferroui.md#2-finish-the-c-abi-host) |
 | [#160](https://github.com/Nimblesite/osprey-native/issues/160) Host errors are drawn over the app | normal | 🔧 To do | Shows [#147](https://github.com/Nimblesite/osprey-native/issues/147)'s error in [perception#93](https://github.com/Nimblesite/perception/issues/93). [perception#92](https://github.com/Nimblesite/perception/issues/92) wants them |
-| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress with the dependency update: gpui-kit 1.2.0, no backports | [The plan](ferroui.md#1-delete-the-gpui-host), [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
+| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host is deleted, its apps run on FerroUI. Left: docs and Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host), [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
 
 ### 7. Answers that outlive their frame [PLAN-MESH-STALE]
 

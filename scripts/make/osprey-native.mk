@@ -3,9 +3,9 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host rust-hosts gpui-host-test ferroui-host-test ferroui-self-test ferroui-app-self-test swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites ui-doctests goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
-	gpui-apps gpui-smoke gpui-self-test gpui-headless gpui-app-self-test gpui-suites \
-	casting-ios casting-ios-test casting-android casting-android-test casting-mobile-build casting-mobile-tools casting-mobile-transport
+.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host ferroui-host-test ferroui-self-test ferroui-app-self-test ferroui-run swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites ui-doctests goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+	desktop-app-suites \
+	casting-mobile-build casting-mobile-tools casting-mobile-transport
 
 ## osprey-lints: Every project this repository tracks checks with every analyzer rule, and one warning fails it
 ##               [NATIVE-LINTS]: --warnings-as-errors counts each warning as an error; an info-level finding
@@ -42,25 +42,14 @@ canary:
 
 NATIVE_COVERAGE_DIR ?= target/coverage
 COVERAGE_OUT = $(abspath $(NATIVE_COVERAGE_DIR))
-PROBE = $(CURDIR)/src/toolchain/hosts/gpui/probe/build
+PROBE = $(CURDIR)/src/toolchain/hosts/ferroui/probe/build
 # FerroUI's C library at ospreylang's pin [FERROUI-RAW]: every FerroUI host build links it.
 FERROUI_CAPI = FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/scripts/fetch-ferroui-capi.sh)}"
 FERROUI_ENV = $(FERROUI_CAPI) OSPREY_NATIVE_APP_DIR="$(PROBE)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h"
 SWIFT_HOST = src/toolchain/hosts/swift
 MAC = $(filter Darwin,$(shell uname -s))
-# Every desktop application the GPUI host runs [GPUI-HOST-VERIFICATION]: the probe (the host's own folder), Flock and
-# Painting and Casting in this repository, Signal Flow in ospreylang. GPUI_APPS= narrows gpui-apps and gpui-smoke.
-GPUI_APPS ?= src/toolchain/hosts/gpui src/osprey/examples/gpui/flock src/osprey/examples/gpui/painting \
-	src/osprey/packages/signal_flow/app src/osprey/examples/casting
-# Each application with the folder holding its self-test.json: the probe's is the probe folder, every other app's the
-# folder with its run.sh.
-GPUI_SELF_TESTS := $(foreach app,$(GPUI_APPS),$(app):$(if $(filter src/toolchain/hosts/gpui,$(app)),$(app)/probe,$(app)))
-# A self-test runs without a window unless GPUI_WINDOW= opens a real one.
-GPUI_WINDOW ?= --headless
-# The host's run.sh for an application whose archive gpui-apps compiled.
-GPUI_RUN = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_GPUI_PREBUILT=1 bash
-
+PROBE_TARGET = $(if $(MAC),macos,$(if $(filter aarch64 arm64,$(shell uname -m)),linux-arm64,linux-x64))
 ## ferroui-studio: Perception Studio's event budgets on the FerroUI host [NATIVE-SHM-EVENT] (daw_events, studio_events):
 ##                 Studio's sources from a Perception checkout (PERCEPTION=, Nimblesite/perception) laid into the
 ##                 workspace, its registry packages resolved to this checkout's own (scripts/studio-packages.sh),
@@ -70,9 +59,9 @@ PERCEPTION ?= .perception
 STUDIO_APP = $(CURDIR)/target/perception-studio-app
 ferroui-studio: _runtime_macos
 	git -C "$(PERCEPTION)" ls-files -z -- src/studio src/synth src/osc | tar -C "$(PERCEPTION)" --null -T - -cf - | tar -xf -
-	PATH="$(dir $(abspath $(BIN))):$$PATH" bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" "$(abspath $(BIN))"
 	mkdir -p $(STUDIO_APP)
-	nice -n 10 $(BIN) src/studio/.osprey/build --compile --target=macos -o $(STUDIO_APP)/libOspreyApp.a
+	PATH="$(dir $(abspath $(BIN))):$$PATH" nice -n 10 bash scripts/studio-packages.sh "$$(bash src/toolchain/hosts/kit/osprey-pkg.sh)" "$(abspath $(BIN))" \
+	    --compile --target=macos -o "$(STUDIO_APP)/libOspreyApp.a"
 	cd src/toolchain/hosts/ferroui && $(FERROUI_CAPI) \
 	    OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
@@ -81,16 +70,6 @@ ferroui-studio: _runtime_macos
 	    OSPREY_NATIVE_APP_DIR="$(STUDIO_APP)" OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib" \
 	    OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 	    /usr/sbin/taskpolicy -a cargo test --release --features desktop --test studio_events --test daw_events -- --nocapture
-
-## gpui-host-test: The GPUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
-##                 then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/gpui.lcov.
-gpui-host-test: $(if $(MAC),_runtime_macos)
-	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/toolchain/hosts/gpui/run.sh --compile
-	python3 src/toolchain/hosts/gpui/dependencies.py
-	mkdir -p $(NATIVE_COVERAGE_DIR)
-	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo clippy --all-targets -- -D warnings
-	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov clean --workspace
-	cd src/toolchain/hosts/gpui && OSPREY_GPUI_APP_DIR="$(PROBE)" cargo llvm-cov --lcov --output-path $(COVERAGE_OUT)/gpui.lcov
 
 ## ferroui-raw-test: Run ospreylang's @osprey/ferroui suite (633/633 Clang C11 ABI, headless & golden) and collect its coverage.
 ferroui-raw-test:
@@ -148,29 +127,50 @@ ferroui-capi-test:
 	    python3 src/toolchain/hosts/ferroui/tests/window/run.py --memory=$$memory --coverage-json "$(COVERAGE_OUT)/window-$$memory.json"; \
 	  done
 
-## ferroui-host-test: The FerroUI host over the GPUI probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
+## ferroui-host-test: The FerroUI host over the probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
 ##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov; on a Mac, a real
 ##                    window's menu bar across menu changes (menu_bar, #51); then ferroui-self-test.
 ferroui-host-test: $(if $(MAC),_runtime_macos)
-	OSPREY_BIN="$(CURDIR)/$(BIN)" bash src/toolchain/hosts/gpui/run.sh --compile
+	mkdir -p "$(PROBE)"
+	$(BIN) src/toolchain/hosts/ferroui/probe --compile --target=$(PROBE_TARGET) -o "$(PROBE)/libOspreyApp.a"
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo clippy --all-targets --features desktop -- -D warnings
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
 	$(if $(MAC),cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo test --features desktop --test menu_bar)
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-self-test
-	$(if $(MAC),$(MAKE) -f scripts/make/osprey-native.mk ferroui-app-self-test)
+	$(MAKE) -f scripts/make/osprey-native.mk ferroui-app-self-test
 
-## ferroui-app-self-test: Each example's own self-test.json on the FerroUI host, its shots held pixel for pixel to its
-##                    goldens/ferroui/macos. FERROUI_UPDATE_GOLDENS=1 writes them. A Mac only: no Linux goldens yet.
-FERROUI_APPS ?= orrery theme_studio microgrid
-ferroui-app-self-test:
-	@set -eu; for app in $(FERROUI_APPS); do \
-	  from="$(CURDIR)/src/osprey/examples/$$app"; out="$(CURDIR)/target/ferroui-self-test/$$app"; mkdir -p "$$out/app"; \
-	  $(BIN) "$$from" --compile --quiet --no-warnings --target=macos -o "$$out/app/libOspreyApp.a" </dev/null; \
-	  (cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) OSPREY_NATIVE_APP_DIR="$$out/app" cargo run --features desktop -- \
-	    --self-test "$$from/self-test.json" "$$out" --headless --goldens "$$from/goldens/ferroui/macos" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)); \
-	done
+# One app on the FerroUI host: its archive compiled and, where the app has a link.sh, what it links beside it. Sets
+# $$from, $$name, $$out and $$machine, the interface an app reads from a file, for the host that follows.
+FERROUI_APP = from="$(CURDIR)/$$app"; name=$$(basename "$${app%/app}"); out="$(CURDIR)/target/ferroui-self-test/$$name"; mkdir -p "$$out/app"; \
+	  $(BIN) "$$from" --compile --quiet --no-warnings --target=$(PROBE_TARGET) -o "$$out/app/libOspreyApp.a" </dev/null; \
+	  if [ -f "$$from/link.sh" ]; then link=$$(bash "$$from/link.sh" "$(abspath $(BIN))"); eval "$$link"; fi; \
+	  machine=$$(find "$$from" "$$from/.." -maxdepth 1 -name '*.machine.json' | head -n 1); \
+	  export OSPREY_NATIVE_APP_NAME="$$name" OSPREY_NATIVE_APP_SOURCE="$$from"
+FERROUI_ENTER = cd src/toolchain/hosts/ferroui
+FERROUI_BUILD = $(FERROUI_ENV) OSPREY_NATIVE_APP_DIR="$$out/app" cargo
+FERROUI_RUN = $(FERROUI_BUILD) run --features desktop --
+
+## ferroui-app-self-test: Each app's smoke.jsonl replayed through the real C boundary, then its self-test.json in a headless
+##                    window [UI-MACHINE-SELF-TEST], with an empty home and no real process, so no machine's own data shows. On a Mac its shots are held pixel for pixel to its goldens/ferroui/macos;
+##                    FERROUI_UPDATE_GOLDENS=1 writes them. FERROUI_APPS= narrows them.
+FERROUI_APPS ?= $(addprefix src/osprey/examples/,orrery theme_studio microgrid flock painting casting) src/osprey/packages/signal_flow/app
+ferroui-app-self-test: $(if $(MAC),_runtime_macos)
+	for app in $(FERROUI_APPS); do $(MAKE) -f scripts/make/osprey-native.mk _ferroui-app-self-test APP_DIR="$$app" || exit 1; done
+
+.PHONY: _ferroui-app-self-test
+_ferroui-app-self-test:
+	@set -eu; app="$(APP_DIR)"; $(FERROUI_APP); $(FERROUI_ENTER); $(FERROUI_BUILD) build --features desktop; \
+	  host="$${CARGO_TARGET_DIR:-target}/debug/ferroui-osprey-native"; export HOME="$$(mktemp -d)"; export XDG_DATA_HOME="$$HOME/data"; \
+	  if [ -f "$$from/smoke.jsonl" ]; then "$$host" --smoke --journey "$$from/smoke.jsonl" $${machine:+--machine "$$machine"}; fi; \
+	  "$$host" --self-test "$$from/self-test.json" "$$out" --headless $${machine:+--machine "$$machine"} \
+	    $(if $(MAC),--goldens "$$from/goldens/ferroui/macos" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens))
+
+## ferroui-run: Open one app on the FerroUI host: APP_DIR=<its folder>, ARGS=<its arguments>. OSPREY_NATIVE_TITLE and
+##              OSPREY_NATIVE_WINDOW (WxH) set the window.
+ferroui-run: $(if $(MAC),_runtime_macos)
+	@set -eu; app="$(APP_DIR)"; $(FERROUI_APP); $(FERROUI_ENTER); $(FERROUI_RUN) $${machine:+--machine "$$machine"} $(ARGS)
 
 ## ferroui-self-test: The probe's self-test.json in a headless FerroUI window [UI-MACHINE-SELF-TEST] (FerroUI's CPU
 ##                    renderer, no display): each shot's PNG held pixel for pixel to the probe's goldens/ferroui/<os>
@@ -180,12 +180,8 @@ FERROUI_UPDATE_GOLDENS ?=
 FERROUI_GOLDEN_OS = $(if $(MAC),macos,$(if $(filter Linux,$(shell uname -s)),linux,windows))
 ferroui-self-test:
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo run --features desktop -- \
-	    --self-test "$(CURDIR)/src/toolchain/hosts/gpui/probe/self-test.json" "$(CURDIR)/target/ferroui-self-test" --headless \
-	    --goldens "$(CURDIR)/src/toolchain/hosts/gpui/probe/goldens/ferroui/$(FERROUI_GOLDEN_OS)" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)
-
-## rust-hosts: The GPUI and FerroUI hosts over the GPUI probe's archive: strict clippy, every warning an error
-##             [NATIVE-LINTS], then their suites with line coverage to $(NATIVE_COVERAGE_DIR)/{gpui,ferroui}.lcov.
-rust-hosts: gpui-host-test ferroui-host-test
+	    --self-test "$(CURDIR)/src/toolchain/hosts/ferroui/probe/self-test.json" "$(CURDIR)/target/ferroui-self-test" --headless \
+	    --goldens "$(CURDIR)/src/toolchain/hosts/ferroui/probe/goldens/ferroui/$(FERROUI_GOLDEN_OS)" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens)
 
 # The line coverage of the SwiftUI suite built in scratch folder $(1), as lcov to $(2). The suite's bundle is
 # OspreyHostPackageTests or, under a newer SwiftPM, the test target's own name. What SwiftPM generates into a
@@ -197,7 +193,7 @@ define swift-lcov
 endef
 
 # The suites that need another application linked than Tally: <name>:<app folder>:<the suites' class prefix>.
-SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayout painting:src/osprey/examples/gpui/painting:LinkedPainting
+SWIFT_LINKED = workbench:src/osprey/packages/workbench/app:WorkbenchLayout painting:src/osprey/examples/painting:LinkedPainting
 
 ## swift-host-tally: The SwiftUI host in Swift 6 mode linked to Tally, with line coverage to
 ##                   $(NATIVE_COVERAGE_DIR)/swift.lcov, then its launcher's packaging test. macOS only.
@@ -239,7 +235,7 @@ endef
 ##               of ANDROID_APPS, each run's line coverage as lcov to $(NATIVE_COVERAGE_DIR)/android-<app>.lcov.
 ##               Needs ANDROID_HOME and JAVA_HOME.
 ANDROID_HOST = src/toolchain/hosts/android
-ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/gpui/painting src/osprey/packages/workbench/app src/osprey/examples/agent
+ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey/examples/painting src/osprey/packages/workbench/app src/osprey/examples/agent
 android-host:
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug
 	mkdir -p $(NATIVE_COVERAGE_DIR)
@@ -473,7 +469,7 @@ compiler: _runtime
 
 ## native-ci: Every Osprey Native check this system can run: the canary, the Rust hosts, the SwiftUI host on a
 ##            Mac, the web host, then the website and its journeys.
-native-ci: compiler osprey-lints canary design-models rust-hosts $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites ui-doctests shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
+native-ci: compiler osprey-lints canary design-models ferroui-host-test $(if $(MAC),swift-host ferroui-capi-proofs ferroui-capi-test design-proofs) web-host website-test app-suites ui-doctests shadcn-suites design-suites shadcn-doctests shadcn-capi-test talon-e2e shadcn-wasm-parity
 
 ## native-website: Build the Osprey Native website (Eleventy) into src/toolchain/osprey-native-website/_site.
 native-website:
@@ -499,52 +495,16 @@ website-test: native-website
 	mkdir -p $(NATIVE_COVERAGE_DIR)
 	sed 's#^SF:#SF:src/toolchain/osprey-native-website/#' src/toolchain/osprey-native-website/coverage/site.lcov > $(NATIVE_COVERAGE_DIR)/website.lcov
 
-## gpui-apps: Every desktop app's archive for this system, compiled in parallel with $(BIN): the probe, Flock, Painting,
-##           Signal Flow and Casting (GPUI_APPS= narrows them). The Mac slice needs _runtime_macos.
-gpui-apps: $(if $(MAC),_runtime_macos)
-	pids=; \
-	for app in $(GPUI_APPS); do OSPREY_BIN="$(CURDIR)/$(BIN)" bash $$app/run.sh --compile & pids="$$pids $$!"; done; \
-	status=0; for pid in $$pids; do wait $$pid || status=1; done; exit $$status
-
-## gpui-smoke: Every desktop app started in the GPUI host without a window, its smoke.jsonl replayed through the real C
-##             boundary; the probe's has no script and taps its Add button. [GPUI-HOST-VERIFICATION]
-gpui-smoke: gpui-apps
-	for app in $(GPUI_APPS); do $(GPUI_RUN) $$app/run.sh --smoke || exit 1; done
-
-## gpui-self-test: Every desktop app's self-test.json on the GPUI host, the scripts the WinUI host runs too
-##                  [UI-MACHINE-SELF-TEST]: without a window unless GPUI_WINDOW= opens one. Each app's records go to
-##                  target/gpui-self-test/<app>.
-gpui-self-test: gpui-apps
-	for pair in $(GPUI_SELF_TESTS); do \
-		app=$${pair%%:*}; script=$${pair##*:}; \
-		$(GPUI_RUN) $$app/run.sh --self-test "$(CURDIR)/$$script/self-test.json" "$(CURDIR)/target/gpui-self-test/$$(basename $$script)" $(GPUI_WINDOW) || exit 1; \
-	done
-
-## gpui-headless: Every desktop app's headless smoke and headless self-test back to back per app so each relinks once.
-gpui-headless: gpui-apps
-	for pair in $(GPUI_SELF_TESTS); do \
-		app=$${pair%%:*}; script=$${pair##*:}; \
-		$(GPUI_RUN) $$app/run.sh --smoke || exit 1; \
-		$(GPUI_RUN) $$app/run.sh --self-test "$(CURDIR)/$$script/self-test.json" "$(CURDIR)/target/gpui-self-test/$$(basename $$script)" --headless || exit 1; \
-	done
-
-## gpui-app-self-test: One app's self-test.json on the GPUI host [UI-MACHINE-SELF-TEST]: APP_DIR=<the folder with run.sh>,
-##                      SCRIPT_DIR=<the folder with self-test.json>, GPUI_WINDOW= for a real window.
-gpui-app-self-test: $(if $(MAC),_runtime_macos)
-	$(COMPILER_BUILD)
-	OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(APP_DIR)/run.sh --self-test "$(CURDIR)/$(SCRIPT_DIR)/self-test.json" "$(CURDIR)/target/gpui-self-test/$(notdir $(SCRIPT_DIR))" $(GPUI_WINDOW)
-
-## gpui-suites: Flock's, Painting's, Casting's, Orrery's and Theme Studio's host-free suites [UI-MACHINE-TEST] and Painting's comparison script against stubs,
-##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery,theme-studio}.json for scripts/coverage.mjs.
-gpui-suites:
+## desktop-app-suites: Flock's, Painting's, Casting's, Orrery's, Theme Studio's and Microgrid's host-free suites [UI-MACHINE-TEST],
+##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery,theme-studio,microgrid}.json for scripts/coverage.mjs.
+desktop-app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(OSPREY_TEST) src/osprey/examples/gpui/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
-	$(OSPREY_TEST) src/osprey/examples/gpui/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
+	$(OSPREY_TEST) src/osprey/examples/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
+	$(OSPREY_TEST) src/osprey/examples/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
 	$(OSPREY_TEST) src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
 	$(OSPREY_TEST) src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
 	$(OSPREY_TEST) src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
 	$(OSPREY_TEST) src/osprey/examples/microgrid/test --coverage-json $(COVERAGE_OUT)/microgrid.json
-	python3 src/osprey/examples/gpui/painting/reference/compare_test.py
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works
 ##        in; the key comes from DEEPSEEKKEY in the repository's .env.
@@ -577,24 +537,6 @@ agent-live: _runtime_macos
 agent-qwen: _runtime _runtime_macos_arc
 	$(COMPILER_BUILD)
 	$(MAKE) _qwen-lanes LANES=ui
-
-## casting-ios: Build and open the casting player in an iPhone simulator.
-casting-ios:
-	bash src/osprey/examples/casting/ios/run.sh
-
-## casting-ios-test: The casting player's native UI journey in an iPhone simulator; OSPREY_SIMULATOR_VISIBLE=1 shows it,
-##                   OSPREY_UPDATE_GOLDENS=1 rewrites its screenshot goldens.
-casting-ios-test:
-	OSPREY_SIMULATOR_VISIBLE=$(or $(OSPREY_SIMULATOR_VISIBLE),0) bash src/osprey/examples/casting/ios/test.sh
-
-## casting-android: Build and open the casting player on the Android device named by OSPREY_ANDROID_SERIAL.
-casting-android:
-	bash src/osprey/examples/casting/android/run.sh
-
-## casting-android-test: The casting player's native journeys on that device, recording screenshots;
-##                       OSPREY_UPDATE_GOLDENS=1 rewrites the goldens.
-casting-android-test: casting-android
-	python3 src/osprey/examples/casting/mobile_test.py android
 
 ## casting-mobile-build: Cross-compile the casting C ABI; TARGET selects ios, ios-sim, android-arm64 or android-x64.
 casting-mobile-build:

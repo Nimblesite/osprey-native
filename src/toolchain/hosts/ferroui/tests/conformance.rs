@@ -103,7 +103,7 @@ fn verify_store_read_capability(ticket: &str) {
     fs::create_dir_all(&root).expect("create conformance store root");
     fs::write(root.join("memo.txt"), "from-store").expect("write memo.txt");
 
-    let prior_app = std::env::var_os("OSPREY_GPUI_APP_NAME");
+    let prior_app = std::env::var_os("OSPREY_NATIVE_APP_NAME");
     let env_key = if cfg!(target_os = "macos") {
         "HOME"
     } else if cfg!(windows) {
@@ -112,7 +112,7 @@ fn verify_store_read_capability(ticket: &str) {
         "XDG_DATA_HOME"
     };
     let prior_base = std::env::var_os(env_key);
-    std::env::set_var("OSPREY_GPUI_APP_NAME", app);
+    std::env::set_var("OSPREY_NATIVE_APP_NAME", app);
     std::env::set_var(env_key, &base);
 
     let ask = request(
@@ -128,8 +128,8 @@ fn verify_store_read_capability(ticket: &str) {
     let slice = ffi::get_slice("memo");
 
     match prior_app {
-        Some(value) => std::env::set_var("OSPREY_GPUI_APP_NAME", value),
-        None => std::env::remove_var("OSPREY_GPUI_APP_NAME"),
+        Some(value) => std::env::set_var("OSPREY_NATIVE_APP_NAME", value),
+        None => std::env::remove_var("OSPREY_NATIVE_APP_NAME"),
     }
     match prior_base {
         Some(value) => std::env::set_var(env_key, value),

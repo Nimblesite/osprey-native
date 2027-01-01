@@ -185,7 +185,9 @@ public enum SharedRows {
             throw SharedRefusal("a text range outside the frame")
         }
         if count == 0 { return "" }
-        guard let text = String(bytes: UnsafeRawBufferPointer(rebasing: run[start..<start + count]), encoding: .utf8) else {
+        guard let base = run.baseAddress else { throw SharedRefusal("a text range outside the frame") }
+        let bytes = UnsafeBufferPointer(start: base.assumingMemoryBound(to: UInt8.self).advanced(by: start), count: count)
+        guard let text = String(validating: bytes, as: UTF8.self) else {
             throw SharedRefusal("text that is not UTF-8")
         }
         return text

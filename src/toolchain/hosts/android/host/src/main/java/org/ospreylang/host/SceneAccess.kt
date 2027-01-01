@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 // Implements [UI-MACHINE-A11Y] and [UI-MARKUP-A11Y] for the Android host (WCAG 1.3.1, 2.1.1 and 4.1.2): each
 // accessible element of a scene (scene row code 22) is one virtual node under the scene's view, with its role,
 // plain-words label, value, state and place on screen. An assistive action is sent as the pointer press and
-// release a hand would send at the same place, as the SwiftUI host's `SceneAccess.presses` and the GPUI host's
+// release a hand would send at the same place, as the SwiftUI host's `SceneAccess.presses` and the FerroUI host's
 // `scene/access.rs` send it, so the application cannot tell a screen reader from a hand.
 
 /** What an element is to an assistive service, with the platform class that names it. */

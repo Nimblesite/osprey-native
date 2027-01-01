@@ -240,7 +240,7 @@ sealed partial class Renderer
         return body;
     }
 
-    // A section is a titled submenu of its own buttons, as the GPUI host opens it [UI-COMPONENTS-CONTEXT-MENU].
+    // A section is a titled submenu of its own buttons, as the FerroUI host opens it [UI-COMPONENTS-CONTEXT-MENU].
     MenuFlyoutItemBase MenuItem(Scope scope, Node item)
     {
         if (item.Text("kind") == "section")

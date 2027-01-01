@@ -1,5 +1,5 @@
 //! Tests for FerroUI C ABI host's `choose-folder`, `save-file`, `reveal`, and process capabilities
-//! ([GPUI-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]).
+//! ([NATIVE-HOST-CAPABILITIES], [NATIVE-HOSTS-COVERAGE]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;

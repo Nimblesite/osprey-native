@@ -131,17 +131,6 @@ src/toolchain/hosts/gpui/bundle.sh <out-dir> "My App" org.example.myapp my-app/i
 
 Every `OSPREY_GPUI_*` variable set at bundling time is baked into the launcher, so the bundle opens the same window the script did.
 
-### Dependencies, verified
-
-GPUI needs a set of backported crates. `dependencies.py` stages them and checks the complete source tree before the host builds:
-
-```sh
-python3 src/toolchain/hosts/gpui/dependencies.py
-# GPUI dependency source integrity: N backports PASS
-```
-
-It verifies each published archive, applies the exact preimages in `patches/`, and refuses a modified, missing or additional source file or symlink inside any declared crate. The verified set lands in a content-addressed folder under `target/gpui-dependencies`, so an identical restaging reuses Cargo's artifacts and a changed set rebuilds. `run.sh` runs this check automatically.
-
 ### Measuring the framework alone
 
 The `bench` folder is an Osprey-only measurement of the framework's per-frame cost: a flock of `count` sprites moved by `frames` frame events, each delivered through the typed boundary every host calls.

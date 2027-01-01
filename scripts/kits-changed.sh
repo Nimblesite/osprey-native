@@ -12,10 +12,9 @@ kit=src/toolchain/hosts/kit
 common=(scripts/osprey-version scripts/workspace.sh "$kit/build-kit.sh" "$kit/manifest.py" "$kit/app_shim.c")
 inputs() {
     case "$1" in
-        gpui) echo src/toolchain/hosts/gpui ;;
-        # The FerroUI host compiles GPUI's shared sources (lib.rs #[path]) and the golden comparer, and links FerroUI's C library at the pin
+        # The FerroUI host compiles the golden comparer, and links FerroUI's C library at the pin
         # ospreylang's tag in scripts/osprey-version holds (its scripts/ferroui-capi-version).
-        ferroui) echo src/toolchain/hosts/ferroui src/toolchain/hosts/gpui/src src/toolchain/hosts/goldens ;;
+        ferroui) echo src/toolchain/hosts/ferroui src/toolchain/hosts/goldens ;;
         ferroui-capi) echo scripts/osprey-version ;;
         winui) echo src/toolchain/hosts/winui ;;
         swift) echo src/toolchain/hosts/swift "$kit/swift" "$kit/ios" ;;

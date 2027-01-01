@@ -128,7 +128,7 @@ From PowerShell in `src/toolchain/hosts/winui`, after building the DLLs:
 dotnet test --project OspreyHost.Tests     # the row readers, scenes, asks, events, capabilities, walk, store, guards and boundary
 dotnet publish OspreyHost -c Release       # Native AOT; trim and AOT warnings fail the build
 ./self-test.ps1 -Exe OspreyHost/bin/Release/net10.0-windows10.0.26100.0/win-x64/publish/OspreyHost.exe `
-    -Dll ../../../osprey/examples/gpui/flock/build/flock.dll -Script ../../../osprey/examples/gpui/flock/self-test.json -Shots shots
+    -Dll ../../../osprey/examples/flock/build/flock.dll -Script ../../../osprey/examples/flock/self-test.json -Shots shots
 ```
 
 Run the tests from PowerShell, not Git Bash. Git Bash's runtime enables the backup privilege, which reads folders their ACLs deny, so under Git Bash the denied-folder test is skipped and says why. `test.ps1 -Coverage <file>` runs the suite under every .NET analyzer and writes Cobertura coverage for the gate.
@@ -150,17 +150,17 @@ The arguments after the DLL reach the application's launch context unchanged. A 
 `app.ps1 -App <app> -Test` runs the self-test inside the app's sandbox, then `goldens.ps1` compares each picture of the window's content with `<app>/goldens/windows/<shot>.png` and writes a diff picture for any that differs. `-Update` rewrites the goldens. The probe keeps three:
 
 ```text
-src/toolchain/hosts/gpui/probe/goldens/windows/100/1-started.png
-src/toolchain/hosts/gpui/probe/goldens/windows/100/2-counted-and-typed.png
-src/toolchain/hosts/gpui/probe/goldens/windows/100/3-loaded.png
-src/toolchain/hosts/gpui/probe/goldens/windows/150/…
+src/toolchain/hosts/ferroui/probe/goldens/windows/100/1-started.png
+src/toolchain/hosts/ferroui/probe/goldens/windows/100/2-counted-and-typed.png
+src/toolchain/hosts/ferroui/probe/goldens/windows/100/3-loaded.png
+src/toolchain/hosts/ferroui/probe/goldens/windows/150/…
 ```
 
 WinUI draws at the display's scale, so a scale's goldens sit under the percent the self-test wrote to `scale.txt`. The comparison allows any pixel to land one pixel over, since WinUI's rounding of layout can move text and edges between runs. A pixel differs when any channel is off by more than the tolerance, 24; a picture fails when more than a fraction of its pixels, 0.002, differ or its size differs.
 
 ```powershell
-./goldens.ps1 -Shots target/winui-shots/flock -Goldens src/osprey/examples/gpui/flock/goldens/windows
-./goldens.ps1 -Shots target/winui-shots/flock -Goldens src/osprey/examples/gpui/flock/goldens/windows -Update
+./goldens.ps1 -Shots target/winui-shots/flock -Goldens src/osprey/examples/flock/goldens/windows
+./goldens.ps1 -Shots target/winui-shots/flock -Goldens src/osprey/examples/flock/goldens/windows -Update
 ./goldens.ps1 -Shots shots -Goldens goldens/windows -Tolerance 24 -Fraction 0.002
 ```
 

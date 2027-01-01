@@ -54,7 +54,7 @@ final class ScenePaintingTests: RenderingTestCase {
     }
 
     /// A fitted scene is drawn at the one scale the pointer reads it back with: every shape, path,
-    /// move and stroke lands where a press on it reports, as the GPUI host draws it.
+    /// move and stroke lands where a press on it reports, as the FerroUI host draws it.
     func testAFittedSceneDrawsWhereThePointerReadsIt() throws {
         let red: UInt32 = 0xFF00_00FF, black: UInt32 = 0x0000_00FF
         let square: [SceneStep] = [.move(0, 0), .line(10, 0), .line(10, 10), .line(0, 10), .close]

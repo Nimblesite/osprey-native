@@ -105,7 +105,7 @@ Three roots come from the packages: `native/src`, `graphics/src` and `json/src`.
 
 ## Lay out a project
 
-A project that uses the shared host entry has three parts. The probe in `src/toolchain/hosts/gpui/probe` is the smallest complete example.
+A project that uses the shared host entry has three parts. The probe in `src/toolchain/hosts/ferroui/probe` is the smallest complete example.
 
 ```
 my-app/

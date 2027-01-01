@@ -1,4 +1,4 @@
-//! End-to-end tests of `smoke`, `host`, `theme`, `adapters/picker`, `cabi`, and `lib` helpers.
+//! End-to-end tests of `host`, `theme`, `adapters/picker`, `cabi`, and `lib` helpers.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -94,13 +94,8 @@ fn theme_and_lib_helpers_cover_light_dark_and_roles() {
 }
 
 #[test]
-fn smoke_drives_linked_probe_and_host_lifecycle() {
+fn a_host_draws_taps_and_reports_through_its_life() {
     let _serial = crate::ffi::test_support::serial();
-    assert_eq!(
-        crate::smoke::run(&[crate::smoke::FLAG.to_owned(), "arg".to_owned()]),
-        1
-    );
-
     with_root(|root, host| {
         let clock_hits = Rc::new(Cell::new(0));
         count_clock(host, &clock_hits);
@@ -218,7 +213,11 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
             request(21, "t-anim-on", vec![argument(1, 1, "")]),
             request(21, "t-anim-off", vec![argument(1, 0, "")]),
             request(13, "t-pick-none", vec![]),
+            request(6, "t-store-read", vec![]),
+            request(7, "t-store-write", vec![]),
             request(8, "t-store", vec![]),
+            request(9, "t-store-delete", vec![]),
+            request(3, "t-unsupported", vec![]),
             request(2, "t-list", vec![argument(1, 0, "/nonexistent-ferroui-dir")]),
             request(
                 1,
@@ -240,7 +239,10 @@ fn host_answers_all_ask_kinds_and_refuses_bad_frames() {
             asks,
         );
         host.adopt_for_test(shown);
+        assert!(!host.running(), "nothing runs before the asks are answered");
         host.answer_pending_for_test();
+        assert!(host.running(), "the cancelled process is still being stopped");
+        assert!(host.diagnostics().iter().any(|d| d == "unsupported capability read-plists (t-unsupported)"), "{:?}", host.diagnostics());
         assert!(clock_hits.get() >= 1);
 
         host.set_animating_for_test(true);
@@ -337,4 +339,26 @@ fn picker_handles_all_outcomes_and_extension_filters() {
     });
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Before the application tells a component, a region is drawn as an empty border and a refused frame is reported.
+#[test]
+fn a_host_told_no_components_draws_an_empty_region_and_reports_a_refused_frame() {
+    with_root(|root, host| {
+        host.adopt_for_test(shown_from_json(&[("root", json!({"kind": "text", "text": "drawn"}))], None, HashMap::new(), vec![]));
+        host.redraw();
+        let drawn = collect_handles(root);
+        assert!(texts_of(&drawn, "TextBlock", "Text").contains(&"drawn".to_owned()));
+        release_all(drawn);
+
+        host.settle(Err("the application refused".to_owned()));
+        let unscrollable = json!({"kind": "framed", "style": {"viewportHeightInset": "tall"}, "body": {"kind": "empty"}});
+        host.settle(Ok(shown_from_json(&[("root", unscrollable)], None, HashMap::new(), vec![])));
+        let problems = host.diagnostics();
+        assert_eq!(problems.first().map(String::as_str), Some("the application refused"));
+        assert!(problems.iter().any(|problem| problem.contains("viewportHeightInset")), "{problems:?}");
+        let kept = collect_handles(root);
+        assert!(texts_of(&kept, "TextBlock", "Text").contains(&"drawn".to_owned()), "the last good frame stays");
+        release_all(kept);
+    });
 }

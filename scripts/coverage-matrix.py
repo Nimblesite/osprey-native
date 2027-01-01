@@ -27,7 +27,6 @@ WIRE_OVERRIDES = {"Typeset": "math"}
 
 HOSTS = [
     ("FerroUI", "ferroui"),
-    ("GPUI", "gpui"),
     ("SwiftUI", "swift"),
     ("WinUI", "winui"),
     ("Android", "android"),
@@ -122,14 +121,6 @@ def ferroui_caps() -> set[str]:
     return block_kinds("src/toolchain/hosts/ferroui/calls.rs", "match ask.kind()", r"^\s*kind\s*=>")
 
 
-def gpui_nodes() -> set[str]:
-    return block_kinds("src/toolchain/hosts/gpui/src/render.rs", 'match string(node, "kind")', ARM_END)
-
-
-def gpui_caps() -> set[str]:
-    return required_kinds("src/toolchain/hosts/gpui/src/coverage.rs", r"const ANSWERED:\s*&\[&str\]\s*=\s*&\[([^\]]+)\]", "ANSWERED")
-
-
 def winui_nodes() -> set[str]:
     return required_kinds(WINUI + "Coverage.cs", CS_LIST.format(name="Drawn"), "Drawn")
 
@@ -206,7 +197,6 @@ def generate() -> str:
     caps = canonical_capabilities()
     node_cols = {
         "ferroui": ferroui_nodes(),
-        "gpui": gpui_nodes(),
         "swift": swift_nodes(),
         "winui": winui_nodes(),
         "android": android_nodes(),
@@ -214,7 +204,6 @@ def generate() -> str:
     }
     cap_cols = {
         "ferroui": ferroui_caps(),
-        "gpui": gpui_caps(),
         "swift": swift_caps(),
         "winui": winui_caps(),
         "android": android_caps(),

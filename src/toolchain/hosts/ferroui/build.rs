@@ -28,7 +28,6 @@ const VARIABLES: [&str; 7] = [
 
 fn main() -> Result<(), String> {
     println!("cargo::rustc-check-cfg=cfg(app_dll)");
-    println!("cargo::rustc-check-cfg=cfg(gpui_host)");
     for name in VARIABLES {
         println!("cargo::rerun-if-env-changed={name}");
     }

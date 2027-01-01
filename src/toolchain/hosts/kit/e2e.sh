@@ -58,7 +58,7 @@ for host in "$@"; do
         cd "$name"
         "$launcher" doctor
         case "$host" in
-            gpui | ferroui)
+            ferroui)
                 # The host starts with no window, loads the application's library and taps its button.
                 "$launcher" run -- --smoke
                 # A recorded journey replays through the same boundary ([NATIVE-KIT-JOURNEY]): every
@@ -86,20 +86,17 @@ JOURNEY
                 printf '%s\n' '{"steps":[{"wait":"Count 0"},{"shot":"1-started"},{"invoke":"Add"},{"wait":"Count 1"},' \
                     '{"invoke":"Add"},{"wait":"Count 2"},{"type":["Note","typed"]},{"shot":"2-counted"}]}' > self-test.json
                 tested=$("$launcher" run -- --self-test "$PWD/self-test.json" "$PWD/records" --headless)
-                # GPUI plays it at the C boundary; FerroUI in a real window on its headless platform, with a PNG per shot.
-                window="no window"; kept="access.txt"
-                [ "$host" = ferroui ] && { window="headless FerroUI window"; kept="access.txt png"; }
-                [ "$(printf '%s\n' "$tested" | tail -1)" = "self-test ok (8 steps, $window)" ] || { echo "e2e: $host self-test: $tested" >&2; exit 1; }
-                for shot in 1-started 2-counted; do for ext in $kept; do [ -s "records/$shot.$ext" ] || { echo "e2e: $host self-test kept no $shot.$ext" >&2; ls records >&2; exit 1; }; done; done
+                # It plays in a real window on FerroUI's headless platform, with a PNG per shot.
+                [ "$(printf '%s\n' "$tested" | tail -1)" = "self-test ok (8 steps, headless FerroUI window)" ] || { echo "e2e: $host self-test: $tested" >&2; exit 1; }
+                for shot in 1-started 2-counted; do for ext in access.txt png; do [ -s "records/$shot.$ext" ] || { echo "e2e: $host self-test kept no $shot.$ext" >&2; ls records >&2; exit 1; }; done; done
                 grep -q 'Count 2' records/2-counted.access.txt || { echo "e2e: $host shot 2: $(cat records/2-counted.access.txt)" >&2; exit 1; }
                 printf '%s\n' '{"steps":[{"invoke":"Add"},{"wait":"Count 7"}]}' > unreachable.json
                 refused "$host unreachable self-test" '^self-test failed: ' "$launcher" run -- --self-test "$PWD/unreachable.json" "$PWD/records" --headless
                 # A shot of a window that is not open names what is ([UI-MACHINE-SELF-TEST], #65).
                 printf '%s\n' '{"steps":[{"shot":["3-patch","Patch — glass"]}]}' > absent.json
                 absent='no window is titled Patch — glass; only the main window is open'
-                [ "$host" = ferroui ] || absent='this host shoots only its main window, not Patch — glass'
                 refused "$host absent window shot" "$absent" "$launcher" run -- --self-test "$PWD/absent.json" "$PWD/records" --headless
-                if [ "$host" = ferroui ] && [ "$(uname -s)" = Darwin ]; then
+                if [ "$(uname -s)" = Darwin ]; then
                     # A macOS bundle of the kit's host and the application's library, its name,
                     # id, icon and machine file baked in ([NATIVE-KIT-BUNDLE]); the last line is its path.
                     python3 -c 'import base64,sys; sys.stdout.buffer.write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="))' > icon.png

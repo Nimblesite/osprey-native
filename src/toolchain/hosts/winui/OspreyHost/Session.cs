@@ -295,7 +295,7 @@ sealed class Session
 
     /// <summary>
     /// The frame clock [WINUI-HOST-FRAME]: while it runs, every display refresh sends a frame with
-    /// the seconds since the previous one, 1/60 for the first and at most 0.1, as the GPUI host does.
+    /// the seconds since the previous one, 1/60 for the first and at most 0.1, as the FerroUI host does.
     /// A refresh that arrives while a frame is still being applied is skipped.
     /// </summary>
     void Animate(bool on)

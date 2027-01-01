@@ -35,7 +35,7 @@ public final class SharedStore: ObservableObject {
         clock.onTick = { [weak self] elapsed in self?.send(Touch.frame(elapsed)) }
     }
 
-    /// The adapters this host answers ([GPUI-HOST-CAPABILITIES] names the same kinds).
+    /// The adapters this host answers ([NATIVE-HOST-CAPABILITIES] names the same kinds).
     public static func standardAdapters(store: StoreAdapter) -> [any CapabilityAdapter] {
         #if os(macOS)
         [RunAdapter(), ProcessAdapter(), HttpAdapter(), store, DocumentAdapter(), RevealAdapter(), HostCallAdapter(),

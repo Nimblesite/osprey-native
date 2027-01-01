@@ -220,13 +220,13 @@ jobs:
           persist-credentials: false
       - name: The kits that changed since the previous tag; the rest are carried over
         id: plan
-        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui ferroui-capi ${{ runner.os == 'macOS' && 'swift' || '' }} ${{ matrix.any && 'web android' || '' }} | xargs)" >> "$GITHUB_OUTPUT"
+        run: echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" ferroui ferroui-capi ${{ runner.os == 'macOS' && 'swift' || '' }} ${{ matrix.any && 'web android' || '' }} | xargs)" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
         run: bash .split/scripts/workspace.sh "$GITHUB_WORKSPACE"
       - name: The released compiler at scripts/osprey-version
         uses: ./.split/.github/actions/released-osprey
-      - name: GPUI system libraries
-        if: runner.os == 'Linux' && (contains(steps.plan.outputs.build, 'gpui') || contains(steps.plan.outputs.build, 'ferroui'))
+      - name: Window system libraries
+        if: runner.os == 'Linux' && contains(steps.plan.outputs.build, 'ferroui')
         run: |
           bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
@@ -329,7 +329,7 @@ jobs:
         id: plan
         shell: bash
         run: |
-          echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" gpui ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
+          echo "build=$(bash .split/scripts/kits-changed.sh "$KIT_CARRY_FROM" ferroui winui | xargs)" >> "$GITHUB_OUTPUT"
           echo "shadcn=$(bash .split/scripts/shadcn-capi.sh changed "$KIT_CARRY_FROM")" >> "$GITHUB_OUTPUT"
       - name: Lay the Osprey workspace
         shell: bash
@@ -375,7 +375,7 @@ jobs:
         if: contains(steps.plan.outputs.build, 'ferroui')
         shell: bash
         run: echo "FERROUI_CAPI_PREFIX=$(cygpath -m "$(bash scripts/fetch-ferroui-capi.sh)")" >> "$GITHUB_ENV"
-      - name: This system's host kits (GPUI, FerroUI, WinUI)
+      - name: This system's host kits (FerroUI, WinUI)
         shell: msys2 {0}
         run: make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KITS_OUT="$(cygpath -m "$GITHUB_WORKSPACE")/dist"
       - name: libshadcn C ABI binaries-only archive (Windows x64)

@@ -1,7 +1,7 @@
 import Foundation
 import OspreyViewApp
 
-// Implements [NATIVE-SHM-SCENE] reading, as the GPUI host's `rows.rs` does: scene rows in order,
+// Implements [NATIVE-SHM-SCENE] reading, as the FerroUI host's `rows.rs` does: scene rows in order,
 // with the next one taken on demand; every count is checked against what is left, every code
 // against what the host knows, and every float for finiteness. The codes are `native.td`'s.
 

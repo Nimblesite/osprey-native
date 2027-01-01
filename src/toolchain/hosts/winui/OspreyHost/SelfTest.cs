@@ -259,7 +259,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
         ? Invoked(() => new SliderAutomationPeer(slider).SetValue(value))
         : "it is not a slider";
 
-    // What UI Automation announces, in the words the GPUI host's tree uses: one line per thing to act on.
+    // What UI Automation announces, in the words the FerroUI host's tree uses: one line per thing to act on.
     string AccessTree() => window.Content is { } root
         ? string.Join(Environment.NewLine, Tree(root).OfType<FrameworkElement>().Where(Shown).Select(Announced).OfType<string>())
         : "";
@@ -291,7 +291,7 @@ sealed class SelfTest(HostWindow window, string script, string shots, bool onScr
     };
 
     // A field takes the text as its own; a field a scene draws and announces takes a click and the
-    // text as written over the scene [NATIVE-SHM-EVENT], as the GPUI host's self-test types into one.
+    // text as written over the scene [NATIVE-SHM-EVENT], as the FerroUI host's self-test types into one.
     string? Typed(FrameworkElement element, string label, string text) =>
         Type(element, text) is { } refused && !window.Write(label, text) ? refused : null;
 

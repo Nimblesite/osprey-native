@@ -41,9 +41,6 @@ class KitScriptsTests(unittest.TestCase):
 
     def test_manifest_covers_every_host_and_platform(self) -> None:
         for host, platform, expected_bin in [
-            ("gpui", "macos-arm64", "%kit%/bin/osprey-gpui"),
-            ("gpui", "linux-x64", "%kit%/bin/osprey-gpui"),
-            ("gpui", "windows-x64", "%kit%/bin/osprey-gpui.exe"),
             ("ferroui", "macos-arm64", "%kit%/bin/ferroui-osprey-native"),
             ("ferroui", "linux-x64", "%kit%/bin/ferroui-osprey-native"),
             ("ferroui", "windows-x64", "%kit%/bin/ferroui-osprey-native.exe"),
@@ -210,7 +207,6 @@ class KitScriptsTests(unittest.TestCase):
         pattern = re.compile(match.group(1))
         for kit_path in (
             "src/toolchain/hosts/kit/src/main.rs",
-            "src/toolchain/hosts/gpui/src/main.rs",
             "src/toolchain/hosts/ferroui/src/lib.rs",
             "src/toolchain/hosts/web/src/host.ts",
             "src/osprey/packages/signal_flow/osprey.toml",
@@ -260,14 +256,14 @@ class KitScriptsTests(unittest.TestCase):
             script = root / ".split" / "scripts" / "kits-changed.sh"
         # An empty or unknown previous tag counts every requested host as changed rather than failing.
         for tag in ("", "v0.0.0-nonexistent"):
-            res = subprocess.run(["bash", str(script), tag, "gpui", "ferroui", "android"], check=True, capture_output=True, text=True)
-            self.assertEqual(res.stdout.splitlines(), ["gpui", "ferroui", "android"])
+            res = subprocess.run(["bash", str(script), tag, "ferroui", "android"], check=True, capture_output=True, text=True)
+            self.assertEqual(res.stdout.splitlines(), ["ferroui", "android"])
         # Comparing HEAD against itself reports no changed hosts (for known hosts) and still rebuilds unknown ones.
-        same = subprocess.run(["bash", str(script), "HEAD", "gpui", "ferroui", "ios"], check=True, capture_output=True, text=True)
+        same = subprocess.run(["bash", str(script), "HEAD", "ferroui", "ios"], check=True, capture_output=True, text=True)
         self.assertEqual(same.stdout.splitlines(), ["ios"])
 
         # Changing scripts/osprey-version alone must rebuild every known host kit (#58 / [NATIVE-KIT-PIN]).
-        all_hosts = ["gpui", "ferroui", "ferroui-capi", "winui", "swift", "web", "android"]
+        all_hosts = ["ferroui", "ferroui-capi", "winui", "swift", "web", "android"]
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             (repo / "scripts").mkdir(parents=True)
@@ -293,7 +289,7 @@ class KitScriptsTests(unittest.TestCase):
 
             # A crate a host compiles by path is that host's input: every `path =` in its Cargo.toml rebuilds its kit.
             hosts = "src/toolchain/hosts"
-            for host in ("gpui", "ferroui"):
+            for host in ("ferroui",):
                 for used in re.findall(r'path = "\.\./(\w[^"/]*)', (KIT.parent / host / "Cargo.toml").read_text(encoding="utf-8")):
                     subprocess.run(["git", "tag", "-f", "v0.10.5"], cwd=repo, check=True, env=env, capture_output=True)
                     source = repo / hosts / used / "src" / "lib.rs"

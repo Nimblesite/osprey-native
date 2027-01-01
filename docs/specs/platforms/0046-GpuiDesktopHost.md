@@ -1,27 +1,27 @@
 # GPUI Desktop Host [GPUI-HOST]
 
-**Status:** running on macOS from `src/toolchain/hosts/gpui` in this repository: the window, row renderer, scene painter, frame clock and the smoke and self-test runs work, and two examples run on it, [`flock`](../../../src/osprey/examples/gpui/flock/README.md) and [`painting`](../../../src/osprey/examples/gpui/painting/README.md) (the latter pixel-identical to GPUI's own painting example). The same host code draws through the Android backend, and Linux and Windows have library targets and CI ([GPUI-HOST-TARGETS]): this repository's [CI](../../../.github/workflows/ci.yml) starts every app without a window on Linux, runs every self-test in a real window on macOS, and pictures Flock and Painting in real windows on Windows. Delivery is tracked by [ferroui](../../plans/ferroui.md).
+**Status:** running on macOS from `src/toolchain/hosts/gpui` in this repository: the window, row renderer, scene painter, frame clock and the smoke and self-test runs work, and two examples run on it, [`flock`](../../../src/osprey/examples/flock/README.md) and [`painting`](../../../src/osprey/examples/painting/README.md) (the latter pixel-identical to GPUI's own painting example). The same host code draws through the Android backend, and Linux and Windows have library targets and CI ([NATIVE-HOST-TARGETS]): this repository's [CI](../../../.github/workflows/ci.yml) starts every app without a window on Linux, runs every self-test in a real window on macOS, and pictures Flock and Painting in real windows on Windows. Delivery is tracked by [ferroui](../../plans/ferroui.md).
 
 GPUI is a UI framework that draws with the GPU. It is not Osprey's GPU compute surface ([0034](https://github.com/Nimblesite/osprey/blob/main/docs/specs/runtime/0034-GPUComputation.md)): an Osprey program here never touches the GPU itself. It describes a scene as data, and the Rust host hands that scene to GPUI, which batches, tessellates and draws it with Metal (Vulkan, DirectX later). [GPU-VS-GPUI](https://github.com/Nimblesite/osprey/blob/main/docs/specs/runtime/0034-GPUComputation.md#gpu-compute-and-gpui-rendering--gpu-vs-gpui) sets out the difference.
 
 A GPUI host renders an [Osprey Native](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md) application with [GPUI](https://gpui.rs), the GPU-accelerated Rust UI framework from Zed. It is a host in the [Osprey Native host family](../applications/0047-OspreyNativeHosts.md), and the first that can run on macOS, Linux and Windows from one renderer. The first target is macOS.
 
-## The seam [GPUI-HOST-SEAM]
+## The seam [NATIVE-HOST-SEAM]
 
 The Rust crate is only the seam between GPUI and Osprey Native. It contains:
 
-- a loader that calls `osprey_main()` once and then the application's `argument`, `open` and `event` exports from the Osprey static library ([GPUI-HOST-BOUNDARY]);
+- a loader that calls `osprey_main()` once and then the application's `argument`, `open` and `event` exports from the Osprey static library ([NATIVE-HOST-BOUNDARY]);
 - each call's frame, sealed and leased from the bridge: scene, view, text and ask runs read in place (`frame.rs`);
 - `rows.rs`, which checks every row and reads it as typed controls, scenes and asks; a malformed frame is refused whole ([NATIVE-SHM-SAFETY]);
-- a renderer that maps every view row kind to GPUI elements, every style taken from the row ([GPUI-HOST-RENDER]);
-- adapters for the capabilities the host supports ([GPUI-HOST-CAPABILITIES]);
-- the frame clock ([GPUI-HOST-FRAME]).
+- a renderer that maps every view row kind to GPUI elements, every style taken from the row ([NATIVE-HOST-RENDER]);
+- adapters for the capabilities the host supports ([NATIVE-HOST-CAPABILITIES]);
+- the frame clock ([NATIVE-HOST-FRAME]).
 
 The crate contains no application logic. It never decides what a tap means, what a score is, what a row shows, where an entity moves or which entities collide. Any rule a test can state about the application belongs in Osprey. A reviewer rejects a Rust change that encodes application behaviour, with one exception: the renderer may clamp, cull and batch drawing for the GPU, provided the same scene drawn without those steps looks the same.
 
-## Boundary [GPUI-HOST-BOUNDARY]
+## Boundary [NATIVE-HOST-BOUNDARY]
 
-The host builds the application with `--target=macos` (later `linux-x64` and `windows-x64`, [GPUI-HOST-TARGETS]) and links the archive. The exports are the three every Osprey Native application has ([NATIVE-SHM-BOUNDARY]):
+The host builds the application with `--target=macos` (later `linux-x64` and `windows-x64`, [NATIVE-HOST-TARGETS]) and links the archive. The exports are the three every Osprey Native application has ([NATIVE-SHM-BOUNDARY]):
 
 ```c
 int64 osprey_app_argument(const char *text);
@@ -36,21 +36,21 @@ A control event sends the control's number and its words; scene input arrives as
 
 The start context's `platform` is the operating system as `std::env::consts::OS` spells it (`macos`, `linux`, `windows`), which `Context.platform` retains as a string; `Symbols::platform` converts it to the `Platform` union when needed ([UI-CONTEXT-PLATFORM](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md)).
 
-### Opened files [GPUI-HOST-OPEN]
+### Opened files [NATIVE-HOST-OPEN]
 
 Files the desktop asks the application to open (Finder on macOS) are held until a frame can carry them. Each is then delivered as the lifecycle phase `open:<path>`, with a `file://` URL turned back into its path.
 
-## Rendering [GPUI-HOST-RENDER]
+## Rendering [NATIVE-HOST-RENDER]
 
 The renderer draws the frame's view rows in drawing order; a row's `parent` names the row it sits in. Every stateful row's GPUI element id is its row index, so focus, scroll offsets, text selection and expanded disclosures survive a frame that keeps the row. Each of the seventeen row kinds has exactly one mapping in `view.rs`, and the coverage test fails if one is missing; a kind the frame reader does not know refuses the whole frame before the renderer sees it.
 
 Every colour, size, weight and space comes from the row: the host applies the application's look and holds no style of its own. It follows the system appearance and sends an `appearance` event when that changes. Every framework symbol ([UI-COMPONENTS-SYMBOLS](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md)) maps to one of the Lucide icons that ship with `gpui-kit`; the host's unit tests fail if a symbol has no icon. An unknown symbol name draws a visible placeholder and a diagnostic. The host's own diagnostic strip shows why a frame, event or capability was refused, newest last.
 
-## Frame clock [GPUI-HOST-FRAME]
+## Frame clock [NATIVE-HOST-FRAME]
 
 An application turns the host's frame clock on with an `Animate` ask and off the same way. The host completes the request like any other capability and, while the clock runs, delivers one `frame` event per display refresh, its `x` the seconds since the previous frame. The host requests the next animation frame from GPUI after each event, so the clock runs at the display's rate, and it stops while the window is hidden. A frame reaches `update` as the `Frame` member of `Message<A>` with its elapsed seconds; `update` returns the next store and the regions that changed, exactly as for any other event. The host never runs a simulation step of its own.
 
-## Scene [GPUI-HOST-SCENE]
+## Scene [NATIVE-HOST-SCENE]
 
 A canvas row draws the scene rows that follow its marker: a surface in the application's own unit space, `width` by `height`, that the host draws from its region's top left at up to its requested `zoom` (window pixels per unit, 1 when absent). This zoom is an upper bound: it remains fixed while the whole artboard fits, and shrinks uniformly when either viewport dimension would clip it. Painting, pointer input and accessibility use the same scale. A `zoom` of 0 instead draws the scene as large as fits the region whole, so it grows and shrinks with the window. A scene of zero width and height is in **window pixels**: no clip, its origin the window's top left, as a GPUI canvas paints. `Ui::canvas` builds one.
 
@@ -74,15 +74,15 @@ The scene rows are streamed shape by shape into the frame's scene run, after the
 
 The canvas row carries one binding. The host sends keys as `key` events (`words` the name, `down` pressed), the pointer as `pointer` events (`x`, `y` in scene units, `down`, `shift`) and, when a sized scene first paints and whenever its region changes size, a `viewed` event (`x` width, `y` height), all in scene units through that binding, and nothing else; the application decides what a key or a position means. Key names are host-neutral: `left`, `right`, `up`, `down`, `space`, `enter`, `escape`, `tab`, `backspace`, and a single lowercase character for letters and digits; a key outside that vocabulary is not sent. A pointer event is sent on press, release and on movement while pressed, and once per movement when not pressed, at most once per frame.
 
-### Text accessibility [GPUI-HOST-SCENE-TEXT-A11Y]
+### Text accessibility [NATIVE-HOST-SCENE-TEXT-A11Y]
 
 Visible glyph and lettering runs containing words or numbers contribute passive AccessKit `Label` nodes. Each label carries its rendered string and bounds measured through the painter's text shaper, with the same font, weight, anchor and fitted scale. Passive labels have no activation or value-adjustment actions; described controls retain their own roles, ranges and action bindings. Platform adapters expose these shared semantics through the native accessibility API.
 
-## Capabilities [GPUI-HOST-CAPABILITIES]
+## Capabilities [NATIVE-HOST-CAPABILITIES]
 
 The host answers `Run`, `ListDirectories`, `ReadTexts`, `StoreRead`, `StoreWrite`, `StoreList`, `StoreDelete`, `ChooseFile`, `ChooseFolder`, `SaveFile`, `Reveal`, `Cancel` and `Animate` with Rust adapters. Each request arrives as an ask row ([NATIVE-SHM-ASK]) and each completion is one `completed` event. A capability the host does not answer is completed with an error naming it. Platform-only work is reached through `HostCall`: the mobile OS bridge answers it on iOS and Android; desktop also answers the bounded process capabilities below. Unsupported operations complete with an explicit error.
 
-## Library targets [GPUI-HOST-TARGETS]
+## Library targets [NATIVE-HOST-TARGETS]
 
 A desktop static-library target exists per platform, with the same export selection, generated header and memory rules as the Mac slice of the iOS target:
 
@@ -94,7 +94,7 @@ A desktop static-library target exists per platform, with the same export select
 
 A Linux or Windows slice is built on its own system, because it bundles that system's native runtime; asking for one elsewhere is refused with the system to build it on (`--check` still works anywhere). The CLI compiles the IR with `clang -O2 -fPIC` (`OSPREY_CC`) and bundles the runtime with `llvm-ar` (`OSPREY_AR`) (`src/toolchain/crates/osprey-cli/src/desktop.rs`). `src/toolchain/hosts/gpui/run.sh` picks the target for the system it runs on, and the host's `build.rs` links what the table says. All desktop slices default to ARC.
 
-## Verification [GPUI-HOST-VERIFICATION]
+## Verification [NATIVE-HOST-VERIFICATION]
 
 Acceptance requires: the Osprey application's own test suite passing against fixture messages; the host rendering the `src/osprey/packages/native/tests` probe application; a deterministic smoke run (`run.sh --smoke`) that starts the probe, taps Add and asserts "Count 1" through the real boundary, with no window; and a measured frame-rate run of the example application at the gated entity count on an Apple silicon Mac. Linux and Windows acceptance requires the same smoke run on those platforms in CI: this repository's `.github/workflows/ci.yml` runs every app's headless smoke on Linux and the probe's on Windows (`gpui-smoke` in `scripts/make/osprey-native.mk`). Every app's `self-test.json` also runs on this host without a window on Linux and in a real window on the macOS runner (`gpui-self-test`; Flock and Painting are pictured in real windows on the Windows runner) ([UI-MACHINE-SELF-TEST]).
 

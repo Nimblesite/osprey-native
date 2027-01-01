@@ -11,7 +11,7 @@ FERROUI_PAGE_CRATE := $(FERROUI_PAGE_HOME)/crate
 FERROUI_PAGE_SITE := $(FERROUI_PAGE_CRATE)/target/browser/ferroui-osprey-page
 FERROUI_PAGE_HOST := $(CURDIR)/src/toolchain/hosts/ferroui
 FERROUI_PIN = $(shell cat scripts/ferroui-capi-version)
-FERROUI_PAGE_FROM = scripts/ferroui-capi-version scripts/make/ferroui-page.mk src/toolchain/compiler/runtime/native_abi.h $(shell find $(FERROUI_PAGE_HOST)/browser $(wildcard $(FERROUI_PAGE_HOST)/*.rs) $(FERROUI_PAGE_HOST)/Cargo.toml src/toolchain/hosts/gpui/src -type f | LC_ALL=C sort)
+FERROUI_PAGE_FROM = scripts/ferroui-capi-version scripts/make/ferroui-page.mk src/toolchain/compiler/runtime/native_abi.h $(shell find $(FERROUI_PAGE_HOST)/browser $(FERROUI_PAGE_HOST)/scene $(FERROUI_PAGE_HOST)/tree $(wildcard $(FERROUI_PAGE_HOST)/*.rs) $(FERROUI_PAGE_HOST)/Cargo.toml -type f | LC_ALL=C sort)
 FERROUI_PAGE_MADE = $(shell cat $(FERROUI_PAGE_FROM) | shasum -a 256 | cut -d' ' -f1)
 ferroui-page:
 	test "$$(cat $(FERROUI_PAGE_SITE)/made-from 2>/dev/null)" = "$(FERROUI_PAGE_MADE)" || $(MAKE) -f scripts/make/osprey-native.mk _ferroui-page-build

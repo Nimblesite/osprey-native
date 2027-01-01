@@ -1,7 +1,7 @@
 //! A call's frame in the browser ([NATIVE-SHM-WASM]): the application is a WebAssembly module of its own, so the
 //! page copies the sealed runs out of its memory and this host reads that copy. `rows.rs` checks every row.
 
-#[path = "../../gpui/src/frame_rows.rs"]
+#[path = "../frame_rows.rs"]
 mod rows;
 pub use rows::{AskRow, Streamed, ViewRow};
 

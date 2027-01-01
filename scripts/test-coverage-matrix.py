@@ -36,11 +36,11 @@ class CoverageMatrixTests(unittest.TestCase):
     def test_every_host_parser_returns_valid_non_empty_sets(self) -> None:
         nodes = set(cm.canonical_nodes())
         caps = set(cm.canonical_capabilities())
-        for fn in (cm.ferroui_nodes, cm.gpui_nodes, cm.swift_nodes, cm.winui_nodes, cm.android_nodes, cm.web_nodes):
+        for fn in (cm.ferroui_nodes, cm.swift_nodes, cm.winui_nodes, cm.android_nodes, cm.web_nodes):
             found = fn()
             self.assertGreater(len(found), 20, fn.__name__)
             self.assertTrue(found & nodes, fn.__name__)
-        for fn in (cm.ferroui_caps, cm.gpui_caps, cm.swift_caps, cm.winui_caps, cm.android_caps, cm.web_caps):
+        for fn in (cm.ferroui_caps, cm.swift_caps, cm.winui_caps, cm.android_caps, cm.web_caps):
             found = fn()
             self.assertGreaterEqual(len(found), 6, fn.__name__)
             self.assertTrue(found.issubset(caps), f"{fn.__name__}: unexpected {found - caps}")
@@ -75,7 +75,7 @@ class CoverageMatrixTests(unittest.TestCase):
         lock = json.loads((Path(__file__).resolve().parent.parent / ".devcontainer" / "devcontainer-lock.json").read_text(encoding="utf-8"))
         self.assertTrue(lock["features"]["ghcr.io/anthropics/devcontainer-features/claude-code:1.0"]["integrity"].startswith("sha256:"))
         mounts = "\n".join(cfg.get("mounts", []))
-        for target in ("target", "src/toolchain/hosts/gpui/target", "src/toolchain/hosts/ferroui/target", "src/toolchain/hosts/kit/target"):
+        for target in ("target", "src/toolchain/hosts/ferroui/target", "src/toolchain/hosts/kit/target"):
             self.assertIn(f"target=/workspace/{target},type=volume", mounts)
         self.assertEqual(cfg.get("containerEnv", {}).get("CLAUDE_CONFIG_DIR"), "/home/vscode/.claude")
         self.assertIn("target=/home/vscode/.claude,type=volume", mounts)

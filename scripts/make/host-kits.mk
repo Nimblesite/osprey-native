@@ -13,13 +13,13 @@ OSPREY_NATIVE_VERSION ?= 0.0.0-dev
 KIT_ENV = OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_PIN="$(OSPREY_PIN)" OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" \
 	OSPREY_RUNTIME_DIR="$(CURDIR)/src/toolchain/compiler/lib"
 WINDOWS = $(filter MINGW% MSYS% CYGWIN%,$(shell uname -s))
-# The hosts built for this system: GPUI and FerroUI everywhere (#17), FerroUI on its C ABI on macOS and Linux
+# The hosts built for this system: FerroUI everywhere (#17), FerroUI on its C ABI on macOS and Linux
 # [FERROUI-CAPI-HOST], SwiftUI's source kit on a Mac, WinUI on Windows.
-KIT_HOSTS ?= gpui ferroui $(if $(WINDOWS),winui,ferroui-capi) $(if $(MAC),swift)
+KIT_HOSTS ?= ferroui $(if $(WINDOWS),winui,ferroui-capi) $(if $(MAC),swift)
 # The hosts whose kit is the same on every system.
 KIT_HOSTS_ANY ?= web android
 # The hosts the journey drives on this system.
-KIT_E2E ?= gpui $(if $(MAC),swift)
+KIT_E2E ?= ferroui $(if $(MAC),swift)
 LAUNCHER = $(KIT)/target/release/osprey-native
 
 ## kit-cli: The osprey-native launcher and the golden comparison it runs [NATIVE-GOLDENS]: strict clippy, every warning an
@@ -37,12 +37,9 @@ kit-launcher:
 	cd $(KIT) && OSPREY_NATIVE_VERSION="$(OSPREY_NATIVE_VERSION)" cargo build --release --target-dir target
 	$(LAUNCHER) --version | grep -Fx "osprey-native $(OSPREY_NATIVE_VERSION)"
 
-## kit-lint: GPUI and FerroUI as their kits build them, loading the application's library at launch [NATIVE-KIT-LOAD]:
+## kit-lint: FerroUI as its kit builds it, loading the application's library at launch [NATIVE-KIT-LOAD]:
 ##           strict clippy with every warning an error [NATIVE-LINTS]. The other host goals build them linked instead.
 kit-lint:
-	python3 src/toolchain/hosts/gpui/dependencies.py
-	cd src/toolchain/hosts/gpui && OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
-		cargo clippy --release --all-targets --target-dir target -- -D warnings
 	cd src/toolchain/hosts/ferroui && FERROUI_CAPI_PREFIX="$${FERROUI_CAPI_PREFIX:-$$(bash $(CURDIR)/scripts/fetch-ferroui-capi.sh)}" \
 		OSPREY_HOST_KIT=1 OSPREY_NATIVE_ABI="$(CURDIR)/src/toolchain/compiler/runtime/native_abi.h" \
 		cargo clippy --release --all-targets --features desktop --target-dir target -- -D warnings

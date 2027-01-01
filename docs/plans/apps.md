@@ -23,9 +23,9 @@ ospreylang owns the pickup. First: its main use, [#75](https://github.com/Nimble
 - [ ] Inbox and Workbench in the WinUI host as AppContainer packages, each with only the capabilities it needs
 - [ ] Run Tally in a real window on Windows, in CI
 
-## Casting on phones [CAST-MOBILE-GPUI] [CAST-MOBILE-DELIVERY]
+## Casting on phones [CAST-MOBILE-FERROUI] [CAST-MOBILE-DELIVERY]
 
-After [the GPUI host is gone](ferroui.md): every run is against the FerroUI app. Item by item: [mobile.md](../../src/osprey/examples/casting/mobile.md).
+[The GPUI host is gone](ferroui.md), so neither phone app builds: each needs a FerroUI build first. Item by item: [mobile.md](../../src/osprey/examples/casting/mobile.md).
 
 - [ ] iOS: the full native journey passes — `src/osprey/examples/casting/ios/ui-test.sh` (media, gestures, lifecycle, appearance), the canonical canvas/native-picker and real Bonjour discovery/rescan XTests, and a real Bonjour/TLS playback smoke.
 - [ ] iOS screen readers: the scene's accessibility tree reaches VoiceOver and the journey presses through its action.

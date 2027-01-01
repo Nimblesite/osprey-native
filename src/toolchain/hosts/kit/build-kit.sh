@@ -2,7 +2,7 @@
 # Builds one host kit ([NATIVE-KIT-ARCHIVE]): the host as a developer receives it, with the
 # kit.json `osprey-native` follows. Run in an Osprey workspace (scripts/workspace.sh).
 #   build-kit.sh <host> <dist>     writes <dist>/osprey-host-<host>-<platform>.tar.gz
-# <host> is gpui, ferroui, winui, web, swift or android. OSPREY_NATIVE_VERSION names the
+# <host> is ferroui, winui, web, swift or android. OSPREY_NATIVE_VERSION names the
 # release (0.0.0-dev otherwise), OSPREY_BIN the compiler and OSPREY_PIN the compiler release the kit is
 # pinned to ([NATIVE-KIT-PIN]; what the compiler reports otherwise). With KIT_CARRY_FROM naming the previous
 # release, a kit whose inputs did not change since it (scripts/kits-changed.sh) is that release's archive with
@@ -88,9 +88,6 @@ with open(path, "w", encoding="utf-8") as fh: json.dump(kit, fh)' "$kit_json" "$
 if carried; then exit 0; fi
 
 case "$host" in
-    gpui)
-        python3 "$hosts/gpui/dependencies.py"
-        desktop "$hosts/gpui" osprey-gpui ;;
     ferroui)
         capi_prefix=${FERROUI_CAPI_PREFIX:-$(bash "$root/scripts/fetch-ferroui-capi.sh")}
         capi_env="$capi_prefix"

@@ -183,3 +183,30 @@ fn a_frame_styles_the_controls_it_holds_and_only_those() {
         cabi::release(window);
     });
 }
+
+/// A frame lines its words up at the edge it names, and its italic reaches them.
+#[test]
+fn a_frames_alignment_and_italic_reach_what_it_holds() {
+    let _serial = crate::ffi::test_support::serial();
+    super::with_root(|root, host| {
+        for (style, across, down, slant) in [
+            (json!({"cross": "start", "align": "center"}), "Left", "Center", "Normal"),
+            (json!({"cross": "center", "align": "end"}), "Center", "Bottom", "Normal"),
+            (json!({"cross": "end", "italic": true}), "Right", "Stretch", "Italic"),
+            (json!({}), "Stretch", "Stretch", "Normal"),
+        ] {
+            let framed = json!({"kind": "framed", "style": style, "body": {"kind": "text", "text": SAMPLE}});
+            host.adopt_for_test(shown_from_json(&[("root", framed)], None, std::collections::HashMap::new(), vec![]));
+            host.redraw();
+            assert!(host.diagnostics().is_empty(), "{:?}", host.diagnostics());
+            let handles = collect_handles(root);
+            let set = |handle: &cabi::FerroHandle| {
+                cabi::get_str(*handle, "HorizontalContentAlignment") == across && cabi::get_str(*handle, "VerticalContentAlignment") == down
+            };
+            assert!(handles.iter().any(set), "{style}: nothing is aligned {across}, {down}");
+            let words = handles_of(&handles, "TextBlock").into_iter().next().expect("the words");
+            assert_eq!(cabi::get_str(words, "FontStyle"), slant, "{style}");
+            release_all(handles);
+        }
+    });
+}

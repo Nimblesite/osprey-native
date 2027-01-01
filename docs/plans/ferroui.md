@@ -2,19 +2,21 @@
 
 Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0046](../specs/platforms/0046-GpuiDesktopHost.md). Index: [plans](README.md).
 
-GPUI goes first, then the Rust FerroUI host. What is left is an Osprey program (`src/toolchain/hosts/ferroui/capi`) that writes the app's `Node` tree straight into FerroUI's C ABI frames, with no rows, JSON or Rust of ours. ospreylang owns `@osprey/ferroui` and the FerroUI pin ([FERROUI-RAW]); we take both at `scripts/osprey-version`.
+GPUI is going first, then the Rust FerroUI host. What is left is an Osprey program (`src/toolchain/hosts/ferroui/capi`) that writes the app's `Node` tree straight into FerroUI's C ABI frames, with no rows, JSON or Rust of ours. ospreylang owns `@osprey/ferroui` and the FerroUI pin ([FERROUI-RAW]); we take both at `scripts/osprey-version`.
 
 🙏 FerroUI has closed every issue we filed there. Check its latest `main` before filing another, and thank its maintainer.
 
 ## 1. Delete the GPUI host
 
-Each app runs on FerroUI, and its `self-test.json` passes there (`make _ferroui-app-self-test APP_DIR=…`).
+Each app runs on FerroUI, and its `self-test.json` passes there (`make ferroui-app-self-test FERROUI_APPS=…`).
 
-- [ ] Probe
-- [ ] Flock, with flat memory over ten minutes recorded in `src/toolchain/hosts/ferroui/README.md` and the frame rate at 5,000 birds in `src/osprey/examples/gpui/flock/README.md`
-- [ ] Painting, Signal Flow and Casting on the desktop. Windows stays on WinUI
-- [ ] Casting on iOS and Android, never through GPUI again
-- [ ] Move the modules FerroUI includes from `../gpui/src` (`lib.rs`, `adapters.rs`, `app.rs`) into the FerroUI host, then delete `src/toolchain/hosts/gpui` with its make recipes and CI jobs. Check: `git grep hosts/gpui` is empty. Ends [#89](https://github.com/Nimblesite/osprey-native/issues/89)
+- [x] Probe: `hosts/ferroui/probe`
+- [x] Flock, Painting and Signal Flow on the desktop: their self-tests pass on FerroUI
+- [x] Casting on the desktop, with its machine file and TLS runtime (`casting/link.sh`)
+- [x] The modules FerroUI included from `../gpui/src` are FerroUI's own, and `src/toolchain/hosts/gpui` is deleted
+- [ ] (in progress) No make recipe, CI job, kit, spec or website page names the GPUI host. Check: `git grep -i gpui` finds only reports and blog posts. Ends [#89](https://github.com/Nimblesite/osprey-native/issues/89)
+- [ ] Flock's flat memory over ten minutes recorded in `src/toolchain/hosts/ferroui/README.md`, and its frame rate at 5,000 birds in `src/osprey/examples/flock/README.md`
+- [ ] Casting on iOS and Android through FerroUI's C ABI, which runs on both. Both built on the GPUI host, so neither builds until then ([Casting on phones](apps.md#casting-on-phones-cast-mobile-ferroui-cast-mobile-delivery))
 
 ## 2. Finish the C ABI host
 

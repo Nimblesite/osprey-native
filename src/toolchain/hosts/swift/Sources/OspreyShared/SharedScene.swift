@@ -58,7 +58,7 @@ struct SharedCanvas: View {
             }
     }
 
-    /// Admits only the host-neutral key vocabulary the scene contract names, as the GPUI host's
+    /// Admits only the host-neutral key vocabulary the scene contract names, as the FerroUI host's
     /// `key_name` does.
     private func keyed(_ press: KeyPress) -> KeyPress.Result {
         guard let name = SharedCanvas.keyName(String(press.characters)) else { return .ignored }

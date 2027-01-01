@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import UniformTypeIdentifiers
 
-// [GPUI-HOST-CAPABILITIES] The OS-service boundary the shared Rust GPUI host
+// [NATIVE-HOST-CAPABILITIES] The OS-service boundary the shared Rust GPUI host
 // calls on a background thread: one JSON request in, one owned JSON answer
 // out. Every failure is a typed `{ok:false,error}` answer; the main thread is
 // never blocked waiting on main-queue work, and every wait is finite.

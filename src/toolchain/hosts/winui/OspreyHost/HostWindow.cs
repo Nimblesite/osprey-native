@@ -99,7 +99,7 @@ sealed partial class HostWindow : Window
     }
 
     // An application that is one sized scene opens with exactly that scene in its client area, in
-    // window units scaled to the display, as the GPUI host opens a bare canvas; one whose sized scene
+    // window units scaled to the display, as the FerroUI host opens a bare canvas; one whose sized scene
     // sits in a larger layout opens at that layout's own size. Either is no larger than the screen
     // holds, and is centred again.
     void Fit(double width, double height)

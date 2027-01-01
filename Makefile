@@ -29,6 +29,11 @@ website-gallery _shadcn-gallery-web: export BIN ?= $(shell command -v osprey)
 website-gallery: _workspace
 	$(RUN) native-website-gallery
 
+## _plan-index: Check docs/plans/README.md against the open GitHub issues and their priority labels [PLAN-INDEX-CHECK] (needs `gh auth login`).
+.PHONY: _plan-index
+_plan-index:
+	osprey scripts/plan-index.ospml --run --quiet
+
 ## _workspace: Lay ospreylang, then this repository, into ~/.cache/osprey-native/workspace.
 _workspace:
 	scripts/workspace.sh "$(WORKSPACE)"

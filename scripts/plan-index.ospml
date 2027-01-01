@@ -1,0 +1,50 @@
+// [PLAN-INDEX-CHECK] Says where docs/plans/README.md disagrees with GitHub: an open issue with no row, a row whose issue is
+// closed or carries another priority label, and an issue with two rows. Needs `gh auth login`.
+// Usage: osprey scripts/plan-index.ospml --run [--quiet]   Run from the repository's root; exits 1 on any disagreement.
+
+repo = "Nimblesite/osprey-native"
+ranks = "[.labels[].name] as $l | ([\"showstopper\",\"critical\",\"high\"] | map(select(. as $p | $l | index($p))) | first) // \"normal\""
+
+has (items, item) = length (filterList (items, \i => i == item)) > 0
+missing (items, others) = filterList (items, \i => has (others, i) == false)
+numberOf entry = listGet (split entry " " ?: []) 0 ?: ""
+
+// `| [#12](url) title | high | …` reads as "12 high".
+entryOf line =
+    cells = split line "|" ?: []
+    link = listGet (split (listGet cells 1 ?: "") "]" ?: []) 0 ?: ""
+    number = listGet (split link "#" ?: []) 1 ?: ""
+    "${trim number} ${trim (listGet cells 2 ?: "")}"
+
+rowsOf index = mapList (filterList (split index "\n" ?: [], \l => startsWith l "| [#"), entryOf)
+
+answer job =
+    status = runStatus job ?: -1
+    out = if status == 0 => runStdout job else Error(message = trim (runStderr job ?: "gh failed"))
+    _freed = runFree job
+    out
+
+github () = match runArgv ("gh", ["issue", "list", "--repo", repo, "--state", "open", "--limit", "1000", "--json", "number,labels", "--jq", ".[] | \"\\(.number) \\(${ranks})\""], "")
+    Error why => Error(message = why)
+    Success job => answer job
+
+drift (rows, issues) =
+    numbers = mapList (rows, numberOf)
+    twice = filterList (numbers, \n => length (filterList (numbers, \m => m == n)) > 1)
+    absent = mapList (missing (issues, rows), \i => "#${i} on GitHub has no matching row")
+    stale = mapList (missing (rows, issues), \r => "#${r} in the index does not match an open issue")
+    listConcat (listConcat absent stale) (mapList (twice, \n => "#${n} has more than one row"))
+
+said (line, status) =
+    print line
+    status
+
+report found = if length found == 0 => said ("Plan index: agrees with GitHub.", 0) else said (join found "\n", 1)
+
+compared index = match github ()
+    Error why => said (why, 1)
+    Success listed => report (drift (rowsOf index, filterList (split listed "\n" ?: [], \l => l != "")))
+
+main () = match readFile "docs/plans/README.md"
+    Error why => said ("${why}", 1)
+    Success index => compared index

@@ -141,10 +141,10 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-self-test
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-app-self-test
 
-# One app on the FerroUI host: its archive compiled and, where the app has a link.sh, what it links beside it. Sets
-# $$from, $$name, $$out and $$machine, the interface an app reads from a file, for the host that follows.
-FERROUI_APP = from="$(CURDIR)/$$app"; name=$$(basename "$${app%/app}"); out="$(CURDIR)/target/ferroui-self-test/$$name"; mkdir -p "$$out/app"; \
-	  $(BIN) "$$from" --compile --quiet --no-warnings --target=$(PROBE_TARGET) -o "$$out/app/libOspreyApp.a" </dev/null; \
+# One app on the FerroUI host: its folder $$from, $$name and $$out; then, over its compiled archive, what its link.sh
+# links beside it and $$machine, the interface an app reads from a file.
+FERROUI_APP_AT = from="$(CURDIR)/$$app"; name=$$(basename "$${app%/app}"); out="$(CURDIR)/target/ferroui-self-test/$$name"
+FERROUI_APP = $(FERROUI_APP_AT); \
 	  if [ -f "$$from/link.sh" ]; then link=$$(bash "$$from/link.sh" "$(abspath $(BIN))"); eval "$$link"; fi; \
 	  machine=$$(find "$$from" "$$from/.." -maxdepth 1 -name '*.machine.json' | head -n 1); \
 	  export OSPREY_NATIVE_APP_NAME="$$name" OSPREY_NATIVE_APP_SOURCE="$$from"
@@ -154,10 +154,16 @@ FERROUI_RUN = $(FERROUI_BUILD) run --features desktop --
 
 ## ferroui-app-self-test: Each app's smoke.jsonl replayed through the real C boundary, then its self-test.json in a headless
 ##                    window [UI-MACHINE-SELF-TEST], with an empty home and no real process, so no machine's own data shows. On a Mac its shots are held pixel for pixel to its goldens/ferroui/macos;
-##                    FERROUI_UPDATE_GOLDENS=1 writes them. FERROUI_APPS= narrows them.
+##                    FERROUI_UPDATE_GOLDENS=1 writes them. FERROUI_APPS= narrows them. The archives compile side by
+##                    side; the runs, held to pictures, follow one at a time.
 FERROUI_APPS ?= $(addprefix src/osprey/examples/,orrery theme_studio microgrid flock painting casting) src/osprey/packages/signal_flow/app
 ferroui-app-self-test: $(if $(MAC),_runtime_macos)
+	$(MAKE) -j4 -f scripts/make/osprey-native.mk $(addprefix _ferroui-archive/,$(FERROUI_APPS))
 	for app in $(FERROUI_APPS); do $(MAKE) -f scripts/make/osprey-native.mk _ferroui-app-self-test APP_DIR="$$app" || exit 1; done
+
+_ferroui-archive/%:
+	@set -eu; app="$*"; $(FERROUI_APP_AT); mkdir -p "$$out/app"; \
+	  $(BIN) "$$from" --compile --quiet --no-warnings --target=$(PROBE_TARGET) -o "$$out/app/libOspreyApp.a" </dev/null
 
 .PHONY: _ferroui-app-self-test
 _ferroui-app-self-test:
@@ -169,7 +175,7 @@ _ferroui-app-self-test:
 
 ## ferroui-run: Open one app on the FerroUI host: APP_DIR=<its folder>, ARGS=<its arguments>. OSPREY_NATIVE_TITLE and
 ##              OSPREY_NATIVE_WINDOW (WxH) set the window.
-ferroui-run: $(if $(MAC),_runtime_macos)
+ferroui-run: $(if $(MAC),_runtime_macos) _ferroui-archive/$(APP_DIR)
 	@set -eu; app="$(APP_DIR)"; $(FERROUI_APP); $(FERROUI_ENTER); $(FERROUI_RUN) $${machine:+--machine "$$machine"} $(ARGS)
 
 ## ferroui-self-test: The probe's self-test.json in a headless FerroUI window [UI-MACHINE-SELF-TEST] (FerroUI's CPU

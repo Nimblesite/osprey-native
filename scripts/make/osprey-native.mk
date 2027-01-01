@@ -245,11 +245,15 @@ ANDROID_APPS ?= src/osprey/examples/tally src/osprey/examples/storage src/osprey
 android-host:
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain :host:compileDebugKotlin :host:lintDebug
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(foreach app,$(ANDROID_APPS),$(call android-suites,$(app),$(notdir $(patsubst %/app,%,$(app)))))
+	@set -eu; jobs=$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4); \
+	  printf '%s\n' $(ANDROID_APPS) | xargs -P "$$jobs" -I {} bash -c '\
+	    set -euo pipefail; app="$$1"; name=$$(basename "$${app%/app}"); \
+	    OSPREY_ANDROID_APP="$$app" OSPREY_ANDROID_NAME="$$name" OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh' _ {}
+	$(foreach app,$(ANDROID_APPS),$(call android-suites,$(app),$(notdir $(patsubst %/app,%,$(app))),1))
 
 # One application's suites over the host's bridge linked with it, given its folder and name.
 define android-suites
-	OSPREY_ANDROID_APP=$(1) OSPREY_ANDROID_NAME=$(2) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh
+	$(if $(3),,OSPREY_ANDROID_APP=$(1) OSPREY_ANDROID_NAME=$(2) OSPREY_BIN="$(CURDIR)/$(BIN)" bash $(ANDROID_HOST)/jvm-bridge.sh)
 	scripts/mobile/gradlew -p $(ANDROID_HOST) --console=plain -Posprey.jvm=$(2) :host:testDebugUnitTest :host:createDebugUnitTestCoverageReport
 	tr '<' '\n' < $(ANDROID_HOST)/host/build/reports/coverage/test/debug/report.xml | awk -F'"' -v root=$(ANDROID_HOST)/host/src/main/java/ \
 	    '/^package name=/ {package = $$2} /^sourcefile name=/ {print "SF:" root package "/" $$2} \
@@ -313,16 +317,17 @@ goldens-suite: goldens-launcher
 ##            the workbench built for every target it ships to, its goal-fault regression [WORKBENCH-GOALS] and
 ##            its committed proof exports byte-checked against the pinned corpus and its package [[assets]] against its files.
 ui-suites:
-	mkdir -p $(NATIVE_COVERAGE_DIR)
-	for package in uitest signal_flow graphics vscode markup; do \
-	  $(OSPREY_TEST) src/osprey/packages/$$package/tests --coverage-json $(COVERAGE_OUT)/$$package.json || exit 1; \
-	done
+	mkdir -p $(NATIVE_COVERAGE_DIR) target
+	@set -eu; jobs=$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4); \
+	  printf '%s\n' uitest signal_flow graphics vscode markup workbench | xargs -P "$$jobs" -I {} bash -c '\
+	    set -euo pipefail; bash scripts/suite.sh "$(BIN)" "src/osprey/packages/$$1/tests" --coverage-json "$(COVERAGE_OUT)/$$1.json"' _ {}
 	$(MAKE) -f scripts/make/osprey-native.mk goldens-suite
-	$(OSPREY_TEST) src/osprey/packages/workbench/tests --coverage-json $(COVERAGE_OUT)/workbench.json
-	for target in wasm32 macos ios-sim; do \
-	  $(BIN) src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target=$$target > target/workbench-$$target.ll && \
-	  grep -q define target/workbench-$$target.ll || exit 1; \
-	done
+	@set -eu; pids=(); \
+	  for target in wasm32 macos ios-sim; do \
+	    ( "$(BIN)" src/osprey/packages/workbench/app --llvm --quiet --no-warnings --target="$$target" > "target/workbench-$$target.ll" && grep -q define "target/workbench-$$target.ll" ) & \
+	    pids+=($$!); \
+	  done; \
+	  for pid in "$${pids[@]}"; do wait "$$pid"; done
 	bash scripts/workbench-goal-fault.sh $(BIN)
 	python3 scripts/proof/workbench-proof-assets.py src/osprey/packages/workbench --check
 	python3 scripts/workbench-package.py --check
@@ -336,15 +341,20 @@ ui-doctests:
 ## design-suites: @osprey/design, @osprey/shadcn, Material M3, generic Conformance across all 25 shadcn components,
 ##                C ABI request/JSON suites, design doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
 design-suites: shadcn-gallery-content
-	mkdir -p $(NATIVE_COVERAGE_DIR)
+	mkdir -p $(NATIVE_COVERAGE_DIR) target
 	$(BIN) src/osprey/packages/design --doctests
-	for memory in gc arc; do \
-	  $(OSPREY_TEST) src/osprey/packages/design/tests/kit --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-kit-$$memory.json || exit 1; \
-	  $(OSPREY_TEST) src/osprey/packages/design/tests/material --memory=$$memory --coverage-json $(COVERAGE_OUT)/design-material-$$memory.json || exit 1; \
-	  $(OSPREY_TEST) src/osprey/packages/shadcn/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-$$memory.json || exit 1; \
-	  $(OSPREY_TEST) src/osprey/packages/shadcn/capi/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-capi-$$memory.json || exit 1; \
-	done
-	mkdir -p target && $(BIN) src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out
+	@set -eu; pids=(); \
+	  for memory in gc arc; do \
+	    ( set -euo pipefail; \
+	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/design/tests/kit --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/design-kit-$$memory.json"; \
+	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/design/tests/material --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/design-material-$$memory.json"; \
+	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/shadcn/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-$$memory.json"; \
+	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/shadcn/capi/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-capi-$$memory.json" ) & \
+	    pids+=($$!); \
+	  done; \
+	  ( set -euo pipefail; "$(BIN)" src/osprey/examples/shadcn_guide --run --quiet > target/shadcn-guide.out && diff -u src/osprey/examples/shadcn_guide/expected_output.txt target/shadcn-guide.out ) & \
+	  pids+=($$!); \
+	  for pid in "$${pids[@]}"; do wait "$$pid"; done
 
 ## shadcn-doctests: @osprey/shadcn's and the shadcn gallery's documentation examples [DOC-DOCTEST-HARNESS]. CI shares them
 ##                  over machines: DOCTEST_SHARD=<i>/<n>.
@@ -356,9 +366,19 @@ shadcn-doctests:
 ##                read with no word or preview lost. UPDATE=1 brings the pages over again.
 shadcn-gallery-content:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	for memory in gc arc; do \
-	  UPDATE=$(UPDATE) $(OSPREY_TEST) src/osprey/examples/shadcn_gallery/content/tests --memory=$$memory --coverage-json $(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json || exit 1; \
-	done
+	@set -eu; \
+	  if [ -n "$(UPDATE)" ]; then \
+	    for memory in gc arc; do \
+	      UPDATE=$(UPDATE) bash scripts/suite.sh "$(BIN)" src/osprey/examples/shadcn_gallery/content/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json" || exit 1; \
+	    done; \
+	  else \
+	    pids=(); \
+	    for memory in gc arc; do \
+	      bash scripts/suite.sh "$(BIN)" src/osprey/examples/shadcn_gallery/content/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json" & \
+	      pids+=($$!); \
+	    done; \
+	    for pid in "$${pids[@]}"; do wait "$$pid"; done; \
+	  fi
 
 ## design-models: Every model.ospml in @osprey/design, @osprey/shadcn, the shadcn oracle, its gallery and @osprey/uitest is what typeDiagram
 ##                generates from the .td beside it; UPDATE=1 writes them instead. The generator is ospreylang's, with the
@@ -504,12 +524,10 @@ website-test: native-website
 ##              with each app's line coverage in $(NATIVE_COVERAGE_DIR)/{flock,painting,casting,orrery,theme-studio,microgrid}.json for scripts/coverage.mjs.
 desktop-app-suites:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	$(OSPREY_TEST) src/osprey/examples/flock/test --coverage-json $(COVERAGE_OUT)/flock.json
-	$(OSPREY_TEST) src/osprey/examples/painting/test --coverage-json $(COVERAGE_OUT)/painting.json
-	$(OSPREY_TEST) src/osprey/examples/casting/test --coverage-json $(COVERAGE_OUT)/casting.json
-	$(OSPREY_TEST) src/osprey/examples/orrery/test --coverage-json $(COVERAGE_OUT)/orrery.json
-	$(OSPREY_TEST) src/osprey/examples/theme_studio/test --coverage-json $(COVERAGE_OUT)/theme-studio.json
-	$(OSPREY_TEST) src/osprey/examples/microgrid/test --coverage-json $(COVERAGE_OUT)/microgrid.json
+	@set -eu; jobs=$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4); \
+	  printf '%s\n' flock:flock painting:painting casting:casting orrery:orrery theme_studio:theme-studio microgrid:microgrid | xargs -P "$$jobs" -I {} bash -c '\
+	    set -euo pipefail; dir="$${1%%:*}"; out="$${1#*:}"; \
+	    bash scripts/suite.sh "$(BIN)" "src/osprey/examples/$$dir/test" --coverage-json "$(COVERAGE_OUT)/$$out.json"' _ {}
 
 ## agent: Open Osprey Agent, the coding agent on @osprey/native, on the SwiftUI host. PROJECT names the folder it works
 ##        in; the key comes from DEEPSEEKKEY in the repository's .env.

@@ -18,13 +18,6 @@ on:
 permissions:
   contents: read
 
-# The website's videos are 297 of Git LFS's 389 MB, and only the website's own tests read them: every other job's
-# checkout leaves them as pointers [CI-SPEED].
-env:
-  GIT_CONFIG_COUNT: "1"
-  GIT_CONFIG_KEY_0: lfs.fetchexclude
-  GIT_CONFIG_VALUE_0: src/toolchain/osprey-native-website/src/assets/videos
-
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -41,8 +34,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # Compilation reads sources, while the screenshot suites below fetch LFS goldens.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Compilation reads sources; only jobs that compare goldens or media fetch LFS objects [CI-SPEED].
+      - &checkout-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .split
       - &workspace
@@ -55,8 +49,8 @@ jobs:
         uses: ./.split/.github/actions/released-osprey
       # Every program this repository tracks compiles, with no red ([CI-PROGRAMS-COMPILE]). The
       # workspace's index is narrowed to this repository's files and to ospreylang's apps built on
-      # them, then partitioned cleanly across shards by [project] directory; standalone files
-      # outside every manifest (and outside any relative path a manifest imports) run on shard 1.
+      # them, then snake-packed across shards by [project] directory; standalone files outside
+      # every manifest (and outside any relative path a manifest imports) run on the lightest shard.
       - name: Every program, and every ospreylang app built on Osprey Native, compiles (shard ${{ matrix.shard }})
         env:
           BUILD_SHARD: ${{ matrix.shard }}
@@ -81,7 +75,7 @@ jobs:
             grep -q 'shadcn' "$m" && sz=$((sz + 2000000))
             printf '%d\t%s\n' "${sz:-0}" "$d"
           done | sort -rn | cut -f2- > /tmp/all-projects.txt
-          awk -v i="$idx" -v n="$total" '{ kind = ((NR - 1) % n == (i - 1)) ? "K" : "D"; printf "%06d\t%s\t%s\n", length($0), kind, $0 }' /tmp/all-projects.txt \
+          awk -v i="$idx" -v n="$total" '{ r = int((NR - 1) / n); c = (NR - 1) % n; s = (r % 2 == 0) ? c : (n - 1 - c); kind = (s == (i - 1)) ? "K" : "D"; printf "%06d\t%s\t%s\n", length($0), kind, $0 }' /tmp/all-projects.txt \
             | sort > /tmp/plan-projects.txt
           git ls-files '*.osp' '*.ospml' '*.py' '*.ts' > /tmp/all-sources.txt
           awk 'NR==FNR { p[$0"/"]=1; exact[$0]=1; next } { if ($0 in exact) next; for (d in p) if (index($0, d)==1) next; print }' /tmp/all-manifest-dirs.txt /tmp/all-sources.txt \
@@ -103,12 +97,12 @@ jobs:
           { grep -vxFf /tmp/k-refs.txt /tmp/d-refs.txt || true; } | sort -u | while IFS= read -r ref; do
             [ -n "$ref" ] && git rm -r -q --cached --ignore-unmatch -- "$ref" || true
           done
-          if [ "$idx" = "1" ] && [ -s /tmp/standalone-files.txt ]; then
+          if [ "$idx" = "$total" ] && [ -s /tmp/standalone-files.txt ]; then
             xargs -d "\n" git add -f -- < /tmp/standalone-files.txt
           fi
           export OSPREY_BIN="$PWD/target/release/osprey"
           export OSPREY_TEST_JOBS="$(nproc)"
-          if [ "$idx" = "1" ]; then
+          if [ "$idx" = "$total" ]; then
             node scripts/ci/test-check-programs.mjs --compiler "$OSPREY_BIN"
           fi
           "$OSPREY_BIN" scripts/ci/check-programs.py --run --quiet --no-warnings | awk '{print; last = $0} END {exit last !~ / 0 failed$/}'
@@ -123,11 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: .split
-          lfs: true
+      - *checkout-source
       # Duplicated lines stay under .deslop.toml's threshold ([NATIVE-LINTS]); it only ratchets down.
       - name: Duplication under .deslop.toml's threshold (deslop)
         if: matrix.shard == '4/4'
@@ -176,7 +166,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - name: Install the pinned vulnerability scanner
         env:
@@ -194,16 +184,13 @@ jobs:
       - name: Every dependency tree this repository owns has no known vulnerability
         run: xargs -d "\n" osv-scanner scan source --recursive --no-ignore --all-vulns --config=src/toolchain/osv-scanner.toml < .split/paths
 
-  ferroui-capi-build:
-    name: "Build pinned FerroUI C library (${{ matrix.os }})"
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  # Split by OS so the macOS runner queue never holds up Linux or Windows Phase 2 jobs [CI-SPEED].
+  ferroui-capi-linux:
+    name: Build pinned FerroUI C library (ubuntu-latest)
+    runs-on: ubuntu-latest
     timeout-minutes: 45
-    steps:
-      - *checkout
+    steps: &ferroui-capi-steps
+      - *checkout-source
       # ospreylang's fetch-ferroui-capi.sh and pin [FERROUI-RAW]; bash on every runner (Windows defaults to pwsh).
       - name: Lay the Osprey workspace
         env:
@@ -237,14 +224,33 @@ jobs:
           path: ~/.cache/osprey/ferroui-capi
           key: *ferroui-capi-key
 
-  # Runs in parallel with `build` and `ferroui-capi-build` so a cold Emscripten + Skia browser build
+  ferroui-capi-macos:
+    name: Build pinned FerroUI C library (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps: *ferroui-capi-steps
+
+  ferroui-capi-windows:
+    name: Build pinned FerroUI C library (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps: *ferroui-capi-steps
+
+  # Runs in parallel with `build` and `ferroui-capi-*` so a cold Emscripten + Skia browser build
   # never delays the desktop/mobile Phase 2 jobs or exceeds `build`'s 15-minute budget.
   ferroui-page-build:
     name: Build FerroUI browser renderer & gallery bundle
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .split
+          lfs: true
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: lfs.fetchinclude
+          GIT_CONFIG_VALUE_0: src/osprey/examples/shadcn_gallery/**
       - *workspace
       - &compiler-and-rust
         name: The released compiler, and Rust for the hosts
@@ -302,8 +308,8 @@ jobs:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ hashFiles('src/toolchain/hosts/web/package-lock.json', 'src/toolchain/vscode-extension/package-lock.json', 'src/toolchain/osprey-native-website/package-lock.json') }}
           restore-keys: npm-${{ runner.os }}-
-      - name: Website build with the embedded FerroUI WASM gallery
-        run: make -f scripts/make/osprey-native.mk shadcn-gallery-website
+      - name: FerroUI WASM gallery bundle
+        run: make -f scripts/make/osprey-native.mk shadcn-gallery-web
       - name: Save FerroUI browser tools
         if: github.ref == 'refs/heads/main' && steps.ferroui-page-cache.outputs.cache-hit != 'true' && steps.ferroui-page-tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -339,7 +345,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler
       - name: Canary (the @osprey/native suite), with line coverage
@@ -366,7 +372,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .split
+          lfs: true
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: lfs.fetchinclude
+          GIT_CONFIG_VALUE_0: src/toolchain/hosts/ferroui/probe/goldens/**
       - *workspace
       - *compiler-and-rust
       - name: Storage, the mobile Inbox domain, Talon Bank and UI suites, with line coverage
@@ -383,10 +396,15 @@ jobs:
     needs: [build, lint, ferroui-page-build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      GIT_CONFIG_COUNT: "0" # Its site is whole, videos too.
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .split
+          lfs: true
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: lfs.fetchinclude
+          GIT_CONFIG_VALUE_0: src/toolchain/osprey-native-website/src/**
       - *workspace
       - *compiler
       - *node
@@ -416,7 +434,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler
       - name: "shadcn ${{ matrix.suite }} suite, with line coverage"
@@ -430,11 +448,11 @@ jobs:
   # @osprey/design and @osprey/shadcn core/C ABI suites (gc + arc), gallery content, guide output and the Lean 4 proofs of shipped [MATH-CODE] sources.
   design-suites:
     name: design, shadcn core & Lean proofs (ubuntu-latest)
-    needs: [build, lint, ferroui-capi-build]
+    needs: [build, lint, ferroui-capi-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler
       - name: Restore Lean toolchains (elan)
@@ -487,7 +505,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler
       - name: Documentation examples of uitest, signal_flow, graphics, vscode, markup and the workbench
@@ -504,7 +522,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler
       - name: "@osprey/shadcn and gallery documentation examples (shard ${{ matrix.shard }})"
@@ -521,11 +539,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
-      - *compiler-and-rust
-      - &llvm-cov
-        name: Install cargo-llvm-cov
+      - name: The released compiler (and Rust on Linux for kit-cli)
+        uses: ./.split/.github/actions/released-osprey
+        with:
+          rust: ${{ runner.os == 'Linux' }}
+      - name: Install cargo-llvm-cov
+        if: runner.os == 'Linux'
         uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-llvm-cov
@@ -548,17 +569,20 @@ jobs:
           path: target/coverage/
           if-no-files-found: error
 
-  ferroui-host:
-    name: "FerroUI host (${{ matrix.os }})"
-    needs: [build, lint, ferroui-capi-build]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  ferroui-host-linux:
+    name: FerroUI host (ubuntu-latest)
+    needs: [build, lint, ferroui-capi-linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    steps:
-      - *checkout
+    steps: &ferroui-host-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .split
+          lfs: true
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: lfs.fetchinclude
+          GIT_CONFIG_VALUE_0: src/toolchain/hosts/ferroui/**,src/osprey/examples/*/goldens/ferroui/**,src/osprey/examples/casting/skins/**,src/osprey/packages/signal_flow/app/goldens/ferroui/**
       - *workspace
       - *compiler-and-rust
       - &window-libraries
@@ -568,7 +592,11 @@ jobs:
           bash scripts/ci/apt-update.sh
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
-      - *llvm-cov
+      - &llvm-cov
+        name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
+        with:
+          tool: cargo-llvm-cov
       - name: Restore the verified FerroUI C library and header
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -578,11 +606,11 @@ jobs:
       # ospreylang's @osprey/ferroui suite: goldens per OS (and macOS major version, osprey#534).
       - name: ospreylang's @osprey/ferroui suite (633/633 C11 ABI, headless & golden)
         if: runner.os != 'Windows'
-        run: make -f scripts/make/osprey-native.mk ferroui-raw-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk ferroui-raw-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ runner.os }}
       # Its Z3 proofs need no Mac: design-suites checks them.
       - name: Real headless and windowed C ABI journeys, under gc and arc
         if: runner.os == 'macOS'
-        run: make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk ferroui-capi-test NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ runner.os }}
       - name: Restore FerroUI build cache
         id: ferroui-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -591,13 +619,13 @@ jobs:
           key: ${{ runner.os }}-ferroui-host-${{ hashFiles('src/toolchain/hosts/ferroui/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: ${{ runner.os }}-ferroui-host-
       - name: FerroUI host, strict clippy, then its suites with line coverage
-        run: make -f scripts/make/osprey-native.mk ferroui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ matrix.os }}
+        run: make -f scripts/make/osprey-native.mk ferroui-host-test OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/ferroui-${{ runner.os }}
       # The shots, and each failing one's diff picture, to compare with or replace the goldens [UI-MACHINE-SELF-TEST].
       - name: Upload the FerroUI self-test shots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ferroui-self-test-${{ matrix.os }}
+          name: ferroui-self-test-${{ runner.os }}
           path: target/ferroui-self-test
           retention-days: 7
       - name: Trim FerroUI cache before saving (#38)
@@ -611,9 +639,16 @@ jobs:
           key: ${{ steps.ferroui-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-ferroui-${{ matrix.os }}
+          name: coverage-ferroui-${{ runner.os }}
           path: target/coverage/
           if-no-files-found: error
+
+  ferroui-host-macos:
+    name: FerroUI host (macos-latest)
+    needs: [build, lint, ferroui-capi-macos]
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps: *ferroui-host-steps
 
   # [DESIGN-CORE-VERIFY] The goldens are macOS's, whose fonts differ from Linux's, so they are held on a Mac alone.
   shadcn-oracle:
@@ -623,7 +658,14 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 15
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .split
+          lfs: true
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: lfs.fetchinclude
+          GIT_CONFIG_VALUE_0: src/osprey/packages/shadcn/**
       - *workspace
       - *compiler-and-rust
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -652,7 +694,16 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 15
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .split
+          lfs: true
+        env:
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: lfs.fetchinclude
+          GIT_CONFIG_VALUE_0: src/toolchain/osprey-native-website/tests/**,src/toolchain/osprey-native-website/src/**
+          GIT_CONFIG_KEY_1: lfs.fetchexclude
+          GIT_CONFIG_VALUE_1: src/toolchain/osprey-native-website/src/assets/videos
       - *workspace
       - *compiler-and-rust
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -681,7 +732,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler
       - name: Restore SwiftUI build cache
@@ -719,7 +770,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler
       - name: Cache Gradle
@@ -744,7 +795,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .split
+          lfs: true
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: lfs.fetchinclude
+          GIT_CONFIG_VALUE_0: src/osprey/examples/talon/**
       - *workspace
       - *compiler
       - *node
@@ -781,7 +839,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - name: Lay the Osprey workspace
         env:
           GH_TOKEN: ${{ github.token }}
@@ -816,9 +874,12 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
+          pids=()
           for app in src/osprey/examples/flock src/osprey/examples/painting src/osprey/examples/tally src/osprey/examples/storage; do
-            target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll"
+            target/release/osprey.exe build "$app" --target=windows-x64 --no-warnings -o "$app/build/$(basename "$app").dll" &
+            pids+=($!)
           done
+          for pid in "${pids[@]}"; do wait "$pid"; done
       - name: libshadcn C ABI DLL, 20,000-call flat memory check and cleanroom C guide example (Windows x64)
         shell: msys2 {0}
         run: |
@@ -840,11 +901,11 @@ jobs:
   # unit tests (loading a real Windows probe DLL), and packs the Windows kit archive.
   ferroui-windows:
     name: FerroUI host (windows-latest)
-    needs: [build, lint, ferroui-capi-build]
+    needs: [build, lint, ferroui-capi-windows]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - name: Lay the Osprey workspace
         env:
           GH_TOKEN: ${{ github.token }}
@@ -924,11 +985,11 @@ jobs:
   # Perception Studio's event budgets on the FerroUI C ABI host [NATIVE-SHM-EVENT] (#4, #30).
   ferroui-studio:
     name: FerroUI with Perception Studio, event budgets (macos-latest)
-    needs: [build, lint, ferroui-capi-build]
+    needs: [build, lint, ferroui-capi-macos]
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - *checkout
+      - *checkout-source
       - *workspace
       - *compiler-and-rust
       - name: Restore the verified FerroUI C library and header
@@ -972,7 +1033,7 @@ jobs:
   # Reads the reports the test jobs wrote; runs nothing.
   coverage:
     name: Coverage
-    needs: [canary, app-suites, website-test, shadcn-suites, design-suites, native-tools, ferroui-host, swift-host, android-host, winui-windows]
+    needs: [canary, app-suites, website-test, shadcn-suites, design-suites, native-tools, ferroui-host-linux, ferroui-host-macos, swift-host, android-host, winui-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -999,7 +1060,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    needs: [build, lint, audit, ferroui-capi-build, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, ui-doctests, shadcn-doctests, native-tools, ferroui-host, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, winui-windows, coverage]
+    needs: [build, lint, audit, ferroui-capi-linux, ferroui-capi-macos, ferroui-capi-windows, ferroui-page-build, canary, app-suites, website-test, shadcn-suites, design-suites, ui-doctests, shadcn-doctests, native-tools, ferroui-host-linux, ferroui-host-macos, ferroui-windows, ferroui-studio, swift-host, shadcn-oracle, shadcn-gallery-goldens, android-host, talon-e2e, winui-windows, coverage]
     runs-on: ubuntu-latest
     steps:
       # [CI-PHASES] budget: 15-20 minutes. Over 20 is a mandatory ci-speed investigation (release skill).
@@ -1020,7 +1081,9 @@ jobs:
           test "${{ needs.build.result }}" = success && \
           test "${{ needs.lint.result }}" = success && \
           test "${{ needs.audit.result }}" = success && \
-          test "${{ needs.ferroui-capi-build.result }}" = success && \
+          test "${{ needs.ferroui-capi-linux.result }}" = success && \
+          test "${{ needs.ferroui-capi-macos.result }}" = success && \
+          test "${{ needs.ferroui-capi-windows.result }}" = success && \
           test "${{ needs.ferroui-page-build.result }}" = success && \
           test "${{ needs.canary.result }}" = success && \
           test "${{ needs.app-suites.result }}" = success && \
@@ -1030,7 +1093,8 @@ jobs:
           test "${{ needs.ui-doctests.result }}" = success && \
           test "${{ needs.shadcn-doctests.result }}" = success && \
           test "${{ needs.native-tools.result }}" = success && \
-          test "${{ needs.ferroui-host.result }}" = success && \
+          test "${{ needs.ferroui-host-linux.result }}" = success && \
+          test "${{ needs.ferroui-host-macos.result }}" = success && \
           test "${{ needs.ferroui-windows.result }}" = success && \
           test "${{ needs.ferroui-studio.result }}" = success && \
           test "${{ needs.swift-host.result }}" = success && \

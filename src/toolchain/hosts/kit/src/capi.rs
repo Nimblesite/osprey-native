@@ -11,7 +11,7 @@ use std::path::Path;
 // `@osprey/ferroui` raw C ABI wrapper, each by its file name, as `build.rs` found them in this workspace.
 include!(concat!(env!("OUT_DIR"), "/capi_sources.rs"));
 
-/// Lays the host beside `derived`, with a manifest of its own.
+/// Lays the host beside `derived`, with a manifest of its own, in place of whatever an earlier release laid there.
 pub(crate) fn lay(derived: &Path) -> Result<(), String> {
     let folder = derived
         .parent()
@@ -21,6 +21,9 @@ pub(crate) fn lay(derived: &Path) -> Result<(), String> {
     let hosted = hosted(&manifest)
         .map_err(|problem| format!("{}: {problem}", derived.join("osprey.toml").display()))?;
     files::unlinked(&folder)?;
+    if folder.exists() {
+        files::remove(&folder)?;
+    }
     SOURCES
         .iter()
         .try_for_each(|(name, text)| files::write(&folder.join(name), text.as_bytes()))?;

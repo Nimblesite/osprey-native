@@ -208,3 +208,7 @@ pub(crate) fn clean(mut reported: Vec<String>) -> Result<(), String> {
         false => Err(format!("the app reported: {}", reported.join(" | "))),
     }
 }
+
+#[cfg(all(test, not(app_dll)))]
+#[path = "self_test_tests.rs"]
+mod tests;

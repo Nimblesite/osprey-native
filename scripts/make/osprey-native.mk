@@ -128,8 +128,9 @@ ferroui-capi-test:
 	  done
 
 ## ferroui-host-test: The FerroUI host over the probe's archive: strict clippy, every warning an error [NATIVE-LINTS],
-##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov; on a Mac, a real
-##                    window's menu bar across menu changes (menu_bar, #51); then ferroui-self-test.
+##                    then its suites with line coverage to $(NATIVE_COVERAGE_DIR)/ferroui.lcov; the suites again with
+##                    the desktop host's own (self_test, screen, launch); on a Mac, a real window's menu bar across
+##                    menu changes (menu_bar, #51); then ferroui-self-test.
 ferroui-host-test: $(if $(MAC),_runtime_macos)
 	mkdir -p "$(PROBE)"
 	$(BIN) src/toolchain/hosts/ferroui/probe --compile --target=$(PROBE_TARGET) -o "$(PROBE)/libOspreyApp.a"
@@ -137,7 +138,7 @@ ferroui-host-test: $(if $(MAC),_runtime_macos)
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo clippy --all-targets --features desktop -- -D warnings
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov clean --workspace
 	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo llvm-cov --lib --lcov --output-path $(COVERAGE_OUT)/ferroui.lcov
-	$(if $(MAC),cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo test --features desktop --test menu_bar)
+	cd src/toolchain/hosts/ferroui && $(FERROUI_ENV) cargo test --features desktop --lib $(if $(MAC),--test menu_bar)
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-self-test
 	$(MAKE) -f scripts/make/osprey-native.mk ferroui-app-self-test
 

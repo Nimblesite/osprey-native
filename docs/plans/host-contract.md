@@ -35,7 +35,7 @@ Issues: [#73](https://github.com/Nimblesite/osprey-native/issues/73), [#74](http
 
 ## 5. CI speed [CI-SPEED]
 
-36.8 minutes in run 52668609317 ([#105](https://github.com/Nimblesite/osprey-native/issues/105)), then 19.7 with every job green in [53093760935](https://github.com/Nimblesite/osprey-native/actions/runs/53093760935), then 13.3 with warm findings in [53097467042](https://github.com/Nimblesite/osprey-native/actions/runs/53097467042). That last run has one red job, Perception Studio, whose songs changed format in 0.10.0; no other job waits for it. Phase 1 went from 5.4 to 2.3 minutes. The longest jobs are now shadcn's golden pictures (10.6), the third doctest shard (8.7) and SwiftUI (8.1). A busy Mac queue adds about 5.
+36.8 minutes in run 52668609317 ([#105](https://github.com/Nimblesite/osprey-native/issues/105)), then 19.7 with every job green in [53093760935](https://github.com/Nimblesite/osprey-native/actions/runs/53093760935), then 15.2 with warm findings and every job green in [53099636804](https://github.com/Nimblesite/osprey-native/actions/runs/53099636804). Phase 1 went from 5.4 to 2.3 minutes. The longest jobs are now shadcn's golden pictures (10.6), the third doctest shard (8.7) and SwiftUI (8.1). A busy Mac queue adds about 5.
 
 - [x] [CI-SPEED-STUDIO-DOUBLE] `ferroui-studio` compiles Studio once, not twice (201 s on macOS). The CI job takes 2.8 minutes
 - [x] [CI-SPEED-GPUI] The GPUI jobs are gone: unit suites and host on Linux and macOS, build and window tests on Windows. Two fewer Mac jobs wait, and about 4.5 GB of caches go

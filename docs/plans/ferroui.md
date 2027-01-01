@@ -15,8 +15,10 @@ Each app runs on FerroUI, and its `self-test.json` passes there (`make ferroui-a
 - [x] Casting on the desktop, with its machine file and TLS runtime (`casting/link.sh`)
 - [x] The modules FerroUI included from `../gpui/src` are FerroUI's own, and `src/toolchain/hosts/gpui` is deleted
 - [x] No make recipe, CI job, kit, spec or website page names the GPUI host; the films' captions still say what their narrator says
-- [ ] Delete the scripts that start the deleted host: `run.sh` of Flock, Painting, Signal flow and Casting, and Casting's `bundle.sh`, `skin_parity.py`, `ios/*.sh`, `ios/project.yml` and `android/{build,run}.sh`. Check: `git grep -i gpui` finds only reports, blog posts, captions, plans and credits. Ends [#89](https://github.com/Nimblesite/osprey-native/issues/89)
+- [x] The scripts that started the deleted host are gone: `run.sh` of Flock, Painting, Signal flow and Casting, and Casting's `bundle.sh`, `skin_parity.py`, `ios/*.sh`, `ios/project.yml` and `android/{build,run}.sh`. Check: `git grep -i gpui` finds only reports, blog posts, captions, plans and credits. Ends [#89](https://github.com/Nimblesite/osprey-native/issues/89)
 - [ ] Flock's flat memory over ten minutes recorded in `src/toolchain/hosts/ferroui/README.md`, and its frame rate at 5,000 birds in `src/osprey/examples/flock/README.md`
+- [x] The tests of the script runner (`self_test.rs`), the accessibility outline (`screen.rs`) and the packaged arguments (`launch.rs`) are back: they were deleted with the GPUI host while the code still ships. `ferroui-host-test` runs them, and the hosts build with our Rust instead of ospreylang's older pin
+- [ ] The Rust host's coverage counts its desktop-only code: today `cargo llvm-cov` measures without the `desktop` feature. With it, and no scripted run counted, the suites reach 89.3%. Check: `ferroui-host-test` measures `--features desktop` plus the self-test runs, at the threshold in `scripts/coverage-thresholds.json` or above
 - [ ] Casting on iOS and Android through FerroUI's C ABI, which runs on both. Both built on the GPUI host, so neither builds until then ([Casting on phones](apps.md#casting-on-phones-cast-mobile-ferroui-cast-mobile-delivery))
 
 ## 2. Finish the C ABI host

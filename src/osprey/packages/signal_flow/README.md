@@ -18,11 +18,11 @@ Original Osprey code, not a port of another project. MIT, Copyright NIMBLESITE P
 ## Run
 
 ```sh
-make -C src/toolchain/targets/macos signal-flow                    # or: bash src/osprey/packages/signal_flow/app/run.sh
+make _ferroui-run APP_DIR=src/osprey/packages/signal_flow/app      # from this repository's root: the FerroUI host
 make -C src/toolchain/targets/windows signal-flow                  # Windows: the WinUI sandbox
 ```
 
-Pass `--skin notation` (or `paper`, `perception`) after the script to start in another skin.
+On the FerroUI host, add `ARGS="--skin notation"` (or `paper`, `perception`) to start in another skin.
 
 ## Skins
 

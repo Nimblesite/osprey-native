@@ -1,6 +1,6 @@
 import XCTest
 
-// [CAST-MOBILE-DELIVERY] [CAST-MOBILE-GPUI] Drive the installed GPUI
+// [CAST-MOBILE-DELIVERY] [CAST-MOBILE-FERROUI] Drive the installed FerroUI
 // Casting.app that build.sh packages from the shared Rust host and native
 // Swift cast services. The runner has no app target, so it attaches by
 // bundle identifier like a third-party XCUITest would.
@@ -120,7 +120,7 @@ final class CastingUITests: XCTestCase {
             XCTAssertTrue(choice.waitForExistence(timeout: 15), app.debugDescription)
             choice.tap()
             if label != "Sherbet Signal" {
-                assertSelected(app, label, "The shared GPUI picker must announce its selected skin")
+                assertSelected(app, label, "The shared FerroUI picker must announce its selected skin")
             }
             app.terminate()
             app.launchArguments = []
@@ -283,7 +283,7 @@ final class CastingUITests: XCTestCase {
         app.buttons["Stop"].tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
         app.terminate()
-        // [CAST-MOBILE-GPUI] The shared host opens a file from its argument, not a launch environment.
+        // [CAST-MOBILE-FERROUI] The shared host opens a file from its argument, not a launch environment.
         app.launchArguments = ["--skin", "sherbet", "--open", audio]
         app.launch()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 15))

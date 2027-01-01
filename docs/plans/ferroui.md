@@ -1,6 +1,6 @@
 # Plan: one desktop host, FerroUI [NATIVE-FERROUI-RETARGET] [FERROUI-CAPI-HOST]
 
-Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0046](../specs/platforms/0046-GpuiDesktopHost.md). Index: [plans](README.md).
+Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [host spec](../specs/platforms/FerroUiHost.md). Index: [plans](README.md).
 
 GPUI is going first, then the Rust FerroUI host. What is left is an Osprey program (`src/toolchain/hosts/ferroui/capi`) that writes the app's `Node` tree straight into FerroUI's C ABI frames, with no rows, JSON or Rust of ours. ospreylang owns `@osprey/ferroui` and the FerroUI pin ([FERROUI-RAW]); we take both at `scripts/osprey-version`.
 
@@ -14,7 +14,8 @@ Each app runs on FerroUI, and its `self-test.json` passes there (`make ferroui-a
 - [x] Flock, Painting and Signal Flow on the desktop: their self-tests pass on FerroUI
 - [x] Casting on the desktop, with its machine file and TLS runtime (`casting/link.sh`)
 - [x] The modules FerroUI included from `../gpui/src` are FerroUI's own, and `src/toolchain/hosts/gpui` is deleted
-- [ ] (in progress) No make recipe, CI job, kit, spec or website page names the GPUI host. Check: `git grep -i gpui` finds only reports and blog posts. Ends [#89](https://github.com/Nimblesite/osprey-native/issues/89)
+- [x] No make recipe, CI job, kit, spec or website page names the GPUI host; the films' captions still say what their narrator says
+- [ ] Delete the scripts that start the deleted host: `run.sh` of Flock, Painting, Signal flow and Casting, and Casting's `bundle.sh`, `skin_parity.py`, `ios/*.sh`, `ios/project.yml` and `android/{build,run}.sh`. Check: `git grep -i gpui` finds only reports, blog posts, captions, plans and credits. Ends [#89](https://github.com/Nimblesite/osprey-native/issues/89)
 - [ ] Flock's flat memory over ten minutes recorded in `src/toolchain/hosts/ferroui/README.md`, and its frame rate at 5,000 birds in `src/osprey/examples/flock/README.md`
 - [ ] Casting on iOS and Android through FerroUI's C ABI, which runs on both. Both built on the GPUI host, so neither builds until then ([Casting on phones](apps.md#casting-on-phones-cast-mobile-ferroui-cast-mobile-delivery))
 

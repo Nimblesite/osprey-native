@@ -1,6 +1,6 @@
 //! Scene primitives as the shared frame's scene rows carry them ([NATIVE-SHM-SCENE]), checked by
-//! `rows.rs` and drawn by `surface.rs` with FerroUI's drawing context. Ported from Osprey's GPUI
-//! host (MIT); the primitives themselves are GPUI's `scene/shapes.rs`.
+//! `rows.rs` and drawn by `surface.rs` with FerroUI's drawing context. The primitives are in
+//! `scene/shapes.rs`.
 
 /// The role of one accessible scene element ([UI-MACHINE-A11Y]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

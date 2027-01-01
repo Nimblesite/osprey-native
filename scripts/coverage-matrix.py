@@ -86,7 +86,8 @@ def kinds_in(text: str) -> set[str]:
 
 
 def block_kinds(rel: str, anchor: str, end_pattern: str) -> set[str]:
-    return kinds_in(block_after(read(rel), anchor, end_pattern))
+    """The kinds a Rust match's arms name. An attribute on an arm (`#[cfg(feature = "…")]`) names none."""
+    return kinds_in(re.sub(r"(?m)^\s*#\[.*\]$", "", block_after(read(rel), anchor, end_pattern)))
 
 
 def listed_kinds(text: str, pattern: "str | re.Pattern[str]") -> set[str]:

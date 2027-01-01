@@ -122,14 +122,14 @@ Requests::ask ("gone", ui::StoreDelete(deleteName = "draft.txt"))
 
 | Host | Where the store lives |
 | --- | --- |
-| GPUI | `~/Library/Application Support/Osprey/<app>` on macOS, `$XDG_DATA_HOME/osprey/<app>` (or `~/.local/share/osprey/<app>`) on Linux, `%APPDATA%\Osprey\<app>` on Windows |
+| FerroUI | `~/Library/Application Support/Osprey/<app>` on macOS, `$XDG_DATA_HOME/osprey/<app>` (or `~/.local/share/osprey/<app>`) on Linux, `%APPDATA%\Osprey\<app>` on Windows |
 | SwiftUI | `Application Support/<bundle identifier>`; the folder is `0700` and files `0600` |
 | WinUI | `LocalState\store` in a packaged app, or `%APPDATA%\Osprey\<app>` unpackaged |
 | Android views | The app's private `files/store` folder |
 
 A read puts the file's text into `readSlice` and refuses a file larger than `readLimit`. A write is atomic: the host writes a temporary sibling and renames it over the target. The result documents differ by host, so read them with `Doc::has` and `Doc::flag` rather than by matching text:
 
-| Request | SwiftUI and Android views | GPUI and WinUI |
+| Request | SwiftUI and Android views | FerroUI and WinUI |
 | --- | --- | --- |
 | read | `{"found":true}` or `{"found":false}`; the text is in the slice | the text is in the slice; a missing entry completes with the error `no such store entry <name>` |
 | write | `{"path":"<full path>"}` | `null`, or an empty result |
@@ -152,7 +152,7 @@ Requests::ask ("ls:1", ui::Run(executable = "/bin/ls", arguments = ["-la", folde
 {"status":0,"stderr":""}
 ```
 
-- The executable must be an absolute path on GPUI, WinUI and the SwiftUI host.
+- The executable must be an absolute path on FerroUI, WinUI and the SwiftUI host.
 - Standard output and standard error are drained concurrently, so neither can fill and block the child. Standard error is kept in its own bounded buffer.
 - The deadline applies after the output closes, because a child may still be alive then. A child that runs past it completes with `Timed out after <timeout> ms`.
 - Always send the `plist` flag, `false` included. The SwiftUI host refuses `true` with "This host does not convert property lists".
@@ -193,9 +193,9 @@ The same rules hold on every host that answers it:
 - No redirect is followed: a redirect is reported as the status the application sees. No cookies, no cache and nothing retried or published partially.
 - `deadline` is a total resource deadline in milliseconds. `responseLimit` is a streamed byte limit: the read cancels at the first byte past it. Response metadata is bounded too (100 headers, 16 KiB).
 
-The GPUI host does not answer `http` yet. The request completes with `unsupported capability http (<ticket>)` and the reason appears on the diagnostic strip, so the application can say so instead of failing silently.
+The FerroUI host does not answer `http` yet. The request completes with `unsupported capability http (<ticket>)` and the reason appears on the diagnostic strip, so the application can say so instead of failing silently.
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the GPUI host's diagnostic strip reading "unsupported capability http (models:1)" with the previous frame still on screen</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the FerroUI host's diagnostic strip reading "unsupported capability http (models:1)" with the previous frame still on screen</figcaption></figure>
 
 ## Pickers
 
@@ -217,7 +217,7 @@ chosen (store, path) = match path == ""
     false => measure (store, path)
 ```
 
-GPUI's prompt offers no extension filter, so a chosen file outside `types` is refused once chosen. On iOS, `choose-file` opens the system document picker and a copy is imported into the application's storage before the path is returned. On Android it runs through the Storage Access Framework, completes with the imported copy's path, and refuses a request with no types. On Android a storage-access tree is not a folder an application could walk, so `choose-folder` and `save-file` are refused there and on iOS.
+On FerroUI a chosen file outside `types` is refused. On iOS, `choose-file` opens the system document picker and a copy is imported into the application's storage before the path is returned. On Android it runs through the Storage Access Framework, completes with the imported copy's path, and refuses a request with no types. On Android a storage-access tree is not a folder an application could walk, so `choose-folder` and `save-file` are refused there and on iOS.
 
 <figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the macOS open panel after a <code>choose-file</code> ask limited to <code>mp3</code>, then the Android document picker for the same ask</figcaption></figure>
 
@@ -246,7 +246,7 @@ Some work belongs to one host only: reading an operating system's settings, or t
 
 | Host | Namespace and operations |
 | --- | --- |
-| FerroUI and GPUI | `process`: `input` runs a child with bounded stdin taken from a `stdinSlice` argument and shares `Run`'s receipt; `session-open`, `session-exchange` and `session-close` keep a child alive between exchanges |
+| FerroUI | `process`: `input` runs a child with bounded stdin taken from a `stdinSlice` argument and shares `Run`'s receipt; `session-open`, `session-exchange` and `session-close` keep a child alive between exchanges |
 | SwiftUI, macOS | `apple`: `open-url` opens an `https` URL in the default browser; `clipboard` reads or writes the system pasteboard |
 | WinUI | `process`: `session-open`, `session-exchange`, `session-close` |
 | Android views | `android`: `open-url` hands an `https` page to the browser; `clipboard` reads the person's clipboard, or writes it when given text |
@@ -303,7 +303,7 @@ In a test there is no host, so supply each completion yourself and fetch slices 
 
 A tick means the host answers the capability. A dash means the request completes with an error naming it, and the reason shows on the host's diagnostic strip.
 
-| Capability | GPUI | SwiftUI, macOS | SwiftUI, iOS | WinUI | Android views | Web |
+| Capability | FerroUI | SwiftUI, macOS | SwiftUI, iOS | WinUI | Android views | Web |
 | --- | --- | --- | --- | --- | --- | --- |
 | `run` | ✓ | ✓ | — | ✓ | — | — |
 | `process-start`, `-write`, `-read`, `-stop` | — | ✓ | — | ✓ | — | — |
@@ -323,8 +323,6 @@ A tick means the host answers the capability. A dash means the request completes
 | `animate` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `cancel` | acknowledged | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `running-applications`, `open-settings` | — | — | — | — | — | — |
-
-The FerroUI host matches GPUI's full capability set: it shares the GPUI adapters for `run`, `list-directories`, `read-texts` and `host-call`, and answers `choose-file`, `choose-folder`, `save-file`, `reveal`, the four store kinds, `animate` and `cancel` itself.
 
 The hosts' coverage tests read `capability.ospml`, so a capability added to `@osprey/native` fails every host's suite until that host answers or refuses it by name.
 

@@ -35,7 +35,7 @@ int64 osprey_app_event(int64 now, int64 kind, int64 ordinal, const char *words, 
                        double x, double y, bool down, bool shift);
 ```
 
-Every call — including a refused event, which answers 1 — writes a whole frame, and the host always commits it (`osp_native_frame_commit`) and shows it. A frame is one branch chunk with four sealed leaf runs, which `SharedBridge` leases and `SharedRows` checks row by row exactly as the [GPUI host's `rows.rs`](../gpui/src/rows.rs) does: every kind, code, parent, count, colour, extent and text range must be known and in bounds, every float finite, every text UTF-8. A frame that fails any check is refused whole and the last good view stays, with the reason on the host's diagnostic strip.
+Every call — including a refused event, which answers 1 — writes a whole frame, and the host always commits it (`osp_native_frame_commit`) and shows it. A frame is one branch chunk with four sealed leaf runs, which `SharedBridge` leases and `SharedRows` checks row by row exactly as the [FerroUI host's `rows.rs`](../ferroui/rows.rs) does: every kind, code, parent, count, colour, extent and text range must be known and in bounds, every float finite, every text UTF-8. A frame that fails any check is refused whole and the last good view stays, with the reason on the host's diagnostic strip.
 
 | Run | Rows | Drawn by |
 | --- | --- | --- |

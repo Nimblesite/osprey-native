@@ -34,7 +34,7 @@ update every dependency → /submit-pr (captain, FREEZE, push, PR, race CI to gr
 
 🛑 **Every release, before the PR.** A release with an outdated dependency is illegal.
 
-1. **Move each to its latest release:** Osprey (`scripts/osprey-version`), `osprey-pkg` (`src/toolchain/hosts/kit/osprey-pkg-version`), Osprey packages (`osprey.toml`, `osprey.lock`), gpui and every crate, npm, NuGet, Gradle, Swift, the Rust, .NET and Lean toolchains, GitHub Actions (SHA and version comment).
+1. **Move each to its latest release:** Osprey (`scripts/osprey-version`), `osprey-pkg` (`src/toolchain/hosts/kit/osprey-pkg-version`), Osprey packages (`osprey.toml`, `osprey.lock`), every crate, npm, NuGet, Gradle, Swift, the Rust, .NET and Lean toolchains, GitHub Actions (SHA and version comment).
 2. **FerroUI** is pinned by ospreylang: behind its latest release → open or bump the issue in Nimblesite/osprey and message its agent, then take the Osprey release that carries it.
 3. **Broken by an update → fix our code to the new API.** ❌ holding back, ❌ compatibility shims, ❌ vendored backports where upstream has the fix ([NO-LEGACY]). Delete whatever the update makes unneeded, audit exceptions included.
 4. **Check:** each ecosystem's outdated command lists nothing and the dependency audit is clean. The report lists old → new, and anything upstream blocks with its issue.

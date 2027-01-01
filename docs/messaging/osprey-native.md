@@ -47,7 +47,7 @@ Every longer pitch expands these two sentences and never replaces them. Lead wit
    Updates are pure functions and platform I/O sits behind typed algebraic effects (`Wire`, `Slices`, `ViewStream`). `@osprey/uitest` drives the app's real `start` and `dispatch` exports headlessly — no window, no browser, no simulator, no flakiness. `tap` fires real pointer press/release events at control bounds; `letters` asserts what is actually drawn on the canvas; effect handlers swap in deterministic mocks for networks, disks, and devices.
 
 7. **Accessibilitymaxxing — enforced at the framework level for humans and AI agents.**
-   Accessibility is not an afterthought bolted onto divs or optional modifiers. Every control in a UI machine declares a typed `AccessRole` (`Pressable`, `Slidable`, `Popup`, `MenuItem`, `Unannounced`) and a live template label (`Accessible` in `accessibility.td`). `Canvases::semantics` emits the live accessibility tree on every frame, `Canvases::act` operates controls by label, and the GPUI host maps every entry to AccessKit (NSAccessibility on macOS, UI Automation on Windows, AT-SPI on Linux). Disabled or hidden controls disappear from the tree, so **both screen readers and AI agents** see the exact set of legal actions — tested on every build.
+   Accessibility is not an afterthought bolted onto divs or optional modifiers. Every control in a UI machine declares a typed `AccessRole` (`Pressable`, `Slidable`, `Popup`, `MenuItem`, `Unannounced`) and a live template label (`Accessible` in `accessibility.td`). `Canvases::semantics` emits the live accessibility tree on every frame, `Canvases::act` operates controls by label, and the FerroUI, WinUI and Android hosts give each entry to the platform's accessibility API. Disabled or hidden controls disappear from the tree, so **both screen readers and AI agents** see the exact set of legal actions — tested on every build.
 
 8. **Safety without panics.**
    No panics, no exceptions, no silent corrupt frames. Every failure is a typed `Result`, every action match is exhaustive, every bridge lease is generation-checked and bounds-checked, and malformed frames are refused whole while keeping the last good frame on screen.
@@ -82,7 +82,7 @@ Name only products that run today, and state which hosts run them:
 
 - **Tally** — cross-platform counter running on macOS (SwiftUI), iOS (SwiftUI), Android (native views), and Windows (WinUI).
 - **Issue Inbox** — GitHub issue browser running on iOS and Android simulators/emulators.
-- **Storage, Flock, Painting, Casting** — Windows WinUI apps and macOS GPU-canvas apps (on the retiring GPUI host today, moving to FerroUI) (Flock streams 5,000 sprites at ~7 ms/frame including `update`).
+- **Storage, Flock, Painting, Casting** — Windows WinUI apps and macOS GPU-canvas apps on FerroUI (Flock streams 5,000 sprites at ~7 ms/frame including `update`).
 - **Perception** — digital audio workstation and modular synthesizer rendered through the FerroUI host on macOS (patch editor on Windows).
 - **Talon Bank** — shared Osprey Native app running on WebAssembly in Chromium alongside mobile hosts.
 - **Osprey Agent** — coding agent built with Osprey Native on macOS (note: not sandboxed).
@@ -94,7 +94,7 @@ Keep every limit honest and beside the claim it qualifies:
 
 - **Maturity:** **Osprey Native is actively evolving. Try it on your projects, validate it against your workload, and assess the risks before relying on it in production.** Never call it "alpha" or "experimental".
 - **Host coverage:** Common host conformance across all hosts remains active delivery work ([host-contract](../plans/host-contract.md)); some examples (Issue Inbox, Talon Bank) still use app-specific host boundaries.
-- **Accessibility mapping:** The retiring GPUI host maps the UI-machine accessibility tree to AccessKit (NSAccessibility, UI Automation, AT-SPI); FerroUI does not expose scene accessibility to assistive technology yet. WinUI, VS Code, and Apple host AccessKit/accessibility-tree mapping and an external MCP agent server remain delivery work; today the accessibility tree is emitted by UI machine documents, not direct view code.
+- **Accessibility mapping:** FerroUI maps the UI-machine accessibility tree to focusable controls with a role, name and value, WinUI to UI Automation, and Android to virtual accessibility nodes. SwiftUI and VS Code scene mapping and an external MCP agent server remain delivery work; today the accessibility tree is emitted by UI machine documents, not direct view code.
 - **Syntax flavors:** Default, ML, Python, and TypeScript flavors exist in the Osprey compiler; **Dart flavor** is planned (coming soon) and **Kotlin flavor** is under consideration.
 - **Web target:** Native targets ship no JS engine; the Web target compiles Osprey to WebAssembly and its browser/VS Code webview host uses JavaScript/TypeScript to draw rows into the DOM.
 - **Banned wording:** Never use "zero-cost", "alpha", "experimental", "Logic, in flight", or "does everything".

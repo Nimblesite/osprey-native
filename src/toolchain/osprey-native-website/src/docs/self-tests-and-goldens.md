@@ -8,7 +8,7 @@ prevTitle: "Web: the browser host"
 permalink: /docs/self-tests-and-goldens/
 ---
 
-Every application folder can hold a `self-test.json`. Its steps name only what a person reads and a screen reader announces: a button's label, the words a screen shows, a row's text. Because a script names nothing about pixels or positions, the same file drives the FerroUI host, the WinUI host, the GPUI host's real window and C boundary alone, the macOS window, and the app running on an iOS simulator. Each `shot` step keeps a picture of the window and the accessibility tree beside it, and the goldens compare the picture with the one committed beside the application.
+Every application folder can hold a `self-test.json`. Its steps name only what a person reads and a screen reader announces: a button's label, the words a screen shows, a row's text. Because a script names nothing about pixels or positions, the same file drives the FerroUI host, the WinUI host, the macOS window, and the app running on an iOS simulator. Each `shot` step keeps a picture of the window and the accessibility tree beside it, and the goldens compare the picture with the one committed beside the application.
 
 <figure class="video-card">
   <video controls preload="metadata" poster="/assets/videos/osprey-ui-testing-by-label-poster.jpg">
@@ -62,11 +62,11 @@ The desktop hosts add steps for scenes and for time:
 
 | Step | Words | Does | Hosts |
 | --- | --- | --- | --- |
-| `key` | a key | Presses and releases a key in the scene | FerroUI, GPUI, WinUI |
-| `frames` | a count | Lets that many display frames run | FerroUI, GPUI, WinUI |
-| `set` | a label, a value | Puts the slider that label names to a value | FerroUI, GPUI, WinUI |
-| `drag` | a label, dx, dy | Moves a movable scene element by a distance in scene units | FerroUI, GPUI, WinUI |
-| `context` | a label | Right-clicks a scene element or runs its context command | FerroUI, GPUI |
+| `key` | a key | Presses and releases a key in the scene | FerroUI, WinUI |
+| `frames` | a count | Lets that many display frames run | FerroUI, WinUI |
+| `set` | a label, a value | Puts the slider that label names to a value | FerroUI, WinUI |
+| `drag` | a label, dx, dy | Moves a movable scene element by a distance in scene units | FerroUI, WinUI |
+| `context` | a label | Right-clicks a scene element or runs its context command | FerroUI |
 | `resize` | a width | Resizes an aside's splitter | macOS |
 | `panel` | `cancel` | Dismisses an open panel | macOS |
 | `select`, `selected`, `selected-contains`, `copy`, `paste-image`, `select-all` | words | Select text across a frame's selection group, then check, copy or paste it | macOS |
@@ -108,23 +108,21 @@ Any diagnostic the application reports fails the run, even when every step passe
 The same script runs two ways.
 
 <ul class="prose-list">
-  <li><strong>Windowed</strong>, the host opens its real window, drives the real controls and waits for a rendered frame before each shot. Each step waits up to its patience before it fails: 60 seconds on the GPUI and macOS hosts, 30 on iOS and 90 on WinUI. The GPUI host looks every 50 milliseconds and the WinUI host every 100.</li>
-  <li><strong>Headless</strong>, nothing appears on screen. A <code>wait</code> sends display frames until the words appear, up to 600 frames; on FerroUI, frames tick in real time and those sent while a process the app ran is still running don't count, up to five minutes, so live playback can finish. The GPUI host plays the script against the C boundary alone, so each <code>shot</code> keeps the accessibility tree only. The FerroUI host opens its real window on FerroUI's headless platform, which draws on the CPU with the embedded Inter font and needs no display, so each <code>shot</code> keeps a PNG too.</li>
+  <li><strong>Windowed</strong>, the host opens its real window, drives the real controls and waits for a rendered frame before each shot. Each step waits up to its patience before it fails: 60 seconds on the macOS host, 30 on iOS and 90 on WinUI. The WinUI host looks every 100 milliseconds.</li>
+  <li><strong>Headless</strong>, nothing appears on screen. A <code>wait</code> sends display frames until the words appear, up to 600 frames; on FerroUI, frames tick in real time and those sent while a process the app ran is still running don't count, up to five minutes, so live playback can finish. The FerroUI host opens its real window on FerroUI's headless platform, which draws on the CPU with the embedded Inter font and needs no display, so each <code>shot</code> keeps a PNG beside its accessibility tree.</li>
 </ul>
 
 ```sh
-# GPUI: the same script, both ways
-src/toolchain/hosts/gpui/run.sh --self-test src/toolchain/hosts/ferroui/probe/self-test.json target/gpui-self-test
-src/toolchain/hosts/gpui/run.sh --self-test src/toolchain/hosts/ferroui/probe/self-test.json target/gpui-self-test --headless
-# self-test ok (12 steps, in a window)
+# The probe's script, held to its goldens (needs the probe compiled: make _ferroui-host-test)
+make _ferroui-self-test
 # self-test ok (12 steps, no window)
 
-make _gpui-self-test     # every desktop app's headless self-test in the GPUI host
+make _ferroui-app-self-test     # every desktop app's self-test, with no display
 ```
 
-A windowed shot waits for a real frame: the host asks the window to refresh and keeps the picture only after the next display frame arrives. The desktop must be unlocked and rendering, because a stale initial picture or a text assertion alone does not verify the window. The GPUI host also refuses a shot that is empty or blank, where every pixel is the same colour.
+A windowed shot waits for a real frame: the host asks the window to refresh and keeps the picture only after the next display frame arrives. The desktop must be unlocked and rendering, because a stale initial picture or a text assertion alone does not verify the window.
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe's three shots side by side on macOS in the GPUI host, light theme, after the windowed self-test</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe's three shots side by side on macOS in the FerroUI host, light theme</figcaption></figure>
 
 ## A steady clock on WinUI
 
@@ -168,7 +166,7 @@ test ("checkout looks as it did", \() => expect (Goldens::held (shelf, "checkout
 Text rendering, font files, hinting and rasterizers change between OS and UI toolkit versions: the same frame draws differently on macOS 15 and macOS 26, and likewise across SwiftUI versions, Windows builds, Android system images and browser releases. A golden is therefore pixel-identical only inside one pinned environment, never across every machine.
 
 <ul class="prose-list">
-  <li><strong>One pinned Linux container:</strong> hosts that render on Linux (FerroUI headless, GPUI and the browser) share one container image pinned by digest, with its fonts, Mesa/llvmpipe and browser fixed together. Developers and CI run that same container, so a suite can allow little or no difference on any machine.</li>
+  <li><strong>One pinned Linux container:</strong> hosts that render on Linux (FerroUI headless and the browser) share one container image pinned by digest, with its fonts, Mesa/llvmpipe and browser fixed together. Developers and CI run that same container, so a suite can allow little or no difference on any machine.</li>
   <li><strong>Pinned vendor runners:</strong> hosts bound to their vendor's OS (SwiftUI on macOS and iOS, WinUI and Android) run on explicit OS and SDK versions (<code>macos-NN</code>, <code>windows-NNNN</code>, exact Xcode and simulator runtime, exact Android system image — never <code>-latest</code>). Expect drift across macOS, SwiftUI, Windows and Android releases; each new environment records its own golden set via <code>OSPREY_UPDATE_GOLDENS=1</code> in a reviewed update instead of absorbing drift into an older set.</li>
   <li><strong>Environment key:</strong> the target layout keys every golden by everything that changes its pixels, <code>goldens/&lt;host&gt;/&lt;environment&gt;/&lt;scale&gt;/&lt;screen&gt;.png</code> (for example <code>macos-26-swiftui-7</code>, <code>windows-26100</code> or <code>android-36</code>). An environment with no golden set fails explicitly rather than falling back to another environment's set.</li>
 </ul>
@@ -220,10 +218,6 @@ osprey-native run -- --self-test self-test.json shots --headless --goldens golde
 make -f scripts/make/osprey-native.mk ferroui-self-test   # the probe, held to src/toolchain/hosts/ferroui/probe/goldens/ferroui/<os>
 ```
 
-<div class="prose-callout">
-  <p><strong>GPUI keeps pictures but does not yet compare them.</strong> Its self-test writes a PNG and an accessibility snapshot under <code>target/gpui-self-test/</code>, refuses a blank picture, and holds every text assertion to the words on screen. Comparing those pictures with committed goldens is work still to do.</p>
-</div>
-
 ## Stand-ins for what no script can reach
 
 A script can press a button, but it cannot answer a model server or pick a folder. A self-test can install doubles for those, and each run gets a store of its own:
@@ -253,7 +247,7 @@ Each host also has a short check that needs no script at all. It opens an applic
 
 | Host | Command | Requires | Prints |
 | --- | --- | --- | --- |
-| GPUI | `run.sh --smoke` | The probe, or `OSPREY_GPUI_APP` with a `smoke.jsonl` | Start, one tap on `Add` by its words, then `Count 1`; `smoke ok` |
+| FerroUI | `ferroui-osprey-native --smoke` | The probe, or an app's `smoke.jsonl` with `--journey` | Start, one tap on `Add` by its words, then `Count 1`; `smoke ok` |
 | macOS | `view.sh --view-check` | Tally, or `OSPREY_SWIFT_APP` | Three taps, a rename, a restyle and a refused event, read from the frame; `PASSED` or `FAILED: <why>` |
 | macOS | `OspreyViewHost --open-check` | Any application | Opens, draws a checked frame with controls, reports nothing wrong; `PASSED: <n> controls` |
 | iOS | `ios.sh ios-sim --view-check` | A simulator | The same journey on the device; `OSPREY_IOS_VIEW_OK`, also written to `Documents/view-check.txt` |
@@ -289,4 +283,4 @@ make ci          # the compiler, the canary, the Rust hosts, the SwiftUI host on
 
 `make ci` is the whole ladder: every app and host suite, each self-test above, and the website's journeys, in one run.
 
-<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> the probe's script played once on each host in turn, GPUI windowed, GPUI headless, WinUI off screen at 150 percent, macOS, and the iOS simulator, every run ending <code>ok (12 steps)</code> and three matching goldens</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> the probe's script played once on each host in turn, FerroUI headless, WinUI off screen at 150 percent, macOS, and the iOS simulator, every run ending <code>ok (12 steps)</code> and three matching goldens</figcaption></figure>

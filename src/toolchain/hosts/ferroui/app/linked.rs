@@ -1,6 +1,6 @@
 //! The application's entry points and the shared-memory bridge, linked from its static archive
 //! ([NATIVE-SHM-OWNERSHIP]). A host built for a kit loads the application's shared library
-//! instead ([NATIVE-KIT-LOAD]) and takes the same names from `app_loaded.rs`.
+//! instead ([NATIVE-KIT-LOAD]) and takes the same names from `loaded.rs`.
 
 use crate::frame::{Instance, Lease};
 use std::ffi::{c_char, c_void};

@@ -1,7 +1,7 @@
 ---
 layout: layouts/docs.njk
 title: "The Shared-Memory Bridge"
-lead: "How one compiled Osprey Native library reaches SwiftUI, WinUI, FerroUI, GPUI, Android, and WebAssembly with zero JSON serialization."
+lead: "How one compiled Osprey Native library reaches SwiftUI, WinUI, FerroUI, Android, and WebAssembly with zero JSON serialization."
 section: "Architecture"
 nextUrl: /docs/testing-and-accessibility/
 nextTitle: "Accessibility & Testing"

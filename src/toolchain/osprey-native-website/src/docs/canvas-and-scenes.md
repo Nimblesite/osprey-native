@@ -28,14 +28,10 @@ export field () = Ui::zoomed (fieldZoom, 320.0, 200.0, [], sceneShapes (worldSli
 | --- | --- | --- |
 | `Ui::scene (width, height, atlas, primitives, play)` | One unit is one window pixel, from the region's top left | A surface that should not scale |
 | `Ui::zoomed (zoom, width, height, atlas, primitives, play)` | `zoom` window pixels per unit, whatever the window's size | A design drawn at one size and shown at another |
-| `Ui::canvas (primitives, play)` | Window pixels | Painting in window coordinates, as GPUI's own painting example does |
+| `Ui::canvas (primitives, play)` | Window pixels | Painting in window coordinates, as the Painting example does |
 | `Ui::described (scene, elements)` | The scene's own, unchanged | Any scene a person should navigate without sight: it attaches an accessibility tree |
 
 Scale is a property of the application, never of the host. The `zoom` you give is the exact scale at every window size. A host never fits, caps or shrinks a scene to its region: a smaller window clips the canvas and a larger one shows more of it.
-
-<div class="prose-callout">
-  <p><strong>Known defect.</strong> The GPUI host still shrinks a scene that would clip, which breaks this contract. The other hosts honour it.</p>
-</div>
 
 ## Shapes
 
@@ -77,7 +73,7 @@ ringPoint (player, out, i) =
 ring player = range (0, 25) |> fold [] (\(out, i) => ringPoint (player, out, i))
 ```
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> Flock's field in the GPUI host at zoom 3: the meadow and pen on depth 0, the fence on depth 1, birds on depth 2, the dog and its ring on depth 3, "PEN" on depth 4</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> Flock's field in the FerroUI host at zoom 3: the meadow and pen on depth 0, the fence on depth 1, birds on depth 2, the dog and its ring on depth 3, "PEN" on depth 4</figcaption></figure>
 
 ### Sprites
 
@@ -137,7 +133,7 @@ logo () = Scenes::moved (Logo::steps (), ui::Fill, solid (black ()), 10.0, 200.0
 
 <img src="/assets/images/chromecast-player.webp" alt="A media player drawn as a light pastel canvas: a translucent disc of overlapping coloured wedges, the lettering Choose an audio file, a picker, a scrubber and an orange play button" width="868" height="1114" loading="lazy">
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the Painting port's window in the GPUI host: five black quads under translucent squares and circles, the gradient star, the pie, the wave, and two freehand lines, one dashed</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the Painting port's window in the FerroUI host: five black quads under translucent squares and circles, the gradient star, the pie, the wave, and two freehand lines, one dashed</figcaption></figure>
 
 ## Keys and pointer
 
@@ -150,7 +146,7 @@ A scene has one binding. The host sends its input through that binding as `Contr
 | `Viewed` | the region's width and height in scene units | The scene first shows and whenever its region changes size |
 | `ContextClick` | `x`, `y` in scene units | A secondary click on the scene |
 
-Positions arrive in scene units, so your rules never see a pixel. Painting straightens a line while Shift is held, exactly as GPUI's original does:
+Positions arrive in scene units, so your rules never see a pixel. Painting straightens a line while Shift is held, exactly as the original does:
 
 ```ospml
 // As the original: with Shift held, a drag keeps the start point's y when it moved more across than down, else its x.
@@ -200,7 +196,7 @@ export initial context = Runtime::asking (Simulation::sizedStore (Simulation::la
 
 Turn the clock off the same way, with `Animate(animated = false)`. A frame event with a negative or non-finite elapsed time is refused.
 
-The frame carries the scene as fixed rows: each shape is one `SceneShape` row of 88 bytes, with its text beside it, written once and read in place. The framework's bench runs 120 frames of 5,000 sprites in 0.87 s on an M-series Mac, about 7 ms a frame with `update` included. `src/toolchain/hosts/gpui/bench` measures the framework's per-frame cost on its own.
+The frame carries the scene as fixed rows: each shape is one `SceneShape` row of 88 bytes, with its text beside it, written once and read in place. The framework's bench runs 120 frames of 5,000 sprites in 0.87 s on an M-series Mac, about 7 ms a frame with `update` included.
 
 <figure class="media-placeholder"><figcaption><strong>Film to come:</strong> Flock at 5,000 birds: the scene repainting on each frame event, with the frame time readout from <code>run.sh --bench</code></figcaption></figure>
 
@@ -231,7 +227,6 @@ A host maps the tree to its platform's accessibility API and tests read the same
 
 | Host | Draws a scene with |
 | --- | --- |
-| GPUI | A painter of quads, paths, strips and glyphs; shapes of one depth share one GPU layer |
 | FerroUI | FerroUI's own drawing context: rects, discs, strips, sprites, glyphs, lettering and paths with gradients and dashes |
 | SwiftUI | `SharedScene` and `SharedScenePaint`, with sprites, paths, gradients and arcs |
 | WinUI | A WinUI `Canvas` painted from the scene rows through `Scenery` and `ScenePaint` |
@@ -244,7 +239,7 @@ A host maps the tree to its platform's accessibility API and tests read the same
     <track src="/assets/videos/osprey-rust-ui-framework-without-rust.en.vtt" kind="captions" srclang="en" label="English" default>
     <track src="/assets/videos/osprey-rust-ui-framework-without-rust.chapters.vtt" kind="chapters" srclang="en" label="Chapters">
   </video>
-  <figcaption><strong>Every shape from Osprey</strong><span>GPUI's own painting example, ported: translucent squares, two arcs that make a circle, a gradient star, a pie and freehand lines you draw with the mouse. The chapters jump to the pointer rules and to the shapes as data.</span></figcaption>
+  <figcaption><strong>Every shape from Osprey</strong><span>Zed's painting example, ported: translucent squares, two arcs that make a circle, a gradient star, a pie and freehand lines you draw with the mouse. The chapters jump to the pointer rules and to the shapes as data.</span></figcaption>
 </figure>
 
 Next: [Themes →](/docs/themes/)

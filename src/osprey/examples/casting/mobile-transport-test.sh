@@ -169,9 +169,9 @@ func ask(_ request: String) -> (answer: String, seconds: TimeInterval) {
     let done = DispatchSemaphore(value: 0)
     let started = Date()
     Thread.detachNewThread {
-        if let raw = osprey_gpui_capability(request) {
+        if let raw = osprey_host_capability(request) {
             answer = String(cString: raw)
-            osprey_gpui_capability_free(raw)
+            osprey_host_capability_free(raw)
         }
         done.signal()
     }
@@ -297,10 +297,10 @@ let noticeCases: [(String, [String: Any], String)] = [
 for (name, change, wanted) in noticeCases {
     refused("host-call notice \(name)", noticeRequest(change), wanted, within: 1)
 }
-expect("a nil request answers nil", osprey_gpui_capability(nil) == nil, "expected nil")
-let onMain = osprey_gpui_capability("{\"kind\":\"run\"}")
+expect("a nil request answers nil", osprey_host_capability(nil) == nil, "expected nil")
+let onMain = osprey_host_capability("{\"kind\":\"run\"}")
 let mainAnswer = onMain.map { String(cString: $0) } ?? "<none>"
-if let onMain { osprey_gpui_capability_free(onMain) }
+if let onMain { osprey_host_capability_free(onMain) }
 expect("the main thread is refused",
        (members(mainAnswer)["error"] as? String) == "Capabilities cannot be answered on the main thread",
        "answer \(mainAnswer)")

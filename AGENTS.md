@@ -1,10 +1,10 @@
 # AGENTS.md
 
-**Osprey Native:** one Osprey app, drawn natively everywhere: `@osprey/native`, FerroUI and the GPUI, WinUI, SwiftUI, Android and web hosts. <https://nimblesite.github.io/osprey-native/>
+**Osprey Native:** one Osprey app, drawn natively everywhere: `@osprey/native`, the FerroUI, WinUI, SwiftUI, Android and web hosts. <https://nimblesite.github.io/osprey-native/>
 
 ## 🛑 Hard invariants
 1. **NO LEGACY CODE. NO BACKWARDS COMPATIBILITY ([NO-LEGACY]).** Delete legacy code on sight. Change the API, format or ABI and every caller in the same change. ❌ shims, aliases, fallbacks, deprecations, dual modes, version checks, migrations of old formats
-2. **EVERY dependency is at its latest release ([DEPS-LATEST]):** FerroUI, gpui, Osprey, Osprey packages, `osprey-pkg`, crates, npm, NuGet, Gradle, Swift, toolchains, GitHub Actions. Updated on every release ([release skill](.agents/skills/release/SKILL.md)). An update breaks us → fix our code. ❌ holding a version back
+2. **EVERY dependency is at its latest release ([DEPS-LATEST]):** FerroUI, Osprey, Osprey packages, `osprey-pkg`, crates, npm, NuGet, Gradle, Swift, toolchains, GitHub Actions. Updated on every release ([release skill](.agents/skills/release/SKILL.md)). An update breaks us → fix our code. ❌ holding a version back
 3. **Accessibility first:** all UI meets [WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/). Any AI agent or voice can read and drive all UI, and be driven back, through one semantic tree: role, plain-words label, value, state, action ([UI-MARKUP-A11Y], [UI-MACHINE-A11Y]). The framework enforces it: a missing, vague or duplicate label = compile error. UI that bypasses the check = framework bug
 4. **Memory safety and security:** zero tolerance, attack first
    - **Can be formally verified → MUST be formally verified:** [how](https://www.ospreylang.dev/docs/proofs/formal-verification/) · [guarantees](https://www.ospreylang.dev/docs/guarantees/)

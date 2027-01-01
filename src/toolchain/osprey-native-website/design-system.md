@@ -51,7 +51,7 @@ Declares `<meta name="color-scheme" content="light dark">` and `:root { color-sc
 
 1. **Floating translucent navbar** with geometric Osprey Native SVG mark, concise links, and clean Light/Dark/Auto switcher.
 2. **Product-first Hero (above the fold)**: centered headline with blue-to-violet gradient emphasis, 2-line pitch, rounded pill CTAs, and an overlapping **multi-device stage** showcasing **Perception Synth (macOS FerroUI)** flanked by **Issue Inbox on iOS (SwiftUI)** and **Issue Inbox on Android (Native Views)** over a soft luminous aura.
-3. **Interactive Dual-Engine Showcase**: switch seamlessly between **Native Platform Controls** (Windows Storage WinUI, Osprey Agent SwiftUI, Talon Bank Web) and **FerroUI GPU Canvas** (Perception DAW playable video, Perception Spectral patch, Sherbet Signal GPUI).
+3. **Interactive Dual-Engine Showcase**: switch seamlessly between **Native Platform Controls** (Windows Storage WinUI, Osprey Agent SwiftUI, Talon Bank Web) and **FerroUI GPU Canvas** (Perception DAW playable video, Perception Spectral patch, Sherbet Signal).
 4. **Playable App Films**: crisp 16:9 native `<video controls>` showcases for **Perception DAW** and **Osprey Agent** with posters and English WebVTT captions.
 5. **Code-Beside-App + Syntax Flavor Tabs**: ReactNative.dev-style dark code window (`focusgroup="tablist nomemory"`, `hidden="until-found"`) paired with **Signals from the ground up** and **Talon Bank**.
 6. **Accessibilitymaxxing & `@osprey/uitest`**: playable `@osprey/uitest` video beside a clean interactive Accessibility Tree Inspector.

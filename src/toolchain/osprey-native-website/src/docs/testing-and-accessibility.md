@@ -79,12 +79,12 @@ Each test asserts the exact control hierarchy, parent indices, binding ordinals,
 
 ## AccessKit and AI agents
 
-On the desktop GPUI host, every entry from `Canvases::semantics` maps directly to **AccessKit** — exposing native **NSAccessibility** on macOS, **UI Automation** on Windows, and **AT-SPI** on Linux. Because `Canvases::act` resolves actions by the same accessible labels tested in CI, both screen readers and AI agents operate controls by name instead of squinting at screenshots.
+On FerroUI, every entry from `Canvases::semantics` is a focusable control with its role, name and value; WinUI gives the same entries to **UI Automation** and Android to its accessibility nodes. Because `Canvases::act` resolves actions by the same accessible labels tested in CI, both screen readers and AI agents operate controls by name instead of squinting at screenshots.
 
 ## Current scope
 
 <div class="prose-callout">
-  <p><strong>Active delivery work:</strong> The retiring GPUI host maps the UI-machine accessibility tree to AccessKit today; FerroUI does not expose scene accessibility to assistive technology yet. Mapping the same tree across WinUI, SwiftUI, and VS Code hosts, emitting it from direct <code>Ui::*</code> view code, and shipping an external MCP server over <code>semantics</code>/<code>act</code> remain active delivery work.</p>
+  <p><strong>Active delivery work:</strong> Mapping the same tree on the SwiftUI and VS Code hosts, emitting it from direct <code>Ui::*</code> view code, and shipping an external MCP server over <code>semantics</code>/<code>act</code> remain active delivery work.</p>
 </div>
 
 Next: [Hosts Overview &rarr;](/docs/hosts/)

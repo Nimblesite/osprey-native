@@ -43,7 +43,7 @@ my-app/
 
 ## What a host kit is
 
-A **host kit** is one host in one archive, with a manifest that says how to build an app for it and how to start it. `osprey-host-gpui-macos-arm64.tar.gz` is an example.
+A **host kit** is one host in one archive, with a manifest that says how to build an app for it and how to start it. `osprey-host-ferroui-macos-arm64.tar.gz` is an example.
 
 <ul class="prose-list">
   <li><strong>Where it comes from:</strong> a release of the Osprey Native repository. Each release lists every kit with its SHA-256.</li>
@@ -70,7 +70,6 @@ The FerroUI kits follow the same split. FerroUI writes the C library and its Osp
 | FerroUI | `ferroui` | macOS, Linux | macOS, Linux, Windows |
 | FerroUI on its C ABI (preview: no scenes, images or slices yet) | `ferroui-capi` | | macOS, Linux |
 | WinUI | `winui` | Windows | Windows |
-| GPUI | `gpui` | | macOS, Linux, Windows |
 | SwiftUI | `swift` | | macOS |
 | Android views | `android` | | Android |
 | Web | `web` | | Any browser |
@@ -78,7 +77,7 @@ The FerroUI kits follow the same split. FerroUI writes the C library and its Osp
 ```sh
 osprey-native run                 # the project's host
 osprey-native run --host web      # the same app in a browser, served on this machine
-osprey-native run --host gpui     # the same app drawn by GPUI
+osprey-native run --host ferroui  # the same app drawn by FerroUI
 ```
 
 The first run on a new host downloads its kit and prints one line saying so. Later runs start straight away.
@@ -134,8 +133,8 @@ A desktop host loads your app as a shared library, so the kit links your app onc
 
 | You want to run on | You also need |
 | --- | --- |
-| Windows (WinUI, FerroUI, GPUI) or the web | nothing |
-| macOS or Linux (FerroUI, FerroUI on its C ABI, GPUI) | a C compiler: `xcode-select --install`, or `apt install gcc` |
+| Windows (WinUI, FerroUI) or the web | nothing |
+| macOS or Linux (FerroUI, FerroUI on its C ABI) | a C compiler: `xcode-select --install`, or `apt install gcc` |
 | macOS with SwiftUI | Xcode |
 | Android | Android Studio |
 

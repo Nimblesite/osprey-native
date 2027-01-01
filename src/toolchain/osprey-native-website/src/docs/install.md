@@ -17,7 +17,7 @@ This page covers four things:
 <ul class="prose-list">
   <li><strong>Install the compiler</strong> with Homebrew, Scoop, or the VS Code extension.</li>
   <li><strong>Add <code>@osprey/native</code></strong> to a project's <code>osprey.toml</code>.</li>
-  <li><strong>Lay out a project</strong> the way the GPUI probe does: one boundary file, one app file, one test suite.</li>
+  <li><strong>Lay out a project</strong> the way the probe does: one boundary file, one app file, one test suite.</li>
   <li><strong>Check, test, compile and run</strong> it on every host.</li>
 </ul>
 
@@ -82,11 +82,11 @@ entry = "main.ospml"
 
 ### As source roots
 
-Every application in the Osprey repository lists the package's source roots directly. This is the GPUI probe's real manifest:
+Every application in the Osprey repository lists the package's source roots directly. This is the probe's real manifest:
 
 ```toml
 [project]
-name = "gpui-probe"
+name = "probe"
 source_roots = ["../../kit/app", ".", "src", "../../../../osprey/packages/native/src", "../../../../osprey/packages/graphics/src", "../../../../osprey/packages/json/src"]
 default_namespace = "app"
 entry = "../../kit/app/entry.ospml"
@@ -221,9 +221,8 @@ Each host takes an application folder. Run these from the repository root.
 </div>
 
 ```sh
-# GPUI (macOS, Linux, Windows): builds the archive, the crate, then opens the window
-OSPREY_GPUI_APP=$PWD/my-app src/toolchain/hosts/gpui/run.sh
-OSPREY_GPUI_APP=$PWD/my-app src/toolchain/hosts/gpui/run.sh --smoke   # start, tap Add, assert "Count 1"; no window
+# FerroUI (macOS, Linux): compiles the app from a folder of this clone, builds the host, opens the window
+make _ferroui-run APP_DIR=src/toolchain/hosts/ferroui/probe
 
 # SwiftUI (macOS): Tally unless OSPREY_SWIFT_APP names another folder
 OSPREY_SWIFT_APP=$PWD/my-app src/toolchain/hosts/swift/view.sh
@@ -248,7 +247,7 @@ node src/toolchain/hosts/web/scripts/serve.mjs --root target/web --port 8080
 
 Inside the repository, `make help` lists the targets for the bundled apps, such as `make -C src/toolchain/targets/macos tally` or `make -C src/toolchain/targets/android tally`. `make test` runs the `@osprey/native` suite itself.
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app's window in the GPUI host on macOS after one tap on Add, showing "Count 1" and the Note field</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app's window in the FerroUI host on macOS after one tap on Add, showing "Count 1" and the Note field</figcaption></figure>
 
 ## One app, every host
 
@@ -260,18 +259,17 @@ The bridge film runs the reference host and then shows the same frame drawn by e
     <track src="/assets/videos/osprey-native-bridge.en.vtt" kind="captions" srclang="en" label="English" default>
     <track src="/assets/videos/osprey-native-bridge.chapters.vtt" kind="chapters" srclang="en" label="Chapters">
   </video>
-  <figcaption><strong>Try it on every host</strong><span>Run the reference host, then the same app on SwiftUI, GPUI, WinUI, Android and WebAssembly.</span></figcaption>
+  <figcaption><strong>Try it on every host</strong><span>Run the reference host, then the same app on SwiftUI, the GPU, WinUI, Android and WebAssembly.</span></figcaption>
 </figure>
 
 | Host | Drawn with | Runs on |
 | --- | --- | --- |
 | FerroUI | GPU-accelerated Rust canvas and controls | macOS, Linux, Windows |
-| GPUI | Zed's GPU-accelerated Rust UI framework through `gpui-kit` | macOS, Linux, Windows |
 | SwiftUI | SwiftUI and SF Symbols | macOS, iOS |
 | WinUI | WinUI controls and Segoe Fluent Icons, in a sandboxed MSIX AppContainer | Windows |
 | Android views | The platform's own views, no Compose | Android |
 | Web | HTML, CSS and Codicons over WebAssembly | Any browser |
 
-<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> from an empty folder to a window: <code>osprey . --check</code>, <code>osprey test</code>, the archive compile, then <code>run.sh</code> opening the GPUI window</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Film to come:</strong> from an empty folder to a window: <code>osprey . --check</code>, <code>osprey test</code>, the archive compile, then the FerroUI window</figcaption></figure>
 
 Next: [Get a host →](/docs/host-kits/)

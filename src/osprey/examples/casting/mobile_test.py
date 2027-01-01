@@ -345,7 +345,7 @@ def wait_port(process, path):
 
 
 def verify_load_metadata(records, kinds):
-    """[CAST-MOBILE-GPUI] Every LOAD command must be answered with its exact media metadata."""
+    """[CAST-MOBILE-FERROUI] Every LOAD command must be answered with its exact media metadata."""
     loads = [record for record in records if record.get("event") == "load"]
     assert loads and len(loads) == kinds.count("LOAD"), loads
     for record in loads:
@@ -364,9 +364,9 @@ def verify_log(path, platform):
     for kind in ["LAUNCH", "LOAD", "PAUSE", "PLAY", "SEEK", "SET_VOLUME", "SET_PLAYBACK_RATE", "STOP"]:
         assert kind in kinds, (kind, kinds)
     if platform == "android":
-        # [CAST-MOBILE-GPUI] the journey in android/test.py waits for each command itself.
+        # [CAST-MOBILE-FERROUI] the journey in android/test.py waits for each command itself.
         assert kinds.count("LOAD") == 2 and kinds.count("PAUSE") == 2 and kinds.count("PLAY") == 2 and kinds.count("STOP") == 2, kinds
-        print("PASS: Android GPUI Cast commands")
+        print("PASS: Android FerroUI Cast commands")
         return
     assert kinds.count("LOAD") == 7, kinds
     payloads = [record["payload"] for record in records if record.get("event") == "recv"]
@@ -396,7 +396,7 @@ def player_pixels(path):
         return r >= 200 and g >= 180 and b >= 160 and r - b >= 6
     rows = [y for y in range(height) if all(cream((y * width + int(width * x)) * 3) for x in (0.05, 0.95))]
     assert rows, f"No player artboard in {path}"
-    # [CAST-MOBILE-GPUI] Exclude the upper system-icon strip from translucent bars.
+    # [CAST-MOBILE-FERROUI] Exclude the upper system-icon strip from translucent bars.
     # Keep the last cream row: controls and file-drop hints reach the player bottom.
     first, last = rows[0], rows[-1] + 1
     assert last - first >= height * 0.9, (path, width, first, last)

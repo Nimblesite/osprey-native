@@ -16,7 +16,7 @@ Nothing else touches the store. Components never own application state, and neit
 
 ## The store is a record of slices
 
-The GPUI probe keeps two slices. Each slice has its own record type, because a slice's type is its signal identity. Two slices must never share a payload type.
+The probe keeps two slices. Each slice has its own record type, because a slice's type is its signal identity. Two slices must never share a payload type.
 
 ```ospml
 type Tally =
@@ -81,7 +81,7 @@ export update (_, store, message) =
 
 `satAdd` saturates instead of overflowing. Other integer arithmetic that can fault is handled with `try`, which turns an overflow or a division by zero into a typed `Failure` the code must match.
 
-<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app before and after one tap on Add: "Count 0" becomes "Count 1" and one Go button disappears, GPUI host, macOS</figcaption></figure>
+<figure class="media-placeholder"><figcaption><strong>Screenshot:</strong> the probe app before and after one tap on Add: "Count 0" becomes "Count 1" and one Go button disappears, FerroUI host, macOS</figcaption></figure>
 
 ## Messages
 

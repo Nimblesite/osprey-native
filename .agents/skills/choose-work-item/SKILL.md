@@ -47,7 +47,7 @@ Candidates also come from the [factory's quality goal](../factory/SKILL.md#-goal
 
 **`easy`**, highest first: plan sections with ≤3 small items left; community issues (author not `MelbourneDeveloper` or a bot) with a clear repro and a local fix under ~200 lines; wrong or stale docs in the website or specs (`/spec-check`); one-file bugs. Tie-break: oldest community issue, then most 👍.
 
-**`hard`**, highest first: the top of the plan index, a mesh's cause before its issues; blockers other issues, plans, agents or users wait on (count `gh search issues "#<n>" --repo Nimblesite/osprey-native`, "blocked by" lines, TMC requests); fundamental work: behaviour that differs between hosts (FerroUI, GPUI, WinUI, SwiftUI, Android, web), host rebuilds, a lint not yet an error ([NATIVE-LINTS]). Tie-break: most items unblocked, then most 👍 and comments.
+**`hard`**, highest first: the top of the plan index, a mesh's cause before its issues; blockers other issues, plans, agents or users wait on (count `gh search issues "#<n>" --repo Nimblesite/osprey-native`, "blocked by" lines, TMC requests); fundamental work: behaviour that differs between hosts (FerroUI, WinUI, SwiftUI, Android, web), host rebuilds, a lint not yet an error ([NATIVE-LINTS]). Tie-break: most items unblocked, then most 👍 and comments.
 
 ## 4. Claim
 

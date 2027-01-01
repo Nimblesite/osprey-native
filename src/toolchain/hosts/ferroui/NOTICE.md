@@ -16,8 +16,7 @@ theme and symbol tables (`theme.rs`, `symbols.rs`), the window and frame clock
 (`desktop.rs`) and the scene control (`surface.rs`) are derived from that crate, then moved onto
 Osprey's shared-memory boundary. Its shared-memory boundary modules (`ffi.rs`, `frame.rs`, `rows.rs`,
 `tree.rs`, `regions.rs`, `events.rs`, `store.rs`, `adapters/`, the scene types in `scene.rs`) come from
-Osprey's own GPUI host. The `.rs` files are kept exactly as they
-are on the `perception-studio` branch of the FerroUI port (commit `e466c116`, on FerroUI `main` at `0382c045`). The host links the FerroUI crates `ferroui-base`,
+Osprey itself. The host links the FerroUI crates `ferroui-base`,
 `ferroui-controls` and `ferroui-view` (and, through them, the rest of FerroUI) at the commit
 pinned in `Cargo.toml`.
 

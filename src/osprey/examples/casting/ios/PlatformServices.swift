@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import UniformTypeIdentifiers
 
-// [NATIVE-HOST-CAPABILITIES] The OS-service boundary the shared Rust GPUI host
+// [NATIVE-HOST-CAPABILITIES] The OS-service boundary the shared FerroUI host
 // calls on a background thread: one JSON request in, one owned JSON answer
 // out. Every failure is a typed `{ok:false,error}` answer; the main thread is
 // never blocked waiting on main-queue work, and every wait is finite.
@@ -23,16 +23,16 @@ private let noticeCeilingMs = 600_000
 private let noticeTitleChars = 200
 private let noticeMessageChars = 2_000
 
-@_cdecl("osprey_gpui_capability")
-public func osprey_gpui_capability(_ request: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+@_cdecl("osprey_host_capability")
+public func osprey_host_capability(_ request: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
     guard let request else { return nil }
     // Synchronous main-queue work from the main thread would deadlock; refuse it.
     guard !Thread.isMainThread else { return owned(failed("Capabilities cannot be answered on the main thread")) }
     return owned(answered(String(cString: request)))
 }
 
-@_cdecl("osprey_gpui_capability_free")
-public func osprey_gpui_capability_free(_ answer: UnsafeMutablePointer<CChar>?) {
+@_cdecl("osprey_host_capability_free")
+public func osprey_host_capability_free(_ answer: UnsafeMutablePointer<CChar>?) {
     if let answer { free(UnsafeMutableRawPointer(answer)) }
 }
 

@@ -13,13 +13,13 @@ Most important first. Ten or fewer plans, each about 35 to 55 lines. Delete an i
 | --- | --- | --- |
 | 1 | Ship `main`: [the release mesh](#1-nothing-ships-plan-mesh-release) | Nothing below reaches anyone until this is done |
 | 2 | [Every host the same](host-contract.md) | Two meshes share its missing matrix rows, goldens catch hosts that draw differently, and slow CI slows everything |
-| 3 | [One desktop host](ferroui.md) | Deletes the GPUI host, then the Rust one: fewer hosts in every mesh |
+| 3 | [One desktop host](ferroui.md) | GPUI is deleted; the Rust host goes next: fewer hosts in every mesh |
 | 4 | [Storage](storage.md) | Read-only first |
 | 5 | [shadcn](shadcn.md) | Publish the packages, then the whole gallery. Before other design work |
 | 6 | [Developer tools](developer-tools.md) | The first steps of every new user, then markup and its designer |
 | 7 | [Shared memory](shared-memory.md) | The deep fix for stale frames and events wired by hand |
 | 8 | [WinUI, web and the folder view](platform-hosts.md) | What those hosts still lack |
-| 9 | [The apps](apps.md) | The workbench, Inbox, Windows, and Casting on phones once GPUI is gone |
+| 9 | [The apps](apps.md) | The workbench, Inbox, Windows, and Casting on phones |
 | 10 | [Design systems on every host](design-native.md) | After the gallery |
 
 ## The bug mesh [PLAN-MESH]
@@ -90,7 +90,7 @@ flowchart LR
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
 | [#158](https://github.com/Nimblesite/osprey-native/issues/158) Space presses the last clicked control; the app never hears it | critical | 🔧 To do | Blocks [perception#88](https://github.com/Nimblesite/perception/issues/88) (critical) |
-| [#40](https://github.com/Nimblesite/osprey-native/issues/40) Scenes hear no wheel or trackpad | critical | 📦 On `main` for FerroUI and GPUI | Root of [#143](https://github.com/Nimblesite/osprey-native/issues/143), [#144](https://github.com/Nimblesite/osprey-native/issues/144), [#145](https://github.com/Nimblesite/osprey-native/issues/145), [osprey#887](https://github.com/Nimblesite/osprey/issues/887). Blocks [perception#81](https://github.com/Nimblesite/perception/issues/81), [perception#14](https://github.com/Nimblesite/perception/issues/14) |
+| [#40](https://github.com/Nimblesite/osprey-native/issues/40) Scenes hear no wheel or trackpad | critical | 📦 On `main` for FerroUI | Root of [#143](https://github.com/Nimblesite/osprey-native/issues/143), [#144](https://github.com/Nimblesite/osprey-native/issues/144), [#145](https://github.com/Nimblesite/osprey-native/issues/145), [osprey#887](https://github.com/Nimblesite/osprey/issues/887). Blocks [perception#81](https://github.com/Nimblesite/perception/issues/81), [perception#14](https://github.com/Nimblesite/perception/issues/14) |
 | [#147](https://github.com/Nimblesite/osprey-native/issues/147) WinUI never sends typed text | critical | 📦 On `main` | [#150](https://github.com/Nimblesite/osprey-native/issues/150) proves it. Same gap: [osprey#801](https://github.com/Nimblesite/osprey/issues/801). See [perception#93](https://github.com/Nimblesite/perception/issues/93) |
 | [#144](https://github.com/Nimblesite/osprey-native/issues/144) SwiftUI delivers no scrolls | high | 🔧 To do: the last native host | [#40](https://github.com/Nimblesite/osprey-native/issues/40) |
 | [#143](https://github.com/Nimblesite/osprey-native/issues/143) WinUI delivers no scrolls | high | 📦 On `main` | [#40](https://github.com/Nimblesite/osprey-native/issues/40) |
@@ -149,7 +149,7 @@ flowchart LR
 | [#44](https://github.com/Nimblesite/osprey-native/issues/44) Audio priority and error output of child processes | high | 🔍 Check the release. Windows and Linux priority unproven | [#152](https://github.com/Nimblesite/osprey-native/issues/152) |
 | [#52](https://github.com/Nimblesite/osprey-native/issues/52) The C ABI host lacks what Studio needs | high | 🔧 To do. The build failure is fixed | [The plan](ferroui.md#2-finish-the-c-abi-host) |
 | [#160](https://github.com/Nimblesite/osprey-native/issues/160) Host errors are drawn over the app | normal | 🔧 To do | Shows [#147](https://github.com/Nimblesite/osprey-native/issues/147)'s error in [perception#93](https://github.com/Nimblesite/perception/issues/93). [perception#92](https://github.com/Nimblesite/perception/issues/92) wants them |
-| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host is deleted, its apps run on FerroUI. Left: docs and Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host), [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
+| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host is deleted, its apps run on FerroUI. Left: its dead launch scripts and Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host), [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
 
 ### 7. Answers that outlive their frame [PLAN-MESH-STALE]
 

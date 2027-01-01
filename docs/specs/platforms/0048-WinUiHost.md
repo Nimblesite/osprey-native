@@ -85,7 +85,7 @@ Adapters run off the UI thread and complete on it. They do what Osprey asked wit
 | `run` | One bounded, cancellable executable run ([`Processes.cs`](https://github.com/Nimblesite/osprey-native/blob/main/src/toolchain/hosts/winui/OspreyHost.Core/Processes.cs)) |
 | `host-call` in the `process` namespace | Bounded line-framed child sessions for the Windows audio device |
 | `cancel` | Cancels the walk running under the target ticket; that walk completes with the error `cancelled` |
-| `store-read`, `store-write`, `store-list`, `store-delete` | Files under `%APPDATA%\Osprey\<app>`, as the GPUI host keeps them: names relative to that folder, reads bounded and UTF-8, writes atomic |
+| `store-read`, `store-write`, `store-list`, `store-delete` | Files under `%APPDATA%\Osprey\<app>`, as the FerroUI host keeps them: names relative to that folder, reads bounded and UTF-8, writes atomic |
 | `animate` | The frame clock ([WINUI-HOST-FRAME]); completes at once |
 
 An unanswered capability or namespace completes with an error. Windows process sessions use the `session-open`, `session-exchange` and `session-close` operations from [SYNTH-HOST-STREAM-SESSION-DESKTOP]. Exchange carries its line in `stdinText` and returns the response in the receipt's `output` field so audio blocks stay out of the host's retained slice storage.

@@ -2,7 +2,7 @@
 
 <p align="center"><b>An Osprey app, compiled as a C library, drawn by <a href="https://github.com/wieslawsoltes/FerroUI">FerroUI</a> on the GPU.</b></p>
 
-The host reads each call's frame in place from the shared-memory bridge ([NATIVE-SHM-BOUNDARY]). It draws the told regions with FerroUI controls and each scene with FerroUI's drawing context. No JSON crosses the boundary. FerroUI is the preferred GPU-canvas renderer: GPUI is retired, and each GPUI app moves here as it is touched ([NATIVE-FERROUI-RETARGET]). Coverage: [FerroUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
+The host reads each call's frame in place from the shared-memory bridge ([NATIVE-SHM-BOUNDARY]). It draws the told regions with FerroUI controls and each scene with FerroUI's drawing context. No JSON crosses the boundary. Spec: [FerroUI host](../../../../docs/specs/platforms/FerroUiHost.md). Coverage: [FerroUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
 
 It began as FerroUI's `ferroui-osprey-native` by Wiesław Šoltés ([PR #967](https://github.com/wieslawsoltes/FerroUI/pull/967)). FerroUI is MIT: see [NOTICE.md](NOTICE.md) and [LICENSE-FerroUI](LICENSE-FerroUI).
 
@@ -31,16 +31,15 @@ On Windows, and in a host kit's build (`OSPREY_HOST_KIT=1`, [NATIVE-KIT-LOAD]), 
 
 ## Test
 
-`make _rust-hosts` at the repository root runs strict clippy ([NATIVE-LINTS]), then the library's suites with line coverage, over the GPUI probe's archive. The coverage gate holds it at 95% or more.
+`make _ferroui-host-test` at the repository root runs strict clippy ([NATIVE-LINTS]), the library's suites with line coverage over the [probe](probe)'s archive, then the self-test of the probe and of every desktop app. The coverage gate holds the host at 97.4% or more.
 
 ## Source
-
-The bridge is the GPUI host's, compiled in by path, so both hosts read a frame identically: `ffi.rs`, `frame.rs`, `rows.rs`, `tree.rs`, `regions.rs`, `events.rs` and `store.rs` in [`../gpui/src`](../gpui/src).
 
 | File | Role |
 |---|---|
 | [`lib.rs`](lib.rs), [`main.rs`](main.rs) | The crate and the binary that opens the app's window |
 | [`app.rs`](app.rs) | The app's entry points and the shared-memory bridge on this platform |
+| [`ffi.rs`](ffi.rs), [`frame.rs`](frame.rs), [`rows.rs`](rows.rs), [`tree.rs`](tree.rs), [`regions.rs`](regions.rs) | The bridge: each call's frame leased, checked row by row and read as controls, scenes and asks |
 | [`host.rs`](host.rs) | The last checked frame and the FerroUI tree that shows it |
 | [`view.rs`](view.rs) | Every Osprey Native node kind as a FerroUI element |
 | [`scene.rs`](scene.rs), [`surface.rs`](surface.rs) | Scene rows, drawn on the GPU: rects, discs, strips, glyphs, lettering, paths with gradients and dashes |
@@ -52,6 +51,6 @@ The bridge is the GPUI host's, compiled in by path, so both hosts read a frame i
 
 ## Measured
 
-Perception Studio, the same compiled library on the same Mac, dragging one module each display frame: **24–25 fps on FerroUI against 18 fps on GPUI**, in the same layout. FerroUI's own share is about 1 ms a frame; the rest is the app's `event` export. Only macOS was measured.
+Perception Studio, the same compiled library on the same Mac, dragging one module each display frame: **24–25 fps**. FerroUI's own share is about 1 ms a frame; the rest is the app's `event` export. Only macOS was measured.
 
 Perception Studio's own launcher and suites on this host live with it, in [Nimblesite/perception](https://github.com/Nimblesite/perception)'s `src/studio/ferroui`.

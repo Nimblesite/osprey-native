@@ -16,10 +16,14 @@ From the root of an Osprey workspace, ospreylang with this repository laid over 
 ```sh
 make -C src/toolchain/targets/macos flock                                          # 1,000 birds
 make -C src/toolchain/targets/windows flock                                        # Windows: the same, sandboxed on the WinUI host
-bash src/osprey/examples/flock/run.sh --flock 5000       # any size from 1 to 20,000
 ```
 
-From this repository's root, `make _gpui-app-self-test APP_DIR=src/osprey/examples/flock SCRIPT_DIR=src/osprey/examples/flock GPUI_WINDOW=` runs [self-test.json](self-test.json) in a real window on the GPUI host; without `GPUI_WINDOW=` it has none.
+From this repository's root, on the FerroUI host:
+
+```sh
+make _ferroui-run APP_DIR=src/osprey/examples/flock ARGS="--flock 5000"    # any size from 1 to 20,000
+make _ferroui-app-self-test FERROUI_APPS=src/osprey/examples/flock         # self-test.json, with no window
+```
 
 ## How it stays fast
 
@@ -35,15 +39,4 @@ From this repository's root, `make _gpui-app-self-test APP_DIR=src/osprey/exampl
 
 The tests drive the typed host event boundary every host calls ([NATIVE-SHM-EVENT](https://github.com/Nimblesite/osprey-native/blob/main/src/osprey/packages/native/README.md)), including movement, rescue, predation, pause, rounds, the scene the field drew, score loading, launch sizes and the steering rules.
 
-`make _gpui-suites` at this repository's root runs it, and Painting's, with line coverage.
-
-## Measured
-
-`run.sh --bench 10 --flock N` on an Apple M4 Max MacBook Pro (120 Hz display), measured of the resident build before the shared-memory boundary. `frame` is main-thread time from a frame event to the end of the paint that shows it: dispatch, layout and paint. A 120 Hz frame has 8.3 ms.
-
-| Flock | Frame | Dispatch | Paint |
-| --- | --- | --- | --- |
-| 1,000 birds | 1.7 ms | 1.2 ms | 0.05 ms |
-| 5,000 birds | 4.7 ms | 4.0 ms | 0.2 ms |
-
-The window's own `fps` follows the display clock, which macOS slows to about 26 Hz while the screen is locked or the window is hidden; the frame cost above does not depend on it. Before the resident session and the scene rows, 5,000 birds cost 29 ms of dispatch and ran at 27 fps.
+`make _desktop-app-suites` at this repository's root runs it with the other desktop apps' suites, with line coverage.

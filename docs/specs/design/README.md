@@ -6,10 +6,10 @@ Build a reusable design system template for Osprey, with shadcn as its first des
 
 | Spec | Covers | Plan |
 | --- | --- | --- |
-| [DesignCore](DesignCore.md) | the kit: style model, states, component contract, Osprey, wasm32 and C outputs | [design-shadcn-core](../../plans/design-shadcn-core.md), **first** |
-| [Shadcn](Shadcn.md) | shadcn's tokens, radius, shadows, variants and components | [design-shadcn-core](../../plans/design-shadcn-core.md), then [design-components](../../plans/design-components.md) |
-| [DesignNative](DesignNative.md) | the adapter, the Osprey Native extensions and the four targets | [design-native-styled](../../plans/design-native-styled.md), then [design-components](../../plans/design-components.md) |
-| this page | layers, decisions, rules and the template for other design systems | [design-release](../../plans/design-release.md) |
+| [DesignCore](DesignCore.md) | the kit: style model, states, component contract, Osprey, wasm32 and C outputs | [shadcn](../../plans/shadcn.md), **first** |
+| [Shadcn](Shadcn.md) | shadcn's tokens, radius, shadows, variants and components | [shadcn](../../plans/shadcn.md), then [design-native](../../plans/design-native.md) |
+| [DesignNative](DesignNative.md) | the adapter, the Osprey Native extensions and the four targets | [design-native](../../plans/design-native.md) |
+| this page | layers, decisions, rules and the template for other design systems | [design-native](../../plans/design-native.md) |
 
 ## Layers [DESIGN-SYSTEM-LAYERS]
 
@@ -124,7 +124,7 @@ Two design systems must be able to run in one app, each in its own part of the s
 - **FerroUI state styles** are the largest risk: they must override FerroUI's own Fluent control styles. One Button tests this before anything else is drawn ([Q-FERROUI-STATES](../../reports/design-system-review.md#q-ferroui-states)).
 - **A kit shaped only around shadcn** would not fit other systems. A test-only Material Button checks the core in the first plan and the hosts in the second, before most components exist.
 - **Two repositories:** the web renderer ships from ospreylang, so web changes wait for a compiler release. Plan the contract change once.
-- **Other hosts:** WinUI and GPUI refuse the new nodes until someone adds them. Windows is covered by the FerroUI host. GPUI is [retiring](../../plans/ferroui-retarget.md), so it never gains them.
+- **Other hosts:** WinUI and GPUI refuse the new nodes until someone adds them. Windows is covered by the FerroUI host. GPUI is [retiring](../../plans/ferroui.md), so it never gains them.
 - **Version mismatch:** each host kit works only with the compiler release it was built for ([host kits](https://ospreynative.dev/docs/host-kits/)). Pin both.
 - **Frame size:** sending every state style with every control makes frames larger. Measure before optimising.
 - **Visual differences:** text and blur will not match pixel for pixel across the four hosts. Keep separate goldens per host ([HostGoldens](../applications/HostGoldens.md)).

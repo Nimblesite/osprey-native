@@ -1,6 +1,6 @@
 # shadcn for Osprey [SHADCN-PACKAGE]
 
-**Status:** Layer 1 package, C ABI and standalone wasm32 are implemented at `shadcn@4.24.1` (`new-york-v4`); Osprey Native component bindings follow in [design-components](../../plans/design-components.md). Overview: [design systems](README.md). Core contract: [DesignCore](DesignCore.md). Questions: [review](../../reports/design-system-review.md).
+**Status:** Layer 1 package, C ABI and standalone wasm32 are implemented at `shadcn@4.24.1` (`new-york-v4`); Osprey Native component bindings follow in [design-native](../../plans/design-native.md). Overview: [design systems](README.md). Core contract: [DesignCore](DesignCore.md). Questions: [review](../../reports/design-system-review.md).
 
 `@osprey/shadcn` is one design system: tokens, variants and styles built on the kit.
 
@@ -20,7 +20,44 @@ Pinned to **`shadcn@4.24.1` (`new-york-v4`, commit `a3ba5d44947e53034ac124f728e2
 - **Accessible all the same.** A canvas is silent to a screen reader, so the module also gives the browser its one semantic tree (role, label, value, state, action), as invisible elements kept in step with the canvas. Typing, input methods and paste go through an invisible native field. These elements never draw a component.
 - **Held by tests.** The embedded browser journey verifies that FerroUI WebAssembly rendered the canvas and that pointer and keyboard actions change the Accordion on that canvas. The gallery tests enforce the pinned inventory of upstream pages and previews and reject look-alike markup.
 
-Plan: [shadcn-gallery](../../plans/shadcn-gallery.md).
+### Gallery rules
+
+- **[SHADCN-GALLERY-WHOLE]** Every page, section, preview and word. ❌ invented text, merged samples, "representative" subsets.
+  A test lists upstream's pages and previews at the pin, and fails while one is missing here.
+- **[SHADCN-GALLERY-OSPREY]** One Osprey program paints the page, the previews and the controls with `@osprey/shadcn`: as wasm on one
+  canvas in a browser, and on FerroUI's canvas in a desktop window. ❌ a copy in HTML, CSS, JavaScript or pictures. Beside the canvas
+  are only the invisible semantic tree and the invisible field that takes typing.
+- **[SHADCN-GALLERY-PAGE]** A page has what upstream's has: the sidebar with every component, title, description, Copy Page, previous
+  and next, the Base UI, React Aria and Radix UI tabs, each preview in its frame with View Code, Installation, Usage, Composition, each example's section and the API reference.
+  Each page has its own address.
+- **[SHADCN-GALLERY-CODE]** View Code shows the Osprey source that draws that preview, read from the file that is compiled.
+  Installation and Usage say how to do it in Osprey.
+- **[SHADCN-GALLERY-COPY-PAGE]** Copy Page writes the current article's pinned source to the clipboard. On the index it expands both
+  component lists, as upstream does. The canvas shows a check once the host confirms the write.
+- **[SHADCN-PORT-PROGRESS]** The website's meter and the Components index say how far the port has come, from the same counts: each
+  of upstream's previews the gallery shows, and those whose picture matches upstream's. Every component the index lists that upstream
+  previews has a chip under its name: Finished (every preview live and matching), Working (every preview live), Partly working N/M
+  (N of M live) or Not started (none live). Its link's accessible name says the same in words. The examples suite regenerates the
+  counts (`examples_ported.ospml`) and fails while the committed file differs.
+- **[SHADCN-GALLERY-SAME]** Each preview is compared with upstream's own, drawn in Chromium at the pin, light and dark, at rest and in
+  each state, through `osprey-native goldens`. A person looks at each pair before it is ticked.
+- **[SHADCN-GALLERY-MOTION]** Everything that moves upstream moves here the same way: same property, distance, time and curve, on
+  the web and FerroUI. A still picture cannot prove it.
+- **[SHADCN-GALLERY-WORKS]** Each preview does what upstream's does by pointer, keyboard and touch, and meets WCAG 2.2 AA.
+  Where upstream's own look fails WCAG, ours is fixed and the difference is listed here.
+  The English and Arabic payment table checkboxes name their own email address so assistive technology can distinguish rows.
+- **[SHADCN-GALLERY-PROVED]** `ShippedProofs.lean` and `TilingProofs.lean` are about the code that ships, not a copy of it: colour,
+  contrast and page-tile maths, and, as Osprey's proof route reaches them, popup placement and open, closed and focus states. `make design-proofs`
+  refuses a shipped function in `ColourMath.lean` that no theorem is about, and prints any that Lean cannot look inside.
+- **[SHADCN-GALLERY-CREDIT]** The app and the website name shadcn and its MIT licence.
+
+The three tabs are three React libraries under the same components. Osprey has one implementation, so the same controls draw all
+three, and each tab keeps its own pages, words and previews.
+
+Source: `shadcn-ui/ui` (MIT) at `e6e247e855b0a72d056db5645541a39399ddf6da`, folder `apps/v4`. To move the pin, run `make _shadcn-gallery-content UPDATE=1`, then
+`UPDATE_EMBEDDED=1 osprey test src/osprey/examples/shadcn_gallery/content/tests --filter "the generated Osprey bundle is current"`.
+
+Plan: [shadcn](../../plans/shadcn.md).
 
 ## Typed names [SHADCN-TYPED]
 

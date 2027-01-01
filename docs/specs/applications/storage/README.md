@@ -1,6 +1,6 @@
 # Storage [STORAGE]
 
-**Status:** the app measures one folder at a time ([README](../../../../src/osprey/examples/storage/README.md)). Everything in these specs is new; [the plan](../../../plans/storage/README.md) says what comes first.
+**Status:** the app measures one folder at a time ([README](../../../../src/osprey/examples/storage/README.md)). Everything in these specs is new; [the plan](../../../plans/storage.md) says what comes first.
 
 ## Purpose [STORAGE-PURPOSE]
 

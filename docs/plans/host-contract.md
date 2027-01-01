@@ -1,0 +1,43 @@
+# Plan: every host the same, and CI that proves it [NATIVE-HOSTS-CONFORMANCE] [NATIVE-GOLDENS] [CI-SPEED]
+
+Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 0053](../specs/applications/0053-NativeSharedViews.md), [goldens](../specs/applications/HostGoldens.md). Index: [plans](README.md).
+
+## 1. Coverage matrix [NATIVE-HOSTS-COVERAGE]
+
+- [ ] List every input event kind, `FrameStyle` field and scene shape in `COVERAGE.md` too, read from each host's own code like the nodes. `framed` was ticked for FerroUI while it dropped every colour (#86), and hosts missed scrolls and typed text unnoticed (#40, #147). A host draws or delivers each one, or refuses it aloud. Check: removing one event, one field or one shape from any host changes its cell and fails CI [PLAN-MESH-INPUT] [PLAN-MESH-LOOK].
+
+## 2. Framework neutrality [NATIVE-HOSTS-NEUTRAL]
+
+- [ ] Remove `ReadPropertyLists`, `Fingerprint`, `RunningApplications` and `OpenSettings` from `Capability` and `Requests::members` in `src/osprey/packages/native/src/capability.ospml`, and `Run`'s `plist` field; product requests travel as `HostCall`. Check: none of the four constructors remain, `read-plists`, `fingerprint`, `running-applications` and `open-settings` leave every host's refused list (`src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs` among them), and `osprey src/osprey/packages/native/tests --run --memory=arc` and `--memory=gc` are green.
+
+## 3. Goldens [NATIVE-GOLDENS]
+
+Issues: [#73](https://github.com/Nimblesite/osprey-native/issues/73), [#74](https://github.com/Nimblesite/osprey-native/issues/74), [#149](https://github.com/Nimblesite/osprey-native/issues/149). Missing today: Flock, Painting and Storage outside WinUI, most apps on SwiftUI and Android, and every browser app but Talon.
+
+- [ ] [NATIVE-GOLDENS-ENV-LINUX] One pinned Linux dev container (image by digest, fonts, Mesa/llvmpipe, browser)
+      that `make` and CI both use for FerroUI headless, GPUI and browser goldens
+- [ ] [NATIVE-GOLDENS-ENV-PLATFORM] Pin every vendor-bound runner: explicit `macos-NN` and `windows-NNNN`
+      instead of `-latest`, exact Xcode and simulator runtime, exact Android system image and emulator
+- [ ] [NATIVE-GOLDENS-KEY] One golden layout `goldens/<host>/<environment>/<scale>/<screen>.png`;
+      move every existing set into it; a missing environment set fails
+- [ ] [NATIVE-GOLDENS-COMPARE-ONE] Move WinUI (`goldens.ps1`), SwiftUI (`SelfTest.swift`), Android, iOS and Talon's
+      Playwright suite onto it and delete their own comparers
+- [ ] [NATIVE-GOLDENS-UPDATE] `OSPREY_UPDATE_GOLDENS=1` on every host, writing only its own environment's set
+- [ ] [NATIVE-GOLDENS-COVERAGE] FerroUI: every app's self-test shots compared (headless platform,
+      `ferro_window_capture_png`); GPU-rendered windows next: Osprey v0.43.0's pin holds FerroUI's capture of shown windows (wieslawsoltes/FerroUI#2271)
+- [ ] [NATIVE-GOLDENS-COVERAGE] SwiftUI macOS and iOS, Android, WinUI and browser goldens for every app in
+      [NATIVE-APPS-ALL]
+- [ ] [NATIVE-GOLDENS-COVERAGE] Conformance ([NATIVE-HOSTS-CONFORMANCE]) fails any app and host pair without goldens
+
+## 4. Overfitting [PROOF-GUARD]
+
+- [ ] Run Overwatch, Osprey's overfitting detector, in CI's Analyze job once a released version catches every case planted in its own tests; it still misses some, so nothing here relies on it ([PROOF-GUARD]). Check: a branch keyed on a test's input, planted in one package, fails the job.
+
+## 5. CI speed [CI-SPEED]
+
+Over budget: 28 minutes when last measured ([#105](https://github.com/Nimblesite/osprey-native/issues/105)). GitHub runs five Mac jobs at once and phase 2 has six, so one waits ([CI-SPEED-MAC-QUEUE]).
+
+- [ ] [CI-SPEED-PERCEPTION-NOISE] Pin the Perception checkout to a SHA bumped by PR, so an app change can't
+      turn an unrelated PR red, and fix the release-save cost upstream (perception#23)
+- [ ] [CI-SPEED-BUDGET] Record each job's wall time on `main` here, with a warm browser cache, and fail CI when the critical path exceeds 10 minutes
+- [ ] Phase 1 ends with `@osprey/shadcn`'s analysis, 3m50s in one compiler run: report it to Osprey

@@ -225,7 +225,7 @@ class KitScriptsTests(unittest.TestCase):
             self.assertRegex(kit_path, pattern, f"kit-affecting path must trigger kits-build: {kit_path}")
         for non_kit_path in (
             ".github/workflows/registry-release.yml",
-            "docs/plans/ui-markup.md",
+            "docs/plans/developer-tools.md",
             "src/toolchain/osprey-native-website/src/index.njk",
             "AGENTS.md",
         ):

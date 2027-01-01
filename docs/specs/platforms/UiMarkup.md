@@ -2,7 +2,7 @@
 
 Spec · 6 December 2026 · [UI-MARKUP] · [UI-MACHINE]
 
-Research basis: [Osprey markup for native screens](../../reports/declarative-ui-markup-research.md) ([UI-MARKUP-RESEARCH]). Implementation plan: [ui-markup](../../plans/ui-markup.md).
+Research basis: [Osprey markup for native screens](../../reports/declarative-ui-markup-research.md) ([UI-MARKUP-RESEARCH]). Implementation plan: [developer-tools](../../plans/developer-tools.md).
 
 An Osprey Native interface is **declarative data, not glue code** ([UI-MARKUP-SEPARATE]): one `.screen` markup file holds the typed contract, Rive-style state machines, responsive layout, canvas skins, tokens and accessibility. The `osprey-markup` compiler checks every name, type, token, statechart and accessibility invariant at build time and emits typed `@osprey/native` machine records (`Value`, `Condition`, `MachineLayer`, `Template`, `Stamp`, `Area`, `Skin`) and versioned `tdbin` screen packs.
 
@@ -216,7 +216,7 @@ A file the OS asks the application to open (Finder, document association) arrive
 
 ## Static checks [UI-MARKUP-VERIFY]
 
-Nothing here is formally proved. The checker (`Checks::run`) runs the checks below on each `.screen` document it is given, and codegen refuses a document that fails one. The package's tests run every check on fixed passing and failing documents in CI. A proof that any of these holds for every document is open work ([plan](../../plans/ui-markup.md)).
+Nothing here is formally proved. The checker (`Checks::run`) runs the checks below on each `.screen` document it is given, and codegen refuses a document that fails one. The package's tests run every check on fixed passing and failing documents in CI. A proof that any of these holds for every document is open work ([plan](../../plans/developer-tools.md)).
 
 1. **Names and types:** every data field, command, formatter, token and state reference resolves to its exact type.
 2. **Accessibility and layout (Cassius/VizAssert-inspired):** every live control/area has a valid role and unique non-empty label; canvas hit areas meet ≥24×24 pt target size and have no unguarded overlap; responsive box containers never create circular `fill`-inside-`hug` sizing.

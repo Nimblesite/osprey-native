@@ -1,6 +1,6 @@
 # The design core [DESIGN-CORE]
 
-**Status:** implemented. Plan: [design-shadcn-core](../../plans/design-shadcn-core.md), the first deliverable. Overview: [design systems](README.md). Settled questions: [review](../../reports/design-system-review.md).
+**Status:** implemented. Plan: [shadcn](../../plans/shadcn.md), the first deliverable. Overview: [design systems](README.md). Settled questions: [review](../../reports/design-system-review.md).
 
 The core is the kit (`@osprey/design`) plus one design system. Its functions are pure: theme (or `Appearance`), typed component element (carrying only its own part and props), `State` record and viewport width go in; resolved `BoxStyle` / `StateStyles` and component metadata come out.
 

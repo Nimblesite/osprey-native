@@ -59,7 +59,7 @@ The rule that decides what each request may touch is written in Lean and compile
 
 `mayWrite request path database` answers whether a request may write to a path. These have to be proved for every request and every path, with no `sorry` and no added axiom:
 
-| Theorem | Says |
+| Name | Says |
 | --- | --- |
 | `only_database_written` | If a request may write to a path, that path is the database |
 | `look_never_writes` | No `Look` may write to any path |

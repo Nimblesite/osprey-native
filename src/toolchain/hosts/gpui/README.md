@@ -1,6 +1,6 @@
 # Osprey GPUI host
 
-The [GPUI](https://gpui.rs) host of [Osprey Native](../../../osprey/packages/native/README.md): a Rust crate that links an Osprey application compiled as a C ABI archive for this system (`macos`, `linux-x64`, `linux-arm64` or `windows-x64`, [GPUI-HOST-TARGETS]), calls its `argument`, `open` and `event` exports, leases the frame each call writes and keeps the framework's keyed regions, drawing them with GPUI through [gpui-kit](https://crates.io/crates/gpui-kit). Contract: [spec 0046](../../../../docs/specs/platforms/0046-GpuiDesktopHost.md). Delivery: [ferroui-retarget](../../../../docs/plans/ferroui-retarget.md). Coverage: [GPUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
+The [GPUI](https://gpui.rs) host of [Osprey Native](../../../osprey/packages/native/README.md): a Rust crate that links an Osprey application compiled as a C ABI archive for this system (`macos`, `linux-x64`, `linux-arm64` or `windows-x64`, [GPUI-HOST-TARGETS]), calls its `argument`, `open` and `event` exports, leases the frame each call writes and keeps the framework's keyed regions, drawing them with GPUI through [gpui-kit](https://crates.io/crates/gpui-kit). Contract: [spec 0046](../../../../docs/specs/platforms/0046-GpuiDesktopHost.md). Delivery: [ferroui](../../../../docs/plans/ferroui.md). Coverage: [GPUI column](../../../osprey/packages/native/COVERAGE.md) ([NATIVE-HOSTS-COVERAGE]).
 
 Rust is only the seam. It never interprets an action, holds application state or invents an event; a node kind or capability it does not know is rejected with a visible diagnostic, never drawn as a guess ([GPUI-HOST-SEAM]).
 
@@ -49,7 +49,7 @@ Every application keeps its session in its own memory and draws each frame as vi
 | `src/view.rs`, `src/view/` | One mapping per plain view row kind to GPUI elements, every style taken from the row: the frames that tell no components ([GPUI-HOST-RENDER]). |
 | `src/screen.rs` | What a frame shows by the words a person reads: the control a label names, a list's choices, a scene's elements and the accessibility tree ([UI-MACHINE-SELF-TEST]). |
 | `src/smoke.rs` | The `--smoke` run. |
-| `bench/` | An Osprey-only measurement of the framework's per-frame cost: a flock of `count` sprites moved by `frames` frame events, timed as a native executable ([shm-acceptance](../../../../docs/plans/shm-acceptance.md)). |
+| `bench/` | An Osprey-only measurement of the framework's per-frame cost: a flock of `count` sprites moved by `frames` frame events, timed as a native executable ([shared-memory](../../../../docs/plans/shared-memory.md)). |
 | `build.rs` | Links `libOspreyApp.a` (`OSPREY_GPUI_APP_DIR`), plus `libosprey_runtime_macos_arc.a` (`OSPREY_RUNTIME_DIR`) on macOS or the system libraries the bundled runtime calls on Linux and Windows. |
 
 ## Measuring the framework alone
@@ -59,7 +59,7 @@ Every application keeps its session in its own memory and draws each frame as vi
 cd src/toolchain/hosts/gpui/bench && ../../../../target/release/osprey . --run --memory=arc --profile --quiet   # sampling profile
 ```
 
-`count` and `frames` at the top of `bench/main.ospml` select the flock size and the frame count; each frame goes through `Hosting::event` and its rows are counted. 120 frames of 5,000 sprites take 0.87 s (about 7 ms a frame, `update` included) on an M-series Mac. The numbers and the profile breakdown belong in [shm-acceptance](https://github.com/Nimblesite/osprey-native/blob/main/docs/plans/shm-acceptance.md).
+`count` and `frames` at the top of `bench/main.ospml` select the flock size and the frame count; each frame goes through `Hosting::event` and its rows are counted. 120 frames of 5,000 sprites take 0.87 s (about 7 ms a frame, `update` included) on an M-series Mac. The numbers and the profile breakdown belong in [shared-memory](https://github.com/Nimblesite/osprey-native/blob/main/docs/plans/shared-memory.md).
 
 ## Status
 

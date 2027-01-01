@@ -2,7 +2,7 @@
 
 **Status:** partial. FerroUI (headless, Linux and macOS), WinUI (100 % and 150 %), SwiftUI (macOS 26, iOS),
 Android and the browser (Linux and macOS) already hold goldens for some apps. No host holds them for every app,
-and no golden yet records the environment it was rendered in. [host-goldens](../../plans/host-goldens.md)
+and no golden yet records the environment it was rendered in. [host-contract](../../plans/host-contract.md)
 delivers the rest.
 
 ## Aim [NATIVE-GOLDENS-AIM]

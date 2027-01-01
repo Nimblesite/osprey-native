@@ -81,11 +81,11 @@ The doc reuses the W3C loader in `@osprey/markup` "at build time". That loader i
 
 ### Q-WEB-RENDERER
 
-The web target is required, its renderer lives in ospreylang, and ospreylang's `AGENTS.md` is in "stabilization mode", which bans new features. The doc notes the extra release but not the ban. [web-host](../plans/web-host.md) already plans to extract that renderer into its own package. **Working answer:** move the renderer into this repository first, so web styling needs no compiler release. This is the user's decision.
+The web target is required, its renderer lives in ospreylang, and ospreylang's `AGENTS.md` is in "stabilization mode", which bans new features. The doc notes the extra release but not the ban. [platform-hosts](../plans/platform-hosts.md) already plans to extract that renderer into its own package. **Working answer:** move the renderer into this repository first, so web styling needs no compiler release. This is the user's decision.
 
 ### Q-FERROUI-HOST
 
-The doc styles the Rust FerroUI host and calls the Osprey one a later target. [Spec 0047](../specs/applications/0047-OspreyNativeHosts.md) says the reverse direction: the desktop host is moving to the Osprey one. Styling the Rust host may be thrown away. **Working answer:** check how far [ferroui-capi-host](../plans/ferroui-capi-host.md) has come when the Native work starts, and style only the host that will survive.
+The doc styles the Rust FerroUI host and calls the Osprey one a later target. [Spec 0047](../specs/applications/0047-OspreyNativeHosts.md) says the reverse direction: the desktop host is moving to the Osprey one. Styling the Rust host may be thrown away. **Working answer:** check how far [ferroui](../plans/ferroui.md) has come when the Native work starts, and style only the host that will survive.
 
 ### Q-FERROUI-STATES
 
@@ -139,7 +139,7 @@ Three browsers, an iOS simulator and an Android emulator "on every change" is ex
 - **C export source.** The doc cites the iOS target spec, read as a search extract. The rules are in `iOSCodegen.md`, `[IOS-HOST-ABI]`.
 - **Core without `extern fn`.** Standalone wasm replies through `osprey_web_render`, an `extern fn`, so that wrapper must sit outside the core.
 - **Repository rules the doc leaves out:** models in typeDiagram, proofs where possible, new folders in `paths`, and a registry project and grant for each new package, which only the user can create.
-- **GPUI** will not gain the new nodes: it is being deleted ([ferroui-retarget](../plans/ferroui-retarget.md)).
+- **GPUI** will not gain the new nodes: it is being deleted ([ferroui](../plans/ferroui.md)).
 - **Android's `run.sh`** needs `OSPREY_ANDROID_APP` too; without it, it runs Tally.
 
 ## Checked and correct
@@ -165,10 +165,10 @@ Tailwind's shadow values were not checked against its site. Nothing on the hosts
 | iOS and Android targets | [DESIGN-NATIVE-MOBILE](../specs/design/DesignNative.md#ios-and-android-targets-required-design-native-mobile) and the host table in [DESIGN-NATIVE-TODAY](../specs/design/DesignNative.md#what-exists-today-design-native-today) |
 | Theme and components: colours, radius, shadows, component table | [Shadcn](../specs/design/Shadcn.md) |
 | Component contract | [DESIGN-CORE-COMPONENTS](../specs/design/DesignCore.md#component-contract-design-core-components); Button's variants in [SHADCN-BUTTON](../specs/design/Shadcn.md#button-shadcn-button) |
-| Build plan phase 1 and 3 | [design-native-styled](../plans/design-native-styled.md) |
-| Build plan phase 2 and 8 | [design-shadcn-core](../plans/design-shadcn-core.md) |
-| Build plan phase 4 | [design-shadcn-core](../plans/design-shadcn-core.md) for the core, [design-native-styled](../plans/design-native-styled.md) for the hosts |
-| Build plan phase 5 and 6 | [design-shadcn-core](../plans/design-shadcn-core.md) for styles, [design-components](../plans/design-components.md) for the hosts |
-| Build plan phase 7 | [design-release](../plans/design-release.md) |
+| Build plan phase 1 and 3 | [design-native](../plans/design-native.md) |
+| Build plan phase 2 and 8 | [shadcn](../plans/shadcn.md) |
+| Build plan phase 4 | [shadcn](../plans/shadcn.md) for the core, [design-native](../plans/design-native.md) for the hosts |
+| Build plan phase 5 and 6 | [shadcn](../plans/shadcn.md) for styles, [design-native](../plans/design-native.md) for the hosts |
+| Build plan phase 7 | [design-native](../plans/design-native.md) |
 | Tests | [DESIGN-CORE-VERIFY](../specs/design/DesignCore.md#verification-design-core-verify), [DESIGN-NATIVE-VERIFY](../specs/design/DesignNative.md#verification-design-native-verify) |
 | Risks, sources | [DESIGN-SYSTEM-RISKS](../specs/design/README.md#risks-design-system-risks), [DESIGN-SYSTEM-SOURCES](../specs/design/README.md#sources-design-system-sources) |

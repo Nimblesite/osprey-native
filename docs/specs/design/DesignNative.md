@@ -1,6 +1,6 @@
 # Design systems on Osprey Native [DESIGN-NATIVE]
 
-**Status:** proposed. Plans: [design-native-styled](../../plans/design-native-styled.md), then [design-components](../../plans/design-components.md). Both follow the [core](DesignCore.md). Overview: [design systems](README.md). Questions: [review](../../reports/design-system-review.md).
+**Status:** proposed. Plan: [design-native](../../plans/design-native.md). It follows the [core](DesignCore.md). Overview: [design systems](README.md). Questions: [review](../../reports/design-system-review.md).
 
 `@osprey/design-native` is the thin adapter from any design system's output to Osprey Native views. Most of the work is five additions to Osprey Native, each independent of shadcn. Components need a few more: [Q-MISSING-EXTENSIONS](../../reports/design-system-review.md#q-missing-extensions).
 

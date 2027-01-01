@@ -14,8 +14,7 @@ Flock is an arcade herding game written entirely in Osprey with `@osprey/native`
 From the root of an Osprey workspace, ospreylang with this repository laid over it by `make _workspace` at its root, with the compiler built:
 
 ```sh
-make -C src/toolchain/targets/macos flock                                          # 1,000 birds
-make -C src/toolchain/targets/windows flock                                        # Windows: the same, sandboxed on the WinUI host
+make -C src/toolchain/targets/windows flock                                        # Windows: 1,000 birds, sandboxed on the WinUI host
 ```
 
 From this repository's root, on the FerroUI host:

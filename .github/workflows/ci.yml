@@ -22,6 +22,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # ospreylang's .cargo/config.toml holds cargo to two jobs for people's own machines; a runner has four cores to give.
+  CARGO_BUILD_JOBS: "4"
+
 jobs:
   # ── Phase 1: build & checks ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -533,7 +537,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/4", "2/4", "3/4", "4/4"]
+        shard: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -596,6 +600,9 @@ jobs:
     needs: [build, lint, ferroui-capi-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Where its build cache is restored to and saved from, not the repository's target/.
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src/toolchain/hosts/ferroui/target
     steps: &ferroui-host-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -670,6 +677,9 @@ jobs:
     needs: [build, lint, ferroui-capi-macos]
     runs-on: macos-latest
     timeout-minutes: 15
+    env:
+      # Where its build cache is restored to and saved from, not the repository's target/.
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src/toolchain/hosts/ferroui/target
     steps: *ferroui-host-steps
 
   # [DESIGN-CORE-VERIFY] The goldens are macOS's, whose fonts differ from Linux's, so they are held on a Mac alone.
@@ -761,7 +771,7 @@ jobs:
         env:
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: lfs.fetchinclude
-          GIT_CONFIG_VALUE_0: docs/designs/proof-workbench/screens/transcription.png,docs/designs/proof-workbench/prototype/assets/**
+          GIT_CONFIG_VALUE_0: docs/designs/proof-workbench/screens/transcription.png,docs/designs/proof-workbench/prototype/assets/**,src/osprey/examples/*/icon.png,src/osprey/examples/*/*/icon.png
       - *workspace
       - *compiler
       - name: Restore SwiftUI build cache

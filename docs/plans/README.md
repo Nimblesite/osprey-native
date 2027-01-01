@@ -15,7 +15,7 @@ Most important first. Delete a finished plan, with its row, once a release prove
 | 2 | [Host contract](native-host-contract.md) | 2 meshes share its missing matrix rows. Small, and stops new bugs of both kinds |
 | 3 | [Goldens](host-goldens.md) | Catches hosts that draw differently. No longer blocked |
 | 4 | [CI speed](ci-speed.md) | Slows everything else |
-| 5 | [FerroUI retarget](ferroui-retarget.md) | Deletes the GPUI host: one host fewer in every mesh, and ends [#89](https://github.com/Nimblesite/osprey-native/issues/89) |
+| 5 | [FerroUI retarget](ferroui-retarget.md) | Deletes the GPUI host: one host fewer in every mesh |
 | 6 | [FerroUI on the C ABI](ferroui-capi-host.md) | Then deletes the Rust host. After the retarget |
 | 7 | [Storage](storage/README.md) | Has its own order, read-only first |
 | 8 | [shadcn gallery](shadcn-gallery.md) | Before every other shadcn plan |
@@ -83,7 +83,7 @@ flowchart LR
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
 | [#159](https://github.com/Nimblesite/osprey-native/issues/159) No kit serves Osprey 0.52.1 | showstopper | 🔧 To do. The bump's CI failed on 31 December: Talon and `ws` | Waits for [#154](https://github.com/Nimblesite/osprey-native/issues/154). Releases every 📦 |
-| [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 🔧 To do. `release.yml` still builds on `ubuntu-latest` | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
+| [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 🔧 In progress: kits built on `ubuntu-24.04` | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
 | [#154](https://github.com/Nimblesite/osprey-native/issues/154) Android kit and runtimes need two changes after 0.51.2 | critical | 🔧 To do | Blocks [#159](https://github.com/Nimblesite/osprey-native/issues/159) |
 | [#105](https://github.com/Nimblesite/osprey-native/issues/105) CI takes longer than 20 minutes | high | 🔧 To do. 28 minutes when last measured; the macOS queue | Slows every row here. [#89](https://github.com/Nimblesite/osprey-native/issues/89) and the GPUI jobs go together |
 | [#41](https://github.com/Nimblesite/osprey-native/issues/41) Studio's event budget fails on a busy runner | normal | 🔍 Check the release: 20 passes in a row on `main` | [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
@@ -157,7 +157,7 @@ flowchart LR
 | [#44](https://github.com/Nimblesite/osprey-native/issues/44) Audio priority and error output of child processes | high | 🔍 Check the release. Windows and Linux priority unproven | [#152](https://github.com/Nimblesite/osprey-native/issues/152) |
 | [#52](https://github.com/Nimblesite/osprey-native/issues/52) The C ABI host lacks what Studio needs | high | 🔧 To do. The build failure is fixed | [14 open items](ferroui-capi-host.md) |
 | [#160](https://github.com/Nimblesite/osprey-native/issues/160) Host errors are drawn over the app | normal | 🔧 To do | Shows [#147](https://github.com/Nimblesite/osprey-native/issues/147)'s error in [perception#93](https://github.com/Nimblesite/perception/issues/93). [perception#92](https://github.com/Nimblesite/perception/issues/92) wants them |
-| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | Ends when the GPUI host is deleted. ❌ Don't port the 18 backports first | [Retarget](ferroui-retarget.md), [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
+| [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress with the dependency update: gpui-kit 1.2.0, no backports | [Retarget](ferroui-retarget.md), [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
 
 ### 7. Answers that outlive their frame [PLAN-MESH-STALE]
 

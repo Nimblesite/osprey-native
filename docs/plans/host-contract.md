@@ -4,11 +4,11 @@ Contract: [spec 0047](../specs/applications/0047-OspreyNativeHosts.md), [spec 00
 
 ## 1. Coverage matrix [NATIVE-HOSTS-COVERAGE]
 
-- [ ] List every input event kind, `FrameStyle` field and scene shape in `COVERAGE.md` too, read from each host's own code like the nodes. `framed` was ticked for FerroUI while it dropped every colour (#86), and hosts missed scrolls and typed text unnoticed (#40, #147). A host draws or delivers each one, or refuses it aloud. Check: removing one event, one field or one shape from any host changes its cell and fails CI [PLAN-MESH-INPUT] [PLAN-MESH-LOOK].
+- [x] List every input event kind, `FrameStyle` field and scene shape in `COVERAGE.md` too, read from each host's own code like the nodes. `framed` was ticked for FerroUI while it dropped every colour (#86), and hosts missed scrolls and typed text unnoticed (#40, #147). A host draws or delivers each one, or refuses it aloud. Check: removing one event, one field or one shape from any host changes its cell and fails CI [PLAN-MESH-INPUT] [PLAN-MESH-LOOK]. (Verified by 15 per-host mutation tests in `scripts/test-coverage-matrix.py`, fixed `ferroui_caps` `#[cfg]` false match, and removed dead legacy `"evidence"` alias from SwiftUI.)
 
 ## 2. Framework neutrality [NATIVE-HOSTS-NEUTRAL]
 
-- [ ] Remove `ReadPropertyLists`, `Fingerprint`, `RunningApplications` and `OpenSettings` from `Capability` and `Requests::members` in `src/osprey/packages/native/src/capability.ospml`, and `Run`'s `plist` field; product requests travel as `HostCall`. Check: none of the four constructors remain, `read-plists`, `fingerprint`, `running-applications` and `open-settings` leave every host's refused list (`src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs` among them), and `osprey src/osprey/packages/native/tests --run --memory=arc` and `--memory=gc` are green.
+- [ ] Remove `ReadPropertyLists`, `Fingerprint`, `RunningApplications` and `OpenSettings` from `Capability` and `Requests::members` in `src/osprey/packages/native/src/capability.ospml`, and `Run`'s `plist` field; product requests travel as `HostCall` (blocked on [osprey#1047](https://github.com/Nimblesite/osprey/issues/1047): `ospreylang` owns `src/toolchain/vscode-extension/client/src/osprey-ui/asks.ts` `CAPABILITIES` table). Check: none of the four constructors remain, `read-plists`, `fingerprint`, `running-applications` and `open-settings` leave every host's refused list (`src/toolchain/hosts/winui/OspreyHost.Core/Coverage.cs` among them), and `osprey src/osprey/packages/native/tests --run --memory=arc` and `--memory=gc` are green.
 
 ## 3. Goldens [NATIVE-GOLDENS]
 

@@ -70,7 +70,7 @@ flowchart LR
 
 **Cause:** Fixes are finished on `main` and nobody can install them. v0.15.0 is older than the fixes marked 📦 below.
 
-**Fix:** Commit 83072c7d moved to Osprey 0.52.1 and fixed [#153](https://github.com/Nimblesite/osprey-native/issues/153) and [#154](https://github.com/Nimblesite/osprey-native/issues/154). Next: green CI, then release. Plans: [host kits](developer-tools.md#1-host-kits-native-dx-hostkit), [CI speed](host-contract.md#5-ci-speed-ci-speed).
+**Fix:** Commit 83072c7d moved to Osprey 0.52.1 (updated to 0.52.2 on PR 161) and fixed [#153](https://github.com/Nimblesite/osprey-native/issues/153) and [#154](https://github.com/Nimblesite/osprey-native/issues/154). Next: green CI, then release. Plans: [host kits](developer-tools.md#1-host-kits-native-dx-hostkit), [CI speed](host-contract.md#5-ci-speed-ci-speed).
 
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |

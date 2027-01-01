@@ -34,7 +34,7 @@ flowchart LR
   L["4 Hosts draw differently<br/>#86"]
   G["5 Goldens that don't look<br/>#73"]
   H["6 FerroUI's gaps<br/>#152 #44"]
-  S["7 Stale frames<br/>#107 #85"]
+  S["7 Stale frames<br/>#85"]
   B["8 Gallery<br/>#92"]
   W["9 Workbench<br/>#56 #75"]
   M(["Coverage matrix has no<br/>events, styles or shapes"])
@@ -74,7 +74,7 @@ flowchart LR
 
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
-| [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 🔧 In progress. 0.16.0 kits need glibc 2.39, which Ubuntu 24.04 has. Left: a release gate on the glibc they need, and the oldest glibc named in the install docs | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
+| [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 🔧 In progress. 0.16.1 kits need glibc 2.39, which Ubuntu 24.04 has. Left: a release gate on the glibc they need, and the oldest glibc named in the install docs | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
 | [#41](https://github.com/Nimblesite/osprey-native/issues/41) Studio's event budget fails on a busy runner | normal | 🔍 Check the release: 20 passes in a row on `main` | [CI speed](host-contract.md#5-ci-speed-ci-speed) |
 | [#16](https://github.com/Nimblesite/osprey-native/issues/16) No linux-arm64 launcher or kits | normal | ⏳ Waits for another repository | [osprey#487](https://github.com/Nimblesite/osprey/issues/487) → [packages#125](https://github.com/Nimblesite/osprey-packages/issues/125) → this |
 | [#162](https://github.com/Nimblesite/osprey-native/issues/162) Notarize a Mac app with one command, and document it | normal | 🔧 To do | [developer tools](developer-tools.md) |
@@ -148,6 +148,7 @@ flowchart LR
 | [#52](https://github.com/Nimblesite/osprey-native/issues/52) The C ABI host lacks what Studio needs | high | 🔧 To do. The build failure is fixed | [The plan](ferroui.md#2-finish-the-c-abi-host) |
 | [#160](https://github.com/Nimblesite/osprey-native/issues/160) Host errors are drawn over the app | normal | 🔧 To do | Shows [#147](https://github.com/Nimblesite/osprey-native/issues/147)'s error in [perception#93](https://github.com/Nimblesite/perception/issues/93). [perception#92](https://github.com/Nimblesite/perception/issues/92) wants them |
 | [#163](https://github.com/Nimblesite/osprey-native/issues/163) Embed FerroUI view in a parent window for VST3 | normal | 🔧 To do | [one desktop host](ferroui.md) |
+| [#169](https://github.com/Nimblesite/osprey-native/issues/169) A C ABI project that depends on `@osprey/ferroui` does not build | high | 🔧 To do: the launcher lays a second copy | [one desktop host](ferroui.md) |
 | [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host and its launch scripts are deleted, its apps run on FerroUI. Left: Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host) |
 
 ### 7. Answers that outlive their frame [PLAN-MESH-STALE]
@@ -158,7 +159,6 @@ flowchart LR
 
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
-| [#107](https://github.com/Nimblesite/osprey-native/issues/107) Event text is read after FerroUI frees it | critical | 🔍 Check the release | Memory safety. [#153](https://github.com/Nimblesite/osprey-native/issues/153) |
 | [#85](https://github.com/Nimblesite/osprey-native/issues/85) A size event reaches the wrong control | normal | 🔍 Check the release. The failing journey was never identified | [#146](https://github.com/Nimblesite/osprey-native/issues/146)'s ids |
 
 ### 8. The component gallery [PLAN-MESH-GALLERY]

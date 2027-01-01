@@ -80,6 +80,7 @@ flowchart LR
 | [#105](https://github.com/Nimblesite/osprey-native/issues/105) CI takes longer than 20 minutes | high | 🔧 In progress. 19.7 minutes on PR 161, from 36.8; [what is left](host-contract.md#5-ci-speed-ci-speed) | Slows every row here. [#89](https://github.com/Nimblesite/osprey-native/issues/89) and the GPUI jobs go together |
 | [#41](https://github.com/Nimblesite/osprey-native/issues/41) Studio's event budget fails on a busy runner | normal | 🔍 Check the release: 20 passes in a row on `main` | [#105](https://github.com/Nimblesite/osprey-native/issues/105) |
 | [#16](https://github.com/Nimblesite/osprey-native/issues/16) No linux-arm64 launcher or kits | normal | ⏳ Waits for another repository | [osprey#487](https://github.com/Nimblesite/osprey/issues/487) → [packages#125](https://github.com/Nimblesite/osprey-packages/issues/125) → this |
+| [#162](https://github.com/Nimblesite/osprey-native/issues/162) Notarize a Mac app with one command, and document it | normal | 🔧 To do | [developer tools](developer-tools.md) |
 
 ### 2. Hosts miss input [PLAN-MESH-INPUT]
 

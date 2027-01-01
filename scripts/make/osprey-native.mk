@@ -343,13 +343,16 @@ ui-doctests:
 ##                C ABI request/JSON suites, design doctests and the Osprey guide example, with coverage to $(NATIVE_COVERAGE_DIR).
 design-suites: shadcn-gallery-content
 	mkdir -p $(NATIVE_COVERAGE_DIR) target
-	$(BIN) src/osprey/packages/design --doctests
 	@set -eu; pids=(); \
+	  "$(BIN)" src/osprey/packages/design --doctests & pids+=($$!); \
+	  ( set -euo pipefail; \
+	    for memory in gc arc; do \
+	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/shadcn/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-$$memory.json"; \
+	    done ) & pids+=($$!); \
 	  for memory in gc arc; do \
 	    ( set -euo pipefail; \
 	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/design/tests/kit --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/design-kit-$$memory.json"; \
 	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/design/tests/material --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/design-material-$$memory.json"; \
-	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/shadcn/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-$$memory.json"; \
 	      bash scripts/suite.sh "$(BIN)" src/osprey/packages/shadcn/capi/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-capi-$$memory.json" ) & \
 	    pids+=($$!); \
 	  done; \

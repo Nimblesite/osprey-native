@@ -294,7 +294,6 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
   await expect.poll(() => canvasCorner(page, canvas)).toEqual([10, 10, 10, 255]);
   const accordion = gallery.getByRole("button", { name: staged("Accordion") });
-  await expect(accordion).toHaveCSS("pointer-events", "none");
   await expect(gallery.getByRole("button").and(gallery.locator(':not([role="scrollbar"] *)'))).toHaveCount(69);
   expect(await gallery.getByRole("button", { name: staged(".+") }).count()).toBeGreaterThan(60);
   for (const stage of ["Finished", "Working", "Partly working", "Not started"]) {
@@ -310,15 +309,19 @@ test("The Components page embeds the Osprey gallery [SHADCN-GALLERY-ONLY]", asyn
     await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`components-index-${width}.png`) });
   }
   await expect(accordion).toBeEnabled();
-  await accordion.dispatchEvent("click");
-  await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
-  await expect(page).toHaveTitle("Accordion | Osprey Native");
-  await expect(page.getByRole("heading", { name: "Accordion", level: 1 })).toHaveCount(1);
-  await expect(gallery.getByRole("button", { name: "What are your shipping options?" })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveTitle("Components | Osprey Native");
-  await expect(page.getByRole("heading", { name: "Components", level: 1 })).toHaveCount(1);
-  await expect(accordion).toBeVisible();
+  // FerroUI's accessible button takes the pointer over the canvas, so a screen reader's click and a real mouse's each
+  // open the page, and only once: one step back is the index again.
+  for (const press of [() => accordion.dispatchEvent("click"), () => accordion.click()]) {
+    await press();
+    await expect(page).toHaveURL(/\/shadcn\/components\/base\/accordion\/$/);
+    await expect(page).toHaveTitle("Accordion | Osprey Native");
+    await expect(page.getByRole("heading", { name: "Accordion", level: 1 })).toHaveCount(1);
+    await expect(gallery.getByRole("button", { name: "What are your shipping options?" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveTitle("Components | Osprey Native");
+    await expect(page.getByRole("heading", { name: "Components", level: 1 })).toHaveCount(1);
+    await expect(accordion).toBeVisible();
+  }
   expect(await page.evaluate(() => window.galleryInstances)).toBe(1);
 });
 

@@ -16,3 +16,25 @@ pub type Access = Accessible<Role>;
 
 mod shapes;
 pub use shapes::*;
+
+/// Scene elements as the test frames announce them.
+#[cfg(all(test, feature = "desktop", not(app_dll)))]
+pub(crate) mod fixtures {
+    use super::{Access, Role};
+
+    /// One element at `bounds` (`x, y, w, h`) with its `range` (`value, min, max`).
+    pub(crate) fn element(role: Role, label: &str, bounds: [f64; 4], range: [f64; 3]) -> Access {
+        let ([x, y, w, h], [value, min, max]) = (bounds, range);
+        Access { role, label: label.to_owned(), x, y, w, h, value, min, max, selected: false }
+    }
+
+    /// A button at `bounds`.
+    pub(crate) fn button(label: &str, bounds: [f64; 4]) -> Access {
+        element(Role::Button, label, bounds, [0.; 3])
+    }
+
+    /// A slider at `bounds` holding `range`.
+    pub(crate) fn slider(label: &str, bounds: [f64; 4], range: [f64; 3]) -> Access {
+        element(Role::Slider, label, bounds, range)
+    }
+}

@@ -168,7 +168,8 @@ _ferroui-archive/%:
 .PHONY: _ferroui-app-self-test
 _ferroui-app-self-test:
 	@set -eu; app="$(APP_DIR)"; $(FERROUI_APP); $(FERROUI_ENTER); $(FERROUI_BUILD) build --features desktop; \
-	  host="$${CARGO_TARGET_DIR:-target}/debug/ferroui-osprey-native"; export HOME="$$(mktemp -d)"; export XDG_DATA_HOME="$$HOME/data"; \
+	  target_dir=$$($(FERROUI_BUILD) metadata --no-deps --format-version 1 | python3 -c "import sys,json; print(json.load(sys.stdin)['target_directory'])"); \
+	  host="$$target_dir/debug/ferroui-osprey-native"; export HOME="$$(mktemp -d)"; export XDG_DATA_HOME="$$HOME/data"; \
 	  if [ -f "$$from/smoke.jsonl" ]; then "$$host" --smoke --journey "$$from/smoke.jsonl" $${machine:+--machine "$$machine"}; fi; \
 	  "$$host" --self-test "$$from/self-test.json" "$$out" --headless $${machine:+--machine "$$machine"} \
 	    $(if $(MAC),--goldens "$$from/goldens/ferroui/macos" $(if $(FERROUI_UPDATE_GOLDENS),--update-goldens))
@@ -366,19 +367,9 @@ shadcn-doctests:
 ##                read with no word or preview lost. UPDATE=1 brings the pages over again.
 shadcn-gallery-content:
 	mkdir -p $(NATIVE_COVERAGE_DIR)
-	@set -eu; \
-	  if [ -n "$(UPDATE)" ]; then \
-	    for memory in gc arc; do \
-	      UPDATE=$(UPDATE) bash scripts/suite.sh "$(BIN)" src/osprey/examples/shadcn_gallery/content/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json" || exit 1; \
-	    done; \
-	  else \
-	    pids=(); \
-	    for memory in gc arc; do \
-	      bash scripts/suite.sh "$(BIN)" src/osprey/examples/shadcn_gallery/content/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json" & \
-	      pids+=($$!); \
-	    done; \
-	    for pid in "$${pids[@]}"; do wait "$$pid"; done; \
-	  fi
+	@set -eu; for memory in gc arc; do \
+	    UPDATE=$(UPDATE) bash scripts/suite.sh "$(BIN)" src/osprey/examples/shadcn_gallery/content/tests --memory="$$memory" --coverage-json "$(COVERAGE_OUT)/shadcn-gallery-content-$$memory.json" || exit 1; \
+	  done
 
 ## design-models: Every model.ospml in @osprey/design, @osprey/shadcn, the shadcn oracle, its gallery and @osprey/uitest is what typeDiagram
 ##                generates from the .td beside it; UPDATE=1 writes them instead. The generator is ospreylang's, with the

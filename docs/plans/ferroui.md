@@ -35,7 +35,7 @@ Each app runs on FerroUI, and its `self-test.json` passes there (`make ferroui-a
 ## 3. Ship it and delete the Rust host
 
 - [ ] osprey-native takes both at the tag `scripts/osprey-version` names: `@osprey/ferroui-native` depends on `@osprey/ferroui` from the registry, the kits vendor `libferroui_capi` built at ospreylang's pin, and the launcher stops laying wrapper sources [NATIVE-DISTRIBUTION]
-- [ ] Publish `@osprey/ferroui-native` to packages.ospreylang.dev (registry grant: the user's), then `new --host ferroui-capi` depends on it (`capabilities = ["io/unknown"]`)
+- [ ] Publish `@osprey/ferroui-native` to packages.ospreylang.dev (registry grant: the user's), then `new --host ferroui-capi` depends on it (`capabilities = ["io/native"]`)
 - [ ] Windows `ferroui-capi` kit (an import library for `ferroui_capi.dll` and the DLL beside the application)
 - [ ] Studio's own self-test held to FerroUI goldens in Perception (Nimblesite/osprey-native#53)
 - [ ] Delete `src/toolchain/hosts/ferroui` (Rust), its Cargo workspace entries, CI jobs and caches, once

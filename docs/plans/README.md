@@ -68,7 +68,7 @@ flowchart LR
 
 ### 1. Nothing ships [PLAN-MESH-RELEASE]
 
-**Cause:** Fixes finished on `main` reach nobody until a release. v0.16.0 (Osprey 0.52.2) shipped those made before it; what is marked 📦 below and not in it waits for the next.
+**Cause:** Fixes finished on `main` reach nobody until a release. v0.16.1 (Osprey 0.52.3) shipped those made before it; what is marked 📦 below and not in it waits for the next.
 
 **Fix:** Finish [#153](https://github.com/Nimblesite/osprey-native/issues/153), then release as soon as fixes land. Plans: [host kits](developer-tools.md#1-host-kits-native-dx-hostkit), [CI speed](host-contract.md#5-ci-speed-ci-speed).
 

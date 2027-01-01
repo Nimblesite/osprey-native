@@ -7,43 +7,9 @@
 use crate::files;
 use std::path::Path;
 
-/// The host entry (`host.ospml`), the `@osprey/ferroui-native` host package, and the complete
-/// `@osprey/ferroui` raw C ABI wrapper package, as this repository holds them.
-const SOURCES: [(&str, &str); 9] = [
-    ("host.ospml", include_str!("../../ferroui/capi/host.ospml")),
-    (
-        "nodes.ospml",
-        include_str!("../../../../osprey/packages/ferroui_native/src/nodes.ospml"),
-    ),
-    (
-        "ferro.ospml",
-        include_str!("../../../../osprey/packages/ferroui_native/src/ferro.ospml"),
-    ),
-    (
-        "abi.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/abi.osp"),
-    ),
-    (
-        "capi.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/capi.osp"),
-    ),
-    (
-        "core.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/core.osp"),
-    ),
-    (
-        "objects.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/objects.osp"),
-    ),
-    (
-        "runtime.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/runtime.osp"),
-    ),
-    (
-        "views.osp",
-        include_str!("../../../../osprey/packages/ferroui/src/views.osp"),
-    ),
-];
+// `SOURCES`: the host entry (`host.ospml`) and every source of the `@osprey/ferroui-native` host package and the
+// `@osprey/ferroui` raw C ABI wrapper, each by its file name, as `build.rs` found them in this workspace.
+include!(concat!(env!("OUT_DIR"), "/capi_sources.rs"));
 
 /// Lays the host beside `derived`, with a manifest of its own.
 pub(crate) fn lay(derived: &Path) -> Result<(), String> {

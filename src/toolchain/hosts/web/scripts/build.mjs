@@ -61,15 +61,10 @@ const PAGE_STYLE = "#osprey-root{position:relative;inline-size:100%;block-size:1
 // FerroUI's module and what it needs, as its own build names them. The module is Brotli, which GitHub Pages does not
 // negotiate: a browser that cannot decode it fetches the decoder.
 const FERROUI = ["ferroui_osprey_page.wasm.br", "ferroui-osprey-page.js", "ferroui.js", "ferroui-loader.js", "storage.js",
-  "ferroui-brotli.js", "ferroui-brotli.wasm", "ferroui-brotli.LICENSE.txt"];
+  "image-decode-worker.js", "ferroui-brotli.js", "ferroui-brotli.wasm", "ferroui-brotli.LICENSE.txt"];
 
 async function ferroui(from, out) {
   for (const file of FERROUI) copyFileSync(path.join(from, file), path.join(out, file));
-  // FerroUI's loader looks beside the page for what is beside the loader; a page may be in any folder.
-  const loader = readFileSync(path.join(from, "ferroui-loader.js"), "utf8");
-  const beside = loader.replace("new URL(address, globalThis.document.baseURI)", "new URL(address, import.meta.url)");
-  if (beside === loader) throw new Error("FerroUI's loader no longer resolves addresses as build.mjs expects");
-  writeFileSync(path.join(out, "ferroui-loader.js"), beside);
   const marker = /<meta name="ferroui-wasm-encoding" content='([^']+)'>/.exec(readFileSync(path.join(from, "index.html"), "utf8"));
   if (marker === null) throw new Error(`${from} was not built with --brotli`);
   await build({ entryPoints: [path.join(here, "../src/ferroui.ts")], bundle: true, format: "esm", target: "es2022",

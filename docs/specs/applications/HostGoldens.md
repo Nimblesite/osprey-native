@@ -53,7 +53,8 @@ test **fails**.
   `--shade` from the golden's first pixel, its ground), not of the whole frame: a sparse picture that lost what it draws
   then fails. The shadcn gallery holds every shown example to upstream's own pixels this way ([SHADCN-GALLERY-GOLDENS]).
 - **[NATIVE-GOLDENS-COMPARE-FAILS]** These fail whatever the allowance: a shot with no golden, a golden with no shot, a
-  changed size, a missing or damaged file, a folder with no shots, and a comparison that cannot run.
+  changed size, a missing or damaged file, a folder with no shots, and a comparison that cannot run. SwiftUI's self-test
+  takes every picture before it fails, so a new environment's set comes from the one run that refused it.
 - A failure says the percentage, the pixel count, the furthest channel and the area that differs, and writes
   `<name>-diff.png` beside the shot, each differing pixel red and the rest faded. CI keeps both as artifacts.
 - A percentage covers the whole picture, so one small control can vanish from a large one within it. Keep shots to one

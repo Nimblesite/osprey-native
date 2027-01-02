@@ -228,7 +228,8 @@ swift-host-linked-%:
 ## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
 ##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
 ##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), its launcher's packaging test, then the markup preview. macOS only.
-swift-host: swift-host-tally swift-host-linked swift-host-markup
+swift-host: swift-host-tally swift-host-linked
+	$(MAKE) -f scripts/make/osprey-native.mk swift-host-markup
 
 ## swift-host-markup: @osprey/markup's preview in the SwiftUI host: every label its self-test names, then its goldens (#149).
 ##                    The shots stay in target/markup-shots. It shares swift-host-tally's build folder: run one, then the other. macOS only.

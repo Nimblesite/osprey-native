@@ -27,6 +27,13 @@ module CustomInteractive
         tail = if family == "aria" => ["combobox-input-group", "combobox-rtl"] else ["combobox-auto-highlight", "combobox-popup", "combobox-input-group", "combobox-rtl"]
         Bench::checkExamples (d0, listConcat head tail)
         forEachList [fw, "Select a framework, basic", "New chip", "Select a framework, clear", "Select a timezone"] (\label => Bench::checkControl (d0, label, "popup"))
+        // The icon buttons beside the box say what they do and to which box (#99); each opens or empties its own.
+        opener = "Show options: ${fw}"
+        clearer = "Clear: ${fw}"
+        forEachList [opener, clearer, "Show options: Select a timezone"] (\label => Bench::checkControl (d0, label, "button"))
+        expect (Bench::offered (Bench::tapIn (d0, demo, opener), "SvelteKit"), true)
+        emptied = Bench::tapIn (d0, "combobox-clear", clearer)
+        expect (Bench::offered (emptied, clearer), false)
         opened = Bench::tapIn (d0, demo, fw)
         expect (!isEmpty (Bench::overOf (opened, demo)), true)
         expect (Bench::offered (opened, "SvelteKit"), true)

@@ -54,9 +54,9 @@ apt_packages() {
 }
 
 # CI's Node major. The cloud machine keeps it beside its default one.
-node_24() {
-  local home=/opt/node24 base=https://nodejs.org/dist/latest-v24.x scratch archive
-  [ -x "$home/bin/node" ] || [ "$(node --version 2>/dev/null | cut -d. -f1)" != v24 ] || return 0
+node_26() {
+  local home=/opt/node26 base=https://nodejs.org/dist/latest-v26.x scratch archive
+  [ -x "$home/bin/node" ] || [ "$(node --version 2>/dev/null | cut -d. -f1)" != v26 ] || return 0
   if [ ! -x "$home/bin/node" ]; then
     scratch=$(mktemp -d)
     fetch -o "$scratch/sums" "$base/SHASUMS256.txt"
@@ -133,7 +133,7 @@ printf 'force-confdef\nforce-confold\n' | as_root tee /etc/dpkg/dpkg.cfg.d/keep-
 
 apt_packages sudo clang llvm libssl-dev libsqlite3-dev pkg-config git-lfs zstd lld wabt binaryen xvfb libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
   libvulkan-dev libx11-dev libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libasound2-dev libzstd-dev
-node_24
+node_26
 rust
 # The Android SDK itself needs its licence accepted by a person: CLOUD-SETUP.md has the command.
 session_env ANDROID_HOME "$HOME/android-sdk"

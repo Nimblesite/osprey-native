@@ -23,7 +23,7 @@ Each app runs on FerroUI, and its `self-test.json` passes there (`make ferroui-a
 
 ## 2. Finish the C ABI host
 
-- [ ] Delete our workarounds for bugs FerroUI has fixed: `sync_selections` and `record_selection` (FerroUI#2362), the Shift+Tab detour in `cabi_page.rs` (FerroUI#2373) and the menu bar that is never replaced (FerroUI#2041) [FERROUI-MENUS] [NO-LEGACY]. Check: the existing picker, focus and `menu_bar.rs` tests pass without them
+- [x] Delete our workarounds for bugs FerroUI has fixed: `sync_selections` and `record_selection` (FerroUI#2362), the Shift+Tab detour in `cabi_page.rs` (FerroUI#2373) and the menu bar that is never replaced (FerroUI#2041) [FERROUI-MENUS] [NO-LEGACY]. Check: the existing picker, focus and `menu_bar.rs` tests pass without them
 - [ ] Theme tokens, tones, symbols, `Framed`/`Themed` styles, aside widths, field `OnSubmit`
 - [ ] Scenes, images, boards: a control class registered through `ferro_class_register` that draws `Sketch` primitives
 - [ ] Capabilities (`surfaceAsked`) and slices: animate (frame clock), store-read/write/list/delete, cancel

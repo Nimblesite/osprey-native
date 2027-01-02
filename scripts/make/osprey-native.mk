@@ -3,7 +3,7 @@
 # builds and ospreylang's `make downstream` lays down. Run from the workspace root: make -f scripts/make/osprey-native.mk <goal>.
 include Makefile
 
-.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host ferroui-host-test ferroui-self-test ferroui-app-self-test ferroui-run swift-host swift-host-tally swift-host-linked android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites ui-doctests goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
+.PHONY: ferroui-capi-test shadcn-gallery-content shadcn-oracle design-models workbench-bundle compiler native-ci osprey-lints canary ferroui-studio web-host ferroui-host-test ferroui-self-test ferroui-app-self-test ferroui-run swift-host swift-host-tally swift-host-linked swift-host-markup android-host native-website website-test app-suites shadcn-suites shadcn-suite shadcn-doctests ui-suites ui-doctests goldens-suite goldens-launcher design-suites design-proofs shadcn-capi-test shadcn-wasm-parity talon-e2e \
 	desktop-app-suites \
 	casting-mobile-build casting-mobile-tools casting-mobile-transport
 
@@ -227,8 +227,15 @@ swift-host-linked-%:
 
 ## swift-host: The SwiftUI host in Swift 6 mode, every warning an error [NATIVE-LINTS]: its suites linked to Tally, then
 ##             each of SWIFT_LINKED's suites linked to its own application, each run's line coverage to
-##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), then its launcher's packaging test. macOS only.
+##             $(NATIVE_COVERAGE_DIR) (swift.lcov, swift-<name>.lcov), its launcher's packaging test, then the markup preview. macOS only.
 swift-host: swift-host-tally swift-host-linked
+	$(MAKE) -f scripts/make/osprey-native.mk swift-host-markup
+
+## swift-host-markup: @osprey/markup's preview in the SwiftUI host: every label its self-test names, then its goldens (#149).
+##                    The shots stay in target/markup-shots. It shares swift-host-tally's build folder: run one, then the other. macOS only.
+swift-host-markup:
+	OSPREY_NATIVE_WORKSPACE="$(CURDIR)" OSPREY_BIN="$(CURDIR)/$(BIN)" OSPREY_APP_ARCHIVE=build/markup \
+	    OSPREY_MARKUP_SHOTS="$(CURDIR)/target/markup-shots" bash src/osprey/packages/markup/examples/run.sh --test
 
 # One of SWIFT_LINKED's runs, given its three words: its archive has its own folder, so runs go side by side [CI-SPEED-SWIFT-PAR].
 define swift-linked
@@ -414,9 +421,9 @@ design-models:
 ##                goldens and measurements into this repository; ONLY=<component> draws one. The browser is Playwright's.
 ##                It works in this workspace's own target/shadcn-oracle, so two workspaces never collide, and keeps its
 ##                goldens by the system and browser that drew them [NATIVE-GOLDENS-KEY].
-ORACLE_PLAYWRIGHT := 1.64.1
+ORACLE_PLAYWRIGHT := 1.66.1
 # The browser that release installs, so every machine draws with the same one.
-ORACLE_CHROMIUM := 1248
+ORACLE_CHROMIUM := 1260
 ORACLE_SYSTEM = $(if $(MAC),macos-$(firstword $(subst ., ,$(shell sw_vers -productVersion))),$(shell uname -s))
 shadcn-oracle: goldens-launcher
 	ls "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell >/dev/null 2>&1 || npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell

@@ -319,6 +319,7 @@ test("The docs open from the phone menu and the sidebar, play the bridge film an
   await expect(kits.locator("table").nth(1).locator("tbody tr")).toHaveCount(7);
   await expect(kits.locator("table").nth(2).locator("tbody tr")).toHaveCount(4);
   await expect(kits.locator("table").nth(2).locator("tbody tr").first()).toContainText("Windows (WinUI, FerroUI)");
+  await expect(kits).toContainText("glibc 2.39");
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^How a host reaches your machine:/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://nimblesite.github.io/osprey-native/docs/host-kits/");
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Get a Host | Osprey Native");
@@ -335,6 +336,7 @@ test("The docs open from the phone menu and the sidebar, play the bridge film an
   await page.locator('.docs-nav-list a[href="/docs/install/"]').click();
   await expect(page.locator("article h1")).toHaveText("Install Osprey Native");
   await expect(page.locator("article")).toContainText("brew install nimblesite/tap/osprey-native");
+  await expect(page.locator("article")).toContainText("glibc 2.39");
   await expect(page.locator("article")).not.toContainText("once their first release is published");
   await expect(page.locator('article .prose-callout a[href="/docs/host-kits/"]')).toHaveCount(1);
   await page.locator('article a[href="/docs/host-kits/"]', { hasText: "Get a host" }).last().click();

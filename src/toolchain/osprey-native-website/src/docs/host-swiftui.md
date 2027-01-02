@@ -201,8 +201,8 @@ A scripted self-test plays an application's `self-test.json` against the real wi
 host="$(swift build --package-path src/toolchain/hosts/swift -c release --show-bin-path)/OspreyViewHost"
 "$host" --resources my-app --self-test my-app/self-test.json shots
 "$host" --resources my-app --self-test my-app/self-test.json shots --headless
-"$host" --resources my-app --self-test my-app/self-test.json shots --goldens my-app/goldens/macos
-"$host" --resources my-app --self-test my-app/self-test.json shots --goldens my-app/goldens/macos --update-goldens
+"$host" --resources my-app --self-test my-app/self-test.json shots --goldens my-app/goldens/swiftui/macos-26-sdk-26/2x
+"$host" --resources my-app --self-test my-app/self-test.json shots --goldens my-app/goldens/swiftui/macos-26-sdk-26/2x --update-goldens
 ```
 
 A self-test can stand in for what no script can reach: `--http-double <replies.json>` answers `http` from a file of replies in order and records each request beside the shots, `--folder-double <folder>` answers the folder picker, `--store <folder>` gives the run a store of its own, and `--patience <seconds>` sets how long a step may wait, 60 by default. The [self-tests and goldens](/docs/self-tests-and-goldens/) page shows the file a double reads.

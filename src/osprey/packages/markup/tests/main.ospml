@@ -560,74 +560,80 @@ test ("Conditions lowering/evaluation, DTCG theme/dimension/motion resolution an
     check "theme fallback" "[4, 8, 16, 24]" "${(Tokens::toTheme (Tokens::load ("{}", []), Tokens::load ("{}", []))).spacing}"
     // Conditions lower + eval + formatters:
     vals = [
-        markup::BoundValue(bvName = "freq", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 49.95))),
-        markup::BoundValue(bvName = "secs", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 125.0))),
-        markup::BoundValue(bvName = "share", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.72))),
-        markup::BoundValue(bvName = "whole", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 50.0))),
-        markup::BoundValue(bvName = "neg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 12.5))),
-        markup::BoundValue(bvName = "title", bvValue = markup::Words(payload = markup::WordsBox(valueWords = "Helios Substation Alpha"))),
-        markup::BoundValue(bvName = "empty", bvValue = markup::Words(payload = markup::WordsBox(valueWords = ""))),
-        markup::BoundValue(bvName = "armed", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))),
-        markup::BoundValue(bvName = "fired", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
-        markup::BoundValue(bvName = "items", bvValue = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "a", choiceLabel = "A"), markup::Choice(choiceKey = "b", choiceLabel = "B")])))
+    numVal ("freq", 49.95),
+    numVal ("secs", 125.0),
+    numVal ("share", 0.72),
+    numVal ("whole", 50.0),
+    numVal ("neg", 0.0 - 12.5),
+    strVal ("title", "Helios Substation Alpha"),
+    strVal ("empty", ""),
+    flagVal ("armed", true),
+    flagVal ("fired", false),
+    markup::BoundValue(bvName = "items", bvValue = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "a", choiceLabel = "A"), markup::Choice(choiceKey = "b", choiceLabel = "B")])))
     ]
     lays = [markup::LayerState(lsName = "ops", lsState = "advisory")]
+    condCases = [
+    { expr = "", want = true },
+    { expr = "armed", want = true },
+    { expr = "not fired", want = true },
+    { expr = "ops in [advisory, emergency]", want = true },
+    { expr = "ops in [normal]", want = false },
+    { expr = "title is some", want = true },
+    { expr = "empty is none", want = true },
+    { expr = "freq lt 50.0 and freq gt 49.0", want = true },
+    { expr = "armed eq true or fired eq true", want = true },
+    { expr = "title ne \"other\"", want = true },
+    { expr = "title lt 5.0", want = true },
+    { expr = "title", want = false }
+    ]
     condChecks = ListOps::all ([
-        evalCond ("", vals, lays),
-        evalCond ("armed", vals, lays),
-        evalCond ("not fired", vals, lays),
-        evalCond ("ops in [advisory, emergency]", vals, lays),
-        evalCond ("ops in [normal]", vals, lays) == false,
-        evalCond ("title is some", vals, lays),
-        evalCond ("empty is none", vals, lays),
-        evalCond ("freq lt 50.0 and freq gt 49.0", vals, lays),
-        evalCond ("armed eq true or fired eq true", vals, lays),
-        evalCond ("title ne \"other\"", vals, lays),
-        evalCond ("title lt 5.0", vals, lays),
-        evalCond ("title", vals, lays) == false,
-        Conditions::eval ([markup::Always, markup::Fired(payload = markup::FiredBox(firedName = "title"))], 1, vals, lays) == false,
-        Conditions::eval ([markup::Always, markup::Fired(payload = markup::FiredBox(firedName = "armed"))], 1, vals, lays),
-        Conditions::eval ([markup::Always], 99, vals, lays)
+    ListOps::all (condCases, \c => evalCond (c.expr, vals, lays) == c.want),
+    Conditions::eval ([markup::Always, markup::Fired(payload = markup::FiredBox(firedName = "title"))], 1, vals, lays) == false,
+    Conditions::eval ([markup::Always, markup::Fired(payload = markup::FiredBox(firedName = "armed"))], 1, vals, lays),
+    Conditions::eval ([markup::Always], 99, vals, lays)
     ], \b => b)
-    check "fmt empty" "" (Conditions::formatText ("", vals, lays))
-    check "fmt lit" "Literal" (Conditions::formatText ("\"Literal\"", vals, lays))
-    check "fmt layer" "advisory" (Conditions::formatText ("ops", vals, lays))
-    check "fmt fit" "Helios Su…" (Conditions::formatText ("title | fit 10", vals, lays))
-    check "fmt clock" "02:05" (Conditions::formatText ("secs | clock", vals, lays))
-    check "fmt pct" "72%" (Conditions::formatText ("share | percent", vals, lays))
-    check "fmt short int" "50" (Conditions::formatText ("whole | short", vals, lays))
-    check "fmt short dec" "49.95" (Conditions::formatText ("freq | short", vals, lays))
-    check "fmt fixed2" "49.95" (Conditions::formatText ("freq | fixed 2", vals, lays))
-    check "fmt fixed0" "-12" (Conditions::formatText ("neg | fixed 0", vals, lays))
-    check "fmt count" "2" (Conditions::formatText ("items | count", vals, lays))
-    check "fmt count nonlist" "0" (Conditions::formatText ("title | count", vals, lays))
-    check "fmt list raw" "" (Conditions::formatText ("items", vals, lays))
-    check "fmt unk" "Helios Substation Alpha" (Conditions::formatText ("title | unknown", vals, lays))
-    check "fmt bool" "true" (Conditions::formatText ("armed", vals, lays))
-    check "fmt unlisted" "unlisted" (Conditions::formatText ("unlisted", vals, lays))
+    fmtCases = [
+    { label = "fmt empty", expr = "", want = "" },
+    { label = "fmt lit", expr = "\"Literal\"", want = "Literal" },
+    { label = "fmt layer", expr = "ops", want = "advisory" },
+    { label = "fmt fit", expr = "title | fit 10", want = "Helios Su…" },
+    { label = "fmt clock", expr = "secs | clock", want = "02:05" },
+    { label = "fmt pct", expr = "share | percent", want = "72%" },
+    { label = "fmt short int", expr = "whole | short", want = "50" },
+    { label = "fmt short dec", expr = "freq | short", want = "49.95" },
+    { label = "fmt fixed2", expr = "freq | fixed 2", want = "49.95" },
+    { label = "fmt fixed0", expr = "neg | fixed 0", want = "-12" },
+    { label = "fmt count", expr = "items | count", want = "2" },
+    { label = "fmt count nonlist", expr = "title | count", want = "0" },
+    { label = "fmt list raw", expr = "items", want = "" },
+    { label = "fmt unk", expr = "title | unknown", want = "Helios Substation Alpha" },
+    { label = "fmt bool", expr = "armed", want = "true" },
+    { label = "fmt unlisted", expr = "unlisted", want = "unlisted" }
+    ]
+    forEachList fmtCases (\row => check row.label row.want (Conditions::formatText (row.expr, vals, lays)))
     // Lower rich layout/style/condition/handler attributes and round-trip through tdbin:
     richSrc = join [
-        "screen Rich {",
-        "  data { title: text\n level: number\n armed: bool }",
-        "  commands { go\n adjust(delta: text) }",
-        "  states ops { initial normal\n normal -> alert on trip }",
-        "  stack #root (direction: column, width: fill, gap: @space.m, padding: @space.l, fill: @color.canvas, line: @color.border, ink: @color.text, radius: @radius.m, shadow: \"floating\") {",
-        "    grid #cols (columns: [fill, 280], gap: @space.s) {",
-        "      text #d1 (style: @type.display) { \"D\" }",
-        "      text #d2 (style: @type.large) { \"L\" }",
-        "      text #d3 (style: @type.heading) { \"H\" }",
-        "      text #d4 (style: @type.lead) { \"Ld\" }",
-        "      text #d5 (style: @type.callout) { \"C\" }",
-        "      text #d6 (style: @type.eyebrow) { \"E\" }",
-        "    }",
-        "    aside #side (side: trailing, width: 320px, when: armed) {",
-        "      button #b1 (label: \"Boost\", variant: prominent, enabled: ops in [normal]) { on press -> adjust(delta: \"25\") }",
-        "      button #b2 (label: \"Cut\", variant: destructive) { on press -> go }",
-        "      button #b3 (label: \"Fill\", variant: filled) { on press -> go }",
-        "      meter #m1 (value: level, of: 100, label: \"Load\")",
-        "    }",
-        "  }",
-        "}"
+    "screen Rich {",
+    "  data { title: text\n level: number\n armed: bool }",
+    "  commands { go\n adjust(delta: text) }",
+    "  states ops { initial normal\n normal -> alert on trip }",
+    "  stack #root (direction: column, width: fill, gap: @space.m, padding: @space.l, fill: @color.canvas, line: @color.border, ink: @color.text, radius: @radius.m, shadow: \"floating\") {",
+    "    grid #cols (columns: [fill, 280], gap: @space.s) {",
+    "      text #d1 (style: @type.display) { \"D\" }",
+    "      text #d2 (style: @type.large) { \"L\" }",
+    "      text #d3 (style: @type.heading) { \"H\" }",
+    "      text #d4 (style: @type.lead) { \"Ld\" }",
+    "      text #d5 (style: @type.callout) { \"C\" }",
+    "      text #d6 (style: @type.eyebrow) { \"E\" }",
+    "    }",
+    "    aside #side (side: trailing, width: 320px, when: armed) {",
+    "      button #b1 (label: \"Boost\", variant: prominent, enabled: ops in [normal]) { on press -> adjust(delta: \"25\") }",
+    "      button #b2 (label: \"Cut\", variant: destructive) { on press -> go }",
+    "      button #b3 (label: \"Fill\", variant: filled) { on press -> go }",
+    "      meter #m1 (value: level, of: 100, label: \"Load\")",
+    "    }",
+    "  }",
+    "}"
     ] "\n"
     richRes = Codegen::compile (richSrc, lightTs, "")
     richOk = holds (richRes, \out => holds (PackDecode::decode out.outPackBytes, \p => length p.conditions >= 3 && length p.templates >= 12))
@@ -638,56 +644,59 @@ test ("Conditions lowering/evaluation, DTCG theme/dimension/motion resolution an
     check "richOk" "Success" richStatus)
 
 wordy v = markup::Words(payload = markup::WordsBox(valueWords = v))
+numVal (name, amount) = markup::BoundValue(bvName = name, bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = amount)))
+strVal (name, words) = markup::BoundValue(bvName = name, bvValue = wordy words)
+flagVal (name, on) = markup::BoundValue(bvName = name, bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = on)))
 
 ticks () = join (mapList (toList (range (0, 40)), \_ => "tick")) " and "
 
 // Every condition form [UI-MACHINE-WHEN] lists, against present, absent and quoted values.
 test ("Conditions hold for absent optionals, quoted connectives, triggers and long chains", \() =>
     vals = [
-        markup::BoundValue(bvName = "chosen", bvValue = markup::Unset),
-        markup::BoundValue(bvName = "band", bvValue = wordy "rock and roll"),
-        markup::BoundValue(bvName = "mode", bvValue = wordy "read or write"),
-        markup::BoundValue(bvName = "blank", bvValue = wordy ""),
-        markup::BoundValue(bvName = "code", bvValue = wordy "5"),
-        markup::BoundValue(bvName = "word", bvValue = wordy "true"),
-        markup::BoundValue(bvName = "tick", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = true))),
-        markup::BoundValue(bvName = "still", bvValue = markup::Flag(payload = markup::FlagBox(valueFlag = false))),
-        markup::BoundValue(bvName = "vast", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 1000000000000000000.0)))
+    markup::BoundValue(bvName = "chosen", bvValue = markup::Unset),
+    strVal ("band", "rock and roll"),
+    strVal ("mode", "read or write"),
+    strVal ("blank", ""),
+    strVal ("code", "5"),
+    strVal ("word", "true"),
+    flagVal ("tick", true),
+    flagVal ("still", false),
+    numVal ("vast", 1000000000000000000.0)
     ]
     cases = [
-        { expr = "chosen is some", want = false },
-        { expr = "chosen is none", want = true },
-        { expr = "undeclared is some", want = false },
-        { expr = "undeclared is none", want = true },
-        { expr = "blank is none", want = true },
-        { expr = "band is some", want = true },
-        { expr = "band eq \"rock and roll\"", want = true },
-        { expr = "band ne \"rock and roll\"", want = false },
-        { expr = "mode eq \"read or write\" and tick", want = true },
-        { expr = "mode eq \"read or write\" and still", want = false },
-        { expr = "not still and tick", want = true },
-        { expr = "still and still or tick", want = true },
-        { expr = "on tick", want = true },
-        { expr = "on still", want = false },
-        { expr = "not on still", want = true },
-        { expr = "code eq \"5\"", want = true },
-        { expr = "code ne \"5\"", want = false },
-        { expr = "code eq 5", want = false },
-        { expr = "word eq \"true\"", want = true },
-        { expr = "word eq true", want = false },
-        { expr = "tick eq true", want = true },
-        { expr = "tick eq \"true\"", want = false },
-        { expr = ticks (), want = true },
-        { expr = "${ticks ()} and still", want = false }
+    { expr = "chosen is some", want = false },
+    { expr = "chosen is none", want = true },
+    { expr = "undeclared is some", want = false },
+    { expr = "undeclared is none", want = true },
+    { expr = "blank is none", want = true },
+    { expr = "band is some", want = true },
+    { expr = "band eq \"rock and roll\"", want = true },
+    { expr = "band ne \"rock and roll\"", want = false },
+    { expr = "mode eq \"read or write\" and tick", want = true },
+    { expr = "mode eq \"read or write\" and still", want = false },
+    { expr = "not still and tick", want = true },
+    { expr = "still and still or tick", want = true },
+    { expr = "on tick", want = true },
+    { expr = "on still", want = false },
+    { expr = "not on still", want = true },
+    { expr = "code eq \"5\"", want = true },
+    { expr = "code ne \"5\"", want = false },
+    { expr = "code eq 5", want = false },
+    { expr = "word eq \"true\"", want = true },
+    { expr = "word eq true", want = false },
+    { expr = "tick eq true", want = true },
+    { expr = "tick eq \"true\"", want = false },
+    { expr = ticks (), want = true },
+    { expr = "${ticks ()} and still", want = false }
     ]
     forEachList cases (\c => check c.expr (toString c.want) (toString (evalCond (c.expr, vals, []))))
     check "fmt vast" (toString 1000000000000000000.0) (Conditions::formatText ("vast | fixed 2", vals, [])))
 
 // A screen with a button whose `enabled`, a text whose `when` and a state change whose guard are each `expr`.
 conditioned expr = [
-    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } commands { go } states ops { initial idle\n idle -> busy on go } stack #r { button #b (label: \"Go\", enabled: ${expr}) { on press -> go } } }",
-    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go } stack #r { text #t (when: ${expr}) { code } } }",
-    "screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go when ${expr} } stack #r {} }"
+"screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } commands { go } states ops { initial idle\n idle -> busy on go } stack #r { button #b (label: \"Go\", enabled: ${expr}) { on press -> go } } }",
+"screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go } stack #r { text #t (when: ${expr}) { code } } }",
+"screen C { data { level: number\n code: text\n armed: bool\n chosen: optional text } states ops { initial idle\n idle -> busy on go when ${expr} } stack #r {} }"
 ]
 
 noTokens () = Tokens::load ("{}", [])
@@ -703,9 +712,9 @@ faultCodes source = "${mapList (ConditionCheck::check (parsedGreen source), \d =
 test ("a mistyped operator, name or value in a condition is a compile error in when, enabled and guards", \() =>
     good = ["level gt 5", "level lt 5 and armed", "code eq \"5\"", "code ne \"a and b\"", "chosen is some", "chosen is none or not armed", "chosen eq \"x\"", "armed eq false", "ops in [idle, busy]", "on go", "level gt -2.5"]
     bad = [
-        { code = "E-WHEN", exprs = ["level gtt 5", "level ge 5", "level >= 5", "armed and level le 5", "armed and", "or armed", "not", "chosen is set", "ops in idle", "level gt", "level eq 5 6", "on"] },
-        { code = "E-CONTRACT-FIELD", exprs = ["levle gt 5", "ops in [idle, bussy]", "modes in [idle]", "on goo", "not on level"] },
-        { code = "E-CONTRACT-TYPE", exprs = ["level is some", "armed is none", "code is some", "level eq \"5\"", "code eq 5", "code eq five", "code lt 5", "level"] }
+    { code = "E-WHEN", exprs = ["level gtt 5", "level ge 5", "level >= 5", "armed and level le 5", "armed and", "or armed", "not", "chosen is set", "ops in idle", "level gt", "level eq 5 6", "on"] },
+    { code = "E-CONTRACT-FIELD", exprs = ["levle gt 5", "ops in [idle, bussy]", "modes in [idle]", "on goo", "not on level"] },
+    { code = "E-CONTRACT-TYPE", exprs = ["level is some", "armed is none", "code is some", "level eq \"5\"", "code eq 5", "code eq five", "code lt 5", "level"] }
     ]
     forEachList good (\expr => forEachList (conditioned expr) (\source => check "${expr} compiles" "true []" "${compiles source} ${faultCodes source}"))
     forEachList bad (\row => forEachList row.exprs (\expr => forEachList (conditioned expr) (\source => check "${expr} is refused" "false ${[row.code]}" "${compiles source} ${faultCodes source}"))))
@@ -754,15 +763,15 @@ test ("a guarded state change is taken when its guard holds, and only then", \()
     running = ["busy", "lit"]
     atRest = "${resting} [] "
     cases = [
-        { name = "nothing chosen", at = resting, fired = ["play"], vals = [], want = atRest },
-        { name = "an empty choice", at = resting, fired = ["play"], vals = [text ("chosen", "")], want = atRest },
-        { name = "chosen, not fired", at = resting, fired = [], vals = [text ("chosen", "tv")], want = atRest },
-        { name = "chosen and fired", at = resting, fired = ["play"], vals = [text ("chosen", "tv")], want = "[\"busy\", \"lit\"] [\"chime\"] " },
-        { name = "another trigger", at = resting, fired = ["stop"], vals = [text ("chosen", "tv"), level 9.0], want = atRest },
-        { name = "too low to stop", at = running, fired = ["stop"], vals = [level 5.0], want = "[\"busy\", \"lit\"] [] " },
-        { name = "stopped", at = running, fired = ["stop"], vals = [level 5.5], want = atRest },
-        { name = "a guard alone, from any state", at = running, fired = [], vals = [text ("error", "gone")], want = "[\"lost\", \"lit\"] [] " },
-        { name = "an unguarded screen's settle", at = ["ready", "lit"], fired = [], vals = [], want = atRest }
+    { name = "nothing chosen", at = resting, fired = ["play"], vals = [], want = atRest },
+    { name = "an empty choice", at = resting, fired = ["play"], vals = [text ("chosen", "")], want = atRest },
+    { name = "chosen, not fired", at = resting, fired = [], vals = [text ("chosen", "tv")], want = atRest },
+    { name = "chosen and fired", at = resting, fired = ["play"], vals = [text ("chosen", "tv")], want = "[\"busy\", \"lit\"] [\"chime\"] " },
+    { name = "another trigger", at = resting, fired = ["stop"], vals = [text ("chosen", "tv"), level 9.0], want = atRest },
+    { name = "too low to stop", at = running, fired = ["stop"], vals = [level 5.0], want = "[\"busy\", \"lit\"] [] " },
+    { name = "stopped", at = running, fired = ["stop"], vals = [level 5.5], want = atRest },
+    { name = "a guard alone, from any state", at = running, fired = [], vals = [text ("error", "gone")], want = "[\"lost\", \"lit\"] [] " },
+    { name = "an unguarded screen's settle", at = ["ready", "lit"], fired = [], vals = [], want = atRest }
     ]
     forEachList cases (\c => check c.name c.want (told (c.at, c.fired, c.vals)))
     // A guard that swings a layer for ever is a fault, never a hang.
@@ -786,22 +795,22 @@ test ("the scaling formatters measure a number instead of passing it through", \
     choices = markup::Choices(payload = markup::ChoicesBox(valueChoices = [markup::Choice(choiceKey = "a", choiceLabel = "A"), markup::Choice(choiceKey = "b", choiceLabel = "B"), markup::Choice(choiceKey = "c", choiceLabel = "C")]))
     vals = [amount ("half", 0.5), amount ("none", 0.0), amount ("full", 1.0), amount ("spot", 30.0), amount ("span", 120.0), amount ("neg", 0.0 - 2.0), markup::BoundValue(bvName = "rows", bvValue = choices)]
     cases = [
-        { text = "half | fixed 1 10 2", want = "7.0" },
-        { text = "half | fixed 0 100", want = "50" },
-        { text = "neg | fixed 2 0.5 0.25", want = "-0.75" },
-        { text = "half | fixed 2", want = "0.50" },
-        { text = "none | expo 0 20 20000", want = "20" },
-        { text = "half | expo 0 20 20000", want = "632" },
-        { text = "full | expo 1 20 20000", want = "20000.0" },
-        { text = "half | scale 300 98.5", want = toString 248.5 },
-        { text = "neg | scale 1.25", want = toString (0.0 - 2.5) },
-        { text = "spot | over span 610 129", want = toString 281.5 },
-        { text = "spot | over none 610 129.5", want = toString 129.5 },
-        { text = "spot | over missing 610 129.5", want = toString 129.5 },
-        { text = "rows | count", want = "3" },
-        { text = "rows | count 24 8", want = "80" },
-        { text = "rows | count 2.5", want = "7.5" },
-        { text = "half | count 24 8", want = "8" }
+    { text = "half | fixed 1 10 2", want = "7.0" },
+    { text = "half | fixed 0 100", want = "50" },
+    { text = "neg | fixed 2 0.5 0.25", want = "-0.75" },
+    { text = "half | fixed 2", want = "0.50" },
+    { text = "none | expo 0 20 20000", want = "20" },
+    { text = "half | expo 0 20 20000", want = "632" },
+    { text = "full | expo 1 20 20000", want = "20000.0" },
+    { text = "half | scale 300 98.5", want = toString 248.5 },
+    { text = "neg | scale 1.25", want = toString (0.0 - 2.5) },
+    { text = "spot | over span 610 129", want = toString 281.5 },
+    { text = "spot | over none 610 129.5", want = toString 129.5 },
+    { text = "spot | over missing 610 129.5", want = toString 129.5 },
+    { text = "rows | count", want = "3" },
+    { text = "rows | count 24 8", want = "80" },
+    { text = "rows | count 2.5", want = "7.5" },
+    { text = "half | count 24 8", want = "8" }
     ]
     forEachList cases (\c => check c.text c.want (Conditions::formatText (c.text, vals, []))))
 
@@ -816,14 +825,14 @@ test ("a non-trigger data field cannot share a name with a state-change trigger 
         check "${name} compiles" (if wantCode == "[]" => "true" else "false") (toString (compiles src))
         forEachList wantNeedles (\needle => check "${name} names ${needle}" "true" (toString (contains msgs needle)))
     cases = [
-        { name = "bool vs unguarded trigger", src = "screen S { data { knock: bool } states door { initial shut\n shut -> open on knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
-        { name = "bool vs guarded trigger", src = "screen S { data { knock: bool\n armed: bool } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
-        { name = "optional vs trigger", src = "screen S { data { chosen: optional text } states door { initial shut\n shut -> open on chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "door"] },
-        { name = "number vs trigger", src = "screen S { data { level: number } states door { initial shut\n shut -> open on level when level gt 1 } stack #r {} }", code = clashCode, needles = ["level", "number", "door"] },
-        { name = "bool vs command", src = "screen S { data { knock: bool } commands { knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "command"] },
-        { name = "optional vs command", src = "screen S { data { chosen: optional text } commands { chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "command"] },
-        { name = "number vs command", src = "screen S { data { level: number } commands { level } stack #r {} }", code = clashCode, needles = ["level", "number", "command"] },
-        { name = "trigger field vs trigger and command", src = "screen S { data { knock: trigger\n armed: bool } commands { knock } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = "[]", needles = [] }
+    { name = "bool vs unguarded trigger", src = "screen S { data { knock: bool } states door { initial shut\n shut -> open on knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
+    { name = "bool vs guarded trigger", src = "screen S { data { knock: bool\n armed: bool } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = clashCode, needles = ["knock", "bool", "door"] },
+    { name = "optional vs trigger", src = "screen S { data { chosen: optional text } states door { initial shut\n shut -> open on chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "door"] },
+    { name = "number vs trigger", src = "screen S { data { level: number } states door { initial shut\n shut -> open on level when level gt 1 } stack #r {} }", code = clashCode, needles = ["level", "number", "door"] },
+    { name = "bool vs command", src = "screen S { data { knock: bool } commands { knock } stack #r {} }", code = clashCode, needles = ["knock", "bool", "command"] },
+    { name = "optional vs command", src = "screen S { data { chosen: optional text } commands { chosen } stack #r {} }", code = clashCode, needles = ["chosen", "optional", "command"] },
+    { name = "number vs command", src = "screen S { data { level: number } commands { level } stack #r {} }", code = clashCode, needles = ["level", "number", "command"] },
+    { name = "trigger field vs trigger and command", src = "screen S { data { knock: trigger\n armed: bool } commands { knock } states door { initial shut\n shut -> open on knock when armed } stack #r {} }", code = "[]", needles = [] }
     ]
     forEachList cases (\c => checkClash (c.name, c.src, c.code, c.needles))
     // Even without compile-time checking, a true data value named like a trigger never fires the state change.
@@ -843,10 +852,9 @@ test ("unset optionals, unclosed condition quotes and negative clocks do not fab
     check "unclosed 2" unclosedMsg (Conditions::fault "band eq \"ok\" and mode eq \"open")
     check "closed empty quote" "" (Conditions::fault "band eq \"\"")
     negVals = [
-        markup::BoundValue(bvName = "neg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 5.0))),
-        markup::BoundValue(bvName = "deepNeg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 65.0))),
-        markup::BoundValue(bvName = "zero", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0)))
+    markup::BoundValue(bvName = "neg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 5.0))),
+    markup::BoundValue(bvName = "deepNeg", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0 - 65.0))),
+    markup::BoundValue(bvName = "zero", bvValue = markup::Amount(payload = markup::AmountBox(valueAmount = 0.0)))
     ]
     zeroClock = "00:00"
     forEachList ["neg | clock", "deepNeg | clock", "zero | clock"] (\expr => check expr zeroClock (Conditions::formatText (expr, negVals, []))))
-

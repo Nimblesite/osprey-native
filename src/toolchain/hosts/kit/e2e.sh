@@ -150,6 +150,15 @@ JOURNEY
                 "$launcher" build
                 [ -x "build/native/ferroui-capi/$name" ] || { echo "e2e: $host built no $name" >&2; exit 1; }
                 for source in host nodes ferro; do [ -s ".osprey/ferroui-capi/$source.ospml" ] || { echo "e2e: $host laid no $source.ospml" >&2; exit 1; }; done
+                # A file an older release laid, and a project that depends on the package the launcher lays, would each
+                # declare the C ABI twice: both still compile, and every other package is kept (#169).
+                cp .osprey/ferroui-capi/abi_01.osp .osprey/ferroui-capi/older_release.osp
+                printf '%s\n' '/^\[dependencies\]/a\' '"@osprey/ferroui" = { epoch = 2, min_release = 1, capabilities = ["io/native"] }' > depend.sed
+                sed -f depend.sed osprey.toml > depending.toml && mv depending.toml osprey.toml
+                retry_registry "${OSPREY_PKG:-osprey-pkg}" lock
+                "$launcher" build
+                grep -q '@osprey/ferroui/' .osprey/build/osprey.toml || { echo "e2e: $host project does not depend on @osprey/ferroui" >&2; exit 1; }
+                grep -q '@osprey/native/' .osprey/ferroui-capi/osprey.toml || { echo "e2e: $host dropped @osprey/native" >&2; exit 1; }
                 stays_open "build/native/ferroui-capi/$name" "$launcher" run ;;
             web)
                 "$launcher" build

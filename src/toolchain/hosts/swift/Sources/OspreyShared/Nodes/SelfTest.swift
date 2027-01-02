@@ -75,6 +75,8 @@ public final class SelfTestRun {
     private let options: SelfTestOptions
     private let store: RegionStore
     private let window: NSWindow
+    /// How many pictures are unlike their goldens. They fail the run at its end, so it takes every picture first.
+    private var unlike = 0
 
     public init(options: SelfTestOptions, store: RegionStore) {
         self.options = options
@@ -264,11 +266,17 @@ public final class SelfTestRun {
             try data.write(to: golden)
             return
         }
-        guard let expected = try? Data(contentsOf: golden) else { throw SelfTestProblem("No golden for \(name) at \(golden.path)") }
-        guard let difference = SelfTestPicture.difference(data, expected) else { throw SelfTestProblem("\(name) cannot be compared with its golden") }
-        guard difference <= SelfTestPicture.tolerance else {
-            throw SelfTestProblem("\(name) differs from its golden in \(String(format: "%.2f", difference * 100))% of its pixels")
-        }
+        guard let problem = Self.unlike(data, golden, name) else { return }
+        print(problem)
+        unlike += 1
+    }
+
+    /// Why the picture `name` is not its golden; nil when it is.
+    private static func unlike(_ data: Data, _ golden: URL, _ name: String) -> String? {
+        guard let expected = try? Data(contentsOf: golden) else { return "No golden for \(name) at \(golden.path)" }
+        guard let difference = SelfTestPicture.difference(data, expected) else { return "\(name) cannot be compared with its golden" }
+        guard difference > SelfTestPicture.tolerance else { return nil }
+        return "\(name) differs from its golden in \(String(format: "%.2f", difference * 100))% of its pixels"
     }
 
     // A modal panel keeps the main actor's queue to itself, so this wait rides a timer in `.common`, the one mode set a panel's run loop still serves.
@@ -364,11 +372,13 @@ public final class SelfTestRun {
             window.orderFrontRegardless()
             store.start(dark: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
             for (index, step) in steps.enumerated() {
+                let held = unlike
                 try await play(step)
-                print("ok \(index + 1) \(step.verb) \(step.words.first.map { String($0.prefix(60)) } ?? "")")
+                print("\(unlike == held ? "ok" : "not ok") \(index + 1) \(step.verb) \(step.words.first.map { String($0.prefix(60)) } ?? "")")
             }
             try await Task.sleep(for: Self.lateFailures)
             if let failure = store.failure { throw SelfTestProblem(failure) }
+            guard unlike == 0 else { throw SelfTestProblem("pictures unlike their goldens: \(unlike)") }
             print("self-test passed: \(steps.count) steps")
             return true
         } catch {

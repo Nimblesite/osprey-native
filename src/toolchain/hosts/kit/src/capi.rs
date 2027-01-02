@@ -1,8 +1,8 @@
 //! `@capi <derived>` ([FERROUI-CAPI-HOST]): the `FerroUI` host on `FerroUI`'s C ABI is an Osprey program compiled
 //! with the application, so this command carries its source, as it carries the bridge entry `new` writes. The
 //! step lays it in `ferroui-capi` beside the project `osprey-pkg` derived, with that project's manifest: the
-//! same source roots without the folder of the bridge entry, and the host as the entry. A kit then carries
-//! only `FerroUI`'s C library ([NATIVE-DISTRIBUTION]).
+//! same source roots without the folder of the bridge entry and the project's own copies of the two packages laid
+//! here, and the host as the entry. A kit then carries only `FerroUI`'s C library ([NATIVE-DISTRIBUTION]).
 
 use crate::files;
 use std::path::Path;
@@ -10,6 +10,12 @@ use std::path::Path;
 // `SOURCES`: the host entry (`host.ospml`) and every source of the `@osprey/ferroui-native` host package and the
 // `@osprey/ferroui` raw C ABI wrapper, each by its file name, as `build.rs` found them in this workspace.
 include!(concat!(env!("OUT_DIR"), "/capi_sources.rs"));
+
+/// Where `osprey-pkg` keeps a project's own copies of the packages in `SOURCES`, as a derived manifest names them.
+const LAID: [&str; 2] = [
+    "\"../../.osprey/packages/@osprey/ferroui/",
+    "\"../../.osprey/packages/@osprey/ferroui-native/",
+];
 
 /// Lays the host beside `derived`, with a manifest of its own, in place of whatever an earlier release laid there.
 pub(crate) fn lay(derived: &Path) -> Result<(), String> {
@@ -57,7 +63,7 @@ fn hosted(manifest: &str) -> Result<String, String> {
         .lines()
         .map(|line| {
             if line == roots {
-                line.replacen(&quoted, "\".\"", 1)
+                unlaid(&line.replacen(&quoted, "\".\"", 1))
             } else if line.trim_start().starts_with("entry = \"") {
                 "entry = \"host.ospml\"".to_owned()
             } else {
@@ -67,4 +73,16 @@ fn hosted(manifest: &str) -> Result<String, String> {
         .collect::<Vec<_>>()
         .join("\n")
         + "\n")
+}
+
+/// The `source_roots` line without the packages laid here: the copies of this launcher match its kit's C library, and
+/// a second copy would declare every binding twice.
+fn unlaid(roots: &str) -> String {
+    let (key, list) = roots.split_once('[').unwrap_or((roots, ""));
+    let kept: Vec<_> = list
+        .trim_end_matches(']')
+        .split(", ")
+        .filter(|root| !LAID.iter().any(|package| root.starts_with(package)))
+        .collect();
+    format!("{key}[{}]", kept.join(", "))
 }

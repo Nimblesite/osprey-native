@@ -66,10 +66,10 @@ jobs:
           fi
 
   kits-build:
-    name: Build host kits and run developer journey (ubuntu-latest)
+    name: Build host kits and run developer journey (ubuntu-24.04)
     needs: changes
     if: needs.changes.outputs.run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,7 +108,7 @@ jobs:
           make _runtime_wasm WASI_SYSROOT="$RUNNER_TEMP/wasi-sysroot"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
@@ -122,7 +122,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/osprey/ferroui-capi
-          key: ${{ runner.os }}-${{ runner.arch }}-ferroui-capi-${{ hashFiles('scripts/ferroui-capi-version', 'scripts/fetch-ferroui-capi.sh') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-24.04-ferroui-capi-${{ hashFiles('scripts/ferroui-capi-version', 'scripts/fetch-ferroui-capi.sh') }}
       - name: FerroUI as its kit builds it is lint-clean
         run: make -f scripts/make/host-kits.mk kit-lint OSPREY_PREBUILT=1
       - name: FerroUI's kits and the browser kit
@@ -131,6 +131,8 @@ jobs:
         run: |
           make -f scripts/make/host-kits.mk kits OSPREY_PREBUILT=1 KIT_HOSTS="ferroui ferroui-capi"
           make -f scripts/make/host-kits.mk kits-any OSPREY_PREBUILT=1 KIT_HOSTS_ANY="web"
+      - name: Linux kits need no newer glibc than promised (#153)
+        run: python3 .split/src/toolchain/hosts/kit/glibc.py target/kits
       # The FerroUI host opens a window, so the journey runs on a virtual display.
       - name: A developer's journey against these kits
         timeout-minutes: 12 # It takes 5: an app that never ends costs minutes, not the job's whole limit.

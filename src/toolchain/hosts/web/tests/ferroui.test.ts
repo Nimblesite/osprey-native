@@ -10,7 +10,7 @@ import { register } from "node:module";
 interface FakeHost {
   open(element: string, send: (...args: unknown[]) => void): void;
   draw(shapes: Uint8Array, views: Uint8Array, text: Uint8Array, dark: boolean): void;
-  enter(back?: () => void): void;
+  enter(reverse: boolean): void;
   problems(): string[];
 }
 
@@ -181,9 +181,8 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   const fakeHost: FakeHost = {
     open(element, send) { hostOpened.push(element); onTouch = send; },
     draw(shapes, views, text, dark) { drawnFrames.push({ shapes: [...shapes], views: [...views], text: [...text], dark }); },
-    enter(back) {
-      enteredDirs.push(back !== undefined);
-      back?.();
+    enter(reverse) {
+      enteredDirs.push(reverse);
     },
     problems: () => hostProblems,
   };
@@ -248,13 +247,7 @@ test("FerroUI bridge resolves assets from the script directory, enables accessib
   root.focusVisible = false;
   root.dispatch("focusin", null);
   assert.deepEqual(enteredDirs, [false, true]);
-  assert.deepEqual(
-    root.dispatched.map((event) => ({ ...(event as Record<string, unknown>) })),
-    [
-      { type: "keydown", init: { key: "Tab", code: "Tab", shiftKey: true, bubbles: true, cancelable: true } },
-      { type: "keyup", init: { key: "Tab", code: "Tab", shiftKey: true, bubbles: true, cancelable: true } },
-    ],
-  );
+  assert.deepEqual(root.dispatched, []);
 
   // Existing aria-label is preserved and document.body is not refocused.
   const customRoot = new FakeElement();

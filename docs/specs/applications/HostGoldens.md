@@ -2,7 +2,7 @@
 
 **Status:** partial. FerroUI (headless, Linux and macOS), WinUI (100 % and 150 %), SwiftUI (macOS 26, iOS),
 Android and the browser (Linux and macOS) already hold goldens for some apps. No host holds them for every app,
-and no golden yet records the environment it was rendered in. [host-contract](../../plans/host-contract.md)
+and only the markup preview's and shadcn's record the environment they were rendered in ([NATIVE-GOLDENS-KEY]). [host-contract](../../plans/host-contract.md)
 delivers the rest.
 
 ## Aim [NATIVE-GOLDENS-AIM]
@@ -31,7 +31,7 @@ for the environment that rendered it, so:
 
 A golden's path names everything that changes its pixels:
 `goldens/<host>/<environment>/<scale>/<screen>.png`, where `<environment>` is the container digest's short
-name for Linux and the OS major version plus the toolkit or SDK version elsewhere (`macos-26-swiftui-7`,
+name for Linux and the OS major version plus the toolkit or SDK version elsewhere (`macos-26-sdk-26`,
 `windows-26100`, `android-36`). The comparison picks the set for the environment it runs in. **An environment
 with no set fails**: it never falls back to another environment's set.
 
@@ -53,7 +53,8 @@ test **fails**.
   `--shade` from the golden's first pixel, its ground), not of the whole frame: a sparse picture that lost what it draws
   then fails. The shadcn gallery holds every shown example to upstream's own pixels this way ([SHADCN-GALLERY-GOLDENS]).
 - **[NATIVE-GOLDENS-COMPARE-FAILS]** These fail whatever the allowance: a shot with no golden, a golden with no shot, a
-  changed size, a missing or damaged file, a folder with no shots, and a comparison that cannot run.
+  changed size, a missing or damaged file, a folder with no shots, and a comparison that cannot run. SwiftUI's self-test
+  takes every picture before it fails, so a new environment's set comes from the one run that refused it.
 - A failure says the percentage, the pixel count, the furthest channel and the area that differs, and writes
   `<name>-diff.png` beside the shot, each differing pixel red and the rest faded. CI keeps both as artifacts.
 - A percentage covers the whole picture, so one small control can vanish from a large one within it. Keep shots to one

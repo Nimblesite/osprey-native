@@ -49,16 +49,11 @@ module WorkingComponentsJourney
 
     checkSlider () =
         d0 = GalleryDriver::openPage "slider"
-        demoThumb = "slider in slider-demo"
+        demoThumb = "Volume"
         thumb = GalleryDriver::at (d0, demoThumb)
         expect (thumb.accessValue, 75.0)
         expect (thumb.accessMax, 100.0)
-        track = match GalleryDriver::boxWithSlot (d0, "slider-demo", shadcn_ui::SlotSliderTrack)
-            [one, ..._] => one.area
-            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 100.0, tall = 10.0)
-        t0 = GalleryDriver::tileOfY track.top
-        ty = track.top - gallery::Tiles::top t0 + track.tall / 2.0
-        d1 = GalleryDriver::clickAt (d0, t0, track.left + track.wide * 0.25, ty)
+        d1 = GalleryDriver::clickSlotAt (d0, "slider-demo", shadcn_ui::SlotSliderTrack, 0.25, 0.5)
         moved = GalleryDriver::at (d1, demoThumb)
         expect (moved.accessValue < 40.0, true)
         expect (moved.accessLeft < thumb.accessLeft, true)
@@ -70,23 +65,15 @@ module WorkingComponentsJourney
         expect ((GalleryDriver::at (d3, demoThumb)).accessValue, 0.0)
         d4 = GalleryDriver::key (d3, "end")
         expect ((GalleryDriver::at (d4, demoThumb)).accessValue, 100.0)
-        vTrack = match GalleryDriver::boxWithSlot (d4, "slider-vertical", shadcn_ui::SlotSliderTrack)
-            [one, ..._] => one.area
-            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 10.0, tall = 100.0)
-        vt = GalleryDriver::tileOfY vTrack.top
-        dVert = GalleryDriver::clickAt (d4, vt, vTrack.left + vTrack.wide / 2.0, vTrack.top - gallery::Tiles::top vt + vTrack.tall * 0.2)
-        expect ((GalleryDriver::at (dVert, "slider in slider-vertical")).accessValue > 60.0, true)
-        rTrack = match GalleryDriver::boxWithSlot (dVert, "slider-rtl", shadcn_ui::SlotSliderTrack)
-            [one, ..._] => one.area
-            [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 100.0, tall = 10.0)
-        rt = GalleryDriver::tileOfY rTrack.top
-        dRtl = GalleryDriver::clickAt (dVert, rt, rTrack.left + rTrack.wide * 0.2, rTrack.top - gallery::Tiles::top rt + rTrack.tall / 2.0)
-        expect ((GalleryDriver::at (dRtl, "slider in slider-rtl")).accessValue > 60.0, true)
-        ctrlThumb = "slider in slider-controlled"
+        dVert = GalleryDriver::clickSlotAt (d4, "slider-vertical", shadcn_ui::SlotSliderTrack, 0.5, 0.2)
+        expect ((GalleryDriver::at (dVert, "Bass")).accessValue > 60.0, true)
+        dRtl = GalleryDriver::clickSlotAt (dVert, "slider-rtl", shadcn_ui::SlotSliderTrack, 0.2, 0.5)
+        expect ((GalleryDriver::at (dRtl, "Volume, rtl")).accessValue > 60.0, true)
+        ctrlThumb = "Temperature"
         expect ((GalleryDriver::at (dRtl, ctrlThumb)).accessValue, 0.3)
         d5 = GalleryDriver::key (GalleryDriver::tap (dRtl, ctrlThumb), "right")
         expect (contains (GalleryDriver::wordsOf (d5, "slider-controlled"), "0.4, 0.7"), true)
-        disThumb = "slider in slider-disabled, disabled"
+        disThumb = "Volume, disabled"
         expect ((GalleryDriver::at (d5, disThumb)).accessValue, 50.0)
         d6 = GalleryDriver::key (GalleryDriver::tap (d5, disThumb), "right")
         expect ((GalleryDriver::at (d6, disThumb)).accessValue, 50.0)
@@ -94,48 +81,27 @@ module WorkingComponentsJourney
     checkPagination () =
         d0 = GalleryDriver::openPage "pagination"
         demo = "pagination-demo"
-        expect (GalleryDriver::isOutlined (d0, demo, "2"), true)
-        expect (GalleryDriver::isOutlined (d0, demo, "3"), false)
+        checkActive = \(d, on, off) =>
+            expect (GalleryDriver::isOutlined (d, demo, on), true)
+            expect (GalleryDriver::isOutlined (d, demo, off), false)
+        checkActive (d0, "2", "3")
         d1 = GalleryDriver::tap (d0, "3")
-        expect (GalleryDriver::isOutlined (d1, demo, "3"), true)
-        expect (GalleryDriver::isOutlined (d1, demo, "2"), false)
+        checkActive (d1, "3", "2")
         d2 = GalleryDriver::tap (d1, "Go to previous page")
-        expect (GalleryDriver::isOutlined (d2, demo, "2"), true)
+        checkActive (d2, "2", "3")
         d3 = GalleryDriver::tap (d2, "Go to next page")
-        expect (GalleryDriver::isOutlined (d3, demo, "3"), true)
+        checkActive (d3, "3", "2")
 
     checkResizable () =
         d0 = GalleryDriver::openPage "resizable"
         name = "resizable-handle"
-        w0 = match GalleryDriver::boxWithSlot (d0, name, shadcn_ui::SlotResizablePanel)
-            [first, ..._] => first.area.wide
-            [] => 0.0
-        d1 = match GalleryDriver::boxWithSlot (d0, name, shadcn_ui::SlotResizableHandle)
-            [h, ..._] =>
-                t = GalleryDriver::tileOfY h.area.top
-                hy = h.area.top - gallery::Tiles::top t + h.area.tall / 2.0
-                hx = h.area.left + h.area.wide / 2.0
-                GalleryDriver::dragOn (d0, t, hx, hy, hx + 50.0, hy)
-            [] => d0
-        w1 = match GalleryDriver::boxWithSlot (d1, name, shadcn_ui::SlotResizablePanel)
-            [first, ..._] => first.area.wide
-            [] => 0.0
-        expect (w1 > w0 + 20.0, true)
+        w0 = (GalleryDriver::firstSlotArea (d0, name, shadcn_ui::SlotResizablePanel)).wide
+        d1 = GalleryDriver::dragSlotBy (d0, name, shadcn_ui::SlotResizableHandle, 50.0, 0.0)
+        expect ((GalleryDriver::firstSlotArea (d1, name, shadcn_ui::SlotResizablePanel)).wide > w0 + 20.0, true)
         vName = "resizable-vertical"
-        h0 = match GalleryDriver::boxWithSlot (d1, vName, shadcn_ui::SlotResizablePanel)
-            [first, ..._] => first.area.tall
-            [] => 0.0
-        d2 = match GalleryDriver::boxWithSlot (d1, vName, shadcn_ui::SlotResizableHandle)
-            [h, ..._] =>
-                t = GalleryDriver::tileOfY h.area.top
-                hy = h.area.top - gallery::Tiles::top t + h.area.tall / 2.0
-                hx = h.area.left + h.area.wide / 2.0
-                GalleryDriver::dragOn (d1, t, hx, hy, hx, hy + 40.0)
-            [] => d1
-        h1 = match GalleryDriver::boxWithSlot (d2, vName, shadcn_ui::SlotResizablePanel)
-            [first, ..._] => first.area.tall
-            [] => 0.0
-        expect (h1 > h0 + 15.0, true)
+        h0 = (GalleryDriver::firstSlotArea (d1, vName, shadcn_ui::SlotResizablePanel)).tall
+        d2 = GalleryDriver::dragSlotBy (d1, vName, shadcn_ui::SlotResizableHandle, 0.0, 40.0)
+        expect ((GalleryDriver::firstSlotArea (d2, vName, shadcn_ui::SlotResizablePanel)).tall > h0 + 15.0, true)
 
     checkLabel () =
         d0 = GalleryDriver::openPage "switch"

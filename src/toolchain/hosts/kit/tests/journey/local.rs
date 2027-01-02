@@ -403,34 +403,40 @@ fn capi(project: &std::path::Path) {
     }
     // The host's own two files, and at least the C ABI, its objects, views, core and runtime.
     assert!(expected.len() >= 8, "{expected:?}");
-    for source in &expected {
+    let laid_whole = || {
+        for source in &expected {
+            assert_eq!(
+                std::fs::read_to_string(laid.join(source.file_name().unwrap())).unwrap(),
+                std::fs::read_to_string(source).unwrap(),
+                "{}",
+                source.display()
+            );
+        }
+        // Nothing else is laid, and no two sources share a name: the manifest is the one more.
         assert_eq!(
-            std::fs::read_to_string(laid.join(source.file_name().unwrap())).unwrap(),
-            std::fs::read_to_string(source).unwrap(),
-            "{}",
-            source.display()
+            std::fs::read_dir(&laid).unwrap().count(),
+            expected.len() + 1
         );
-    }
-    // Nothing else is laid, and no two sources share a name: the manifest is the one more.
-    let count = || std::fs::read_dir(&laid).unwrap().count();
-    assert_eq!(count(), expected.len() + 1);
+    };
+    laid_whole();
     assert_eq!(
         std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
         "[project]\nname = \"x\"\nsource_roots = [\".\", \"../../src\"]\nentry = \"host.ospml\"\n"
     );
-    // Laid again over its own files and one an older release laid, which would declare the C ABI twice, the host is
-    // the same.
-    std::fs::write(laid.join("abi.osp"), "namespace ferroui\n").unwrap();
+    // Laid again over its own files and one only an older release laid, which would declare the C ABI twice, the host
+    // is the same.
+    std::fs::write(laid.join("older_release.osp"), "namespace ferroui\n").unwrap();
     let _ = run(&["build", "--host", "capi"]).unwrap();
-    assert!(laid.join("host.ospml").is_file());
-    assert_eq!(count(), expected.len() + 1);
+    laid_whole();
     // An entry file listed as a source root itself (Perception Studio's) gives way to the host folder.
+    // The project's own copies of the two packages the launcher lays are left out, or every binding would be declared
+    // twice (#169); any other package stays.
     assert!(run(&["build", "--host", "capifile"])
         .unwrap()
         .contains("Built for capifile: "));
     assert_eq!(
         std::fs::read_to_string(laid.join("osprey.toml")).unwrap(),
-        "[project]\nsource_roots = [\".\", \"../../main.ospml\", \"../../src\", \"../../.osprey/packages/@osprey/ferroui/1/src\", \"../../.osprey/packages/@osprey/ferroui-native/2/src\"]\nentry = \"host.ospml\"\n"
+        "[project]\nsource_roots = [\".\", \"../../main.ospml\", \"../../src\", \"../../.osprey/packages/@osprey/native/dc33/src\", \"../../.osprey/packages/@osprey/ferroui-charts/2c3d/src\"]\nentry = \"host.ospml\"\n"
     );
 }
 

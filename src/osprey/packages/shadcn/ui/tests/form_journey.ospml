@@ -462,7 +462,18 @@ module FormJourney
             tm1 = shadcn_ui::Mounting::pointed (shadcn_ui::Mounting::pointed (tm0, wideWin, tBtn.accessLeft + 4.0, tBtn.accessTop + 4.0, false, true), wideWin, tBtn.accessLeft + 4.0, tBtn.accessTop + 4.0, true, false)
             expect (mapList (shadcn_ui::Mounting::controls tm1, \c => c.accessLabel), ["Show Toast", "Undo", "Close toast"])
 
+    // A control with no label and no words is called by its role and the title, and a second one alike is numbered. A grid's cell is no control.
+    fallbackNames () = match shadcn::Themes::standard design::Light
+        Error msg => expect (msg, "a theme")
+        Success theme =>
+            setting = shadcn_ui::Setting(preset = shadcn_ui::Nova, theme = theme, dark = false, wide = 320.0, tall = 900.0, mirrored = false)
+            roles = [shadcn_ui::ButtonRole, shadcn_ui::ButtonRole, shadcn_ui::LinkRole, shadcn_ui::CheckRole, shadcn_ui::SwitchRole, shadcn_ui::RadioRole, shadcn_ui::TabRole, shadcn_ui::OptionRole, shadcn_ui::MenuRole, shadcn_ui::MenuCheckRole, shadcn_ui::MenuRadioRole, shadcn_ui::ComboRole, shadcn_ui::SliderRole, shadcn_ui::EntryRole, shadcn_ui::GridCellRole]
+            page = shadcn_ui::Mounting::begun (setting, "page", Elements::group (mapList (roles, \role => Elements::named (shadcn_ui::Button::root ([], []), role, ""))), 0.0, 0.0, 320.0)
+            expect (mapList (shadcn_ui::Mounting::controls page, \c => c.accessLabel), ["button in page", "button in page 2", "link in page", "checkbox in page", "switch in page", "radio button in page", "tab in page", "option in page", "menu item in page", "menu item checkbox in page", "menu item radio button in page", "combo box in page", "slider in page", "text field in page"])
+            expect (Elements::heard (shadcn_ui::Combobox::clear ()), "Clear")
+
     export run () =
+        fallbackNames ()
         siblingState ()
         answers false
         answers true

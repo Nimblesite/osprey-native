@@ -257,53 +257,37 @@ fn show_menus(host: &Rc<Host>, window: FerroHandle) {
     }));
 }
 
-/// A window's menu bar: one `NativeMenu` set on the window once, whose entries are swapped on every change.
-/// FerroUI's exporter mirrors the first menu it is given and panics on a replaced one (wieslawsoltes/FerroUI#2041,
-/// Nimblesite/osprey-native#51), so the bar itself is never replaced.
+/// A window's menu bar: builds a `NativeMenu` for each menu set and installs it on the window ([FERROUI-MENUS]).
 pub struct MenuBar {
     window: FerroHandle,
-    bar: Cell<Option<FerroHandle>>,
-    attached: Cell<bool>,
-    entries: RefCell<Vec<FerroHandle>>,
 }
 
 impl MenuBar {
     #[must_use]
     pub const fn new(window: FerroHandle) -> Self {
-        Self { window, bar: Cell::new(None), attached: Cell::new(false), entries: RefCell::new(Vec::new()) }
+        Self { window }
     }
 
     /// Shows `menus`, their commands dispatching through `host`'s menu tags.
     pub fn show(&self, host: &Host, menus: &[Menu]) {
-        let Some(bar) = self.bar() else {
+        let Ok(bar) = cabi::create("NativeMenu") else {
             return;
         };
-        for entry in self.entries.borrow_mut().drain(..) {
-            let _ = cabi::remove_child(bar, entry);
-            cabi::release(entry);
-        }
         let active_keys = keyed(menus);
         for menu in menus {
-            let added = menu_entry(host, menu, &active_keys)
-                .and_then(|entry| filled(entry, |entry| cabi::add_child(bar, entry)));
-            match added {
-                Ok(entry) => self.entries.borrow_mut().push(entry),
-                Err(problem) => host.diagnose(format!("the menu {} could not be shown: {problem}", menu.title)),
+            let added = menu_entry(host, menu, &active_keys).and_then(|entry| {
+                let res = cabi::add_child(bar, entry);
+                cabi::release(entry);
+                res
+            });
+            if let Err(problem) = added {
+                host.diagnose(format!("the menu {} could not be shown: {problem}", menu.title));
             }
         }
-        if !self.attached.get() && cabi::set_handle(self.window, "NativeMenu.Menu", bar).is_ok() {
-            self.attached.set(true);
+        if let Err(problem) = cabi::set_handle(self.window, "NativeMenu.Menu", bar) {
+            host.diagnose(format!("the menu bar could not be shown: {problem}"));
         }
-    }
-
-    /// The bar, made the first time menus are shown.
-    fn bar(&self) -> Option<FerroHandle> {
-        if let Some(made) = self.bar.get() {
-            return Some(made);
-        }
-        let made = cabi::create("NativeMenu").ok()?;
-        self.bar.set(Some(made));
-        Some(made)
+        cabi::release(bar);
     }
 }
 

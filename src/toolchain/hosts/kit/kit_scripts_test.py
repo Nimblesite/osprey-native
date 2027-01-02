@@ -80,6 +80,43 @@ class KitScriptsTests(unittest.TestCase):
             for need in needs:
                 self.assertIn(need, scripted["needs"])
 
+    @unittest.skipIf(os.name == "nt", "the SwiftUI kits build on a Mac only")
+    def test_swift_and_ios_builds_keep_no_file_an_older_kit_laid(self) -> None:
+        """[NATIVE-KIT-SOURCE] SwiftPM compiles every file in Sources, so one a newer kit dropped must go (#169), while
+        SwiftPM's own build folder stays for the next build. Stubs stand in for Xcode: each records what it would compile."""
+        stub = ("#!/bin/sh\n"
+                "case \"$*\" in *--show-bin-path*) echo \"$BIN\" ;; *'swift build'* | build*) "
+                "(cd \"$HOST\" && find . -type f | LC_ALL=C sort) > \"$SEEN\" ;; esac\n")
+        compiler = ("#!/bin/sh\nfor out in \"$@\"; do :; done\n"
+                    ": > \"$out\"; echo header > \"$(dirname \"$out\")/libOspreyApp.h\"\n")
+        include = "./Sources/OspreyViewApp/include/"
+        for host, product in (("swift", "OspreyViewHost"), ("ios", "OspreyViewHostIOS")):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                kit, tools, laid, binaries = root / "kit", root / "tools", root / "build/host", root / "binaries"
+                for place in (kit / include, tools, root / "project", laid / include, laid / ".build", binaries):
+                    place.mkdir(parents=True)
+                shutil.copy(KIT / host / "build.sh", kit)
+                for name in ("Package.swift", "Sources/View.swift", include + "native_abi.h"):
+                    (kit / name).write_text("new")
+                for name in ("Package.swift", "Sources/View.swift", "Sources/Dropped.swift", include + "dropped.h", ".build/cache"):
+                    (laid / name).write_text("old")
+                (binaries / product).write_text("host")
+                for name in ("swift", "xcrun", "codesign", "plutil", "osprey"):
+                    (tools / name).write_text(compiler if name == "osprey" else stub)
+                    (tools / name).chmod(0o755)
+                env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "HOST": str(laid),
+                       "SEEN": str(root / "seen"), "BIN": str(binaries)}
+                arguments = [str(tools / "osprey"), str(root / "project"), str(root / "build"), "app", str(root / "derived")]
+                for _ in range(2):
+                    subprocess.run(["bash", str(kit / "build.sh"), *arguments], check=True, env=env, capture_output=True, text=True)
+                    self.assertEqual((root / "seen").read_text().split(),
+                                     ["./.build/cache", "./Package.swift", include + "libOspreyApp.h", include + "native_abi.h",
+                                      "./Sources/View.swift"])
+                self.assertEqual([(laid / name).read_text() for name in ("Package.swift", "Sources/View.swift", ".build/cache")],
+                                 ["new", "new", "old"])
+                self.assertTrue((root / "build/app.app").is_dir())
+
     def test_index_writes_digests_and_pins_and_refuses_malformed_archives(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp)
@@ -301,6 +338,48 @@ class KitScriptsTests(unittest.TestCase):
                         ["bash", str(repo / "scripts" / "kits-changed.sh"), "v0.10.5", host], check=True, capture_output=True, text=True
                     )
                     self.assertEqual(rebuilt.stdout.splitlines(), [host], f"{host} compiles {used}")
+
+    def test_a_release_needs_no_newer_glibc_than_the_install_page_promises(self) -> None:
+        """[NATIVE-KIT-GLIBC] 0.15.0's kits needed 2.43 and started nowhere on Ubuntu 24.04, whose glibc is 2.39 (#153)."""
+        def elf(*versions: str) -> bytes:
+            return b"\x7fELF\x02\0" + b"".join(version.encode() + b"\0" for version in versions)
+
+        old = elf("GLIBC_2.2.5", "GLIBC_2.39", "GLIBCXX_3.4.50")
+        text = b"#!/bin/sh\0GLIBC_2.99\0"
+        host, launcher = "osprey-host-ferroui-linux-x64.tar.gz", "osprey-native-0.1.0-linux-x64.tar.gz"
+        for case, archives, refused in (
+            ("as old as promised", {host: {"bin/host": old, "run.sh": text}, launcher: {"osprey-native": elf("GLIBC_2.9")}}, None),
+            ("a library too new", {host: {"bin/host": old, "lib/a.so": elf("GLIBC_2.4", "GLIBC_2.43", "GLIBC_2.5")}},
+             f"newer than glibc 2.39, the oldest promised: {host}: lib/a.so"),
+            ("a launcher too new", {host: {"bin/host": old}, launcher: {"osprey-native": elf("GLIBC_2.40")}}, f"{launcher}: osprey-native"),
+            ("a later major version", {host: {"bin/host": elf("GLIBC_3.0")}}, f"{host}: bin/host"),
+            ("no Linux archive", {"osprey-host-swift-macos.tar.gz": {"bin/host": old}}, "holds no Linux program to check"),
+            ("no program in it", {host: {"run.sh": text}}, "holds no Linux program to check"),
+        ):
+            with self.subTest(case), tempfile.TemporaryDirectory() as dist:
+                for name, files in archives.items():
+                    make_archive(Path(dist) / name, files)
+                run = subprocess.run([sys.executable, str(KIT / "glibc.py"), dist], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 1 if refused else 0, run.stderr)
+                self.assertIn(refused or "", run.stderr)
+                if "bin/host" in archives.get(host, {}) and case != "a later major version":
+                    self.assertIn(f"{host}: bin/host needs glibc 2.39\n", run.stdout)
+
+        root = KIT.parents[3]
+        if (root / ".split").exists():  # CI's workspace: ospreylang, with this repository under .split
+            root /= ".split"
+        page = (root / "src/toolchain/osprey-native-website/src/docs/install.md").read_text(encoding="utf-8")
+        self.assertIn("needs glibc 2.39 or newer", page)
+        kits_page = (root / "src/toolchain/osprey-native-website/src/docs/host-kits.md").read_text(encoding="utf-8")
+        self.assertIn("glibc 2.39 or newer", kits_page)
+        self.assertIn("OLDEST = (2, 39)", (KIT / "glibc.py").read_text(encoding="utf-8"))
+        release = root / ".github/workflows/release.yml"
+        publish = release.read_text(encoding="utf-8").partition("\n  publish:\n")[2]
+        checked, published = publish.find("hosts/kit/glibc.py .\n"), publish.find("softprops/action-gh-release@")
+        self.assertTrue(0 < checked < published, "the release checks its Linux archives before it publishes them")
+        pr_kits = (root / ".github/workflows/host-kits.yml").read_text(encoding="utf-8")
+        self.assertIn("runs-on: ubuntu-24.04", pr_kits)
+        self.assertIn("hosts/kit/glibc.py target/kits", pr_kits)
 
     @unittest.skipIf(os.name == "nt", "the stand-in gh is a POSIX script")
     def test_a_carried_archive_is_the_file_its_release_listed(self) -> None:

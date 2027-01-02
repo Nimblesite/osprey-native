@@ -134,7 +134,7 @@ A desktop host loads your app as a shared library, so the kit links your app onc
 | You want to run on | You also need |
 | --- | --- |
 | Windows (WinUI, FerroUI) or the web | nothing |
-| macOS or Linux (FerroUI, FerroUI on its C ABI) | a C compiler: `xcode-select --install`, or `apt install gcc` |
+| macOS or Linux (FerroUI, FerroUI on its C ABI) | a C compiler: `xcode-select --install`, or `apt install gcc`; Linux x64 kits require glibc 2.39 or newer (Ubuntu 24.04+) |
 | macOS with SwiftUI | Xcode |
 | Android | Android Studio |
 

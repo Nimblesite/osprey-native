@@ -6,8 +6,8 @@ import shadcn_ui::Slider
 
 (** Upstream's `slider-demo`. *)
 module SliderDemo
-    (** A centred 0..100 horizontal slider, enabled or disabled. *)
-    export bar (values, off) = Elements::styled (if off => Slider::disabled (values, 0.0, 100.0) else Slider::root (values, 0.0, 100.0), "mx-auto w-full max-w-xs")
+    (** A centred 0..100 horizontal slider called `label`, enabled or disabled. *)
+    export bar (values, off, label) = Elements::called (Elements::styled (if off => Slider::disabled (values, 0.0, 100.0) else Slider::root (values, 0.0, 100.0), "mx-auto w-full max-w-xs"), label)
 
     (** What the example shows. *)
-    export view () = bar ([75.0], false)
+    export view () = bar ([75.0], false, "Volume")

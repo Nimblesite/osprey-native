@@ -111,8 +111,10 @@ final class LinkedPaintingTests: AppSelfTest {
         try XCTUnwrap(shifted?.representation(using: .png, properties: [:])).write(to: goldens.appendingPathComponent("pressed.png"))
         let differed = try await play(steps: steps, ["--goldens", goldens.path])
         XCTAssertFalse(differed.passed, "A golden of the same size with different pixels fails")
-        let missing = try await play(steps: [("wait", "Clear"), ("shot", "unseen")], ["--goldens", goldens.path])
+        // One run hands over every picture, so a system without goldens is recorded from the run that refused it.
+        let missing = try await play(steps: [("wait", "Clear"), ("shot", "unseen"), ("shot", "pressed"), ("shot", "last")], ["--goldens", goldens.path])
         XCTAssertFalse(missing.passed, "A shot with no golden fails")
+        for shot in ["unseen", "pressed", "last"] { _ = try picture(missing.shots, shot) }
     }
 
     /// A step that never holds gives up after the patience allowed; a script that is not one fails.

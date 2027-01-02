@@ -73,15 +73,14 @@ fn told(send: &Function, touch: &Touch) {
     }
 }
 
-/// The page's keyboard focus reached the view: from what precedes it, or from what follows with `back`, which presses
-/// Shift+Tab in it. A view without a control to focus keeps the focus itself, ringed by the page.
+/// The page's keyboard focus reached the view: from what precedes it (`reverse = false`), or from what follows
+/// (`reverse = true`). A view without a control to focus keeps the focus itself, ringed by the page.
 #[wasm_bindgen]
-pub fn enter(back: Option<Function>) {
+pub fn enter(reverse: bool) {
     let Some(host) = HOST.with(|slot| slot.borrow().clone()) else {
         return;
     };
-    let press = back.map(|back| move || drop(back.call0(&JsValue::NULL)));
-    let _ = cabi::page::enter(host.root_handle(), press.as_ref().map(|press| press as &dyn Fn()));
+    let _ = cabi::page::enter(host.root_handle(), reverse);
 }
 
 /// Draws one frame: the application's scene, view and text runs, in the page's appearance.

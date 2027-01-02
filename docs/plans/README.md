@@ -133,7 +133,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | [#73](https://github.com/Nimblesite/osprey-native/issues/73) Key goldens by environment | high | 🔧 To do, unblocked | Root of [#53](https://github.com/Nimblesite/osprey-native/issues/53). Comes before [#74](https://github.com/Nimblesite/osprey-native/issues/74) |
 | [#74](https://github.com/Nimblesite/osprey-native/issues/74) No goldens of windows drawn by the GPU | normal | 🔧 To do, unblocked | [#73](https://github.com/Nimblesite/osprey-native/issues/73) |
-| [#149](https://github.com/Nimblesite/osprey-native/issues/149) Markup preview's goldens are stale and never compared | normal | 🔧 To do | [#73](https://github.com/Nimblesite/osprey-native/issues/73) |
+| [#149](https://github.com/Nimblesite/osprey-native/issues/149) Markup preview's goldens are stale and never compared | normal | 📦 The pictures are current, and CI compares them and every label. Left: a green run on `main` | [#73](https://github.com/Nimblesite/osprey-native/issues/73) |
 | [#53](https://github.com/Nimblesite/osprey-native/issues/53) One golden set for every system | normal | Shots and comparing shipped. The rest can't hold: text differs by system | Close with [#73](https://github.com/Nimblesite/osprey-native/issues/73) |
 
 ### 6. FerroUI can't do what other hosts do [PLAN-MESH-HOSTS]

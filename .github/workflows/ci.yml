@@ -771,7 +771,7 @@ jobs:
         env:
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: lfs.fetchinclude
-          GIT_CONFIG_VALUE_0: docs/designs/proof-workbench/screens/transcription.png,docs/designs/proof-workbench/prototype/assets/**,src/osprey/examples/*/icon.png,src/osprey/examples/*/*/icon.png
+          GIT_CONFIG_VALUE_0: docs/designs/proof-workbench/screens/transcription.png,docs/designs/proof-workbench/prototype/assets/**,src/osprey/examples/*/icon.png,src/osprey/examples/*/*/icon.png,src/osprey/packages/markup/examples/native_preview/goldens/**
       - *workspace
       - *compiler
       - name: Restore SwiftUI build cache
@@ -788,6 +788,14 @@ jobs:
             macOS-swift-tally-
       - name: SwiftUI host suites (tally, painting, workbench), with line coverage
         run: make -j3 -f scripts/make/osprey-native.mk swift-host-tally swift-host-linked-painting swift-host-linked-workbench OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift
+      - name: The markup preview says and shows what its self-test and goldens hold (#149)
+        run: make -f scripts/make/osprey-native.mk swift-host-markup OSPREY_PREBUILT=1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: markup-preview-shots
+          path: target/markup-shots/
+          if-no-files-found: ignore
       - name: Save SwiftUI build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.swift-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

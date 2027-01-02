@@ -371,11 +371,16 @@ class KitScriptsTests(unittest.TestCase):
             root /= ".split"
         page = (root / "src/toolchain/osprey-native-website/src/docs/install.md").read_text(encoding="utf-8")
         self.assertIn("needs glibc 2.39 or newer", page)
+        kits_page = (root / "src/toolchain/osprey-native-website/src/docs/host-kits.md").read_text(encoding="utf-8")
+        self.assertIn("glibc 2.39 or newer", kits_page)
         self.assertIn("OLDEST = (2, 39)", (KIT / "glibc.py").read_text(encoding="utf-8"))
         release = root / ".github/workflows/release.yml"
         publish = release.read_text(encoding="utf-8").partition("\n  publish:\n")[2]
         checked, published = publish.find("hosts/kit/glibc.py .\n"), publish.find("softprops/action-gh-release@")
         self.assertTrue(0 < checked < published, "the release checks its Linux archives before it publishes them")
+        pr_kits = (root / ".github/workflows/host-kits.yml").read_text(encoding="utf-8")
+        self.assertIn("runs-on: ubuntu-24.04", pr_kits)
+        self.assertIn("hosts/kit/glibc.py target/kits", pr_kits)
 
     def test_a_carried_archive_is_the_file_its_release_listed(self) -> None:
         root = KIT.parents[3]

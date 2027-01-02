@@ -3,7 +3,7 @@
 // platform since fonts render differently; 0.5% of pixels may differ, the limit every host's
 // goldens share. Linux goldens come from the official Playwright image:
 //   docker run --platform linux/amd64 -p 3000:3000 mcr.microsoft.com/playwright:v1.66.1-noble \
-//     npx -y playwright@1.64.1 run-server --port 3000 --host 0.0.0.0
+//     npx -y playwright@1.66.1 run-server --port 3000 --host 0.0.0.0
 //   OSPREY_GOLDENS_PLATFORM=linux PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3000/ \
 //     PW_TEST_CONNECT_EXPOSE_NETWORK='<loopback>' npx playwright test -c journey.config.js --update-snapshots
 const { defineConfig } = require('@playwright/test');

@@ -22,7 +22,7 @@ fi
 # each has its own goldens, and a system without any fails [NATIVE-GOLDENS-KEY].
 major() { "$@" | cut -d. -f1; }
 scale=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.objectAtIndex(0).backingScaleFactor')
-goldens="$app/goldens/macos-$(major sw_vers -productVersion)-sdk-$(major xcrun --show-sdk-version)/${scale}x"
+goldens="$app/goldens/swiftui/macos-$(major sw_vers -productVersion)-sdk-$(major xcrun --show-sdk-version)/${scale}x"
 
 export OSPREY_SWIFT_APP="$app"
 export OSPREY_SWIFT_NAME="OspreyMarkupPreview"

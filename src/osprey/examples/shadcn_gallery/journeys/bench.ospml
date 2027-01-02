@@ -42,6 +42,7 @@ module Bench
         d1 = arrive (d0, "gallery-address", "{\"address\":\"/shadcn/components/${family}/${slug}/\"}")
         d2 = viewed (d1, 1440.0, 900.0)
         expect ((store d2).page.problem, "")
+        checkNamed d2
         d2
 
     // The page's frames that say Coming Soon: their examples do not match upstream's yet.
@@ -52,7 +53,6 @@ module Bench
         d = openPage (family, slug)
         forEachList (waiting d) (\name => expect (shadcn_examples::Shown::find name == None, true))
         forEachList (showNames d) (\name => expect (listContains (waiting d) name, false))
-        checkNamed d
 
     // [UI-MACHINE-A11Y] A control with no words of its own is called "button in <example>", which tells nobody what it does (#99).
     checkNamed d = expect (filterList (labels d, \label => !isEmpty (filterList (showNames d, \name => contains (label, " in ${name}")))), [])
@@ -218,9 +218,7 @@ module Bench
         pointerOn (pointerOn (d, 0, x, y, true), 0, x, y, false)
 
     (** Asserts the exact mounted example names on the page. *)
-    export checkExamples (d, want) =
-        expect (showNames d, want)
-        checkNamed d
+    export checkExamples (d, want) = expect (showNames d, want)
 
     (** Asserts `snippet` is rendered in preview `name`. *)
     export checkWord (d, name, snippet) = expect (contains (showWords (d, name), snippet), true)

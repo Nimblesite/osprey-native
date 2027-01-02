@@ -71,16 +71,23 @@ module RemainingWorkingJourney
         GalleryDriver::expectWords (g2, "tg fw init", fw, "font- normal", true)
         GalleryDriver::tapWords (g2, "Bold", "tg fw bold", fw, "font- bold", true)
 
+    openAndEscapeOffered (slug, trigger, label) =
+        d0 = GalleryDriver::openPage slug
+        d1 = GalleryDriver::tapOffered (d0, trigger, "${slug} open", label, true)
+        d2 = GalleryDriver::key (d1, "escape")
+        GalleryDriver::expectOffered (d2, "${slug} closed", label, false)
+
+    openAndCloseOffered (slug, trigger, closer, label) =
+        d0 = GalleryDriver::openPage slug
+        d1 = GalleryDriver::tapOffered (d0, trigger, "${slug} open", label, true)
+        GalleryDriver::tapOffered (d1, closer, "${slug} closed", label, false)
+
     checkDialogAndSheet () =
-        d0 = GalleryDriver::openPage "dialog"
-        d1 = GalleryDriver::tapOffered (d0, "Share", "dlg share close", "Close", true)
-        d2 = GalleryDriver::tapOffered (d1, "Close", "dlg share closed", "Close", false)
+        d2 = openAndCloseOffered ("dialog", "Share", "Close", "Close")
         d3 = GalleryDriver::tapWords (d2, "No Close Button", "dlg bare open", "dialog-no-close-button", "doesn't have a close button", true)
         d4 = GalleryDriver::key (d3, "escape")
         GalleryDriver::expectWords (d4, "dlg bare esc", "dialog-no-close-button", "doesn't have a close button", false)
-        s0 = GalleryDriver::openPage "sheet"
-        s1 = GalleryDriver::tapOffered (s0, "Open", "sheet open", "Save changes", true)
-        s2 = GalleryDriver::tapOffered (s1, "Close", "sheet closed", "Save changes", false)
+        s2 = openAndCloseOffered ("sheet", "Open", "Close", "Save changes")
         s3 = GalleryDriver::tapOffered (s2, "top", "sheet side open", "Cancel", true)
         s4 = GalleryDriver::key (s3, "escape")
         GalleryDriver::expectOffered (s4, "sheet side esc", "Cancel", false)
@@ -95,23 +102,16 @@ module RemainingWorkingJourney
         GalleryDriver::expectOffered (c0, "combo chip init", removeNext, true)
         c1 = GalleryDriver::tapOffered (c0, removeNext, "combo chip removed", removeNext, false)
         c2 = GalleryDriver::tapOffered (c1, "Select country", "combo popup open", "Argentina", true)
-        c3 = GalleryDriver::write (GalleryDriver::tap (c2, "Search"), "United")
-        GalleryDriver::expectOffered (c3, "combo popup filtered", usa, true)
+        c3 = GalleryDriver::tapWriteOffered (c2, "Search", "United", usa, true)
         c4 = GalleryDriver::tapOffered (c3, usa, "combo popup picked", usa, true)
         GalleryDriver::expectOffered (c4, "combo popup closed", "Argentina", false)
 
     checkInteractiveContainers () =
         card0 = GalleryDriver::openPage "card"
-        card1 = GalleryDriver::write (GalleryDriver::tap (card0, "Email"), "ada@osprey.dev")
-        GalleryDriver::expectOffered (card1, "card email typed", "Email, ada@osprey.dev", true)
+        card1 = GalleryDriver::tapWriteOffered (card0, "Email", "ada@osprey.dev", "Email, ada@osprey.dev", true)
         _ = GalleryDriver::tapSelected (card1, "32px", "card spacing 32px", "32px", true)
-        t0 = GalleryDriver::openPage "table"
-        t1 = GalleryDriver::tapOffered (t0, "Open menu", "table menu open", "Duplicate", true)
-        _ = GalleryDriver::tapOffered (t1, "Duplicate", "table menu closed", "Duplicate", false)
-        a0 = GalleryDriver::openPage "avatar"
-        a1 = GalleryDriver::tapOffered (a0, "CN", "avatar menu open", "Billing", true)
-        a2 = GalleryDriver::key (a1, "escape")
-        GalleryDriver::expectOffered (a2, "avatar menu closed", "Billing", false)
+        _ = openAndCloseOffered ("table", "Open menu", "Duplicate", "Duplicate")
+        openAndEscapeOffered ("avatar", "CN", "Billing")
         i0 = GalleryDriver::openPage "item"
         i1 = GalleryDriver::tapWords (i0, "Select", "item menu open", "item-dropdown", "shadcn@vercel.com", true)
         i2 = GalleryDriver::key (i1, "escape")
@@ -123,23 +123,20 @@ module RemainingWorkingJourney
         GalleryDriver::expectWords (k2, "kbd tooltip closed", "kbd-tooltip", "Save Changes", false)
         e0 = GalleryDriver::openPage "empty"
         search = "Try searching for pages..."
-        e1 = GalleryDriver::write (GalleryDriver::tap (e0, search), "slider")
-        GalleryDriver::expectOffered (e1, "empty search typed", "${search}, slider", true)
+        _ = GalleryDriver::tapWriteOffered (e0, search, "slider", "${search}, slider", true)
 
     checkDisplayComponents () =
         dAlert = GalleryDriver::openPage "alert"
         GalleryDriver::expectWords (dAlert, "alert words", "alert-action", "Dark mode is now available", true)
         GalleryDriver::expectOffered (dAlert, "alert action button", "Enable", true)
-        dAspect = GalleryDriver::openPage "aspect-ratio"
-        GalleryDriver::expectBool ("aspect-ratio box", !isEmpty (GalleryDriver::boxWithSlot (dAspect, "aspect-ratio-demo", shadcn_ui::SlotAspectRatio)), true)
         dBadge = GalleryDriver::openPage "badge"
         GalleryDriver::expectWords (dBadge, "badge words", "badge-demo", "Badge", true)
-        dMarker = GalleryDriver::openPage "marker"
-        GalleryDriver::expectBool ("marker box", !isEmpty (GalleryDriver::boxWithSlot (dMarker, "marker-demo", shadcn_ui::SlotMarker)), true)
-        dSep = GalleryDriver::openPage "separator"
-        GalleryDriver::expectBool ("separator box", !isEmpty (GalleryDriver::boxWithSlot (dSep, "separator-demo", shadcn_ui::SlotSeparator)), true)
-        dSkel = GalleryDriver::openPage "skeleton"
-        GalleryDriver::expectBool ("skeleton box", !isEmpty (GalleryDriver::boxWithSlot (dSkel, "skeleton-demo", shadcn_ui::SlotSkeleton)), true)
+        forEachList ([
+        { slug = "aspect-ratio", demo = "aspect-ratio-demo", slot = shadcn_ui::SlotAspectRatio },
+        { slug = "marker", demo = "marker-demo", slot = shadcn_ui::SlotMarker },
+        { slug = "separator", demo = "separator-demo", slot = shadcn_ui::SlotSeparator },
+        { slug = "skeleton", demo = "skeleton-demo", slot = shadcn_ui::SlotSkeleton }
+        ], \row => GalleryDriver::expectSlotBox (row.slug, row.demo, row.slot))
 
     (** Runs deep interactive and rendering checks across all remaining Working and Finished components. *)
     export run () =

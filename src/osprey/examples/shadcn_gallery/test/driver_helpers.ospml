@@ -144,3 +144,45 @@ module GalleryDriver
         next = tap (d, control)
         expectWords (next, tag, demo, word, want)
         next
+
+    (** Clicks `control`, types `words`, and asserts whether `label` is offered. *)
+    export tapWriteOffered (d, control, words, label, want) =
+        next = write (tap (d, control), words)
+        expect (offered (next, label), want)
+        next
+
+    (** Sends key `name` and asserts whether `label` is offered. *)
+    export keyOffered (d, name, label, want) =
+        next = key (d, name)
+        expect (offered (next, label), want)
+        next
+
+    (** Sends key `name`, types `words`, and asserts whether `label` is offered. *)
+    export keyWriteOffered (d, name, words, label, want) =
+        next = write (key (d, name), words)
+        expect (offered (next, label), want)
+        next
+
+    (** First laid-out area matching `slot` in example `name`, or a zero area when absent. *)
+    export firstSlotArea (d, name, slot) = match boxWithSlot (d, name, slot)
+        [one, ..._] => one.area
+        [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 0.0, tall = 0.0)
+
+    (** Clicks fraction `(fx, fy)` inside the first box matching `slot` in example `name`. *)
+    export clickSlotAt (d, name, slot, fx, fy) =
+        area = firstSlotArea (d, name, slot)
+        t = tileOfY area.top
+        clickAt (d, t, area.left + area.wide * fx, area.top - gallery::Tiles::top t + area.tall * fy)
+
+    (** Drags the center of the first box matching `slot` in example `name` by `(dx, dy)`. *)
+    export dragSlotBy (d, name, slot, dx, dy) =
+        area = firstSlotArea (d, name, slot)
+        t = tileOfY area.top
+        hx = area.left + area.wide / 2.0
+        hy = area.top - gallery::Tiles::top t + area.tall / 2.0
+        dragOn (d, t, hx, hy, hx + dx, hy + dy)
+
+    (** Opens `slug` and asserts that example `demo` renders at least one box carrying `slot`. *)
+    export expectSlotBox (slug, demo, slot) =
+        d = openPage slug
+        expectBool ("${slug} box", !isEmpty (boxWithSlot (d, demo, slot)), true)

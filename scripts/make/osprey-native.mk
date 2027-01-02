@@ -421,9 +421,9 @@ design-models:
 ##                goldens and measurements into this repository; ONLY=<component> draws one. The browser is Playwright's.
 ##                It works in this workspace's own target/shadcn-oracle, so two workspaces never collide, and keeps its
 ##                goldens by the system and browser that drew them [NATIVE-GOLDENS-KEY].
-ORACLE_PLAYWRIGHT := 1.64.1
+ORACLE_PLAYWRIGHT := 1.66.1
 # The browser that release installs, so every machine draws with the same one.
-ORACLE_CHROMIUM := 1248
+ORACLE_CHROMIUM := 1260
 ORACLE_SYSTEM = $(if $(MAC),macos-$(firstword $(subst ., ,$(shell sw_vers -productVersion))),$(shell uname -s))
 shadcn-oracle: goldens-launcher
 	ls "$(HOME)"/Library/Caches/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell "$(HOME)"/.cache/ms-playwright/chromium_headless_shell-$(ORACLE_CHROMIUM)/*/chrome-headless-shell >/dev/null 2>&1 || npx --yes playwright@$(ORACLE_PLAYWRIGHT) install chromium-headless-shell

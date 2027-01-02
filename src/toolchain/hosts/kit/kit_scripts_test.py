@@ -339,7 +339,6 @@ class KitScriptsTests(unittest.TestCase):
                     )
                     self.assertEqual(rebuilt.stdout.splitlines(), [host], f"{host} compiles {used}")
 
-    @unittest.skipIf(os.name == "nt", "the stand-in gh is a POSIX script")
     def test_a_release_needs_no_newer_glibc_than_the_install_page_promises(self) -> None:
         """[NATIVE-KIT-GLIBC] 0.15.0's kits needed 2.43 and started nowhere on Ubuntu 24.04, whose glibc is 2.39 (#153)."""
         def elf(*versions: str) -> bytes:
@@ -382,6 +381,7 @@ class KitScriptsTests(unittest.TestCase):
         self.assertIn("runs-on: ubuntu-24.04", pr_kits)
         self.assertIn("hosts/kit/glibc.py target/kits", pr_kits)
 
+    @unittest.skipIf(os.name == "nt", "the stand-in gh is a POSIX script")
     def test_a_carried_archive_is_the_file_its_release_listed(self) -> None:
         root = KIT.parents[3]
         script = next(path for path in (root / "scripts" / "carried.sh", root / ".split" / "scripts" / "carried.sh") if path.exists())

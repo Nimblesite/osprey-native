@@ -785,10 +785,9 @@ jobs:
             src/toolchain/hosts/swift/.build
             src/toolchain/hosts/swift/.build-workbench
             src/toolchain/hosts/swift/.build-painting
-          key: macOS-swift-all-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
+          key: macOS-swift-all-${{ env.DEVELOPER_DIR }}-${{ hashFiles('src/toolchain/hosts/swift/Package.swift', 'src/toolchain/hosts/swift/Package.resolved') }}
           restore-keys: |
-            macOS-swift-all-
-            macOS-swift-tally-
+            macOS-swift-all-${{ env.DEVELOPER_DIR }}-
       - name: SwiftUI host suites (tally, painting, workbench), with line coverage
         run: make -j3 -f scripts/make/osprey-native.mk swift-host-tally swift-host-linked-painting swift-host-linked-workbench OSPREY_PREBUILT=1 NATIVE_COVERAGE_DIR=target/coverage/swift
       - name: The markup preview says and shows what its self-test and goldens hold (#149)

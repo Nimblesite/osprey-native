@@ -171,13 +171,14 @@ Text rendering, font files, hinting and rasterizers change between OS and UI too
   <li><strong>Environment key:</strong> the target layout keys every golden by everything that changes its pixels, <code>goldens/&lt;host&gt;/&lt;environment&gt;/&lt;scale&gt;/&lt;screen&gt;.png</code> (for example <code>macos-26-sdk-26</code>, <code>windows-26100</code> or <code>android-36</code>). An environment with no golden set fails explicitly rather than falling back to another environment's set.</li>
 </ul>
 
-Current per-host sets live beside each application, per platform and, on Windows, per display scale:
+Current per-host sets live beside each application, per platform and, on Windows and for SwiftUI on macOS, per display scale:
 
 ```text
 <app>/goldens/ios/<width>-<shot>.png        # iOS, by simulator width
 <app>/goldens/ios/<width>-ready.png         # the app opened and settled, for --golden
 <app>/goldens/android/<width>-ready.png     # Android, for run.sh --golden
 <app>/goldens/windows/<percent>/<shot>.png  # WinUI, per display scale
+<app>/goldens/swiftui/macos-<version>-sdk-<version>/<scale>x/<shot>.png  # SwiftUI on macOS, by system, SDK and screen scale
 src/toolchain/hosts/ferroui/probe/goldens/windows/100/1-started.png
 src/toolchain/hosts/ferroui/probe/goldens/windows/150/3-loaded.png
 ```

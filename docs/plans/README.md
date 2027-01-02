@@ -75,6 +75,7 @@ flowchart LR
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
 | [#16](https://github.com/Nimblesite/osprey-native/issues/16) No linux-arm64 launcher or kits | normal | ⏳ Waits for another repository | [osprey#487](https://github.com/Nimblesite/osprey/issues/487) → [packages#125](https://github.com/Nimblesite/osprey-packages/issues/125) → this |
+| [#172](https://github.com/Nimblesite/osprey-native/issues/172) `doctor` says ready on a Linux too old for the kits | normal | 🔧 To do | [NATIVE-KIT-GLIBC] |
 | [#162](https://github.com/Nimblesite/osprey-native/issues/162) Notarize a Mac app with one command, and document it | normal | 🔧 To do | [developer tools](developer-tools.md) |
 
 ### 2. Hosts miss input [PLAN-MESH-INPUT]

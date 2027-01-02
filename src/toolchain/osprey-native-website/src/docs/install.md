@@ -39,6 +39,8 @@ osprey-native new my-app
 cd my-app && osprey-native run
 ```
 
+On Linux, Osprey Native needs glibc 2.39 or newer, which Ubuntu 24.04 has. Run `ldd --version` to see yours.
+
 See [Get a Host](/docs/host-kits/) for host selection (`--host`), `native.toml`, offline installs and `osprey-native doctor`.
 
 ## Install the compiler standalone

@@ -77,6 +77,8 @@ Each step is an argument list, never shell text. `%kit%`, `%project%`, `%build%`
 
 A release holds `kits.json` ([`index.py`](../../../src/toolchain/hosts/kit/index.py)): each kit's host, platform, file name and SHA-256. The launcher downloads an archive over HTTPS, compares its SHA-256 with the index, and deletes it without unpacking when they differ. Each run downloads into its own folder and unpacks into its own fresh folder, which is then moved into place, so a kit is whole or absent and two runs never share a half-written file. A file name in the index that is not one plain name is refused.
 
+[NATIVE-KIT-GLIBC] The Linux archives run on glibc 2.39, Ubuntu 24.04's, and newer. [`glibc.py`](../../../src/toolchain/hosts/kit/glibc.py) reads what every Linux program in them needs and fails the release before it publishes when one needs more.
+
 The release also publishes `SHA256SUMS` signed with cosign, and a build-provenance attestation for every archive, so anyone can check a kit with `cosign verify-blob` or `gh attestation verify`. The launcher itself checks the digest only.
 
 ## What a project cannot make the launcher do [NATIVE-KIT-BOUNDS]

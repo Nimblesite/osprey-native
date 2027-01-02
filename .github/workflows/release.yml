@@ -425,6 +425,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 ../.split/src/toolchain/hosts/kit/index.py . "$VERSION"
+          python3 ../.split/src/toolchain/hosts/kit/glibc.py .
           python3 ../.split/scripts/workbench-bundle.py --check osprey-workbench-any.tar.gz | grep -F "Workbench bundle $VERSION:"
           for archive in osprey-native-*.tar.gz; do sha256sum "$archive" > "$archive.sha256"; done
           sha256sum kits.json osprey-*.tar.gz > SHA256SUMS

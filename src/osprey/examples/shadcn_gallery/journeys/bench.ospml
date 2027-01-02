@@ -52,6 +52,10 @@ module Bench
         d = openPage (family, slug)
         forEachList (waiting d) (\name => expect (shadcn_examples::Shown::find name == None, true))
         forEachList (showNames d) (\name => expect (listContains (waiting d) name, false))
+        checkNamed d
+
+    // [UI-MACHINE-A11Y] A control with no words of its own is called "button in <example>", which tells nobody what it does (#99).
+    checkNamed d = expect (filterList (labels d, \label => !isEmpty (filterList (showNames d, \name => contains (label, " in ${name}")))), [])
 
     // Whether every example on the page matches upstream's.
     whole (family, slug) = isEmpty (waiting (openPage (family, slug)))
@@ -216,8 +220,7 @@ module Bench
     (** Asserts the exact mounted example names on the page. *)
     export checkExamples (d, want) =
         expect (showNames d, want)
-        // [UI-MACHINE-A11Y] A control with no words of its own is called "button in <example>", which tells nobody what it does (#99).
-        expect (filterList (labels d, \label => !isEmpty (filterList (want, \name => contains (label, " in ${name}")))), [])
+        checkNamed d
 
     (** Asserts `snippet` is rendered in preview `name`. *)
     export checkWord (d, name, snippet) = expect (contains (showWords (d, name), snippet), true)

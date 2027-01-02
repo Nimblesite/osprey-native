@@ -10,6 +10,8 @@ host="$build/host"
 mkdir -p "$build/app" "$host"
 "$compiler" "$derived" --compile --target=macos --memory=arc --quiet --no-warnings -o "$build/app/libOspreyApp.a"
 # The host is built in the project's build folder, so the kit stays as it was fetched.
+# Its sources are laid afresh: SwiftPM would compile one an older kit left behind.
+rm -rf "$host/Sources"
 cp -R "$kit/Package.swift" "$kit/Sources" "$host/"
 cp "$build/app/libOspreyApp.h" "$host/Sources/OspreyViewApp/include/libOspreyApp.h"
 export OSPREY_APP_ARCHIVE="$build/app" OSPREY_HOST_KIT=1

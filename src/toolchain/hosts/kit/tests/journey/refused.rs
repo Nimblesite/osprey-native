@@ -269,6 +269,25 @@ fn links(journey: &Journey) {
     assert!(built.join("native/web/alias").is_symlink());
     std::fs::remove_dir_all(&built).unwrap();
 
+    // The folder the C ABI host is laid in is emptied first, so a link in its place is refused with its target kept,
+    // and a link inside it is removed without following it.
+    let laid = project.join(".osprey/ferroui-capi");
+    let _ = std::fs::remove_dir_all(&laid);
+    std::os::unix::fs::symlink(root, &laid).unwrap();
+    assert!(run(&["build", "--host", "capi"])
+        .unwrap_err()
+        .ends_with("/ferroui-capi is a link; osprey-native writes only to real files and folders"));
+    std::fs::remove_file(&laid).unwrap();
+    std::fs::create_dir_all(&laid).unwrap();
+    std::os::unix::fs::symlink(&target, laid.join("host.ospml")).unwrap();
+    std::os::unix::fs::symlink(root, laid.join("older")).unwrap();
+    assert!(run(&["build", "--host", "capi"])
+        .unwrap()
+        .contains("Built for capi: "));
+    assert!(!laid.join("host.ospml").is_symlink() && !laid.join("older").is_symlink());
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "kept");
+    std::fs::remove_dir_all(&built).unwrap();
+
     // A `hosts` list whose comment names another host still builds the one it lists.
     // The hosts live in native.toml: osprey-pkg refuses any table of osprey.toml it does not own.
     write(

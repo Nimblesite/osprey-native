@@ -148,7 +148,7 @@ flowchart LR
 | [#52](https://github.com/Nimblesite/osprey-native/issues/52) The C ABI host lacks what Studio needs | high | 🔧 To do. The build failure is fixed | [The plan](ferroui.md#2-finish-the-c-abi-host) |
 | [#160](https://github.com/Nimblesite/osprey-native/issues/160) Host errors are drawn over the app | normal | 🔧 To do | Shows [#147](https://github.com/Nimblesite/osprey-native/issues/147)'s error in [perception#93](https://github.com/Nimblesite/perception/issues/93). [perception#92](https://github.com/Nimblesite/perception/issues/92) wants them |
 | [#163](https://github.com/Nimblesite/osprey-native/issues/163) Embed FerroUI view in a parent window for VST3 | normal | 🔧 To do | [one desktop host](ferroui.md) |
-| [#169](https://github.com/Nimblesite/osprey-native/issues/169) A C ABI project that depends on `@osprey/ferroui` does not build | high | 🔧 To do: the launcher lays a second copy | [one desktop host](ferroui.md) |
+| [#169](https://github.com/Nimblesite/osprey-native/issues/169) A C ABI project that depends on `@osprey/ferroui` does not build | high | 📦 The launcher leaves the project's own copy out. Left: check the release | [one desktop host](ferroui.md) |
 | [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host and its launch scripts are deleted, its apps run on FerroUI. Left: Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host) |
 
 ### 7. Answers that outlive their frame [PLAN-MESH-STALE]

@@ -80,6 +80,43 @@ class KitScriptsTests(unittest.TestCase):
             for need in needs:
                 self.assertIn(need, scripted["needs"])
 
+    @unittest.skipIf(os.name == "nt", "the SwiftUI kits build on a Mac only")
+    def test_swift_and_ios_builds_keep_no_file_an_older_kit_laid(self) -> None:
+        """[NATIVE-KIT-SOURCE] SwiftPM compiles every file in Sources, so one a newer kit dropped must go (#169), while
+        SwiftPM's own build folder stays for the next build. Stubs stand in for Xcode: each records what it would compile."""
+        stub = ("#!/bin/sh\n"
+                "case \"$*\" in *--show-bin-path*) echo \"$BIN\" ;; *'swift build'* | build*) "
+                "(cd \"$HOST\" && find . -type f | LC_ALL=C sort) > \"$SEEN\" ;; esac\n")
+        compiler = ("#!/bin/sh\nfor out in \"$@\"; do :; done\n"
+                    ": > \"$out\"; echo header > \"$(dirname \"$out\")/libOspreyApp.h\"\n")
+        include = "./Sources/OspreyViewApp/include/"
+        for host, product in (("swift", "OspreyViewHost"), ("ios", "OspreyViewHostIOS")):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                kit, tools, laid, binaries = root / "kit", root / "tools", root / "build/host", root / "binaries"
+                for place in (kit / include, tools, root / "project", laid / include, laid / ".build", binaries):
+                    place.mkdir(parents=True)
+                shutil.copy(KIT / host / "build.sh", kit)
+                for name in ("Package.swift", "Sources/View.swift", include + "native_abi.h"):
+                    (kit / name).write_text("new")
+                for name in ("Package.swift", "Sources/View.swift", "Sources/Dropped.swift", include + "dropped.h", ".build/cache"):
+                    (laid / name).write_text("old")
+                (binaries / product).write_text("host")
+                for name in ("swift", "xcrun", "codesign", "plutil", "osprey"):
+                    (tools / name).write_text(compiler if name == "osprey" else stub)
+                    (tools / name).chmod(0o755)
+                env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", "HOST": str(laid),
+                       "SEEN": str(root / "seen"), "BIN": str(binaries)}
+                arguments = [str(tools / "osprey"), str(root / "project"), str(root / "build"), "app", str(root / "derived")]
+                for _ in range(2):
+                    subprocess.run(["bash", str(kit / "build.sh"), *arguments], check=True, env=env, capture_output=True, text=True)
+                    self.assertEqual((root / "seen").read_text().split(),
+                                     ["./.build/cache", "./Package.swift", include + "libOspreyApp.h", include + "native_abi.h",
+                                      "./Sources/View.swift"])
+                self.assertEqual([(laid / name).read_text() for name in ("Package.swift", "Sources/View.swift", ".build/cache")],
+                                 ["new", "new", "old"])
+                self.assertTrue((root / "build/app.app").is_dir())
+
     def test_index_writes_digests_and_pins_and_refuses_malformed_archives(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             dist = Path(tmp)

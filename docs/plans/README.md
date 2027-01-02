@@ -75,7 +75,6 @@ flowchart LR
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
 | [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 📦 0.16.1 kits need glibc 2.39, which Ubuntu 24.04 has. A release now refuses a newer one, and the install page names it. Left: check the release | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
-| [#41](https://github.com/Nimblesite/osprey-native/issues/41) Studio's event budget fails on a busy runner | normal | 🔍 Check the release: 20 passes in a row on `main` | [CI speed](host-contract.md#5-ci-speed-ci-speed) |
 | [#170](https://github.com/Nimblesite/osprey-native/issues/170) Kits are pinned to Osprey v0.52.3 | normal | 📦 The next release is pinned to v0.52.4 | [#153](https://github.com/Nimblesite/osprey-native/issues/153) |
 | [#16](https://github.com/Nimblesite/osprey-native/issues/16) No linux-arm64 launcher or kits | normal | ⏳ Waits for another repository | [osprey#487](https://github.com/Nimblesite/osprey/issues/487) → [packages#125](https://github.com/Nimblesite/osprey-packages/issues/125) → this |
 | [#162](https://github.com/Nimblesite/osprey-native/issues/162) Notarize a Mac app with one command, and document it | normal | 🔧 To do | [developer tools](developer-tools.md) |

@@ -106,7 +106,7 @@ flowchart LR
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
 | [#84](https://github.com/Nimblesite/osprey-native/issues/84) Empty and repeated labels compile | critical | ⏳ Waits for osprey#877 | Root of [#99](https://github.com/Nimblesite/osprey-native/issues/99) |
-| [#99](https://github.com/Nimblesite/osprey-native/issues/99) Icon buttons are called "button in …" | high | 🔧 To do for Combobox, the last one seen (0.13.1) | [#84](https://github.com/Nimblesite/osprey-native/issues/84), [#92](https://github.com/Nimblesite/osprey-native/issues/92) |
+| [#99](https://github.com/Nimblesite/osprey-native/issues/99) Icon buttons are called "button in …" | high | 📦 Combobox buttons and sliders have names, and the gallery journeys refuse a nameless control. Left: check the release | [#84](https://github.com/Nimblesite/osprey-native/issues/84), [#92](https://github.com/Nimblesite/osprey-native/issues/92) |
 | [#146](https://github.com/Nimblesite/osprey-native/issues/146) Android: silent elements, unstable ids, no menu key | high | 🔧 To do. Part is on `main` | Its ids belong with [#85](https://github.com/Nimblesite/osprey-native/issues/85). [osprey#627](https://github.com/Nimblesite/osprey/issues/627) is the browser's half |
 
 ### 4. Hosts draw the same thing differently [PLAN-MESH-LOOK]

@@ -130,9 +130,16 @@ module Combobox
     [SlotButton, SlotInputGroupButton, SlotComboboxClear]
     ```
     *)
-    export clear () =
-        cleared = Elements::pressing (Elements::pressing (Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [passiveIcon IconX]), SlotComboboxClear), choices (), Clear, On), filled (), Clear, On)
+    export clear () = crossed ""
+
+    // The cross that empties the box reading `placeholder`.
+    crossed placeholder =
+        cross = Elements::called (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], [passiveIcon IconX]), about ("Clear", placeholder))
+        cleared = Elements::pressing (Elements::pressing (Elements::also (cross, SlotComboboxClear), choices (), Clear, On), filled (), Clear, On)
         Elements::shownWhile (cleared, filled (), On)
+
+    // What an icon button beside the box reading `placeholder` is called ([UI-MACHINE-A11Y]): what it does, and to which box.
+    about (does, placeholder) = if placeholder == "" => does else "${does}: ${placeholder}"
 
     (** The search box: an input named by its `placeholder`, which opens the list and anchors it. *)
     box (placeholder, bad, echo) =
@@ -140,16 +147,17 @@ module Combobox
         echoed = if echo => base(echoes = Some(value = choices ())) else base
         if bad => Elements::so (echoed, TraitAriaInvalid, ValTrue) else echoed
 
-    (** The small trigger button at the end of the input, plain while the list is open. *)
-    toggle () =
-        button = Elements::also (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], []), SlotComboboxTrigger)
+    (** The small trigger button at the end of the input reading `placeholder`, plain while the list is open. *)
+    toggle placeholder =
+        named = Elements::called (InputGroup::button ([Button::ghost (), InputGroup::iconXs ()], []), about ("Show options", placeholder))
+        button = Elements::also (named, SlotComboboxTrigger)
         one = Elements::opening (button(kids = [chevron ()]), Press, keeper ())
         Elements::wearing (Elements::styled (one, "group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"), keeper (), On, "text-foreground data-popup-open:bg-transparent")
 
     (** `<ComboboxInput placeholder disabled showTrigger showClear>{extras}</ComboboxInput>`. *)
     field (off, bad, withCross, shown, placeholder, extras) =
-        buttons = if !shown => [] else [Elements::disabled (toggle (), off)]
-        addon = InputGroup::addon ([InputGroup::inlineEnd ()], if withCross => listConcat buttons [Elements::disabled (clear (), off)] else buttons)
+        buttons = if !shown => [] else [Elements::disabled (toggle placeholder, off)]
+        addon = InputGroup::addon ([InputGroup::inlineEnd ()], if withCross => listConcat buttons [Elements::disabled (crossed placeholder, off)] else buttons)
         Elements::styled (InputGroup::root (listConcat [Elements::disabled (box (placeholder, bad, shown), off), addon] extras), "w-auto")
 
     (** `<ComboboxInput placeholder>`: with the trigger that opens the list.

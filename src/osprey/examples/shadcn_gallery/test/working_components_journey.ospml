@@ -49,7 +49,7 @@ module WorkingComponentsJourney
 
     checkSlider () =
         d0 = GalleryDriver::openPage "slider"
-        demoThumb = "slider in slider-demo"
+        demoThumb = "Volume"
         thumb = GalleryDriver::at (d0, demoThumb)
         expect (thumb.accessValue, 75.0)
         expect (thumb.accessMax, 100.0)
@@ -75,18 +75,18 @@ module WorkingComponentsJourney
             [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 10.0, tall = 100.0)
         vt = GalleryDriver::tileOfY vTrack.top
         dVert = GalleryDriver::clickAt (d4, vt, vTrack.left + vTrack.wide / 2.0, vTrack.top - gallery::Tiles::top vt + vTrack.tall * 0.2)
-        expect ((GalleryDriver::at (dVert, "slider in slider-vertical")).accessValue > 60.0, true)
+        expect ((GalleryDriver::at (dVert, "Bass")).accessValue > 60.0, true)
         rTrack = match GalleryDriver::boxWithSlot (dVert, "slider-rtl", shadcn_ui::SlotSliderTrack)
             [one, ..._] => one.area
             [] => shadcn_ui::Area(left = 0.0, top = 0.0, wide = 100.0, tall = 10.0)
         rt = GalleryDriver::tileOfY rTrack.top
         dRtl = GalleryDriver::clickAt (dVert, rt, rTrack.left + rTrack.wide * 0.2, rTrack.top - gallery::Tiles::top rt + rTrack.tall / 2.0)
-        expect ((GalleryDriver::at (dRtl, "slider in slider-rtl")).accessValue > 60.0, true)
-        ctrlThumb = "slider in slider-controlled"
+        expect ((GalleryDriver::at (dRtl, "Volume, rtl")).accessValue > 60.0, true)
+        ctrlThumb = "Temperature"
         expect ((GalleryDriver::at (dRtl, ctrlThumb)).accessValue, 0.3)
         d5 = GalleryDriver::key (GalleryDriver::tap (dRtl, ctrlThumb), "right")
         expect (contains (GalleryDriver::wordsOf (d5, "slider-controlled"), "0.4, 0.7"), true)
-        disThumb = "slider in slider-disabled, disabled"
+        disThumb = "Volume, disabled"
         expect ((GalleryDriver::at (d5, disThumb)).accessValue, 50.0)
         d6 = GalleryDriver::key (GalleryDriver::tap (d5, disThumb), "right")
         expect ((GalleryDriver::at (d6, disThumb)).accessValue, 50.0)

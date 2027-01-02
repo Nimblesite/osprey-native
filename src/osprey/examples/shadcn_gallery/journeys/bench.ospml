@@ -214,7 +214,10 @@ module Bench
         pointerOn (pointerOn (d, 0, x, y, true), 0, x, y, false)
 
     (** Asserts the exact mounted example names on the page. *)
-    export checkExamples (d, want) = expect (showNames d, want)
+    export checkExamples (d, want) =
+        expect (showNames d, want)
+        // [UI-MACHINE-A11Y] A control with no words of its own is called "button in <example>", which tells nobody what it does (#99).
+        expect (filterList (labels d, \label => !isEmpty (filterList (want, \name => contains (label, " in ${name}")))), [])
 
     (** Asserts `snippet` is rendered in preview `name`. *)
     export checkWord (d, name, snippet) = expect (contains (showWords (d, name), snippet), true)

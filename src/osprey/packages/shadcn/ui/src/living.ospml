@@ -92,11 +92,15 @@ module Living
                     Error _ => one.kids
             _ => one.kids
 
+    // `one` with every thumb in it called what its slider is ([UI-MACHINE-A11Y]): a thumb is the control, and has no words of its own.
+    gripped (one : Element, label) = one(label = if one.role == SliderRole => label else one.label, kids = mapList (one.kids, \kid => gripped (kid, label)))
+
     children (states, one) = match one.content
         Some (MonthContent spec home classes _) => monthAt (states, one, spec, home, classes)
         Some (SliderContent defaults lo hi vertical off) =>
             live = Sliding::amounts (held (states, Nearest(part = ComponentSlider)), defaults)
-            if same (live, defaults) => one.kids else [numbered (Slider::controlBox (live, lo, hi, vertical, off), satAdd one.number 1)]
+            kids = if same (live, defaults) => one.kids else [numbered (Slider::controlBox (live, lo, hi, vertical, off), satAdd one.number 1)]
+            mapList (kids, \kid => gripped (kid, one.label))
         Some (ResizableContent _ defaults) =>
             live = Sliding::amounts (held (states, Nearest(part = ComponentResizable)), defaults)
             if same (live, defaults) => one.kids else Sliding::resizeKids (one.kids, live)

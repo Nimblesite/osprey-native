@@ -25,8 +25,9 @@ type Issued A =
     issuedReading : Reading
 
 (** What a view is drawn in at one place of its tree: the nearest theme, the ink of words without a tone of their own
-(empty for FerroUI's own), the gap between the children of a stack, in points, and what the frames around it ask of
-its controls: their least height (0 for FerroUI's own), their side padding (-1 for FerroUI's own) and whether they are quiet. *)
+(empty for FerroUI's own), the gap between the children of a stack, in points, whether the enclosing background is dark,
+and what the frames around it ask of its controls: their least height (0 for FerroUI's own), their side padding (-1 for
+FerroUI's own) and whether they are quiet. *)
 type Look =
     lookTheme : ui::Theme
     lookInk : string
@@ -34,6 +35,7 @@ type Look =
     lookHeight : int
     lookPadding : int
     lookQuiet : bool
+    lookDark : bool
 
 (** A FerroUI property and the text it is set from. *)
 type Setting =
@@ -92,7 +94,7 @@ module Nodes
     #111111 10
     ```
     *)
-    export look theme = Look(lookTheme = theme, lookInk = colour (theme, "text", ""), lookGap = theme.spacing[1] ?: 8, lookHeight = 0, lookPadding = 0 - 1, lookQuiet = false)
+    export look theme = Look(lookTheme = theme, lookInk = colour (theme, "text", ""), lookGap = theme.spacing[1] ?: 8, lookHeight = 0, lookPadding = 0 - 1, lookQuiet = false, lookDark = isDark (theme, false))
 
     (** The look inside a frame of `style`: its ink and its gap where it names them, else the ones around it.
     # Examples
@@ -254,13 +256,20 @@ module Nodes
 
     boolText on = Pick::either (on, "True", "False")
 
-    // FerroUI draws its own controls light or dark as `theme`'s background is, whatever the window around them: a dark
-    // theme would otherwise put its light words on FerroUI's white. A theme with no background is drawn light, as this host is.
-    suited theme = [setting ("RequestedThemeVariant", Pick::either (ui::Contrast::luminance (colour (theme, "background", "#FFFFFF")) < 0.179, "Dark", "Light"))]
+    // Whether `theme`'s background asks for dark controls; a theme with no background keeps `fallback` so it never
+    // switches controls to light over an enclosing dark surface (#135, WCAG 2.2 SC 1.4.11).
+    isDark (theme, fallback) = match colour (theme, "background", "")
+        "" => fallback
+        bg => ui::Contrast::luminance bg < 0.179
+
+    // FerroUI draws its own controls light or dark as the enclosing background is, whatever the window around them: a
+    // dark theme would otherwise put dark outlines and light words on FerroUI's light defaults.
+    suited dark = [setting ("RequestedThemeVariant", Pick::either (dark, "Dark", "Light"))]
 
     themed (writing, theme, content) =
-        inner = look theme
-        control (writing, "ThemeVariantScope", \() => applied (suited theme), \w => bordered (w, inner, listConcat (bgOf theme) [setting ("Padding", "${satMul inner.lookGap 3}")], content))
+        base = look theme
+        inner = base(lookDark = isDark (theme, writing.writingLook.lookDark))
+        control (writing, "ThemeVariantScope", \() => applied (suited inner.lookDark), \w => bordered (w, inner, listConcat (bgOf theme) [setting ("Padding", "${satMul inner.lookGap 3}")], content))
 
     words (worn, content, role, tone) =
         _ = Ferro::text ("Text", content)
@@ -436,8 +445,9 @@ module Nodes
         _ = Ferro::text ("Title", title)
         _ = Ferro::number ("Width", 1200.0)
         _ = Ferro::number ("Height", 800.0)
-        _ = applied (listConcat (bgOf theme) (suited theme))
-        written = slotted (Writing(writingIssued = earlier, writingRegions = regions, writingLook = look theme), Surfaces::rootKey)
+        worn = look theme
+        _ = applied (listConcat (bgOf theme) (suited worn.lookDark))
+        written = slotted (Writing(writingIssued = earlier, writingRegions = regions, writingLook = worn), Surfaces::rootKey)
         _ = Ferro::close ()
         match Ferro::commit ()
             Error problem => Error(message = problem)

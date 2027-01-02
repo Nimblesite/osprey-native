@@ -167,6 +167,116 @@ test ("every theme asks FerroUI for controls that suit its own background", \() 
     _ = Reading::drawn (root, Ui::column [inside ("#0B1220", Ui::text "Night"), inside ("#FDF6E3", Ui::text "Day"), inside ("#000000", inside ("#FFFFFF", Ui::text "Page"))])
     expect (Reading::variants root, ["Dark", "Light", "Dark", "Light"])
     expect (Reading::labels root, ["Night", "Day", "Page"])
-    _ = Reading::drawn (root, Ui::column [inside ("#FFFFFF", Ui::text "Night"), Ui::themed (ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0), Ui::text "Bare")])
-    expect (Reading::variants root, ["Light", "Light"])
-    expect (Reading::labels root, ["Night", "Bare"])))
+    bare = ui::Theme(tokens = [], spacing = [], feedback = 0, settle = 0)
+    _ = Reading::drawn (root, Ui::column [inside ("#FFFFFF", Ui::text "Night"), Ui::themed (bare, Ui::text "Bare"), inside ("#000000", Ui::themed (bare, Ui::text "DarkBare"))])
+    expect (Reading::variants root, ["Light", "Light", "Dark", "Dark"])
+    expect (Reading::labels root, ["Night", "Bare", "DarkBare"])))
+
+type Pixel =
+    c0 : uint8
+    c1 : uint8
+    c2 : uint8
+    c3 : uint8
+
+extern osprey_ffi_new_pixel (count : int, initial : Pixel) -> Ptr
+extern osprey_ffi_read_pixel (p : Ptr, index : int) -> Result<Pixel, string>
+
+srgbLinear channel =
+    level = toFloat channel / 255.0
+    match level <= 0.04045
+        true => level / 12.92
+        false => exp (2.4 * ln ((level + 0.055) / 1.055))
+
+pixelLuminance (pixel, bgra) =
+    red = match bgra
+        true => pixel.c2
+        false => pixel.c0
+    blue = match bgra
+        true => pixel.c0
+        false => pixel.c2
+    0.2126 * srgbLinear red + 0.7152 * srgbLinear pixel.c1 + 0.0722 * srgbLinear blue
+
+pixelContrast (a, b, bgra) =
+    la = pixelLuminance (a, bgra)
+    lb = pixelLuminance (b, bgra)
+    match la >= lb
+        true => (la + 0.05) / (lb + 0.05)
+        false => (lb + 0.05) / (la + 0.05)
+
+maxFloat (a, b) = match a >= b
+    true => a
+    false => b
+
+palette (background, text) = ui::Theme(tokens = [
+ui::Token(tokenName = "background", tokenLight = background, tokenDark = background),
+ui::Token(tokenName = "text", tokenLight = text, tokenDark = text)], spacing = [4, 8, 16], feedback = 0, settle = 0)
+
+readPixel (buf, index) = match osprey_ffi_read_pixel (buf, index)
+    Success pixel => pixel
+    Error problem =>
+        expect (problem, "")
+        Pixel(c0 = 0, c1 = 0, c2 = 0, c3 = 0)
+
+// Draws one or more frames into the C ABI host's real Window and returns the strongest WCAG 2 contrast between the
+// checkbox outline columns and the surrounding background pixels (#135, WCAG 2.2 SC 1.4.11).
+boxContrast (steps, nested) =
+    forEachList (steps, \step =>
+        toggle = ui::Toggle(label = "Markup", on = step.on, bind = 1)
+        body = match nested
+            true => Ui::themed (step.inner, toggle)
+            false => toggle
+        regions = [ui::Keyed::region ([], ui::Surfaces::rootKey, [], \() => body)]
+        match Nodes::frame (regions, "Contrast", step.outer, [])
+            Error problem => expect (problem, "")
+            Success issued => expect (length issued, 1))
+    window = ferroui::ferro_frame_find (0, 1)
+    expect (window > 0, true)
+    Reading::ok (ferroui::ferro_show window)
+    Reading::ok (ferroui::ferro_headless_resize (window, 200.0, 60.0, 1.0))
+    expect (ferroui::ferro_headless_render window > 0, true)
+    lock = ferroui::ferro_buffer_lock (window, toInt32 1, ferroui::osprey_ffi_null ())
+    expect (lock > 0, true)
+    bgra = ferroui::ferro_buffer_field (lock, toInt32 5) == 1
+    expect (ferroui::ferro_buffer_field (lock, toInt32 3), 200)
+    expect (ferroui::ferro_buffer_field (lock, toInt32 4), 60)
+    Reading::ok (ferroui::ferro_buffer_release lock)
+    zero = Pixel(c0 = 0, c1 = 0, c2 = 0, c3 = 0)
+    inset = match nested
+        true => 24
+        false => 0
+    boxH = satSub 60 inset
+    count = satMul 20 boxH
+    boxBuf = osprey_ffi_new_pixel (count, zero)
+    cornerBuf = osprey_ffi_new_pixel (1, zero)
+    expect (ferroui::osprey_ffi_is_null boxBuf, 0)
+    expect (ferroui::osprey_ffi_is_null cornerBuf, 0)
+    Reading::ok (ferroui::ferro_buffer_read (window, toInt32 inset, toInt32 inset, toInt32 20, toInt32 boxH, toInt32 80, boxBuf, satMul count 4))
+    Reading::ok (ferroui::ferro_buffer_read (window, toInt32 (satSub 199 inset), toInt32 (satSub 59 inset), toInt32 1, toInt32 1, toInt32 4, cornerBuf, 4))
+    around = readPixel (cornerBuf, 0)
+    best = range (0, count) |> fold 1.0 (\(hi, i) => maxFloat (hi, pixelContrast (readPixel (boxBuf, i), around, bgra)))
+    expect (ferroui::osprey_ffi_free boxBuf, 0)
+    expect (ferroui::osprey_ffi_free cornerBuf, 0)
+    Reading::ok (ferroui::ferro_close window)
+    Reading::ok (ferroui::ferro_frame_clear 0)
+    Reading::ok (ferroui::ferro_release window)
+    best
+
+// [UI-MARKUP-A11Y] An unchecked or checked CheckBox keeps at least 3:1 pixel contrast on every dark and light theme,
+// across live theme swaps and nested themes, under both GC and ARC (#135, WCAG 2.2 SC 1.4.11).
+test ("a toggle box keeps at least 3:1 pixel contrast on every dark and light theme", \() => ui::Runtime::checked (\() =>
+    Reading::ok (ferroui::ferro_headless_init (toInt32 0, 0))
+    black = {name = "#000000", theme = palette ("#000000", "#FFFFFF")}
+    white = {name = "#FFFFFF", theme = palette ("#FFFFFF", "#111111")}
+    night = {name = "#0B1220", theme = palette ("#0B1220", "#E2E8F0")}
+    cream = {name = "#FDF6E3", theme = palette ("#FDF6E3", "#3B2F2F")}
+    bare = {name = "bare", theme = ui::Theme(tokens = [], spacing = [4, 8], feedback = 0, settle = 0)}
+    step = \(outer, inner, on) => {outer = outer.theme, inner = inner.theme, on = on}
+    check = \(label, seen) => expect (ui::Pick::either (seen >= 3.0, "${label} ok", "${label} ${seen}"), "${label} ok")
+    forEachList ([false, true], \on =>
+        forEachList ([black, white, night, cream], \t =>
+            check ("frame ${t.name} on=${on}", boxContrast ([step (t, t, on)], false)))
+        check ("swap black->white on=${on}", boxContrast ([step (black, black, on), step (white, white, on)], false))
+        check ("swap white->black on=${on}", boxContrast ([step (white, white, on), step (black, black, on)], false))
+        forEachList ([black, white], \outer =>
+            forEachList ([black, white, night, cream, bare], \inner =>
+                check ("nested ${outer.name}->${inner.name} on=${on}", boxContrast ([step (outer, inner, on)], true)))))))

@@ -120,8 +120,6 @@ extern "C" {
     fn ferro_type_of(object: FerroHandle) -> i64;
     #[cfg(feature = "desktop")]
     fn ferro_add_child(parent: FerroHandle, child: FerroHandle) -> FerroStatus;
-    #[cfg(feature = "desktop")]
-    fn ferro_remove_child(parent: FerroHandle, child: FerroHandle) -> FerroStatus;
 
     fn ferro_set_str(object: FerroHandle, property: i64, text: *const c_char, length: i64) -> FerroStatus;
     #[cfg(feature = "desktop")]
@@ -162,7 +160,6 @@ extern "C" {
     fn ferro_frame_commit(root: FerroHandle) -> FerroStatus;
     fn ferro_frame_dispatcher(function: Option<EventFn>) -> FerroStatus;
     fn ferro_frame_event_text() -> *const c_char;
-    fn ferro_frame_find(root: FerroHandle, key: i64) -> FerroHandle;
     fn ferro_frame_clear(root: FerroHandle) -> FerroStatus;
 
     fn ferro_class_register(name: *const c_char, length: i64, base: i32) -> i64;
@@ -473,23 +470,9 @@ pub fn type_of(object: FerroHandle) -> i64 {
 
 /// Calls `change` with `parent` and `child`, two live handles, on the UI thread.
 #[cfg(feature = "desktop")]
-fn relate(
-    parent: FerroHandle,
-    child: FerroHandle,
-    change: unsafe extern "C" fn(FerroHandle, FerroHandle) -> FerroStatus,
-) -> Result<(), String> {
-    // SAFETY: both handles are live and the call is made on the UI thread.
-    check(unsafe { change(parent, child) })
-}
-
-#[cfg(feature = "desktop")]
 pub fn add_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
-    relate(parent, child, ferro_add_child)
-}
-
-#[cfg(feature = "desktop")]
-pub fn remove_child(parent: FerroHandle, child: FerroHandle) -> Result<(), String> {
-    relate(parent, child, ferro_remove_child)
+    // SAFETY: both handles are live and the call is made on the UI thread.
+    check(unsafe { ferro_add_child(parent, child) })
 }
 
 pub fn set_str(object: FerroHandle, prop: &str, text: &str) -> Result<(), String> {
@@ -713,12 +696,6 @@ pub fn frame_commit(root: FerroHandle) -> Result<(), String> {
 pub fn frame_event_text() -> String {
     // SAFETY: returns the UTF-8 text of the value property for the event being dispatched.
     cstr_to_string(unsafe { ferro_frame_event_text() })
-}
-
-pub fn frame_find(root: FerroHandle, key: i64) -> Option<FerroHandle> {
-    // SAFETY: looks up a keyed retained frame element under `root` on the UI thread (+1 ref).
-    let handle = unsafe { ferro_frame_find(root, key) };
-    (handle != 0).then_some(handle)
 }
 
 pub fn frame_clear(root: FerroHandle) {

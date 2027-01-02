@@ -11,7 +11,7 @@ import type { WorkspaceSession } from "../../../vscode-extension/client/src/ospr
 interface FerroHost {
   open(element: string, send: Send): void;
   draw(shapes: Uint8Array, views: Uint8Array, text: Uint8Array, dark: boolean): void;
-  enter(back?: () => void): void;
+  enter(reverse: boolean): void;
   problems(): string[];
 }
 
@@ -79,12 +79,6 @@ function readable(element: HTMLElement): void {
   if (before instanceof HTMLElement && before !== document.body) before.focus({ preventScroll: true });
 }
 
-function shiftTab(element: HTMLElement): void {
-  for (const type of ["keydown", "keyup"]) {
-    element.dispatchEvent(new KeyboardEvent(type, { key: "Tab", code: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
-  }
-}
-
 /** Tab enters the view at its first control and Shift+Tab at its last (WCAG 2.4.3); a window coming back keeps the place. */
 function entered(element: HTMLElement, host: FerroHost): void {
   let outside = true;
@@ -94,7 +88,7 @@ function entered(element: HTMLElement, host: FerroHost): void {
     outside = false;
     const from = event.relatedTarget;
     const follows = from instanceof Node && (element.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    if (arrived) host.enter(follows ? () => shiftTab(element) : undefined);
+    if (arrived) host.enter(follows);
   });
 }
 

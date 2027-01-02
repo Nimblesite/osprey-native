@@ -284,8 +284,7 @@ pub(crate) fn open_selector(
 ) -> Result<(), String> {
     let index = index_of(&keys, &selected);
     let tag = cx.issue(Action::Choice { event, keys, current: selected });
-    let key = cx.record_selection(index);
-    cabi::frame_open(kind, key)?;
+    cabi::frame_open(kind, 0)?;
     cabi::frame_i64("SelectedIndex", i64::from(index))?;
     cabi::frame_on("SelectionChanged", tag, "SelectedIndex")
 }

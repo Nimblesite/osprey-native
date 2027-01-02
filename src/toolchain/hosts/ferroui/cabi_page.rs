@@ -13,24 +13,11 @@ extern "C" {
 
 /// `FERRO_VIEW_BROWSER` of `ferroui.h`.
 const VIEW_BROWSER: i64 = 6;
-/// `FERRO_NAVIGATE_NEXT`.
-const NAVIGATE_NEXT: i32 = 0;
-
-/// `KeyboardNavigationMode`: what Tab does at the ends of a view.
-enum Ends {
-    /// It goes round to the other end.
-    Cycle,
-    /// It stops, so the page moves the focus on (WCAG 2.1.2).
-    Contained,
-}
-
-fn ends(view: FerroHandle, ends: Ends) -> Result<(), String> {
-    let mode = match ends {
-        Ends::Cycle => 1,
-        Ends::Contained => 2,
-    };
-    set_i64(view, "KeyboardNavigation.TabNavigation", mode)
-}
+/// `FERRO_NAVIGATE_FIRST` and `FERRO_NAVIGATE_LAST` of `ferroui.h`.
+const NAVIGATE_FIRST: i32 = 2;
+const NAVIGATE_LAST: i32 = 3;
+/// `KeyboardNavigationMode::Contained`: Tab stops at the ends so the page moves focus on (WCAG 2.1.2).
+const TAB_CONTAINED: i64 = 2;
 
 /// Sets FerroUI up in this page and answers a view over the element whose ID is `element` ([NATIVE-HOSTS-FAMILY]).
 pub fn view(element: &str) -> Result<FerroHandle, String> {
@@ -43,18 +30,12 @@ pub fn view(element: &str) -> Result<FerroHandle, String> {
     if view == 0 {
         return Err(last_error());
     }
-    ends(view, Ends::Contained).map(|()| view)
+    set_i64(view, "KeyboardNavigation.TabNavigation", TAB_CONTAINED).map(|()| view)
 }
 
-/// Focuses the first control of a `view` without focus. With `back`, which presses Shift+Tab, the focus then goes round
-/// to the last: `ferro_focus_move` itself finds no last control (wieslawsoltes/FerroUI#2373).
-pub fn enter(view: FerroHandle, back: Option<&dyn Fn()>) -> Result<(), String> {
+/// Focuses the first control of a `view` without focus, or the last when `reverse` is true.
+pub fn enter(view: FerroHandle, reverse: bool) -> Result<(), String> {
+    let direction = if reverse { NAVIGATE_LAST } else { NAVIGATE_FIRST };
     // SAFETY: called on the page's one thread with the live view.
-    check(unsafe { ferro_focus_move(view, NAVIGATE_NEXT) })?;
-    let Some(back) = back else {
-        return Ok(());
-    };
-    ends(view, Ends::Cycle)?;
-    back();
-    ends(view, Ends::Contained)
+    check(unsafe { ferro_focus_move(view, direction) })
 }

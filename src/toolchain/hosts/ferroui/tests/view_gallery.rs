@@ -349,9 +349,8 @@ fn dark_mode_picker_displays_selected_item_with_theme_foreground() {
             }),
         )];
         draw_themed(host, &updated);
-        // Second identical redraw and unknown key confirm sync_selections is idempotent and ignores absent keys.
+        // Second identical redraw confirms SelectedIndex stays in sync without a post-commit workaround (FerroUI#2362).
         host.redraw();
-        assert!(crate::view::sync_selections(root, &[(1, 3), (999, 0)]).is_ok());
 
         release_all(handles);
         let handles2 = collect_handles(root);
@@ -488,5 +487,38 @@ fn a_frame_wears_its_fill_line_corners_ink_and_gap() {
             assert_eq!(inks(handles), expected.map(|(text, ink)| (text.to_owned(), Some(ink.to_owned()))));
             assert!(filled(handles, "#111111").is_some(), "a fill named text is the theme's own, never the ink");
         });
+    });
+}
+
+#[test]
+fn focus_enters_first_and_last_control_without_a_shift_tab_detour() {
+    extern "C" {
+        fn ferro_focus_move(from: cabi::FerroHandle, direction: i32) -> cabi::FerroStatus;
+        fn ferro_headless_focused(window: cabi::FerroHandle, focused: *mut cabi::FerroHandle) -> cabi::FerroStatus;
+    }
+    let _serial = crate::ffi::test_support::serial();
+    super::on_ui_thread(|| {
+        for (direction, expected) in [(2_i32, "First"), (3_i32, "Last")] {
+            let (window, host) = super::surface_render::attach_headless_window();
+            let buttons = json!({"kind": "stack", "axis": "vertical", "children": [
+                {"kind": "button", "label": "First", "enabled": true, "event": 1},
+                {"kind": "button", "label": "Middle", "enabled": true, "event": 2},
+                {"kind": "button", "label": "Last", "enabled": true, "event": 3}
+            ]});
+            host.adopt_for_test(shown_from_json(&[("root", buttons)], None, std::collections::HashMap::new(), vec![]));
+            host.redraw();
+            super::headless_layout_window(window, 240.0, 160.0).expect("layout");
+            // SAFETY: called on the headless test UI thread with a live Window handle.
+            assert_eq!(unsafe { ferro_focus_move(window, direction) }, cabi::FERRO_OK, "{}", cabi::last_error());
+            let mut focused: cabi::FerroHandle = 0;
+            // SAFETY: `focused` is a valid out-parameter on the UI thread.
+            assert_eq!(unsafe { ferro_headless_focused(window, &raw mut focused) }, cabi::FERRO_OK, "{}", cabi::last_error());
+            assert_ne!(focused, 0, "direction {direction} must focus a control");
+            assert_eq!(cabi::get_str(focused, "Content"), expected, "direction {direction}");
+            cabi::release(focused);
+            cabi::frame_clear(window);
+            super::headless_close_window(window);
+            cabi::release(window);
+        }
     });
 }

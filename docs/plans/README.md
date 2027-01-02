@@ -28,7 +28,7 @@ Worst first. Arrows: fixing one helps or unblocks the next.
 
 ```mermaid
 flowchart LR
-  R["1 Nothing ships<br/>#153"]
+  R["1 Nothing ships<br/>#162 #16"]
   I["2 Hosts miss input<br/>#158 #40 #147"]
   N["3 Controls nobody can name<br/>#84"]
   L["4 Hosts draw differently<br/>#86"]
@@ -68,14 +68,12 @@ flowchart LR
 
 ### 1. Nothing ships [PLAN-MESH-RELEASE]
 
-**Cause:** Fixes finished on `main` reach nobody until a release. v0.16.1 (Osprey 0.52.3) shipped those made before it; what is marked 📦 below and not in it waits for the next.
+**Cause:** Fixes finished on `main` reach nobody until a release. v0.16.2 (Osprey 0.52.4) shipped and verified #169, #170, #153, #135, #99, and #149; what is marked 📦 below and not in it waits for the next.
 
-**Fix:** Finish [#153](https://github.com/Nimblesite/osprey-native/issues/153), then release as soon as fixes land. Plans: [host kits](developer-tools.md#1-host-kits-native-dx-hostkit), [CI speed](host-contract.md#5-ci-speed-ci-speed).
+**Fix:** Release as soon as fixes land. Plans: [host kits](developer-tools.md#1-host-kits-native-dx-hostkit), [CI speed](host-contract.md#5-ci-speed-ci-speed).
 
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
-| [#153](https://github.com/Nimblesite/osprey-native/issues/153) Linux kits don't start on Ubuntu 24.04 | showstopper | 📦 0.16.1 kits need glibc 2.39, which Ubuntu 24.04 has. A release now refuses a newer one, and the install page names it. Left: check the release | Stopped the Linux checks of [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#107](https://github.com/Nimblesite/osprey-native/issues/107), [#135](https://github.com/Nimblesite/osprey-native/issues/135), [#137](https://github.com/Nimblesite/osprey-native/issues/137) |
-| [#170](https://github.com/Nimblesite/osprey-native/issues/170) Kits are pinned to Osprey v0.52.3 | normal | 📦 The next release is pinned to v0.52.4 | [#153](https://github.com/Nimblesite/osprey-native/issues/153) |
 | [#16](https://github.com/Nimblesite/osprey-native/issues/16) No linux-arm64 launcher or kits | normal | ⏳ Waits for another repository | [osprey#487](https://github.com/Nimblesite/osprey/issues/487) → [packages#125](https://github.com/Nimblesite/osprey-packages/issues/125) → this |
 | [#162](https://github.com/Nimblesite/osprey-native/issues/162) Notarize a Mac app with one command, and document it | normal | 🔧 To do | [developer tools](developer-tools.md) |
 
@@ -104,8 +102,7 @@ flowchart LR
 
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
-| [#84](https://github.com/Nimblesite/osprey-native/issues/84) Empty and repeated labels compile | critical | ⏳ Waits for osprey#877 | Root of [#99](https://github.com/Nimblesite/osprey-native/issues/99) |
-| [#99](https://github.com/Nimblesite/osprey-native/issues/99) Icon buttons are called "button in …" | high | 📦 Combobox buttons and sliders have names, and the gallery journeys refuse a nameless control. Left: check the release | [#84](https://github.com/Nimblesite/osprey-native/issues/84), [#92](https://github.com/Nimblesite/osprey-native/issues/92) |
+| [#84](https://github.com/Nimblesite/osprey-native/issues/84) Empty and repeated labels compile | critical | ⏳ Waits for osprey#877 | Prevents unlabeled controls ([UI-MARKUP-A11Y]) |
 | [#146](https://github.com/Nimblesite/osprey-native/issues/146) Android: silent elements, unstable ids, no menu key | high | 🔧 To do. Part is on `main` | Its ids belong with [#85](https://github.com/Nimblesite/osprey-native/issues/85). [osprey#627](https://github.com/Nimblesite/osprey/issues/627) is the browser's half |
 
 ### 4. Hosts draw the same thing differently [PLAN-MESH-LOOK]
@@ -117,10 +114,9 @@ flowchart LR
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
 | [#86](https://github.com/Nimblesite/osprey-native/issues/86) FerroUI drops frame styles | high | 📦 On `main` for type, controls and symbols. `mathScale`, `fadeBackdrop` and `selectionGroup` are left | Same silence as [osprey#634](https://github.com/Nimblesite/osprey/issues/634) |
-| [#136](https://github.com/Nimblesite/osprey-native/issues/136) Dark select text misses WCAG AA | high | 🔍 Check the release, all states | Same theme fix as [#135](https://github.com/Nimblesite/osprey-native/issues/135) |
-| [#135](https://github.com/Nimblesite/osprey-native/issues/135) C ABI host: unchecked checkbox may be invisible | high | 📦 Bare nested themes inherit the enclosing dark appearance; 32-case pixel contrast test passes under GC and ARC. Left: check the release | [#136](https://github.com/Nimblesite/osprey-native/issues/136), [#153](https://github.com/Nimblesite/osprey-native/issues/153) |
-| [#61](https://github.com/Nimblesite/osprey-native/issues/61) FerroUI draws pictures as flat rectangles | high | 🔍 Check the release | Photos in [#92](https://github.com/Nimblesite/osprey-native/issues/92). [#153](https://github.com/Nimblesite/osprey-native/issues/153) |
-| [#137](https://github.com/Nimblesite/osprey-native/issues/137) Android shapes off centre; picture opacity differs | normal | 🔍 Check the release. WinUI needs a pixel test | [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#153](https://github.com/Nimblesite/osprey-native/issues/153) |
+| [#136](https://github.com/Nimblesite/osprey-native/issues/136) Dark select text misses WCAG AA | high | 🔍 Check the release, all states | Same dark-theme contrast class as #135 (closed on v0.16.2) |
+| [#61](https://github.com/Nimblesite/osprey-native/issues/61) FerroUI draws pictures as flat rectangles | high | 🔍 Check the release | Photos in [#92](https://github.com/Nimblesite/osprey-native/issues/92) |
+| [#137](https://github.com/Nimblesite/osprey-native/issues/137) Android shapes off centre; picture opacity differs | normal | 🔍 Check the release. WinUI needs a pixel test | [#61](https://github.com/Nimblesite/osprey-native/issues/61) |
 
 ### 5. Goldens that don't look [PLAN-MESH-GOLDENS]
 
@@ -132,7 +128,6 @@ flowchart LR
 | --- | --- | --- | --- |
 | [#73](https://github.com/Nimblesite/osprey-native/issues/73) Key goldens by environment | high | 🔧 To do, unblocked | Root of [#53](https://github.com/Nimblesite/osprey-native/issues/53). Comes before [#74](https://github.com/Nimblesite/osprey-native/issues/74) |
 | [#74](https://github.com/Nimblesite/osprey-native/issues/74) No goldens of windows drawn by the GPU | normal | 🔧 To do, unblocked | [#73](https://github.com/Nimblesite/osprey-native/issues/73) |
-| [#149](https://github.com/Nimblesite/osprey-native/issues/149) Markup preview's goldens are stale and never compared | normal | 📦 The pictures are current, and CI compares them and every label. Left: a green run on `main` | [#73](https://github.com/Nimblesite/osprey-native/issues/73) |
 | [#53](https://github.com/Nimblesite/osprey-native/issues/53) One golden set for every system | normal | Shots and comparing shipped. The rest can't hold: text differs by system | Close with [#73](https://github.com/Nimblesite/osprey-native/issues/73) |
 
 ### 6. FerroUI can't do what other hosts do [PLAN-MESH-HOSTS]
@@ -148,7 +143,6 @@ flowchart LR
 | [#52](https://github.com/Nimblesite/osprey-native/issues/52) The C ABI host lacks what Studio needs | high | 🔧 To do. The build failure is fixed | [The plan](ferroui.md#2-finish-the-c-abi-host) |
 | [#160](https://github.com/Nimblesite/osprey-native/issues/160) Host errors are drawn over the app | normal | 🔧 To do | Shows [#147](https://github.com/Nimblesite/osprey-native/issues/147)'s error in [perception#93](https://github.com/Nimblesite/perception/issues/93). [perception#92](https://github.com/Nimblesite/perception/issues/92) wants them |
 | [#163](https://github.com/Nimblesite/osprey-native/issues/163) Embed FerroUI view in a parent window for VST3 | normal | 🔧 To do | [one desktop host](ferroui.md) |
-| [#169](https://github.com/Nimblesite/osprey-native/issues/169) A C ABI project that depends on `@osprey/ferroui` does not build | high | 📦 The launcher leaves the project's own copy out. Left: check the release | [one desktop host](ferroui.md) |
 | [#89](https://github.com/Nimblesite/osprey-native/issues/89) GPUI host uses an unmaintained crate | normal | 🔧 In progress: the GPUI host and its launch scripts are deleted, its apps run on FerroUI. Left: Casting on phones | [The plan](ferroui.md#1-delete-the-gpui-host) |
 
 ### 7. Answers that outlive their frame [PLAN-MESH-STALE]
@@ -169,7 +163,7 @@ flowchart LR
 
 | Issue | Priority | State | Linked to |
 | --- | --- | --- | --- |
-| [#92](https://github.com/Nimblesite/osprey-native/issues/92) The shadcn gallery isn't fully ported | high | 🔧 To do. 411 of 507 previews live, 156 match (0.13.1) | Waits for [osprey#627](https://github.com/Nimblesite/osprey/issues/627), [osprey#628](https://github.com/Nimblesite/osprey/issues/628), [osprey#629](https://github.com/Nimblesite/osprey/issues/629), [osprey#646](https://github.com/Nimblesite/osprey/issues/646), [osprey#695](https://github.com/Nimblesite/osprey/issues/695). Also [#61](https://github.com/Nimblesite/osprey-native/issues/61), [#99](https://github.com/Nimblesite/osprey-native/issues/99), [osprey#630](https://github.com/Nimblesite/osprey/issues/630), [osprey#642](https://github.com/Nimblesite/osprey/issues/642) |
+| [#92](https://github.com/Nimblesite/osprey-native/issues/92) The shadcn gallery isn't fully ported | high | 🔧 To do. 411 of 507 previews live, 156 match (0.13.1) | Waits for [osprey#627](https://github.com/Nimblesite/osprey/issues/627), [osprey#628](https://github.com/Nimblesite/osprey/issues/628), [osprey#629](https://github.com/Nimblesite/osprey/issues/629), [osprey#646](https://github.com/Nimblesite/osprey/issues/646), [osprey#695](https://github.com/Nimblesite/osprey/issues/695). Also [#61](https://github.com/Nimblesite/osprey-native/issues/61), [osprey#630](https://github.com/Nimblesite/osprey/issues/630), [osprey#642](https://github.com/Nimblesite/osprey/issues/642) |
 
 ### 9. The proof workbench [PLAN-MESH-WORKBENCH]
 
